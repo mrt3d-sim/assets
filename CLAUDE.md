@@ -42,7 +42,8 @@ All planned — Phase 1 (no code exists yet):
 - Never use the defective Bundaran HI "Tentang Stasiun" or Metromini content.
 - Every parameter has a source URL or an `assumption` note (ASSET-02).
 - No manual Blender or After Effects step, ever. If a step cannot be scripted, stop and ask.
-- Disclaimer "Concept/demo — not an official MRT Jakarta product; data simulated." on the splash (NFR-10).
+- Disclaimer "Concept/demo — not an official MRT Jakarta product; data simulated.": the apps show the
+  disclaimer bar over the splash (DESIGN 'Splash'); never bake it into the .lottie (NFR-10).
 - One framework only (Blender + gltf-transform). Go never here; no frontend code.
 - Conventional Commits, one logical change each, no `Co-Authored-By`.
 - Run `bash ../platform/scripts/check-secrets.sh .` before every commit; push to `main` after each commit.
