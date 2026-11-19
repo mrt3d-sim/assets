@@ -10,19 +10,21 @@ committed outputs.
 
 ## Prerequisites
 
-1. Homebrew, Node.js LTS, Python 3 (`brew install node python`).
+1. Homebrew, Node.js LTS and pnpm, Python 3: `brew install node@24 pnpm python`. node@24 is keg-only: add `/opt/homebrew/opt/node@24/bin` to PATH (see `../platform/docs/SETUP-MACBOOK.md`).
 2. Blender, for rebuilding (headless use only): `brew install --cask blender`.
 3. Git LFS: `brew install git-lfs && git lfs install`.
    **Owner action:** git-lfs was not installed on the machine where this skeleton was created.
    `.gitattributes` already carries the LFS patterns; install git-lfs before committing any binary,
    otherwise binaries land in plain git.
-4. gltf-transform CLI: `npm install -g @gltf-transform/cli` (or run via `npx`).
+4. gltf-transform CLI: no global install. It will be a project devDependency (version pinned in Phase 1) or run via `pnpm dlx`.
+5. Blender version pinned in Phase 1.
 
 ## Steps
 
 ```bash
-git clone git@github.com:mrt3d-sim/assets.git ~/code/mrt3d-sim/assets
-cd ~/code/mrt3d-sim/assets
+cd ~/code/mrt3d-sim        # or any folder that also holds the platform clone
+gh repo clone mrt3d-sim/assets
+cd assets
 cp .env.example .env     # fill TRIPO_API_KEY only after owner approves the purchase
 ```
 
