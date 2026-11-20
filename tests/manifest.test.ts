@@ -216,6 +216,10 @@ test("uniformScale: from scale.json for Tripo3D props only; schema requires it t
     await assert.rejects(buildManifest(dir), /scale\.json has no uniform scale for Tripo3D prop bench/);
     writeFileSync(join(dir, "scale.json"), JSON.stringify({ bench: 1, escalator: 2 }));
     await assert.rejects(buildManifest(dir), /scale\.json scales escalator, which is not a Tripo3D prop/);
+    writeFileSync(join(dir, "scale.json"), JSON.stringify({ bench: "1" }));
+    await assert.rejects(buildManifest(dir), /scale\.json: bench must be a number > 0/);
+    writeFileSync(join(dir, "scale.json"), JSON.stringify({ bench: 1, chair: 1 }));
+    await assert.rejects(buildManifest(dir), /scale\.json: chair is not a prop in config\/budget\.yaml/);
     rmSync(join(dir, "scale.json"));
     await assert.rejects(buildManifest(dir), /scale\.json is missing; run make optimize/);
   } finally {

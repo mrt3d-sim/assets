@@ -5,6 +5,10 @@ import math
 import bmesh
 import bpy
 
+# bmesh bevel profile 0.5 on a superellipse is a circular (quarter-round) edge.
+BEVEL_PROFILE_TYPE = "SUPERELLIPSE"
+BEVEL_PROFILE_CIRCULAR = 0.5
+
 
 def blender_version() -> str:
     return bpy.app.version_string
@@ -143,9 +147,9 @@ def bevel_edges(mesh: bpy.types.Mesh, width: float, segments: int) -> None:
         geom=[*bm.verts, *bm.edges],
         offset=width,
         offset_type="OFFSET",
-        profile_type="SUPERELLIPSE",
+        profile_type=BEVEL_PROFILE_TYPE,
         segments=segments,
-        profile=0.5,
+        profile=BEVEL_PROFILE_CIRCULAR,
         affect="EDGES",
         clamp_overlap=True,
     )

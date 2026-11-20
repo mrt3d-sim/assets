@@ -162,10 +162,15 @@ function readSimplifyLog(distDir: string): Record<string, SimplifierRecord> {
 }
 
 // dist/scale.json is written by scripts/optimize.ts buildAll: the uniform scale per Tripo3D prop id.
-function readScaleLog(distDir: string): Record<string, number> {
+function readScaleLog(distDir: string, props: string[]): Record<string, number> {
   const path = join(distDir, "scale.json");
   if (!existsSync(path)) throw new Error(`${path} is missing; run make optimize`);
-  return JSON.parse(readFileSync(path, "utf8")) as Record<string, number>;
+  const log = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
+  for (const [id, v] of Object.entries(log)) {
+    if (!props.includes(id)) throw new Error(`scale.json: ${id} is not a prop in config/budget.yaml`);
+    if (typeof v !== "number" || !(v > 0) || !Number.isFinite(v)) throw new Error(`scale.json: ${id} must be a number > 0`);
+  }
+  return log as Record<string, number>;
 }
 
 async function probe(distDir: string, level: number, path: string, log: Record<string, SimplifierRecord>): Promise<Probed> {
@@ -206,7 +211,7 @@ export async function buildManifest(distDir: string, base: string = root): Promi
   };
 
   const log = readSimplifyLog(distDir);
-  const scales = readScaleLog(distDir);
+  const scales = readScaleLog(distDir, Object.keys(budget.props));
   const shell = await probe(distDir, 0, "shell.glb", log);
   const sign = await probe(distDir, 0, "signage.glb", log);
   const shellNodes = shell.nodes.filter((n) => (FACILITY.test(n) || n.startsWith("SHELL-")) && !/^SHELL-baffle-\d+$/.test(n) && !n.endsWith("-instances"));

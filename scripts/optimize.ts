@@ -606,6 +606,10 @@ export async function buildAll(base: string, dist: string): Promise<OutputRow[]>
   writeFileSync(join(dist, "simplify.json"), `${JSON.stringify(Object.fromEntries(rows.map((r) => [r.path, r.simplifier])), null, 2)}\n`);
   // Uniform scale applied per Tripo3D prop (same for every LOD), read into manifest.json `uniformScale`.
   const scales = rows.filter((r) => r.scale !== null && r.path.endsWith(".lod0.glb")).map((r) => [basename(r.path, ".lod0.glb"), r.scale]);
+  for (const [id, s] of scales) {
+    const lods = rows.filter((r) => r.path.startsWith(`props/${id}.lod`));
+    if (lods.some((r) => r.scale !== s)) throw new Error(`${id}: uniform scale differs between LODs (${lods.map((r) => r.scale).join(", ")})`);
+  }
   writeFileSync(join(dist, "scale.json"), `${JSON.stringify(Object.fromEntries(scales), null, 2)}\n`);
   return rows;
 }

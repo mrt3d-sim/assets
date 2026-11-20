@@ -312,8 +312,8 @@ async function main(argv: string[]): Promise<number> {
     console.log(formatEstimate(est));
     const spent = spentCredits(fileLedger(join(root, "raw/props/ledger.json")).data.tasks);
     console.log(`spent so far (ledger, every task incl. scripted props): ${spent} credits; ${CAP_CREDITS - spent} left under the cap`);
-    if (est.worst > CAP_CREDITS) {
-      console.error(`worst case ${est.worst} > cap ${CAP_CREDITS}: lower max_attempts or texture quality`);
+    if (spent + est.worst > CAP_CREDITS) {
+      console.error(`spent ${spent} + worst case ${est.worst} > cap ${CAP_CREDITS}: lower max_attempts or texture quality`);
       return 1;
     }
     return 0;
