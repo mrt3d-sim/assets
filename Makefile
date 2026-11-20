@@ -6,7 +6,7 @@ NODE = node --env-file-if-exists=.env
 .PHONY: help test typecheck
 
 help:
-	@echo "targets: params shell placeholders signage splash logo optimize test typecheck help"
+	@echo "targets: manifest budget check params shell placeholders signage splash logo optimize test typecheck help"
 
 typecheck:
 	pnpm typecheck
@@ -63,3 +63,15 @@ $(PLACEHOLDER_DIR)/sign-frame.glb: work/budget.json scripts/blender/placeholders
 .PHONY: optimize
 optimize: $(RAW_INPUTS) config/optimize.yaml config/budget.yaml scripts/optimize.ts
 	DIST=$(DIST) $(NODE) scripts/optimize.ts
+
+.PHONY: manifest budget check
+manifest:
+	$(NODE) scripts/manifest.ts write $(DIST)
+
+budget:
+	$(NODE) scripts/budget.ts $(DIST)
+
+# No Blender: validates the existing manifest (schema, paths, bytes) and the budget.
+check:
+	$(NODE) scripts/manifest.ts validate $(DIST)
+	$(NODE) scripts/budget.ts $(DIST)
