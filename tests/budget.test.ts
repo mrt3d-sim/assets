@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { checkBudget, loadBudget, readSignPx } from "../scripts/budget.ts";
-import { type Manifest, buildManifest } from "../scripts/manifest.ts";
+import { type Manifest, buildManifest, writeManifest } from "../scripts/manifest.ts";
 import { fixtureDist } from "./fixture.ts";
 
 const root = join(import.meta.dirname, "..");
@@ -38,8 +38,8 @@ test("sign at 200 px/m is a breach", () => {
   assert.deepEqual(checkBudget(m, budget, [{ id: "SIGN-x", pxPerMetre: 200 }]), ["sign SIGN-x: 200 px/m < 256"]);
 });
 
-test("splash over 300 KB is a breach", () => {
-  const m = { assets: [], splash: { bytes: 300 * 1024 + 1 } } as unknown as Manifest;
+test("splash over 300,000 bytes is a breach", () => {
+  const m = { assets: [], splash: { bytes: 300_000 + 1 } } as unknown as Manifest;
   assert.equal(checkBudget(m, budget).length, 1);
 });
 
@@ -67,6 +67,41 @@ test("CLI fails loudly without a manifest", () => {
   try {
     const r = spawnSync("node", [join(root, "scripts/budget.ts"), dir], { encoding: "utf8", cwd: root });
     assert.equal(r.status, 1, "missing manifest fails loudly");
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
+
+test("readSignPx measures the shipped texture width over widthM", async () => {
+  const dir = await fixtureDist(600);
+  try {
+    const m = await buildManifest(dir);
+    assert.deepEqual(await readSignPx(dir, m), [{ id: "SIGN-a", pxPerMetre: 300 }]);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
+
+test("texture narrower than declared is a breach, CLI exits 1", async () => {
+  const dir = await fixtureDist(400);
+  try {
+    const m = await writeManifest(dir);
+    assert.deepEqual(checkBudget(m, budget, await readSignPx(dir, m)), ["sign SIGN-a: 200 px/m < 256"]);
+    const r = spawnSync("node", [join(root, "scripts/budget.ts"), dir], { encoding: "utf8", cwd: root });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /BREACH: sign SIGN-a: 200 px\/m < 256/);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
+
+test("signage with no signs is an error, not a silent pass", async () => {
+  const dir = await fixtureDist();
+  try {
+    const m = await buildManifest(dir);
+    const sign = m.assets.find((a) => a.kind === "signage") as Manifest["assets"][number];
+    writeFileSync(join(dir, (sign.lods[0] as { path: string }).path), await (await import("./fixture.ts")).emptyGlb());
+    await assert.rejects(readSignPx(dir, m), /no SIGN-\* nodes/);
   } finally {
     rmSync(dir, { recursive: true });
   }

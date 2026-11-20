@@ -135,8 +135,8 @@ test("dotLottie: manifest lists animation splash with the built JSON", () => {
   }
 });
 
-test("dotLottie: within the 300 KB hard limit", () => {
-  assert.ok(packed.byteLength <= 300 * 1024, `${packed.byteLength} bytes`);
+test("dotLottie: within the 300,000 byte hard limit", () => {
+  assert.ok(packed.byteLength <= 300_000, `${packed.byteLength} bytes`);
 });
 
 test("splash meets 60 KB target", () => {

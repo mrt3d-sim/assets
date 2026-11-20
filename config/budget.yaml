@@ -4,6 +4,9 @@
 # NFR-02: initial payload <= 40 MB, sum of bytes of every file the manifest lists.
 payload_bytes: 40000000
 
+# NFR-11: splash .lottie <= 300 KB (decimal, like the 40 MB payload cap).
+splash_bytes: 300000
+
 # assumption: raw shell triangle ceiling before optimisation; leaves headroom under NFR-01 (60 fps,
 # with viewer) for props, train and signage. Not published; revisit after viewer profiling.
 shell_triangles: 300000
