@@ -23,6 +23,7 @@ export interface TripoClient {
   createTask(type: GenType, body: object): Promise<string>;
   getTask(id: string): Promise<TaskStatus>;
   download(url: string): Promise<Buffer>;
+  getEnvelope(path: string): Promise<unknown>;
 }
 
 export class TripoError extends Error {
@@ -53,6 +54,10 @@ export function createClient(opts: { apiKey: string; fetch: typeof fetch; baseUr
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
 
   async function request(method: "GET" | "POST", path: string, body?: object | FormData): Promise<Record<string, unknown>> {
+    return ((await send(method, path, body)).data ?? {}) as Record<string, unknown>;
+  }
+
+  async function send(method: "GET" | "POST", path: string, body?: object | FormData): Promise<{ code?: number; message?: string; data?: unknown }> {
     const headers: Record<string, string> = { authorization: `Bearer ${opts.apiKey}` };
     if (body && !(body instanceof FormData)) headers["content-type"] = "application/json";
     const payload = body instanceof FormData ? body : body ? JSON.stringify(body) : undefined;
@@ -74,7 +79,7 @@ export function createClient(opts: { apiKey: string; fetch: typeof fetch; baseUr
         const msg = redact(String(env?.message ?? res.statusText ?? "")).slice(0, 200);
         throw new TripoError(`${method} ${path}: HTTP ${res.status} code ${code ?? "none"} ${msg}`.trimEnd(), res.status, code);
       }
-      return env?.data ?? {};
+      return env ?? {};
     }
   }
 
@@ -106,6 +111,11 @@ export function createClient(opts: { apiKey: string; fetch: typeof fetch; baseUr
         modelUrl: typeof output.model_url === "string" ? output.model_url : undefined,
         credits: typeof d.credits_consumed === "number" && Number.isFinite(d.credits_consumed) ? d.credits_consumed : null,
       };
+    },
+    // Read-only inspection: whole envelope of a task or balance GET; generation paths are refused.
+    async getEnvelope(path) {
+      if (!/^\/(tasks\/[A-Za-z0-9-]+|account\/balance)$/.test(path)) throw new TripoError(`getEnvelope: path ${path} not allowed`, null, null);
+      return send("GET", path);
     },
     async download(url) {
       if (!/^https:\/\//.test(url)) throw new TripoError(`download: refusing non-https URL ${noQuery(url)}`, null, null);
