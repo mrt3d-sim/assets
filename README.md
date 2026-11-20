@@ -48,6 +48,8 @@ is unknown, two consecutive failures, or code 2010 stop the runner for the owner
 - `props/<id>.lod0.glb`, `.lod1.glb`, `.lod2.glb`: per-prop LODs (bench, escalator, psd-panel, ratangga-head,
   ratangga-middle, sign-frame, ticket-gate).
 - `splash.lottie`: dotLottie splash, 480x480, 30 fps.
+- `simplify.json`, `scale.json`: per-output simplifier records and per-Tripo3D-prop uniform scale, written by
+  `make optimize` and read into the manifest (not listed in it).
 - `manifest.json`: the contract below. Current payload is about 7.2 MB of the 40 MB budget (shell with its two lightmaps 4.4 MB, Tripo3D bench 2.6 MB).
 
 ## Manifest contract for `viewer`
@@ -114,7 +116,7 @@ translates the base to y = 0 and centres X/Z, and fails if the long side is not 
 recorded per prop as `uniformScale` in `manifest.json` (via `dist/scale.json`). Scripted props and placeholders are
 built in the convention already and are not scaled. `make all` and `make check` fail (naming the prop) when a prop YAML has
 no valid `orientation.front` / `orientation.rawFront`. `make budget` fails when a Tripo3D prop's longest LOD0 side
-is not the budget's longest side (on the same axis, within `floor_tolerance_m`) or either other side differs from
+is not the budget's longest side (on the same axis, within `scale_tolerance`, 0.5% of its length) or either other side differs from
 the budget by more than `size_tolerance` (25%) after that scale (wrong proportions); when a scripted prop differs
 from its budget size by more than `scripted_size_tolerance_m` (1 mm) on any axis; when a placeholder differs by
 more than 25% on any axis; or when a LOD0 min y / X-Z centre is more than `floor_tolerance_m` (1 mm) off. Orientation is post-processing only: it is not sent to Tripo3D and not part
