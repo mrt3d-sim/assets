@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 24397246,
+  "payloadBytes": 7236758,
   "assets": [
     {
       "id": "shell",
@@ -16,7 +16,11 @@
           "level": 0,
           "path": "shell.glb",
           "bytes": 4394760,
-          "triangles": 15024
+          "triangles": 15024,
+          "simplifier": {
+            "mode": "none",
+            "error": null
+          }
         }
       ],
       "nodes": [
@@ -74,7 +78,11 @@
           "level": 0,
           "path": "signage.glb",
           "bytes": 200596,
-          "triangles": 16
+          "triangles": 16,
+          "simplifier": {
+            "mode": "none",
+            "error": null
+          }
         }
       ],
       "nodes": [
@@ -103,20 +111,32 @@
         {
           "level": 0,
           "path": "props/bench.lod0.glb",
-          "bytes": 6597552,
-          "triangles": 1999
+          "bytes": 1882936,
+          "triangles": 1999,
+          "simplifier": {
+            "mode": "standard",
+            "error": 0.01
+          }
         },
         {
           "level": 1,
           "path": "props/bench.lod1.glb",
-          "bytes": 6580732,
-          "triangles": 999
+          "bytes": 553280,
+          "triangles": 1721,
+          "simplifier": {
+            "mode": "standard",
+            "error": 0.02
+          }
         },
         {
           "level": 2,
           "path": "props/bench.lod2.glb",
-          "bytes": 6571140,
-          "triangles": 390
+          "bytes": 152720,
+          "triangles": 390,
+          "simplifier": {
+            "mode": "permissive",
+            "error": 0.01
+          }
         }
       ],
       "provenance": {
@@ -146,19 +166,31 @@
           "level": 0,
           "path": "props/escalator.lod0.glb",
           "bytes": 2116,
-          "triangles": 12
+          "triangles": 12,
+          "simplifier": {
+            "mode": "none",
+            "error": null
+          }
         },
         {
           "level": 1,
           "path": "props/escalator.lod1.glb",
           "bytes": 2116,
-          "triangles": 12
+          "triangles": 12,
+          "simplifier": {
+            "mode": "none",
+            "error": null
+          }
         },
         {
           "level": 2,
           "path": "props/escalator.lod2.glb",
           "bytes": 2116,
-          "triangles": 12
+          "triangles": 12,
+          "simplifier": {
+            "mode": "none",
+            "error": null
+          }
         }
       ],
       "provenance": {
@@ -175,19 +207,31 @@
           "level": 0,
           "path": "props/psd-panel.lod0.glb",
           "bytes": 3952,
-          "triangles": 60
+          "triangles": 60,
+          "simplifier": {
+            "mode": "none",
+            "error": null
+          }
         },
         {
           "level": 1,
           "path": "props/psd-panel.lod1.glb",
           "bytes": 3952,
-          "triangles": 60
+          "triangles": 60,
+          "simplifier": {
+            "mode": "none",
+            "error": null
+          }
         },
         {
           "level": 2,
           "path": "props/psd-panel.lod2.glb",
           "bytes": 3952,
-          "triangles": 60
+          "triangles": 60,
+          "simplifier": {
+            "mode": "none",
+            "error": null
+          }
         }
       ],
       "provenance": {
@@ -204,19 +248,31 @@
           "level": 0,
           "path": "props/ratangga-head.lod0.glb",
           "bytes": 2164,
-          "triangles": 12
+          "triangles": 12,
+          "simplifier": {
+            "mode": "none",
+            "error": null
+          }
         },
         {
           "level": 1,
           "path": "props/ratangga-head.lod1.glb",
           "bytes": 2164,
-          "triangles": 12
+          "triangles": 12,
+          "simplifier": {
+            "mode": "none",
+            "error": null
+          }
         },
         {
           "level": 2,
           "path": "props/ratangga-head.lod2.glb",
           "bytes": 2164,
-          "triangles": 12
+          "triangles": 12,
+          "simplifier": {
+            "mode": "none",
+            "error": null
+          }
         }
       ],
       "provenance": {
@@ -233,19 +289,31 @@
           "level": 0,
           "path": "props/ratangga-middle.lod0.glb",
           "bytes": 2144,
-          "triangles": 12
+          "triangles": 12,
+          "simplifier": {
+            "mode": "none",
+            "error": null
+          }
         },
         {
           "level": 1,
           "path": "props/ratangga-middle.lod1.glb",
           "bytes": 2144,
-          "triangles": 12
+          "triangles": 12,
+          "simplifier": {
+            "mode": "none",
+            "error": null
+          }
         },
         {
           "level": 2,
           "path": "props/ratangga-middle.lod2.glb",
           "bytes": 2144,
-          "triangles": 12
+          "triangles": 12,
+          "simplifier": {
+            "mode": "none",
+            "error": null
+          }
         }
       ],
       "provenance": {
@@ -262,19 +330,31 @@
           "level": 0,
           "path": "props/sign-frame.lod0.glb",
           "bytes": 2380,
-          "triangles": 48
+          "triangles": 48,
+          "simplifier": {
+            "mode": "none",
+            "error": null
+          }
         },
         {
           "level": 1,
           "path": "props/sign-frame.lod1.glb",
           "bytes": 2380,
-          "triangles": 48
+          "triangles": 48,
+          "simplifier": {
+            "mode": "none",
+            "error": null
+          }
         },
         {
           "level": 2,
           "path": "props/sign-frame.lod2.glb",
           "bytes": 2380,
-          "triangles": 48
+          "triangles": 48,
+          "simplifier": {
+            "mode": "none",
+            "error": null
+          }
         }
       ],
       "provenance": {
@@ -291,19 +371,31 @@
           "level": 0,
           "path": "props/ticket-gate.lod0.glb",
           "bytes": 2924,
-          "triangles": 24
+          "triangles": 24,
+          "simplifier": {
+            "mode": "none",
+            "error": null
+          }
         },
         {
           "level": 1,
           "path": "props/ticket-gate.lod1.glb",
           "bytes": 2924,
-          "triangles": 24
+          "triangles": 24,
+          "simplifier": {
+            "mode": "none",
+            "error": null
+          }
         },
         {
           "level": 2,
           "path": "props/ticket-gate.lod2.glb",
           "bytes": 2924,
-          "triangles": 24
+          "triangles": 24,
+          "simplifier": {
+            "mode": "none",
+            "error": null
+          }
         }
       ],
       "provenance": {
