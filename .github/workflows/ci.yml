@@ -5,9 +5,35 @@ on:
   pull_request:
 
 jobs:
-  lint:
+  test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Lint placeholder
-        run: echo "lint, budget check and check-secrets are planned for Phase 1"
+        with:
+          path: assets
+          lfs: true
+      - uses: actions/checkout@v4
+        with:
+          repository: mrt3d-sim/platform
+          path: platform
+          token: ${{ secrets.PLATFORM_READ_TOKEN }}
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.9.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: pnpm
+          cache-dependency-path: assets/pnpm-lock.yaml
+      - name: install
+        working-directory: assets
+        run: pnpm install --frozen-lockfile
+      - name: typecheck
+        working-directory: assets
+        run: pnpm typecheck
+      - name: test
+        working-directory: assets
+        run: pnpm test
+      - name: check-secrets
+        working-directory: assets
+        run: bash ../platform/scripts/check-secrets.sh .
