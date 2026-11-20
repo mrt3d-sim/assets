@@ -1,0 +1,33 @@
+# Wayfinding sign parameters (ASSET-09). Concept/demo, data simulated.
+# Frame as params/shell.yaml: metres, origin = box centre on B2 platform floor, +X north, +Y up, +Z east.
+# rotation_deg is about +Y; a sign faces (sin r, 0, cos r): 0 faces +Z, 180 faces -Z, 90 faces +X, -90 faces -X.
+# Wall signs sit 0.02 m off the inner track-side wall face (|z| = 16.6 m = box.width/2 - wall_thickness)
+# at 2.5 m height; hung signs are 0.5 m under the 5.0 m platform ceiling. Sizes and positions are unpublished,
+# so every sign carries one `assumption`. Station name text per DESIGN Brand table; typeface Barlow 600 stand-in.
+# badge = roundel station code or platform numeral.
+
+signs:
+  - {id: SIGN-station-name-west, kind: station-name, text_id: "Bundaran HI Bank Jakarta", text_en: "", badge: "BHI",
+     width_m: 6.4, height_m: 1.0, position: [0, 2.5, -16.58], rotation_deg: 0,
+     assumption: "mounted on the west track-side wall facing the platform (DESIGN 3D look Signage; signage photo shows wall-mounted name panels); size and position unpublished"}
+  - {id: SIGN-station-name-east, kind: station-name, text_id: "Bundaran HI Bank Jakarta", text_en: "", badge: "BHI",
+     width_m: 6.4, height_m: 1.0, position: [0, 2.5, 16.58], rotation_deg: 180,
+     assumption: "mounted on the east track-side wall facing the platform (DESIGN 3D look Signage); size and position unpublished"}
+  - {id: SIGN-exit-1, kind: exit, text_id: "Keluar", text_en: "Exit", badge: "",
+     width_m: 2.4, height_m: 0.6, position: [-50, 4.2, 0], rotation_deg: 90,
+     assumption: "hung from the platform ceiling beside stairs STR-P1/STR-P2 (params/shell.yaml); Keluar / Exit wording per signage photo, size and position unpublished"}
+  - {id: SIGN-exit-2, kind: exit, text_id: "Keluar", text_en: "Exit", badge: "",
+     width_m: 2.4, height_m: 0.6, position: [50, 4.2, 0], rotation_deg: -90,
+     assumption: "hung from the platform ceiling beside stairs STR-P4/STR-P5 (params/shell.yaml); size and position unpublished"}
+  - {id: SIGN-platform-1, kind: platform, text_id: "Peron", text_en: "Platform", badge: "1",
+     width_m: 2.0, height_m: 0.8, position: [10, 4.0, -3], rotation_deg: 90,
+     assumption: "hung over the platform on the track 1 side (z < 0); platform numbers 1 and 2 per DESIGN 3D look Signage, size and position unpublished"}
+  - {id: SIGN-platform-2, kind: platform, text_id: "Peron", text_en: "Platform", badge: "2",
+     width_m: 2.0, height_m: 0.8, position: [10, 4.0, 3], rotation_deg: 90,
+     assumption: "hung over the platform on the track 2 side (z > 0); size and position unpublished"}
+  - {id: SIGN-escalator, kind: escalator, text_id: "Eskalator", text_en: "Escalator", badge: "",
+     width_m: 2.4, height_m: 0.6, position: [-37.5, 4.2, 0], rotation_deg: -90,
+     assumption: "hung from the platform ceiling 1.5 m before the ESC-P1/ESC-P2 landing (x = -36 m, params/shell.yaml); size unpublished"}
+  - {id: SIGN-stair, kind: stair, text_id: "Tangga", text_en: "Stairs", badge: "",
+     width_m: 2.4, height_m: 0.6, position: [-5.5, 4.2, 0], rotation_deg: -90,
+     assumption: "hung from the platform ceiling 1.5 m before stair STR-P3 (x = -4 m, params/shell.yaml); size unpublished"}
