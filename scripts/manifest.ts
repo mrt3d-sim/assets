@@ -15,6 +15,7 @@ export interface Attribution {
   page?: string;
   license: string;
   author?: string;
+  modification?: string;
 }
 
 export interface Tripo {
@@ -110,7 +111,15 @@ export function propProvenance(base: string, id: string): Provenance {
   if (existsSync(join(base, "raw/props", `${id}.glb`))) {
     // ASSET-10: reference photos (CC BY / CC BY-SA need attribution) come from the prop's config.
     const cfg = loadPropConfig(base, id);
-    const attribution = cfg.references.map((r): Attribution => ({ url: r.url, ...(r.page ? { page: r.page } : {}), license: r.license, ...(r.author ? { author: r.author } : {}) }));
+    const attribution = cfg.references.map(
+      (r): Attribution => ({
+        url: r.original_url ?? r.url,
+        ...(r.page ? { page: r.page } : {}),
+        license: r.license,
+        ...(r.author ? { author: r.author } : {}),
+        ...(r.modification ? { modification: r.modification } : {}),
+      }),
+    );
     const pages = attribution.map((a) => a.page ?? a.url).filter((u) => u.startsWith("https://"));
     return {
       generator: "tripo3d",

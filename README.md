@@ -25,6 +25,8 @@ make props-estimate          # credit estimate for all props/<id>.yaml (no key, 
 make props PROP=<id>         # dry run: prints the plan and request body, no network
 make props PROP=<id> LIVE=1  # one live Tripo3D task: needs owner-approved credits and .env; NOT part of make all
 make props PROP=<id> LIVE=1 REGENERATE=1  # replace an already generated prop (spends credits again)
+node scripts/tripo/crop-reference.ts ratangga-head  # re-crop the Wikimedia reference (props/<id>.yaml crop, sha256-checked)
+node --env-file-if-exists=.env scripts/tripo/inspect.ts <task-id>  # read-only: response shape of a task + balance
 ```
 
 `make all` honours `DIST=<dir>` (default `dist`). A prop uses `raw/props/<id>.glb` when it exists, else the

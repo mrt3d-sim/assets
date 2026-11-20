@@ -2,14 +2,27 @@
 # Hero prop: leading car of the MRTJ 1000 series (Nippon Sharyo, stainless steel), DESIGN "3D look"
 # mat.train-body, https://en.wikipedia.org/wiki/MRTJ_1000_series. Face budget 50,000 (config/budget.yaml);
 # face_limit capped at 20,000 by the smart_low_poly range.
+# The reference is the Wikimedia photo cropped to the front car by scripts/tripo/crop-reference.ts
+# (owner request 2026-11-20); the local file is uploaded via POST /v3/files.
 id: ratangga-head
 type: image_to_model
 references:
-  - url: https://upload.wikimedia.org/wikipedia/commons/e/eb/Jakarta_MRT_front_of_the_train.jpg
+  - url: raw/reference/ratangga-head-front.jpg
+    original_url: https://upload.wikimedia.org/wikipedia/commons/e/eb/Jakarta_MRT_front_of_the_train.jpg
     page: https://commons.wikimedia.org/wiki/File:Jakarta_MRT_front_of_the_train.jpg
     license: CC BY 4.0
     author: VulcanSphere
+    modification: cropped
     role: front
+# Source pixels of the 4608 x 2592 original: cab + first car body; platform, gate and roof cut away.
+crop:
+  left: 1620
+  top: 640
+  width: 2988
+  height: 1952
+  quality: 90
+  source_sha256: 4f185f95bc3562d4d6401bb9d6f95e40f2cac8a2f56d0befff11d32866b13413
+  sha256: 0a44c9b35cb1965ed21c025cbae3a69fbd764730e89b234bdcf7d88b08e4f54c
 model: v3.1-20260211
 texture_version: v3.5-20260815
 texture_quality: detailed

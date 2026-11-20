@@ -20,6 +20,20 @@ export interface Reference {
   license: string;
   author?: string;
   role: Role;
+  // Local derivative of a Wikimedia file (e.g. a crop): the original's upload URL and what was changed.
+  original_url?: string;
+  modification?: string;
+}
+
+// Crop of the reference photo in source pixels (scripts/tripo/crop-reference.ts).
+export interface Crop {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  quality: number;
+  source_sha256: string;
+  sha256: string;
 }
 
 export interface PropConfig {
@@ -38,9 +52,11 @@ export interface PropConfig {
   pbr: boolean;
   auto_size: boolean;
   max_attempts: number;
+  crop?: Crop;
 }
 
 const LICENSES = /^(CC0( 1\.0)?|CC BY(-SA)? [1-4]\.0|Public domain)$/;
+const WIKIMEDIA_FILE = /^https:\/\/upload\.wikimedia\.org\/\S+$/;
 const ROLES: Role[] = ["front", "left", "back", "right"];
 // Owner record credit table (developers.tripo3d.ai, read 2026-11-20): none/standard/detailed/extreme.
 const BASE: Record<GenType, [number, number, number, number]> = {
@@ -101,10 +117,26 @@ export function validatePropConfig(cfg: PropConfig, id: string, budget: number):
   for (const r of refs) {
     if (!ROLES.includes(r.role)) e.push(`reference role "${r.role}" invalid`);
     if (!LICENSES.test(r.license ?? "")) e.push(`reference license "${r.license}" not CC BY / CC BY-SA / CC0 / public domain`);
-    const owner = /^raw\/reference\/[\w.-]+$/.test(r.url);
-    if (!owner && !/^https:\/\/upload\.wikimedia\.org\/\S+$/.test(r.url)) e.push(`reference url must be upload.wikimedia.org or raw/reference/: ${r.url}`);
-    if (!owner && !/^https:\/\/commons\.wikimedia\.org\/wiki\/File:\S+$/.test(r.page ?? "")) e.push(`Wikimedia reference needs its file page: ${r.url}`);
+    const local = /^raw\/reference\/[\w.-]+$/.test(r.url);
+    const wikimedia = !local || r.original_url !== undefined;
+    if (!local && !WIKIMEDIA_FILE.test(r.url)) e.push(`reference url must be upload.wikimedia.org or raw/reference/: ${r.url}`);
+    if (r.original_url !== undefined && (!local || !WIKIMEDIA_FILE.test(r.original_url))) e.push(`original_url must be an upload.wikimedia.org file behind a raw/reference/ url: ${r.original_url}`);
+    if (wikimedia && !/^https:\/\/commons\.wikimedia\.org\/wiki\/File:\S+$/.test(r.page ?? "")) e.push(`Wikimedia reference needs its file page: ${r.url}`);
+    if (r.modification !== undefined && (typeof r.modification !== "string" || r.modification.length === 0)) e.push("reference modification must be a non-empty string");
   }
+  if (cfg.crop !== undefined) e.push(...validateCrop(cfg));
+  return e;
+}
+
+function validateCrop(cfg: PropConfig): string[] {
+  const c = cfg.crop as Crop;
+  const e: string[] = [];
+  const r = cfg.references[0];
+  if (cfg.references.length !== 1 || !r?.original_url) e.push("crop needs exactly one reference with original_url");
+  for (const k of ["left", "top"] as const) if (!Number.isInteger(c[k]) || c[k] < 0) e.push(`crop.${k} must be an integer >= 0`);
+  for (const k of ["width", "height"] as const) if (!Number.isInteger(c[k]) || c[k] < 1) e.push(`crop.${k} must be an integer >= 1`);
+  if (!Number.isInteger(c.quality) || c.quality < 1 || c.quality > 100) e.push("crop.quality must be 1..100");
+  for (const k of ["source_sha256", "sha256"] as const) if (typeof c[k] !== "string" || !/^([0-9a-f]{64})?$/.test(c[k])) e.push(`crop.${k} must be a sha256 hex or empty`);
   return e;
 }
 
