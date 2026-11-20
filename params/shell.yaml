@@ -120,6 +120,44 @@ psd:
     value: 24
     assumption: "six cars x four doors per side; unpublished"
 
+finishes:
+  wall_thickness:
+    value: 0.3
+    unit: m
+    assumption: "box wall and end-wall thickness as modelled (finish surface only); unpublished"
+  ceiling_panel_thickness:
+    value: 0.05
+    unit: m
+    assumption: "platform metal ceiling panel thickness (DESIGN 3D look); unpublished"
+  baffle_thickness:
+    value: 0.03
+    unit: m
+    assumption: "aluminium baffle blade thickness (DESIGN 3D look); unpublished"
+  psd_rail_depth:
+    value: 0.3
+    unit: m
+    assumption: "height of the PSD header beam above the glass; unpublished"
+  psd_rail_width:
+    value: 0.25
+    unit: m
+    assumption: "depth of the PSD header beam across the platform edge; unpublished"
+  stair_riser_max:
+    value: 0.15
+    unit: m
+    assumption: "maximum stair riser; typical public-building limit, not an MRT figure"
+  queue_line_width:
+    value: 0.1
+    unit: m
+    assumption: "yellow queue line width (DESIGN 3D look, platform photo); unpublished"
+  queue_line_inset:
+    value: 0.6
+    unit: m
+    assumption: "queue line distance from the platform edge (platform photo); unpublished"
+  decal_lift:
+    value: 0.002
+    unit: m
+    assumption: "height of floor decals above the floor to avoid z-fighting; rendering choice"
+
 facilities:
   - {id: ESC-C1, kind: escalator, level: concourse, x: -60, z: -2.5, length: 12, width: 1.6, rotation_deg: 0,
      assumption: "position from reference photos; pending owner site check (PRD Conventions, dossier Open question 7)"}
