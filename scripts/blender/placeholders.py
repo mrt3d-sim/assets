@@ -25,8 +25,6 @@ from common import MATERIALS, MeshData, add_mesh_object, box, link, make_materia
 Size = tuple[float, float, float]
 Part = tuple[str, MeshData, str]  # node name suffix, geometry, material token
 
-GLASS_THICKNESS = 0.02
-FRAME_BAR = 0.08
 CAR_BODY_MIN_Y = 0.0
 CAR_NOSE_SCALE = 0.85
 ESCALATOR_TRUSS = 0.8
@@ -79,21 +77,6 @@ def ticket_gate(size: Size) -> list[Part]:
     return [("body", centred(size, 0.0, body_top), "mat.stainless"), ("flap", flap, "mat.stainless")]
 
 
-def psd_panel(size: Size) -> list[Part]:
-    sx, sy, sz = size
-    bar, hx, hz = FRAME_BAR, sx / 2, sz / 2
-    frame = MeshData()
-    for x0, x1, y0, y1 in (
-        (-hx, -hx + bar, 0.0, sy),
-        (hx - bar, hx, 0.0, sy),
-        (-hx + bar, hx - bar, 0.0, bar),
-        (-hx + bar, hx - bar, sy - bar, sy),
-    ):
-        frame.extend(box(x0, x1, y0, y1, -hz, hz))
-    glass = box(-hx + bar, hx - bar, bar, sy - bar, -GLASS_THICKNESS / 2, GLASS_THICKNESS / 2)
-    return [("frame", frame, "mat.stainless"), ("glass", glass, "mat.psd-glass")]
-
-
 def bench(size: Size) -> list[Part]:
     sx, sy, sz = size
     out = MeshData()
@@ -108,7 +91,6 @@ BUILDERS: dict[str, Callable[[Size], list[Part]]] = {
     "ratangga-middle": ratangga_middle,
     "escalator": escalator,
     "ticket-gate": ticket_gate,
-    "psd-panel": psd_panel,
     "bench": bench,
 }
 

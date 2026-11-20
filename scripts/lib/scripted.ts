@@ -6,40 +6,87 @@ import { loadSourced } from "./sourced.ts";
 // their config/budget.yaml size (docs/decisions/0001-scripted-vs-tripo-props.md).
 export const SCRIPTED_PARAMS = "params/props.yaml";
 export const SCRIPTED_SCRIPT = "scripts/blender/props.py";
+export const SHELL_PARAMS = "params/shell.yaml";
 
 type Size = [number, number, number];
 type Params = Record<string, unknown>;
 
-const num = (p: Params, k: string): number => (typeof p[k] === "number" ? (p[k] as number) : Number.NaN);
+interface Facility {
+  id: string;
+  kind: string;
+  length: number;
+  width: number;
+}
 
-function signFrame(p: Params, [sx, sy, sz]: Size): string[] {
+// The parts of params/shell.yaml that scripted props share with the shell (asserted, so they cannot drift).
+export interface ShellLinks {
+  psd: { height: number; door_pitch: number };
+  facilities: Facility[];
+}
+
+const num = (p: Params, k: string): number => (typeof p[k] === "number" ? (p[k] as number) : Number.NaN);
+const near = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-9;
+
+function common(p: Params, numbers: string[], integers: string[], materials: string[]): string[] {
   const e: string[] = [];
-  const rodLength = num(p, "rod_length");
-  const rodD = num(p, "rod_diameter");
-  const inset = num(p, "rod_inset");
-  const bevel = num(p, "bevel_width");
-  for (const k of ["rod_length", "rod_diameter", "rod_inset", "bevel_width", "rod_segments", "bevel_segments", "smooth_angle_deg"]) {
-    if (!Number.isFinite(num(p, k))) e.push(`${k} must be a number`);
-  }
-  if (typeof p.material !== "string" || !p.material.startsWith("mat.")) e.push("material must be a mat.* token");
-  if (!(rodLength > 0 && rodLength < sy)) e.push(`rod_length ${rodLength} must be > 0 and < budget height ${sy}`);
-  if (!(bevel >= 0 && 2 * bevel < Math.min(sz, sy - rodLength))) e.push(`bevel_width ${bevel} must leave a flat face (2 x bevel < depth ${sz} and panel height)`);
-  if (!(rodD > 0 && rodD <= sz - 2 * bevel)) e.push(`rod_diameter ${rodD} must fit on the flat panel top (depth ${sz} - 2 x bevel)`);
-  if (!(inset >= rodD / 2 + bevel && inset < sx / 2)) e.push(`rod_inset ${inset} must keep the rods on the flat top, inside the panel`);
-  if (!(Number.isInteger(p.rod_segments) && (p.rod_segments as number) >= 3)) e.push("rod_segments must be an integer >= 3");
-  if (!(Number.isInteger(p.bevel_segments) && (p.bevel_segments as number) >= 1)) e.push("bevel_segments must be an integer >= 1");
+  for (const k of numbers) if (!Number.isFinite(num(p, k))) e.push(`${k} must be a number`);
+  for (const k of integers) if (!(Number.isInteger(p[k]) && (p[k] as number) >= 1)) e.push(`${k} must be an integer >= 1`);
+  for (const k of materials) if (typeof p[k] !== "string" || !(p[k] as string).startsWith("mat.")) e.push(`${k} must be a mat.* token`);
   const angle = num(p, "smooth_angle_deg");
   if (!(angle > 0 && angle < 90)) e.push("smooth_angle_deg must be in (0, 90)");
   return e;
 }
 
+function signFrame(p: Params, [sx, sy, sz]: Size): string[] {
+  const e = common(p, ["rod_length", "rod_diameter", "rod_inset", "bevel_width"], ["bevel_segments"], ["material"]);
+  const rodLength = num(p, "rod_length");
+  const rodD = num(p, "rod_diameter");
+  const inset = num(p, "rod_inset");
+  const bevel = num(p, "bevel_width");
+  if (!(rodLength > 0 && rodLength < sy)) e.push(`rod_length ${rodLength} must be > 0 and < budget height ${sy}`);
+  if (!(bevel >= 0 && 2 * bevel < Math.min(sz, sy - rodLength))) e.push(`bevel_width ${bevel} must leave a flat face (2 x bevel < depth ${sz} and panel height)`);
+  if (!(rodD > 0 && rodD <= sz - 2 * bevel)) e.push(`rod_diameter ${rodD} must fit on the flat panel top (depth ${sz} - 2 x bevel)`);
+  if (!(inset >= rodD / 2 + bevel && inset < sx / 2)) e.push(`rod_inset ${inset} must keep the rods on the flat top, inside the panel`);
+  if (!(Number.isInteger(p.rod_segments) && (p.rod_segments as number) >= 3)) e.push("rod_segments must be an integer >= 3");
+  return e;
+}
+
+// One PSD door bay: width = shell psd.door_pitch, height = shell psd.height (the shell's header beam sits above).
+function psdPanel(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
+  const keys = ["post_width", "sill_height", "header_height", "header_strip_height", "header_strip_depth", "door_opening", "jamb_width", "leaf_stile", "leaf_depth", "leaf_offset", "glass_thickness"];
+  const e = common(p, keys, [], ["material_frame", "material_glass", "material_header_strip"]);
+  if (!near(sx, shell.psd.door_pitch)) e.push(`budget width ${sx} must equal params/shell.yaml psd.door_pitch ${shell.psd.door_pitch}`);
+  if (!near(sy, shell.psd.height)) e.push(`budget height ${sy} must equal params/shell.yaml psd.height ${shell.psd.height}`);
+  if (keys.some((k) => !(num(p, k) > 0))) e.push(`${keys.join(", ")} must be > 0`);
+  const leafH = sy - num(p, "sill_height") - num(p, "header_height");
+  const fixedW = sx / 2 - num(p, "post_width") - num(p, "door_opening") / 2 - num(p, "jamb_width");
+  if (!(fixedW > 0)) e.push(`door_opening + 2 x (jamb_width + post_width) must be < budget width ${sx} (fixed glass width ${fixedW})`);
+  if (!(leafH > 2 * num(p, "leaf_stile"))) e.push(`leaf height ${leafH} (budget height - sill - header) must exceed 2 x leaf_stile`);
+  if (!(num(p, "door_opening") / 2 > 2 * num(p, "leaf_stile"))) e.push("each door leaf (door_opening / 2) must be wider than 2 x leaf_stile");
+  if (!(num(p, "header_strip_height") < num(p, "header_height"))) e.push("header_strip_height must be < header_height");
+  if (!(num(p, "header_strip_depth") < sz)) e.push(`header_strip_depth must be < depth ${sz}`);
+  if (!(num(p, "leaf_offset") + num(p, "leaf_depth") / 2 <= sz / 2)) e.push(`leaf_offset + leaf_depth / 2 must stay inside half the depth ${sz / 2}`);
+  if (!(num(p, "glass_thickness") < num(p, "leaf_depth"))) e.push("glass_thickness must be < leaf_depth");
+  return e;
+}
+
 // One validator per builder in scripts/blender/props.py BUILDERS (kept in step by tests/scripted.test.ts).
-export const SCRIPTED_VALIDATORS: Record<string, (p: Params, size: Size) => string[]> = {
+export const SCRIPTED_VALIDATORS: Record<string, (p: Params, size: Size, shell: ShellLinks) => string[]> = {
   "sign-frame": signFrame,
+  "psd-panel": psdPanel,
 };
 
 export interface ScriptedProps {
   props: Record<string, Params>;
+}
+
+function loadShellLinks(base: string, issues: string[]): ShellLinks {
+  const path = join(base, SHELL_PARAMS);
+  if (!existsSync(path)) {
+    issues.push(`${SHELL_PARAMS} is missing (scripted props share its PSD and facility values)`);
+    return { psd: { height: Number.NaN, door_pitch: Number.NaN }, facilities: [] };
+  }
+  return loadSourced(path).plain as ShellLinks;
 }
 
 export function loadScriptedProps(base: string): ScriptedProps {
@@ -47,12 +94,14 @@ export function loadScriptedProps(base: string): ScriptedProps {
   const budget = loadSourced(join(base, "config/budget.yaml")).plain as { props: Record<string, { size?: Size }> };
   const props = (plain as Partial<ScriptedProps> | null)?.props;
   if (typeof props !== "object" || props === null) issues.push("props must be a map");
+  const shell = loadShellLinks(base, issues);
   for (const [id, p] of Object.entries(props ?? {})) {
     const size = budget.props[id]?.size;
     const validate = SCRIPTED_VALIDATORS[id];
+    if (typeof p.front !== "string" || p.front.trim().length === 0) issues.push(`${id}: front missing: describe the side that faces +Z (README "Prop placement convention")`);
     if (!size) issues.push(`${id}: no size in config/budget.yaml`);
     else if (!validate) issues.push(`${id}: no scripted builder (scripts/blender/props.py)`);
-    else issues.push(...validate(p, size).map((i) => `${id}: ${i}`));
+    else issues.push(...validate(p, size, shell).map((i) => `${id}: ${i}`));
     if (existsSync(join(base, "props", `${id}.yaml`))) issues.push(`${id}: scripted prop must not have a Tripo3D config props/${id}.yaml`);
   }
   if (issues.length > 0) throw new Error(`${SCRIPTED_PARAMS}: ${issues.join("; ")}`);

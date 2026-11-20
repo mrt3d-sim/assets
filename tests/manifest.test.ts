@@ -88,7 +88,7 @@ test("missing raw prop gives placeholder provenance", () => {
   }
 });
 
-test("scripted sign-frame: blender-script provenance from params/props.yaml, no tripo block despite its ledger task", () => {
+test("scripted props: blender-script provenance with their own sources from params/props.yaml, no tripo block despite a ledger task", () => {
   const ledger = JSON.parse(readFileSync(join(root, "raw/props/ledger.json"), "utf8")) as { tasks: { prop: string; taskId: string }[] };
   assert.ok(ledger.tasks.some((t) => t.prop === "sign-frame" && t.taskId === "b530c350-67c2-4848-9cde-fb26186236d2"));
   const p = propProvenance(root, "sign-frame");
@@ -96,6 +96,12 @@ test("scripted sign-frame: blender-script provenance from params/props.yaml, no 
     generator: "blender-script",
     script: "scripts/blender/props.py",
     references: ["https://commons.wikimedia.org/wiki/File:Bundaran_HI_Bank_DKI_MRT_station_signage.jpg"],
+    params: "params/props.yaml",
+  });
+  assert.deepEqual(propProvenance(root, "psd-panel"), {
+    generator: "blender-script",
+    script: "scripts/blender/props.py",
+    references: ["https://commons.wikimedia.org/wiki/File:Inside_Jakarta_MRT_Station_Bundaran_HI.jpg"],
     params: "params/props.yaml",
   });
 });
