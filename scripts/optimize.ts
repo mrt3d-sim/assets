@@ -19,22 +19,33 @@ interface ClassConfig {
   weld: boolean;
   keepAttributes?: boolean;
   instance: { min: number; match: string } | false;
-  simplify: { ratios: number[]; error: number; lodErrors?: number[]; budgetErrors?: number[]; permissiveFallback?: boolean };
+  simplify: { ratios: number[]; error: number; lodErrors?: number[]; budgetErrors?: number[]; permissiveLods?: number[] };
   compress: "meshopt";
   meshoptLevel: "medium" | "high";
-  textures: { format: "ktx2"; mode: TextureMode; maxSize: MaxSize };
+  textures: { format: "ktx2"; mode: TextureMode; maxSize: MaxSize | number[] };
 }
 
 export interface OptimizeConfig {
   normalMode: TextureMode;
   dataMode: TextureMode;
   classes: Record<AssetClass, ClassConfig>;
+  propOverrides?: Record<string, { textures: { maxSize: number[] } }>;
+}
+
+export type SimplifierMode = "none" | "standard" | "permissive";
+
+// What simplification produced a LOD: the most permissive simplifier that removed triangles and the
+// highest ladder error it used ("none"/null when no triangle was removed).
+export interface SimplifierRecord {
+  mode: SimplifierMode;
+  error: number | null;
 }
 
 export interface OutputRow {
   path: string;
   triangles: number;
   bytes: number;
+  simplifier: SimplifierRecord;
 }
 
 export interface Ktx2Info {
@@ -59,7 +70,26 @@ export function loadOptimizeConfig(path: string): OptimizeConfig {
   const schema = JSON.parse(readFileSync(join(root, "schema/optimize.schema.json"), "utf8")) as object;
   const validate = new Ajv({ strict: true, strictRequired: false }).compile(schema);
   if (!validate(plain)) throw new Error(`${path}: ${new Ajv().errorsText(validate.errors)}`);
-  return plain as OptimizeConfig;
+  const config = plain as OptimizeConfig;
+  for (const [cls, c] of Object.entries(config.classes)) {
+    const lods = c.simplify.ratios.length;
+    if (Array.isArray(c.textures.maxSize) && c.textures.maxSize.length !== lods) {
+      throw new Error(`${path}: classes.${cls}.textures.maxSize needs one size per LOD (${lods})`);
+    }
+  }
+  for (const [id, o] of Object.entries(config.propOverrides ?? {})) {
+    const lods = config.classes.prop.simplify.ratios.length;
+    if (o.textures.maxSize.length !== lods) throw new Error(`${path}: propOverrides.${id}.textures.maxSize needs one size per LOD (${lods})`);
+  }
+  return config;
+}
+
+export function textureMaxSize(config: OptimizeConfig, cls: AssetClass, id: string, lod: number): MaxSize {
+  const sizes = (cls === "prop" ? config.propOverrides?.[id]?.textures.maxSize : undefined) ?? config.classes[cls].textures.maxSize;
+  if (!Array.isArray(sizes)) return sizes;
+  const size = sizes[lod];
+  if (size === undefined) throw new Error(`${cls} ${id}: no texture maxSize for LOD ${lod}`);
+  return size;
 }
 
 function faceBudget(id: string): number {
@@ -194,7 +224,7 @@ async function quietly<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-function ktx2(textures: ClassConfig["textures"], normalMode: TextureMode, dataMode: TextureMode): Transform {
+function ktx2(textures: ClassConfig["textures"], maxSize: MaxSize, normalMode: TextureMode, dataMode: TextureMode): Transform {
   if (textures.format !== "ktx2") throw new Error(`unsupported texture format ${String(textures.format)}`);
   return async (doc: Document): Promise<void> => {
     let encoded = 0;
@@ -207,7 +237,7 @@ function ktx2(textures: ClassConfig["textures"], normalMode: TextureMode, dataMo
       const image = texture.getImage();
       if (!image) throw new Error(`ktx2(${label}): no image data`);
       const src = await decodeRgba(image);
-      const [w, h] = targetSize(src.width, src.height, textures.maxSize);
+      const [w, h] = targetSize(src.width, src.height, maxSize);
       if (w % 4 !== 0 || h % 4 !== 0) throw new Error(`ktx2(${label}): ${w}x${h} not a multiple of 4`);
       const decoded = { width: w, height: h, data: resizeRgba(src.data, src.width, src.height, w, h) };
 
@@ -291,19 +321,22 @@ function instanceMatching(min: number, match: RegExp): Transform {
   };
 }
 
-interface Simplified {
+export interface Simplified {
   doc: Document;
   error: number | null;
   triangles: number;
+  mode: SimplifierMode;
+  reached: boolean;
 }
 
-// LOD triangle counts must strictly decrease above this LOD0 size; below it, LODs may repeat.
+// LOD2 must have strictly fewer triangles than LOD1 above this LOD0 size; below it, LODs may repeat.
 const STRICT_LOD_MIN = 500;
 
 // gltf-transform passes only LockBorder to meshoptimizer; this wrapper adds Permissive, which lets
 // collapses cross attribute seams (UV islands of textured AI meshes) that otherwise stall simplification.
-const PermissiveSimplifier = {
-  ready: MeshoptSimplifier.ready,
+// Spread keeps simplifyPoints/compactMesh, which gltf-transform calls for POINTS primitives.
+const PermissiveSimplifier: typeof MeshoptSimplifier = {
+  ...MeshoptSimplifier,
   simplify: (...args: Parameters<typeof MeshoptSimplifier.simplify>): ReturnType<typeof MeshoptSimplifier.simplify> => {
     const [indices, positions, stride, target, error, flags] = args;
     return MeshoptSimplifier.simplify(indices, positions, stride, target, error, [...(flags ?? []), "Permissive"]);
@@ -311,29 +344,46 @@ const PermissiveSimplifier = {
 };
 
 // Every escalation step simplifies a fresh clone of `doc`, so errors never compound. With
-// `permissive`, the error ladder is retried with PermissiveSimplifier only if plain simplify fails and
-// the mesh is above STRICT_LOD_MIN (low-poly placeholders keep their shapes).
+// `permissive`, the error ladder is retried with PermissiveSimplifier only if the standard ladder misses
+// and the mesh is above STRICT_LOD_MIN (low-poly placeholders keep their shapes). On a miss the
+// candidate with the fewest triangles is kept; on a tie a later standard step wins (unchanged output
+// for placeholders) and a permissive step only wins when strictly better.
 export async function simplifyTo(doc: Document, target: number, errors: number[], permissive = false): Promise<Simplified> {
   const start = countTriangles(doc);
-  if (start <= target) return { doc, error: null, triangles: start };
-  let last: Simplified | null = null;
-  const tryPermissive = permissive && start > STRICT_LOD_MIN;
-  for (const simplifier of tryPermissive ? [MeshoptSimplifier, PermissiveSimplifier] : [MeshoptSimplifier]) {
+  if (start <= target) return { doc, error: null, triangles: start, mode: "none", reached: true };
+  let best: Simplified | null = null;
+  const ladders: [SimplifierMode, typeof MeshoptSimplifier][] = [["standard", MeshoptSimplifier]];
+  if (permissive && start > STRICT_LOD_MIN) ladders.push(["permissive", PermissiveSimplifier]);
+  for (const [mode, simplifier] of ladders) {
     for (const error of errors) {
       const candidate = cloneDocument(doc);
       candidate.setLogger(new Logger(Logger.Verbosity.WARN));
       await candidate.transform(simplify({ simplifier, ratio: target / start, error }));
-      last = { doc: candidate, error, triangles: countTriangles(candidate) };
-      if (last.triangles <= target) return last;
+      const triangles = countTriangles(candidate);
+      const removed = triangles < start;
+      const c: Simplified = { doc: candidate, error: removed ? error : null, triangles, mode: removed ? mode : "none", reached: triangles <= target };
+      if (c.reached) return c;
+      if (!best || triangles < best.triangles || (triangles === best.triangles && mode === "standard")) best = c;
     }
   }
-  return last ?? { doc, error: null, triangles: start };
+  return best ?? { doc, error: null, triangles: start, mode: "none", reached: false };
+}
+
+export function simplifierRecord(steps: Simplified[]): SimplifierRecord {
+  const used = steps.filter((s) => s.mode !== "none");
+  if (used.length === 0) return { mode: "none", error: null };
+  return {
+    mode: used.some((s) => s.mode === "permissive") ? "permissive" : "standard",
+    error: Math.max(...used.map((s) => s.error ?? 0)),
+  };
 }
 
 // Props expose one scene root named after the prop id (placeholders already do); Tripo3D outputs
 // have a `tripo_node_<task>` root, so they are wrapped in an identity node named `id`.
 function wrapInRootNode(doc: Document, id: string): void {
-  for (const scene of doc.getRoot().listScenes()) {
+  const scenes = doc.getRoot().listScenes();
+  if (scenes.length !== 1) throw new Error(`${id}: props must have exactly one scene, found ${scenes.length}`);
+  for (const scene of scenes) {
     const roots = scene.listChildren();
     if (roots.length === 1 && roots[0]?.getName() === id) continue;
     const wrapper = doc.createNode(id);
@@ -356,7 +406,7 @@ export async function optimizeAsset(
   out: string,
   cls: AssetClass,
   lod: number,
-): Promise<{ triangles: number; bytes: number }> {
+): Promise<{ triangles: number; bytes: number; simplifier: SimplifierRecord }> {
   const config = loadOptimizeConfig(join(root, "config/optimize.yaml"));
   const c = config.classes[cls];
   const ratio = c.simplify.ratios[lod];
@@ -374,24 +424,35 @@ export async function optimizeAsset(
   if (c.weld) await doc.transform(weld());
   if (c.instance && match) await doc.transform(instanceMatching(c.instance.min, match));
 
+  const id = cls === "prop" ? basename(input, ".glb") : cls;
+  const steps: Simplified[] = [];
+  const describe = (s: Simplified): string => `${s.mode}${s.error === null ? "" : ` error ${s.error}`}`;
   if (cls === "prop") {
-    const id = basename(input, ".glb");
     wrapInRootNode(doc, id);
     const faces = faceBudget(id);
-    const fit = await simplifyTo(doc, faces, c.simplify.budgetErrors ?? [c.simplify.error], c.simplify.permissiveFallback);
+    const before = countTriangles(doc);
+    const fit = await simplifyTo(doc, faces, c.simplify.budgetErrors ?? [c.simplify.error]);
     if (fit.triangles > faces) {
       throw new Error(`${input}: cannot reach face budget at error ${fit.error}: ${fit.triangles} > ${faces}`);
     }
-    if (lod === 0) console.error(`${id} lod0: ${fit.triangles} <= ${faces} faces, budget error ${fit.error ?? "none (already within)"}`);
+    if (lod === 0) console.log(`${id} lod0: ${before} -> ${fit.triangles} <= ${faces} faces (budget), ${describe(fit)}`);
+    steps.push(fit);
     doc = fit.doc;
   }
   if (ratio < 1) {
     const errors = [c.simplify.error, ...(c.simplify.lodErrors ?? []).filter((e) => e > c.simplify.error)];
-    doc = (await simplifyTo(doc, Math.floor(ratio * countTriangles(doc)), errors, c.simplify.permissiveFallback)).doc;
+    const before = countTriangles(doc);
+    const target = Math.floor(ratio * before);
+    const step = await simplifyTo(doc, target, errors, (c.simplify.permissiveLods ?? []).includes(lod));
+    console.log(`${id} lod${lod}: ${before} -> ${step.triangles} (target ${target}${step.reached ? "" : ", not reached, fewest kept"}), ${describe(step)}`);
+    steps.push(step);
+    doc = step.doc;
   }
+  const record = simplifierRecord(steps);
+  if (record.mode !== "none") doc.getRoot().setExtras({ ...doc.getRoot().getExtras(), simplifier: record });
 
   await doc.transform(prune({ keepLeaves: true, keepExtras: true, keepSolidTextures: true, keepAttributes: c.keepAttributes ?? false }));
-  await doc.transform(ktx2(c.textures, config.normalMode, config.dataMode));
+  await doc.transform(ktx2(c.textures, textureMaxSize(config, cls, id, lod), config.normalMode, config.dataMode));
   await doc.transform(meshopt({ encoder: MeshoptEncoder, level: c.meshoptLevel }));
   assertNamesSurvive(names, doc, match, input);
 
@@ -399,16 +460,19 @@ export async function optimizeAsset(
   const bytes = await io.writeBinary(doc);
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, bytes);
-  return { triangles, bytes: bytes.byteLength };
+  return { triangles, bytes: bytes.byteLength, simplifier: record };
 }
 
+// LOD1 may stay at LOD0 (it never uses Permissive and keeps its best standard result); from LOD2 on,
+// triangles must strictly decrease above STRICT_LOD_MIN, and never increase below it.
 export function assertLodsDecrease(id: string, tris: number[]): void {
   const strict = (tris[0] ?? 0) > STRICT_LOD_MIN;
   for (let i = 1; i < tris.length; i++) {
     const a = tris[i - 1] as number;
     const b = tris[i] as number;
-    if (strict ? !(a > b) : !(a >= b)) {
-      throw new Error(`${id}: LOD triangles must ${strict ? "strictly " : ""}decrease: ${tris.join(", ")}`);
+    const strictHere = strict && i >= 2;
+    if (strictHere ? !(a > b) : !(a >= b)) {
+      throw new Error(`${id}: LOD${i} triangles must ${strictHere ? "strictly decrease" : "not increase"}: ${tris.join(", ")}`);
     }
   }
 }
@@ -416,6 +480,8 @@ export function assertLodsDecrease(id: string, tris: number[]): void {
 export async function buildAll(base: string, dist: string): Promise<OutputRow[]> {
   const config = loadOptimizeConfig(join(base, "config/optimize.yaml"));
   const budget = loadSourced(join(base, "config/budget.yaml")).plain as { props: Record<string, unknown> };
+  const unknown = Object.keys(config.propOverrides ?? {}).filter((id) => !(id in budget.props));
+  if (unknown.length > 0) throw new Error(`config/optimize.yaml propOverrides for unknown props: ${unknown.join(", ")}`);
   const rows: OutputRow[] = [];
   const run = async (input: string, path: string, cls: AssetClass, lod: number): Promise<OutputRow> => {
     if (!existsSync(input)) throw new Error(`missing raw input ${input}`);
@@ -437,8 +503,9 @@ export async function buildAll(base: string, dist: string): Promise<OutputRow[]>
 
 function printTable(rows: OutputRow[]): void {
   const w = Math.max(...rows.map((r) => r.path.length), 4);
-  console.log(`${"path".padEnd(w)}  ${"triangles".padStart(10)}  ${"bytes".padStart(10)}`);
-  for (const r of rows) console.log(`${r.path.padEnd(w)}  ${String(r.triangles).padStart(10)}  ${String(r.bytes).padStart(10)}`);
+  const simp = (r: OutputRow) => `${r.simplifier.mode}${r.simplifier.error === null ? "" : ` ${r.simplifier.error}`}`;
+  console.log(`${"path".padEnd(w)}  ${"triangles".padStart(10)}  ${"bytes".padStart(10)}  simplifier`);
+  for (const r of rows) console.log(`${r.path.padEnd(w)}  ${String(r.triangles).padStart(10)}  ${String(r.bytes).padStart(10)}  ${simp(r)}`);
   const total = rows.reduce((s, r) => s + r.bytes, 0);
   console.log(`${"total".padEnd(w)}  ${"".padStart(10)}  ${String(total).padStart(10)}`);
 }

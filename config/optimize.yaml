@@ -5,11 +5,15 @@
 #   simplifier; error = max deviation as a fraction of mesh radius). Each LOD tries `error` first
 #   and escalates through lodErrors only while the target is not reached (0.001 alone cannot
 #   halve a smooth mesh). LOD0 of a prop is first simplified with budgetErrors until it fits its
-#   face budget in config/budget.yaml; the build fails if it cannot. permissiveFallback (props):
-#   if the whole error ladder misses the target, retry it with meshoptimizer's Permissive flag,
-#   which may collapse across UV seams (Tripo3D meshes stall at ~1,700 tris without it). Every escalation step
-#   simplifies a fresh copy of the pre-simplify mesh. Errors are capped at 0.05 (controller
-#   ruling; enforced by schema/optimize.schema.json).
+#   face budget in config/budget.yaml; the build fails if it cannot. permissiveLods (props): the
+#   LOD levels that may retry the whole error ladder with meshoptimizer's Permissive flag when the
+#   standard ladder misses the target. Permissive collapses across UV seams and smears textures, so
+#   only the farthest LOD (2) may use it (owner ruling 2026-11-21). A LOD that misses its target keeps
+#   the candidate with the fewest triangles (LOD1 may stay close to LOD0; scripts/optimize.ts
+#   assertLodsDecrease). Every escalation step simplifies a fresh copy of the pre-simplify mesh. The
+#   simplifier mode (none | standard | permissive) and ladder error used per LOD are logged to stdout
+#   and stored in the glb root extras `simplifier` (read into the manifest). Errors are capped at
+#   0.05 (controller ruling; enforced by schema/optimize.schema.json).
 # instance: EXT_mesh_gpu_instancing for nodes whose name matches `match` (regex) and that share a
 #   mesh with >= min such nodes; false disables it. Every input node name NOT matching `match`
 #   must survive optimization, or the build fails.
@@ -18,7 +22,9 @@
 #   Colour slots (baseColor, emissive, specular/sheen colour) use the class mode, sRGB.
 #   Normal maps use normalMode; all other data maps (metallicRoughness, occlusion, packed ORM,
 #   ...) use dataMode; both linear. Sources (PNG/JPEG/WebP) are downscaled to fit maxSize
-#   ("keep" = no limit) and every edge is snapped to a multiple of 4 (deterministic resize).
+#   ("keep" = no limit; a list = one size per LOD, same length as simplify.ratios) and every edge is
+#   snapped to a multiple of 4 (deterministic resize).
+# propOverrides.<id>.textures.maxSize: per-prop per-LOD texture sizes replacing the prop class list.
 # keepAttributes: keep vertex attributes no texture reads (default false). Shell only, for its
 #   lightmap TEXCOORD_1; other classes keep pruning unused attributes. The shell needs it: its
 #   TEXCOORD_0 (metre box projection) has no texture yet, and pruning it would renumber the
@@ -72,10 +78,19 @@ classes:
       error: 0.001
       lodErrors: [0.001, 0.002, 0.005, 0.01, 0.02]
       budgetErrors: [0.001, 0.005, 0.01, 0.02, 0.05]
-      permissiveFallback: true
+      permissiveLods: [2]
     compress: meshopt
     meshoptLevel: high
     textures:
       format: ktx2
       mode: etc1s
-      maxSize: 2048
+      # Owner ruling 2026-11-21 (gate B): 1024 / 512 / 256 px max for LOD0 / LOD1 / LOD2. Every LOD
+      # carries its own copy of the maps, so this keeps Tripo3D props within the 40 MB payload.
+      maxSize: [1024, 512, 256]
+
+propOverrides:
+  ratangga-head:
+    textures:
+      maxSize:
+        value: [2048, 512, 256]
+        assumption: "owner ruling 2026-11-21: hero prop LOD0 at 2048 px (close-up of the cab); LOD1/LOD2 keep the prop class 512/256 because they are only shown at a distance and every LOD carries its own maps (payload, NFR-02)"
