@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
@@ -21,6 +21,7 @@ import {
   targetSize,
 } from "../scripts/optimize.ts";
 import { buildSignage } from "../scripts/signage/build.ts";
+import { run } from "./run.ts";
 import { loadSigns } from "../scripts/signage/render.ts";
 
 const root = join(import.meta.dirname, "..");
@@ -35,18 +36,14 @@ const RAW_SHELL = join(root, "work/raw/shell.glb");
 const RAW_SIGNAGE = join(root, "work/raw/signage.glb");
 const RAW_SENTINEL = join(root, "work/raw/placeholders/sign-frame.glb");
 
-function ensureRaw(): boolean {
+async function ensureRaw(): Promise<boolean> {
   if (hasBlender) {
-    execFileSync("make", ["work/raw/shell.glb", "work/raw/signage.glb", "work/raw/placeholders/sign-frame.glb", `BLENDER=${blender}`], {
-      cwd: root,
-      stdio: "pipe",
-      timeout: 900_000,
-    });
+    await run("make", ["work/raw/shell.glb", "work/raw/signage.glb", "work/raw/placeholders/sign-frame.glb", `BLENDER=${blender}`], root, 1_800_000);
   }
   return existsSync(RAW_SHELL) && existsSync(RAW_SIGNAGE) && existsSync(RAW_SENTINEL);
 }
 
-const rawReady = ensureRaw();
+const rawReady = await ensureRaw();
 
 function usedExtensions(doc: Document): string[] {
   return doc.getRoot().listExtensionsUsed().map((e) => e.extensionName);

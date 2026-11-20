@@ -4,6 +4,7 @@ Per level: a box-projected `UVMap` (TEXCOORD_0, metres) and a smart-projected `U
 (TEXCOORD_1) shared by every lightmapped mesh of the level, one Cycles DIFFUSE (direct + indirect,
 no albedo) bake into a float image, scaled by `lightmap.exposure`, quantised to 8 bit and saved as
 `lightmap-<level>.png` (linear, Non-Color). scripts/lightmap.ts embeds it as occlusionTexture.
+Material extras: lightMap (image name), lightMapTexCoord (1), lightMapExposure (the scale applied).
 
 DIFFUSE light without colour, not COMBINED: COMBINED multiplies in the albedo, which the viewer
 applies again (glTF occlusion / three.js lightMap both multiply the lit base colour).
@@ -87,6 +88,7 @@ def bake_level(level: str, objects: list[bpy.types.Object], lm: Params, out_dir:
         mat.node_tree.nodes.remove(node)
         mat["lightMap"] = image_name(level)
         mat["lightMapTexCoord"] = 1
+        mat["lightMapExposure"] = lm["exposure"]
     path = out_dir / f"{image_name(level)}.png"
     write_png(image, lm["exposure"], path)
     bpy.data.images.remove(image)

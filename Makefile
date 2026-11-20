@@ -6,6 +6,7 @@ PLACEHOLDER_DIR ?= $(WORK)/raw/placeholders
 NODE = node --env-file-if-exists=.env
 
 .PHONY: help test typecheck all clean
+.DELETE_ON_ERROR:
 
 # Rebuild from committed raw inputs (NFR-21); props stay placeholders unless raw/props/*.glb exist.
 all: params shell placeholders signage splash optimize manifest budget
@@ -29,11 +30,15 @@ $(WORK)/shell.params.json: params/shell.yaml scripts/lib/sourced.ts
 	mkdir -p $(WORK)
 	$(NODE) scripts/lib/sourced.ts params/shell.yaml $(WORK)/shell.params.json
 
+# Blender + lightmap embedding write a temp GLB that replaces SHELL_OUT only when both succeed, so a
+# failed post-step never leaves an un-lightmapped shell that make treats as up to date.
 .PHONY: shell
 shell: $(WORK)/shell.params.json
 	mkdir -p $(dir $(SHELL_OUT))
-	$(BLENDER) -b --factory-startup --python scripts/blender/shell.py -- $(WORK)/shell.params.json $(SHELL_OUT)
-	$(NODE) scripts/lightmap.ts $(SHELL_OUT) $(dir $(SHELL_OUT))
+	rm -f $(SHELL_OUT).tmp.glb
+	$(BLENDER) -b --factory-startup --python scripts/blender/shell.py -- $(WORK)/shell.params.json $(SHELL_OUT).tmp.glb
+	$(NODE) scripts/lightmap.ts $(SHELL_OUT).tmp.glb $(dir $(SHELL_OUT))
+	mv $(SHELL_OUT).tmp.glb $(SHELL_OUT)
 
 $(WORK)/budget.json: config/budget.yaml scripts/lib/sourced.ts
 	mkdir -p $(WORK)

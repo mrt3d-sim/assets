@@ -20,7 +20,7 @@ The `viewer` (React Three Fiber) needs a station shell, props and a loading spla
 make all      # params, shell, placeholders, signage, splash, optimize, manifest, budget (from committed inputs)
 make check    # no Blender: validate dist/manifest.json (schema, files, bytes) and the budget
 make clean    # remove work/ and dist/
-make test     # node --test; make typecheck
+make test     # node --test, one file at a time; make typecheck
 make props    # Tripo3D prop generation: needs owner-approved API credits and .env; NOT part of make all
 ```
 
@@ -48,12 +48,20 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
 - Shell facility anchors are empty nodes named exactly `ESC-C1..C4`, `ESC-P1..P4`, `STR-C1..C2`, `STR-P1..P5`,
   `LFT-1`, `GATE-1..2`, `PSD-1`, `PSD-2`. Geometry nodes are prefixed `SHELL-`.
 - Shell lighting (DESIGN "3D look"): `SHELL-led-strips` uses the emissive `mat.led-strip` (5000 K, strength 2.0
-  via `KHR_materials_emissive_strength`). Floors, walls, ceilings and trackbeds carry a baked lightmap per level
-  (`lightmap-platform`, `lightmap-concourse`; Cycles diffuse light, no albedo, linear, scaled by
-  `lightmap.exposure`) as `occlusionTexture` on `TEXCOORD_1`, with material extras
-  `{ "lightMap": "<image>", "lightMapTexCoord": 1 }` for use as a three.js `lightMap`. Their materials are
-  per-level copies named `<token>@<level>` with the token in extras `materialToken`. Stairs, baffles, PSD rails
-  and LED strips are not lightmapped.
+  via `KHR_materials_emissive_strength`). 5000 K converts to sRGB `#FFE4CE`, which renders warm-neutral rather
+  than the "cool-white" DESIGN names; the temperature is an `assumption` in `params/shell.yaml` the owner may
+  change. Floors, walls, ceilings and trackbeds carry a baked lightmap per level (`lightmap-platform`,
+  `lightmap-concourse`): Cycles diffuse irradiance without albedo, linear, multiplied by `lightmap.exposure`
+  (16) and clamped to 1. glTF has no lightmap slot, so it is stored as `occlusionTexture` on `TEXCOORD_1`, with
+  material extras `{ "lightMap": "<image>", "lightMapTexCoord": 1, "lightMapExposure": 16 }`. Lightmapped
+  materials are per-level copies named `<token>@<level>` with the token in extras `materialToken`. Stairs,
+  baffles, PSD rails and LED strips are not lightmapped.
+- Lightmaps in `viewer` (three.js): `GLTFLoader` turns `occlusionTexture` into `aoMap` (indirect light only,
+  red channel), which is wrong for baked irradiance. For each material with `extras.lightMap`: set
+  `material.lightMap = material.aoMap`, `lightMap.channel = 1`, keep it linear (`NoColorSpace`, no sRGB
+  conversion), set `material.aoMap = null` so it is not applied twice, tune `lightMapIntensity` (the map is
+  exposure-scaled, not physical), and reduce or skip the runtime hemisphere ambient on these meshes because the
+  lightmap already contains that light.
 - Signage nodes are `SIGN-*` (for example `SIGN-exit-1`, `SIGN-station-name-west`) with a `widthM` extra.
 - LOD naming: `props/<id>.lod<N>.glb`, level 0 is the most detailed. Coordinates are glTF metres, +X north, +Y up,
   +Z east, origin at the box centre on the B2 platform floor.
