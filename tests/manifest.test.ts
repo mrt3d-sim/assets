@@ -55,15 +55,22 @@ test("raw prop without ledger entry is an error", () => {
     mkdirSync(join(base, "raw/props"), { recursive: true });
     writeFileSync(join(base, "raw/props/bench.glb"), "x");
     assert.throws(() => propProvenance(base, "bench"), /ledger/);
-    writeFileSync(join(base, "raw/props/ledger.json"), JSON.stringify({ tasks: [] }));
+    writeFileSync(join(base, "raw/props/ledger.json"), JSON.stringify({ capCredits: 1800, tasks: [] }));
     assert.throws(() => propProvenance(base, "bench"), /no successful task/);
     writeFileSync(
       join(base, "raw/props/ledger.json"),
-      JSON.stringify({ tasks: [{ taskId: "t1", prop: "bench", model: "m", textureModel: "tm", configHash: "h", status: "success", credits: 30 }] }),
+      JSON.stringify({
+        capCredits: 1800,
+        tasks: [
+          { taskId: "t0", prop: "bench", type: "text_to_model", model: "m", textureModel: "tm", configHash: "h0", status: "failed", apiStatus: "failed", estimate: 30, credits: 0 },
+          { taskId: "x1", prop: "escalator", type: "text_to_model", model: "m", textureModel: "tm", configHash: "e", status: "success", estimate: 30, credits: 30 },
+          { taskId: "t1", prop: "bench", type: "text_to_model", model: "m", textureModel: "tm", configHash: "h", status: "success", estimate: 30, credits: 30 },
+        ],
+      }),
     );
     const p = propProvenance(base, "bench");
     assert.equal(p.generator, "tripo3d");
-    assert.deepEqual(p.tripo, { taskIds: ["t1"], model: "m", textureModel: "tm", configHash: "h", creditsUsed: 30 });
+    assert.deepEqual(p.tripo, { taskIds: ["t0", "t1"], model: "m", textureModel: "tm", configHash: "h", creditsUsed: 30 });
   } finally {
     rmSync(base, { recursive: true });
   }

@@ -1,0 +1,21 @@
+# Tripo3D generation config (ASSET-03). Concept/demo, data simulated.
+# Hero prop: leading car of the MRTJ 1000 series (Nippon Sharyo, stainless steel), DESIGN "3D look"
+# mat.train-body, https://en.wikipedia.org/wiki/MRTJ_1000_series. Face budget 50,000 (config/budget.yaml);
+# face_limit capped at 20,000 by the smart_low_poly range.
+id: ratangga-head
+type: image_to_model
+references:
+  - url: https://upload.wikimedia.org/wikipedia/commons/e/eb/Jakarta_MRT_front_of_the_train.jpg
+    page: https://commons.wikimedia.org/wiki/File:Jakarta_MRT_front_of_the_train.jpg
+    license: CC BY 4.0
+    author: VulcanSphere
+    role: front
+model: v3.1-20260211
+texture_version: v3.5-20260815
+texture_quality: detailed
+geometry_quality: standard
+smart_low_poly: true
+face_limit: 20000
+pbr: true
+auto_size: true
+max_attempts: 3
