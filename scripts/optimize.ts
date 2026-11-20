@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { type Document, Logger, type Mesh, type Node, type Scene, type Texture, type Transform } from "@gltf-transform/core";
+import { type Document, getBounds, Logger, type Mesh, type Node, type Scene, type Texture, type Transform, type mat4, type vec4 } from "@gltf-transform/core";
 import { EXTMeshGPUInstancing, KHRTextureBasisu } from "@gltf-transform/extensions";
 import { cloneDocument, dedup, meshopt, prune, simplify, weld } from "@gltf-transform/functions";
 import { Ajv } from "ajv";
@@ -9,6 +9,7 @@ import { MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
 import sharp from "sharp";
 import { countTriangles, createIO } from "./lib/gltf.ts";
 import { loadSourced } from "./lib/sourced.ts";
+import { loadPropConfig, type Orientation, type RawFront } from "./tripo/estimate.ts";
 
 export type AssetClass = "shell" | "signage" | "prop";
 type TextureMode = "uastc" | "etc1s";
@@ -395,6 +396,57 @@ function wrapInRootNode(doc: Document, id: string): void {
   }
 }
 
+// Rotation about +Y that turns the raw front axis to glTF +Z.
+const FRONT_TO_POS_Z: Record<RawFront, vec4> = {
+  "+z": [0, 0, 0, 1],
+  "-z": [0, 1, 0, 0],
+  "+x": [0, -Math.SQRT1_2, 0, Math.SQRT1_2],
+  "-x": [0, Math.SQRT1_2, 0, Math.SQRT1_2],
+};
+const AXIS = { x: 0, z: 2 } as const;
+
+// Column-major 4x4 product a * b (glTF matrix layout).
+function mul(a: number[], b: number[]): mat4 {
+  const out = new Array<number>(16).fill(0);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) out[c * 4 + r]! += a[k * 4 + r]! * b[c * 4 + k]!;
+  return out as mat4;
+}
+
+// Pushes `parent`'s local transform into its children (child' = parent * child) and resets the parent
+// to identity. gltf-transform's clearNodeTransform scales the parent translation by a scaled child's
+// scale (Tripo3D roots carry a uniform scale), so the product is formed here.
+function pushTransformDown(parent: Node): void {
+  const m = parent.getMatrix();
+  for (const child of parent.listChildren()) child.setMatrix(mul(m, child.getMatrix()));
+  if (parent.getMesh()) throw new Error(`${parent.getName()}: prop root must not carry a mesh to orient`);
+  parent.setTranslation([0, 0, 0]).setRotation([0, 0, 0, 1]).setScale([1, 1, 1]);
+}
+
+// Prop placement convention (README): front faces +Z, base on y = 0, centred on X/Z, longest
+// horizontal side along longAxis (default X). The root node `id` keeps an identity transform; the
+// rotation and offset are pushed into its children.
+export function orientProp(doc: Document, id: string, o: Orientation): [number, number, number] {
+  const scene = doc.getRoot().listScenes()[0];
+  const rootNode = scene?.listChildren()[0];
+  if (!scene || !rootNode) throw new Error(`${id}: no root node to orient`);
+  pushTransformDown(rootNode);
+  rootNode.setRotation(FRONT_TO_POS_Z[o.rawFront]);
+  pushTransformDown(rootNode);
+  const { min, max } = getBounds(scene);
+  rootNode.setTranslation([-(min[0] + max[0]) / 2, -min[1], -(min[2] + max[2]) / 2]);
+  pushTransformDown(rootNode);
+  const size: [number, number, number] = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
+  const long = o.longAxis ?? "x";
+  const other = long === "x" ? "z" : "x";
+  if (size[AXIS[other]] > size[AXIS[long]] + 1e-6) {
+    throw new Error(
+      `${id}: after orientation (rawFront ${o.rawFront} -> +Z) the longest horizontal side runs along ${other.toUpperCase()} ` +
+        `(${size.map((v) => v.toFixed(3)).join(" x ")} m), not ${long.toUpperCase()}; check props/${id}.yaml orientation`,
+    );
+  }
+  return size;
+}
+
 function assertNamesSurvive(before: string[], after: Document, match: RegExp | null, label: string): void {
   const have = new Set(after.getRoot().listNodes().map((n) => n.getName()));
   const lost = before.filter((n) => n && !(match?.test(n) ?? false) && !have.has(n));
@@ -406,6 +458,7 @@ export async function optimizeAsset(
   out: string,
   cls: AssetClass,
   lod: number,
+  opts: { orientation?: Orientation } = {},
 ): Promise<{ triangles: number; bytes: number; simplifier: SimplifierRecord }> {
   const config = loadOptimizeConfig(join(root, "config/optimize.yaml"));
   const c = config.classes[cls];
@@ -429,6 +482,10 @@ export async function optimizeAsset(
   const describe = (s: Simplified): string => `${s.mode}${s.error === null ? "" : ` error ${s.error}`}`;
   if (cls === "prop") {
     wrapInRootNode(doc, id);
+    if (opts.orientation) {
+      const size = orientProp(doc, id, opts.orientation);
+      if (lod === 0) console.log(`${id} orientation: rawFront ${opts.orientation.rawFront} -> +Z, ${size.map((v) => v.toFixed(3)).join(" x ")} m (X x Y x Z), base y = 0`);
+    }
     const faces = faceBudget(id);
     const before = countTriangles(doc);
     const fit = await simplifyTo(doc, faces, c.simplify.budgetErrors ?? [c.simplify.error]);
@@ -483,18 +540,23 @@ export async function buildAll(base: string, dist: string): Promise<OutputRow[]>
   const unknown = Object.keys(config.propOverrides ?? {}).filter((id) => !(id in budget.props));
   if (unknown.length > 0) throw new Error(`config/optimize.yaml propOverrides for unknown props: ${unknown.join(", ")}`);
   const rows: OutputRow[] = [];
-  const run = async (input: string, path: string, cls: AssetClass, lod: number): Promise<OutputRow> => {
+  const run = async (input: string, path: string, cls: AssetClass, lod: number, orientation?: Orientation): Promise<OutputRow> => {
     if (!existsSync(input)) throw new Error(`missing raw input ${input}`);
-    const row = { path, ...(await optimizeAsset(input, join(dist, path), cls, lod)) };
+    const row = { path, ...(await optimizeAsset(input, join(dist, path), cls, lod, { orientation })) };
     rows.push(row);
     return row;
   };
   await run(resolve(base, workDir(), "raw/shell.glb"), "shell.glb", "shell", 0);
   await run(resolve(base, workDir(), "raw/signage.glb"), "signage.glb", "signage", 0);
+  // Every prop YAML must declare its orientation, even while the prop is still a placeholder.
+  const orientations = new Map(Object.keys(budget.props).map((id) => [id, loadPropConfig(base, id).orientation]));
   for (const id of Object.keys(budget.props)) {
     const tris: number[] = [];
+    const src = propSource(base, id);
+    // Scripted placeholders are built in the convention already; raw Tripo3D output is oriented here.
+    const orientation = src === join(base, "raw/props", `${id}.glb`) ? orientations.get(id) : undefined;
     for (let lod = 0; lod < config.classes.prop.simplify.ratios.length; lod++) {
-      tris.push((await run(propSource(base, id), `props/${id}.lod${lod}.glb`, "prop", lod)).triangles);
+      tris.push((await run(src, `props/${id}.lod${lod}.glb`, "prop", lod, orientation)).triangles);
     }
     assertLodsDecrease(id, tris);
   }

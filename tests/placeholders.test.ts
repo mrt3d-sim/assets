@@ -58,6 +58,9 @@ test("placeholder props build, fit budgets and are deterministic", { skip: !hasB
     const scene = doc.getRoot().getDefaultScene() ?? doc.getRoot().listScenes()[0];
     assert.ok(scene, `${id}: no scene`);
     const { min, max } = getBounds(scene);
+    assert.ok(Math.abs(min[1] ?? 1) <= 1e-4, `${id}: base min y ${min[1]} must be 0`);
+    assert.ok(Math.abs((min[0] ?? 0) + (max[0] ?? 0)) <= 1e-4 && Math.abs((min[2] ?? 0) + (max[2] ?? 0)) <= 1e-4, `${id}: centred on X/Z`);
+    assert.ok((max[0] ?? 0) - (min[0] ?? 0) >= (max[2] ?? 0) - (min[2] ?? 0), `${id}: long side along X`);
     for (let i = 0; i < 3; i++) {
       const extent = (max[i] ?? 0) - (min[i] ?? 0);
       const want = spec.size[i] ?? 0;

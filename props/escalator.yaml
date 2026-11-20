@@ -19,3 +19,9 @@ face_limit: 10000
 pbr: true
 auto_size: true
 max_attempts: 2
+# Post-processing only (not sent to Tripo3D, not in configHash); README "Prop placement convention".
+# Front = right-hand side when riding up, so the bottom landing is at -X and the top landing at +X.
+orientation:
+  front: right-hand side when riding up (bottom landing at -X, top at +X)
+  rawFront: "+z"
+  assumption: "expected Tripo3D convention (front faces raw +Z); verify after generation"

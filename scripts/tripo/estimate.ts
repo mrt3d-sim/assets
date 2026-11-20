@@ -36,6 +36,18 @@ export interface Crop {
   sha256: string;
 }
 
+export const RAW_FRONTS = ["+x", "-x", "+z", "-z"] as const;
+export type RawFront = (typeof RAW_FRONTS)[number];
+
+// Post-processing only (scripts/optimize.ts orients raw Tripo3D output); never sent to Tripo3D and
+// excluded from configHash. README "Prop placement convention".
+export interface Orientation {
+  front: string;
+  rawFront: RawFront;
+  longAxis?: "x" | "z";
+  assumption?: string;
+}
+
 export interface PropConfig {
   id: string;
   type: GenType;
@@ -53,6 +65,7 @@ export interface PropConfig {
   auto_size: boolean;
   max_attempts: number;
   crop?: Crop;
+  orientation: Orientation;
 }
 
 const LICENSES = /^(CC0( 1\.0)?|CC BY(-SA)? [1-4]\.0|Public domain)$/;
@@ -85,7 +98,8 @@ function canonical(v: unknown): unknown {
 }
 
 export function configHash(cfg: PropConfig): string {
-  return createHash("sha256").update(JSON.stringify(canonical(cfg))).digest("hex");
+  const { orientation: _orientation, ...request } = cfg;
+  return createHash("sha256").update(JSON.stringify(canonical(request))).digest("hex");
 }
 
 function faceBudget(base: string, id: string): number {
@@ -125,6 +139,21 @@ export function validatePropConfig(cfg: PropConfig, id: string, budget: number):
     if (r.modification !== undefined && (typeof r.modification !== "string" || r.modification.length === 0)) e.push("reference modification must be a non-empty string");
   }
   if (cfg.crop !== undefined) e.push(...validateCrop(cfg));
+  e.push(...validateOrientation(cfg.orientation));
+  return e;
+}
+
+const ORIENTATION_KEYS = new Set(["front", "rawFront", "longAxis", "assumption"]);
+
+function validateOrientation(o: unknown): string[] {
+  if (typeof o !== "object" || o === null || Array.isArray(o)) return [`orientation missing: needs front (description) and rawFront (one of ${RAW_FRONTS.join(", ")})`];
+  const r = o as Record<string, unknown>;
+  const e: string[] = [];
+  if (typeof r.front !== "string" || r.front.trim().length === 0) e.push("orientation.front must be a non-empty description (e.g. \"seat side\")");
+  if (!RAW_FRONTS.includes(r.rawFront as RawFront)) e.push(`orientation.rawFront must be one of ${RAW_FRONTS.join(", ")}, got ${JSON.stringify(r.rawFront)}`);
+  if (r.longAxis !== undefined && r.longAxis !== "x" && r.longAxis !== "z") e.push(`orientation.longAxis must be x or z, got ${JSON.stringify(r.longAxis)}`);
+  if (r.assumption !== undefined && (typeof r.assumption !== "string" || r.assumption.length === 0)) e.push("orientation.assumption must be a non-empty string");
+  for (const k of Object.keys(r)) if (!ORIENTATION_KEYS.has(k)) e.push(`orientation.${k} is not allowed`);
   return e;
 }
 
@@ -136,6 +165,7 @@ function validateCrop(cfg: PropConfig): string[] {
   for (const k of ["left", "top"] as const) if (!Number.isInteger(c[k]) || c[k] < 0) e.push(`crop.${k} must be an integer >= 0`);
   for (const k of ["width", "height"] as const) if (!Number.isInteger(c[k]) || c[k] < 1) e.push(`crop.${k} must be an integer >= 1`);
   if (!Number.isInteger(c.quality) || c.quality < 1 || c.quality > 100) e.push("crop.quality must be 1..100");
+  if (r?.url === `raw/reference/${cfg.id}-original.jpg`) e.push(`reference url must not be the untouched original raw/reference/${cfg.id}-original.jpg (the crop would overwrite it)`);
   for (const k of ["source_sha256", "sha256"] as const) if (typeof c[k] !== "string" || !/^([0-9a-f]{64})?$/.test(c[k])) e.push(`crop.${k} must be a sha256 hex or empty`);
   return e;
 }

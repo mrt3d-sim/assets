@@ -48,7 +48,7 @@ is unknown, two consecutive failures, or code 2010 stop the runner for the owner
 
 `viewer` loads only what `manifest.json` lists; it validates against `schema/manifest.schema.json`.
 Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path` relative to `dist/`, `bytes`,
-`triangles`), `nodes` (shell: facility and `SHELL-` names; signage: sorted `SIGN-*` names, required by the schema), and `provenance`. `payloadBytes` is the sum of every listed file.
+`triangles`, `simplifier`), `nodes` (shell: facility and `SHELL-` names; signage: sorted `SIGN-*` names, required by the schema), and `provenance`. `payloadBytes` is the sum of every listed file.
 
 - Decoders to register: every glb requires `EXT_meshopt_compression` (meshoptimizer decoder) and
   `KHR_texture_basisu` (KTX2 / Basis transcoder). Also used: `KHR_mesh_quantization`, `EXT_mesh_gpu_instancing`, `KHR_materials_emissive_strength`.
@@ -70,12 +70,38 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   exposure-scaled, not physical), and reduce or skip the runtime hemisphere ambient on these meshes because the
   lightmap already contains that light.
 - Signage nodes are `SIGN-*` (for example `SIGN-exit-1`, `SIGN-station-name-west`) with a `widthM` extra.
-- LOD naming: `props/<id>.lod<N>.glb`, level 0 is the most detailed. Coordinates are glTF metres, +X north, +Y up,
+- LOD naming: `props/<id>.lod<N>.glb`, level 0 is the most detailed. Prop textures are at most 1024 / 512 /
+  256 px for LOD 0 / 1 / 2 (ratangga-head LOD 0: 2048; `config/optimize.yaml`). `lods[].simplifier` is
+  `{ "mode": "none" | "standard" | "permissive", "error": number | null }`: the meshoptimizer mode that removed
+  triangles and the highest ladder error used. `permissive` collapses across UV seams and may smear textures; only
+  LOD 2 may use it. LOD 1 can stay close to LOD 0 when standard simplification stalls on UV seams. Coordinates are glTF metres, +X north, +Y up,
   +Z east, origin at the box centre on the B2 platform floor.
+- Props follow the placement convention below.
 - Splash: `splash.markers` are `intro` 0-72, `loop` 72-120, `outro` 120-135 (frames); `reducedMotionFrame` is 72
   (show that static frame under `prefers-reduced-motion`).
 - Disclaimer: the Lottie does not contain it. Apps render the HTML disclaimer bar over the splash
   ("Concept/demo — not an official MRT Jakarta product; data simulated."); the same text is in `manifest.disclaimer`.
+
+## Prop placement convention
+
+Every prop glb (Tripo3D output and scripted placeholder alike), in glTF metres:
+
+- One scene root node named after the prop id, with an identity transform. Place a prop by moving its root
+  (or a parent group); the pipeline never puts the placement offset on the root.
+- Front faces **+Z**. Each `props/<id>.yaml` names its front (`orientation.front`, for example "seat side")
+  and the raw model axis that is the front (`orientation.rawFront`: `+x`, `-x`, `+z` or `-z`).
+- The longest horizontal side runs along **X** (`orientation.longAxis`, default `x`; `z` is allowed per prop).
+- The base sits on the floor (**min y = 0**) and the box is centred on X and Z (origin = centre of the footprint).
+- Overall size matches `config/budget.yaml` `props.<id>.size` [x, y, z] (overall bounding box).
+
+`scripts/optimize.ts` applies this to raw Tripo3D output: it rotates about Y so `rawFront` faces +Z, then
+translates the base to y = 0 and centres X/Z, and fails if the long side is not along `longAxis`. Scripted
+placeholders are built in the convention already. `make all` and `make check` fail (naming the prop) when a prop
+YAML has no valid `orientation.front` / `orientation.rawFront`, and `make budget` fails when a prop's LOD0 size
+differs from its budget size by more than `size_tolerance` (25%) on any axis, or its min y / X-Z centre is more
+than `floor_tolerance_m` (1 mm) off. Orientation is post-processing only: it is not sent to Tripo3D and not part
+of the config hash in the ledger. Props not yet generated declare `rawFront: "+z"` as an assumption to verify
+after generation.
 
 ## How it fits
 

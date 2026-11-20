@@ -1,13 +1,23 @@
 import { join } from "node:path";
+import { getBounds } from "@gltf-transform/core";
 import { readGlb } from "./lib/gltf.ts";
 import { loadSourced } from "./lib/sourced.ts";
 import { type Manifest, listPaths, readManifest, validateManifest } from "./manifest.ts";
+import { loadPropConfig } from "./tripo/estimate.ts";
 
 export interface Budget {
   payload_bytes: number;
   sign_px_per_m: number;
   splash_bytes: number;
-  props: Record<string, { faces: number }>;
+  size_tolerance: number;
+  floor_tolerance_m: number;
+  props: Record<string, { faces: number; size?: [number, number, number] }>;
+}
+
+export interface PropBounds {
+  id: string;
+  min: [number, number, number];
+  max: [number, number, number];
 }
 
 export interface SignPx {
@@ -21,14 +31,36 @@ export function loadBudget(base: string = root): Budget {
   const { plain, issues } = loadSourced(join(base, "config/budget.yaml"));
   if (issues.length > 0) throw new Error(`config/budget.yaml: ${issues.join("; ")}`);
   const b = plain as Record<string, unknown>;
-  for (const key of ["payload_bytes", "splash_bytes", "sign_px_per_m"]) {
+  for (const key of ["payload_bytes", "splash_bytes", "sign_px_per_m", "size_tolerance", "floor_tolerance_m"]) {
     if (typeof b[key] !== "number" || !Number.isFinite(b[key])) throw new Error(`config/budget.yaml: ${key} must be a number`);
   }
   if (typeof b.props !== "object" || b.props === null) throw new Error("config/budget.yaml: props must be a map");
   return plain as Budget;
 }
 
-export function checkBudget(manifest: Manifest, budget: Budget, signs: SignPx[] = []): string[] {
+const AXES = ["X", "Y", "Z"] as const;
+
+// Prop placement convention (README): LOD0 bounds match the budget size within size_tolerance, the
+// base sits on y = 0 and the box is centred on X/Z (both within floor_tolerance_m).
+function checkBounds(b: PropBounds, budget: Budget): string[] {
+  const size = budget.props[b.id]?.size;
+  if (!size) return [`prop ${b.id}: no size in config/budget.yaml`];
+  const out: string[] = [];
+  const tol = budget.size_tolerance;
+  for (let i = 0; i < 3; i++) {
+    const extent = b.max[i]! - b.min[i]!;
+    const want = size[i]!;
+    if (Math.abs(extent - want) > tol * want) out.push(`prop ${b.id}: ${AXES[i]} extent ${extent.toFixed(3)} m vs budget ${want} m (±${Math.round(tol * 100)}%)`);
+  }
+  const floor = budget.floor_tolerance_m;
+  if (Math.abs(b.min[1]) > floor) out.push(`prop ${b.id}: min y ${b.min[1].toFixed(3)} m, base must be on the floor (y = 0 ±${floor} m)`);
+  const cx = (b.min[0] + b.max[0]) / 2;
+  const cz = (b.min[2] + b.max[2]) / 2;
+  if (Math.abs(cx) > floor || Math.abs(cz) > floor) out.push(`prop ${b.id}: not centred on X/Z (centre ${cx.toFixed(3)}, ${cz.toFixed(3)} m)`);
+  return out;
+}
+
+export function checkBudget(manifest: Manifest, budget: Budget, signs: SignPx[] = [], bounds: PropBounds[] = []): string[] {
   const breaches: string[] = [];
   const payload = listPaths(manifest).reduce((s, p) => s + p.bytes, 0);
   if (payload > budget.payload_bytes) breaches.push(`payload ${payload} > ${budget.payload_bytes}`);
@@ -42,8 +74,37 @@ export function checkBudget(manifest: Manifest, budget: Budget, signs: SignPx[] 
   for (const s of signs) {
     if (s.pxPerMetre < budget.sign_px_per_m) breaches.push(`sign ${s.id}: ${s.pxPerMetre} px/m < ${budget.sign_px_per_m}`);
   }
+  for (const b of bounds) breaches.push(...checkBounds(b, budget));
   if (manifest.splash.bytes > budget.splash_bytes) breaches.push(`splash ${manifest.splash.bytes} bytes > ${budget.splash_bytes}`);
   return breaches;
+}
+
+export async function readPropBounds(distDir: string, manifest: Manifest): Promise<PropBounds[]> {
+  const out: PropBounds[] = [];
+  for (const a of manifest.assets) {
+    if (a.kind !== "prop") continue;
+    const path = a.lods.find((l) => l.level === 0)?.path;
+    if (!path) throw new Error(`prop ${a.id}: no LOD0 in the manifest`);
+    const doc = await readGlb(join(distDir, path));
+    const scene = doc.getRoot().getDefaultScene() ?? doc.getRoot().listScenes()[0];
+    if (!scene) throw new Error(`${path}: no scene`);
+    const { min, max } = getBounds(scene);
+    out.push({ id: a.id, min: [min[0], min[1], min[2]], max: [max[0], max[1], max[2]] });
+  }
+  return out;
+}
+
+// Every prop YAML must be valid, including its orientation (README "Prop placement convention").
+export function checkPropConfigs(base: string, ids: string[]): string[] {
+  const issues: string[] = [];
+  for (const id of ids) {
+    try {
+      loadPropConfig(base, id);
+    } catch (err) {
+      issues.push(err instanceof Error ? err.message : String(err));
+    }
+  }
+  return issues;
 }
 
 // px/m comes from the shipped baseColor texture header (KTX2 or PNG), not from self-reported extras.
@@ -87,7 +148,10 @@ if (import.meta.main) {
     printTable(m);
     const payload = listPaths(m).reduce((s, p) => s + p.bytes, 0);
     console.log(`payload ${payload} / ${budget.payload_bytes} bytes`);
-    const breaches = checkBudget(m, budget, await readSignPx(dist, m));
+    const breaches = [
+      ...checkPropConfigs(root, Object.keys(budget.props)),
+      ...checkBudget(m, budget, await readSignPx(dist, m), await readPropBounds(dist, m)),
+    ];
     if (breaches.length > 0) {
       for (const b of breaches) console.error(`BREACH: ${b}`);
       process.exit(1);

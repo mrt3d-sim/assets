@@ -4,6 +4,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import { unzipSync } from "fflate";
 import { countTriangles, readGlb } from "./lib/gltf.ts";
 import { loadSourced } from "./lib/sourced.ts";
+import type { SimplifierRecord } from "./optimize.ts";
 import { splashProvenance } from "./splash/build.ts";
 import { loadPropConfig } from "./tripo/estimate.ts";
 import type { LedgerFile } from "./tripo/runner.ts";
@@ -40,6 +41,7 @@ export interface Lod {
   path: string;
   bytes: number;
   triangles: number;
+  simplifier: SimplifierRecord;
 }
 
 export interface Asset {
@@ -144,12 +146,21 @@ interface Probed {
   extensions: string[];
 }
 
+// scripts/optimize.ts writes root extras `simplifier` only when it removed triangles.
+function simplifierOf(path: string, extras: Record<string, unknown>): SimplifierRecord {
+  const s = extras.simplifier as Partial<SimplifierRecord> | undefined;
+  if (s === undefined) return { mode: "none", error: null };
+  const ok = (s.mode === "standard" || s.mode === "permissive") && typeof s.error === "number";
+  if (!ok) throw new Error(`${path}: invalid simplifier extras ${JSON.stringify(s)}`);
+  return { mode: s.mode as SimplifierRecord["mode"], error: s.error as number };
+}
+
 async function probe(distDir: string, level: number, path: string): Promise<Probed> {
   const file = join(distDir, path);
   const doc = await readGlb(file);
   const r = doc.getRoot();
   return {
-    lod: { level, path, bytes: statSync(file).size, triangles: countTriangles(doc) },
+    lod: { level, path, bytes: statSync(file).size, triangles: countTriangles(doc), simplifier: simplifierOf(path, r.getExtras()) },
     nodes: r.listNodes().map((n) => n.getName()),
     extensions: [...r.listExtensionsUsed(), ...r.listExtensionsRequired()].map((e) => e.extensionName),
   };

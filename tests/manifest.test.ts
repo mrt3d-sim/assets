@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { type Manifest, buildManifest, checkFiles, propProvenance, validateManifest, writeManifest } from "../scripts/manifest.ts";
 import { loadSourced } from "../scripts/lib/sourced.ts";
-import { fixtureDist } from "./fixture.ts";
+import { fixtureDist, propGlb } from "./fixture.ts";
 
 const root = join(import.meta.dirname, "..");
 const PROPS = Object.keys((loadSourced(join(root, "config/budget.yaml")).plain as { props: object }).props);
@@ -26,6 +26,27 @@ test("fixture manifest validates, paths exist, bytes match", async () => {
     assert.equal(statSync(join(dir, "shell.glb")).size, m.assets[0]?.lods[0]?.bytes);
     assert.equal(m.splash.reducedMotionFrame, 72);
     assert.deepEqual(m.splash.markers.map((x) => x.name), ["intro", "loop", "outro"]);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
+
+test("every LOD records its simplifier (none by default, else from the glb root extras)", async () => {
+  const dir = await fixtureDist();
+  try {
+    writeFileSync(join(dir, "props/bench.lod2.glb"), await propGlb([1.8, 0.85, 0.5], { simplifier: { mode: "permissive", error: 0.01 } }));
+    const m = await writeManifest(dir);
+    for (const a of m.assets) for (const l of a.lods) {
+      const want = a.id === "bench" && l.level === 2 ? { mode: "permissive", error: 0.01 } : { mode: "none", error: null };
+      assert.deepEqual(l.simplifier, want, `${a.id} lod${l.level}`);
+    }
+    const bad = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8")) as Manifest;
+    (bad.assets[0]?.lods[0] as { simplifier: unknown }).simplifier = { mode: "aggressive", error: 1 };
+    assert.ok(validateManifest(bad).length > 0, "unknown mode rejected");
+    delete (bad.assets[0]?.lods[0] as { simplifier?: unknown }).simplifier;
+    assert.ok(validateManifest(bad).some((e) => /simplifier/.test(e)), "simplifier required");
+    writeFileSync(join(dir, "props/bench.lod2.glb"), await propGlb([1.8, 0.85, 0.5], { simplifier: { mode: "fast" } }));
+    await assert.rejects(buildManifest(dir), /bench\.lod2\.glb.*simplifier/);
   } finally {
     rmSync(dir, { recursive: true });
   }

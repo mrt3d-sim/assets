@@ -93,12 +93,25 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["level", "path", "bytes", "triangles"],
+            "required": ["level", "path", "bytes", "triangles", "simplifier"],
             "properties": {
               "level": { "type": "integer", "minimum": 0 },
               "path": { "type": "string", "minLength": 1 },
               "bytes": { "type": "integer", "minimum": 0 },
-              "triangles": { "type": "integer", "minimum": 0 }
+              "triangles": { "type": "integer", "minimum": 0 },
+              "simplifier": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["mode", "error"],
+                "properties": {
+                  "mode": { "enum": ["none", "standard", "permissive"] },
+                  "error": { "type": ["number", "null"] }
+                },
+                "oneOf": [
+                  { "properties": { "mode": { "const": "none" }, "error": { "type": "null" } } },
+                  { "properties": { "mode": { "enum": ["standard", "permissive"] }, "error": { "type": "number", "exclusiveMinimum": 0 } } }
+                ]
+              }
             }
           }
         },

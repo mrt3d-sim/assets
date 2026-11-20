@@ -17,3 +17,10 @@ face_limit: 2000
 pbr: true
 auto_size: true
 max_attempts: 2
+# Post-processing only (not sent to Tripo3D, not in configHash): scripts/optimize.ts turns rawFront to
+# glTF +Z, length along X, base on y = 0 (README "Prop placement convention"). rawFront from rendering
+# raw/props/bench.glb (.superpowers/preview/bench-rawfront.png, 2026-11-21): seats face raw +X, the
+# backrest is at raw -X.
+orientation:
+  front: seat side
+  rawFront: "+x"
