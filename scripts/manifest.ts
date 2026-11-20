@@ -1,0 +1,253 @@
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { Ajv2020 } from "ajv/dist/2020.js";
+import { unzipSync } from "fflate";
+import { countTriangles, readGlb } from "./lib/gltf.ts";
+import { loadSourced } from "./lib/sourced.ts";
+import { splashProvenance } from "./splash/build.ts";
+
+export const DISCLAIMER = "Concept/demo — not an official MRT Jakarta product; data simulated.";
+
+export interface Tripo {
+  taskIds: string[];
+  model: string;
+  textureModel: string;
+  configHash: string;
+  creditsUsed: number;
+}
+
+export interface Provenance {
+  generator: "blender-script" | "tripo3d" | "placeholder" | "signage-script";
+  script: string;
+  references: string[];
+  params?: string;
+  tripo?: Tripo;
+}
+
+export interface Lod {
+  level: number;
+  path: string;
+  bytes: number;
+  triangles: number;
+}
+
+export interface Asset {
+  id: string;
+  kind: "shell" | "signage" | "prop";
+  lods: Lod[];
+  nodes?: string[];
+  provenance: Provenance;
+}
+
+export interface Manifest {
+  schemaVersion: 1;
+  generatedBy: { blender: string; node: string; gltfTransform: string };
+  disclaimer: string;
+  payloadBytes: number;
+  assets: Asset[];
+  splash: {
+    path: string;
+    bytes: number;
+    markers: { name: string; start: number; end: number }[];
+    reducedMotionFrame: 72;
+    provenance: {
+      generator: "splash-script";
+      script: string;
+      references: string[];
+      logo: { url: string; downloadedAt: string; sha256: string };
+    };
+  };
+  requiredExtensions: string[];
+}
+
+const root = join(import.meta.dirname, "..");
+const LOD_COUNT = 3;
+const FACILITY = /^(ESC|STR|LFT|GATE|PSD)-/;
+
+export function validateManifest(m: unknown): string[] {
+  const schema = JSON.parse(readFileSync(join(root, "schema/manifest.schema.json"), "utf8")) as object;
+  const validate = new Ajv2020({ strict: true, strictRequired: false, allErrors: true }).compile(schema);
+  if (validate(m)) return [];
+  return (validate.errors ?? []).map((e) => `${e.instancePath || "/"} ${e.message ?? "invalid"}`);
+}
+
+function urlsIn(path: string): string[] {
+  const text = readFileSync(path, "utf8");
+  const found = [...text.matchAll(/source:\s*(https:\/\/\S+)/g)].map((m) => m[1] as string);
+  return [...new Set(found)].sort();
+}
+
+export function readTripoLedger(base: string, id: string): Tripo {
+  const path = join(base, "raw/props/ledger.json");
+  if (!existsSync(path)) throw new Error(`raw/props/${id}.glb exists but ${path} is missing`);
+  const ledger = JSON.parse(readFileSync(path, "utf8")) as {
+    tasks: { taskId: string; prop: string; model: string; textureModel: string; configHash: string; status: string; credits: number }[];
+  };
+  const done = ledger.tasks.filter((t) => t.prop === id && t.status === "success");
+  const last = done[done.length - 1];
+  if (!last) throw new Error(`raw/props/${id}.glb exists but ledger.json has no successful task for "${id}"`);
+  return {
+    taskIds: done.map((t) => t.taskId),
+    model: last.model,
+    textureModel: last.textureModel,
+    configHash: last.configHash,
+    creditsUsed: ledger.tasks.filter((t) => t.prop === id).reduce((s, t) => s + t.credits, 0),
+  };
+}
+
+export function propProvenance(base: string, id: string): Provenance {
+  if (existsSync(join(base, "raw/props", `${id}.glb`))) {
+    return {
+      generator: "tripo3d",
+      script: "scripts/tripo/runner.ts",
+      references: ["https://developers.tripo3d.ai"],
+      params: `props/${id}.yaml`,
+      tripo: readTripoLedger(base, id),
+    };
+  }
+  return { generator: "placeholder", script: "scripts/blender/placeholders.py", references: [] };
+}
+
+function toolchain(base: string): Manifest["generatedBy"] {
+  const tc = loadSourced(join(base, "config/toolchain.yaml")).plain as { blender: string };
+  const pkg = JSON.parse(readFileSync(join(base, "package.json"), "utf8")) as { devDependencies: Record<string, string> };
+  return { blender: tc.blender, node: process.versions.node, gltfTransform: pkg.devDependencies["@gltf-transform/core"] as string };
+}
+
+interface Probed {
+  lod: Lod;
+  nodes: string[];
+  extensions: string[];
+}
+
+async function probe(distDir: string, level: number, path: string): Promise<Probed> {
+  const file = join(distDir, path);
+  const doc = await readGlb(file);
+  const r = doc.getRoot();
+  return {
+    lod: { level, path, bytes: statSync(file).size, triangles: countTriangles(doc) },
+    nodes: r.listNodes().map((n) => n.getName()),
+    extensions: [...r.listExtensionsUsed(), ...r.listExtensionsRequired()].map((e) => e.extensionName),
+  };
+}
+
+function readSplash(distDir: string, path: string): Manifest["splash"] {
+  const file = join(distDir, path);
+  const bytes = readFileSync(file);
+  const json = JSON.parse(Buffer.from(unzipSync(new Uint8Array(bytes))["a/splash.json"] as Uint8Array).toString("utf8")) as {
+    markers: { cm: string; tm: number; dr: number }[];
+  };
+  const prov = splashProvenance() as unknown as Manifest["splash"]["provenance"];
+  return {
+    path,
+    bytes: bytes.byteLength,
+    markers: json.markers.map((m) => ({ name: m.cm, start: m.tm, end: m.tm + m.dr })),
+    reducedMotionFrame: 72,
+    provenance: { ...prov, script: "scripts/splash/build.ts" },
+  };
+}
+
+export async function buildManifest(distDir: string, base: string = root): Promise<Manifest> {
+  const budget = loadSourced(join(base, "config/budget.yaml")).plain as { props: Record<string, unknown> };
+  const extensions = new Set<string>();
+  const collect = (p: Probed): Lod => {
+    for (const e of p.extensions) extensions.add(e);
+    return p.lod;
+  };
+
+  const shell = await probe(distDir, 0, "shell.glb");
+  const sign = await probe(distDir, 0, "signage.glb");
+  const shellNodes = shell.nodes.filter((n) => (FACILITY.test(n) || n.startsWith("SHELL-")) && !/^SHELL-baffle-\d+$/.test(n) && !n.endsWith("-instances"));
+  const shellUrls = urlsIn(join(base, "params/shell.yaml"));
+  const signUrls = urlsIn(join(base, "params/signage.yaml"));
+
+  const assets: Asset[] = [
+    {
+      id: "shell",
+      kind: "shell",
+      lods: [collect(shell)],
+      nodes: [...new Set(shellNodes)].sort(),
+      provenance: { generator: "blender-script", script: "scripts/blender/shell.py", references: shellUrls, params: "params/shell.yaml" },
+    },
+    {
+      id: "signage",
+      kind: "signage",
+      lods: [collect(sign)],
+      provenance: {
+        generator: "signage-script",
+        script: "scripts/signage/build.ts",
+        references: signUrls.length > 0 ? signUrls : shellUrls.slice(0, 1),
+        params: "params/signage.yaml",
+      },
+    },
+  ];
+  for (const id of Object.keys(budget.props).sort()) {
+    const lods: Lod[] = [];
+    for (let level = 0; level < LOD_COUNT; level++) lods.push(collect(await probe(distDir, level, `props/${id}.lod${level}.glb`)));
+    assets.push({ id, kind: "prop", lods, provenance: propProvenance(base, id) });
+  }
+
+  const splash = readSplash(distDir, "splash.lottie");
+  const payloadBytes = assets.reduce((s, a) => s + a.lods.reduce((t, l) => t + l.bytes, 0), 0) + splash.bytes;
+  return {
+    schemaVersion: 1,
+    generatedBy: toolchain(base),
+    disclaimer: DISCLAIMER,
+    payloadBytes,
+    assets,
+    splash,
+    requiredExtensions: [...extensions].sort(),
+  };
+}
+
+export async function writeManifest(distDir: string, base: string = root): Promise<Manifest> {
+  const manifest = await buildManifest(distDir, base);
+  const issues = validateManifest(manifest);
+  if (issues.length > 0) throw new Error(`manifest invalid: ${issues.join("; ")}`);
+  writeFileSync(join(distDir, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+  return manifest;
+}
+
+export function listPaths(m: Manifest): { path: string; bytes: number }[] {
+  return [...m.assets.flatMap((a) => a.lods.map((l) => ({ path: l.path, bytes: l.bytes }))), { path: m.splash.path, bytes: m.splash.bytes }];
+}
+
+export function checkFiles(distDir: string, m: Manifest): string[] {
+  const issues: string[] = [];
+  for (const { path, bytes } of listPaths(m)) {
+    const file = join(distDir, path);
+    if (!existsSync(file)) issues.push(`missing file ${path}`);
+    else if (statSync(file).size !== bytes) issues.push(`${path}: manifest says ${bytes} bytes, file is ${statSync(file).size}`);
+  }
+  const sum = listPaths(m).reduce((s, p) => s + p.bytes, 0);
+  if (sum !== m.payloadBytes) issues.push(`payloadBytes ${m.payloadBytes} != sum of listed files ${sum}`);
+  return issues;
+}
+
+export function readManifest(distDir: string): unknown {
+  return JSON.parse(readFileSync(join(distDir, "manifest.json"), "utf8"));
+}
+
+if (import.meta.main) {
+  const [cmd, dist = "dist"] = process.argv.slice(2);
+  try {
+    if (cmd === "write") {
+      const m = await writeManifest(dist);
+      console.log(`OK: ${join(dist, "manifest.json")} payload ${m.payloadBytes} bytes`);
+    } else if (cmd === "validate") {
+      const m = readManifest(dist);
+      const issues = [...validateManifest(m), ...(validateManifest(m).length === 0 ? checkFiles(dist, m as Manifest) : [])];
+      if (issues.length > 0) {
+        for (const i of issues) console.error(i);
+        process.exit(1);
+      }
+      console.log("OK: manifest valid, paths exist, bytes match");
+    } else {
+      console.error("usage: node scripts/manifest.ts write|validate [dist]");
+      process.exit(2);
+    }
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : err);
+    process.exit(1);
+  }
+}

@@ -32,6 +32,10 @@ jobs:
       - name: test
         working-directory: assets
         run: pnpm test
+      # Task 9 commits dist/manifest.json; remove this guard then.
+      - name: check
+        working-directory: assets
+        run: if [ -f dist/manifest.json ]; then make check; fi
       - uses: actions/checkout@v4
         with:
           repository: mrt3d-sim/platform
