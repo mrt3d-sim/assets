@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { Document as GltfDocument, type Document, type Texture } from "@gltf-transform/core";
 import { countTriangles, createIO, nodeNames, readGlb } from "../scripts/lib/gltf.ts";
 import { loadSourced } from "../scripts/lib/sourced.ts";
@@ -91,9 +91,8 @@ test("optimize config: per-class settings from the brief", () => {
 });
 
 test("prop source prefers raw/props over placeholders", () => {
-  assert.match(propSource(root, "bench"), /work\/raw\/placeholders\/bench\.glb$/);
-  assert.match(propSource(root, "bench", () => true), /raw\/props\/bench\.glb$/);
-  assert.doesNotMatch(propSource(root, "bench", () => true), /work\//);
+  assert.equal(relative(root, propSource(root, "bench", () => false)), join("work", "raw", "placeholders", "bench.glb"));
+  assert.equal(relative(root, propSource(root, "bench", () => true)), join("raw", "props", "bench.glb"));
 });
 
 test("signage: KTX2 UASTC textures, meshopt, names and pxPerMetre extras survive, deterministic", async () => {
