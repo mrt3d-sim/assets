@@ -11,3 +11,4 @@ node_modules/
 work/
 tmp/
 .claude/settings.local.json
+.playwright-mcp/

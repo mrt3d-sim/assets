@@ -1,12 +1,19 @@
 BLENDER ?= blender
+DIST ?= dist
 SHELL_OUT ?= work/raw/shell.glb
 PLACEHOLDER_DIR ?= work/raw/placeholders
 NODE = node --env-file-if-exists=.env
 
-.PHONY: help test typecheck
+.PHONY: help test typecheck all clean
+
+# Rebuild from committed raw inputs (NFR-21); props stay placeholders unless raw/props/*.glb exist.
+all: params shell placeholders signage splash optimize manifest budget
+
+clean:
+	rm -rf work dist
 
 help:
-	@echo "targets: manifest budget check params shell placeholders signage splash logo optimize test typecheck help"
+	@echo "targets: all clean manifest budget check params shell placeholders signage splash logo optimize test typecheck help"
 
 typecheck:
 	pnpm typecheck
@@ -41,13 +48,13 @@ signage:
 
 .PHONY: splash
 splash:
-	$(NODE) scripts/splash/build.ts dist/splash.lottie
+	mkdir -p $(DIST)
+	$(NODE) scripts/splash/build.ts $(DIST)/splash.lottie
 
 .PHONY: logo
 logo:
 	bash scripts/splash/fetch-logo.sh
 
-DIST ?= dist
 RAW_INPUTS = work/raw/shell.glb work/raw/signage.glb $(PLACEHOLDER_DIR)/sign-frame.glb
 
 work/raw/shell.glb: work/shell.params.json scripts/blender/shell.py scripts/blender/compat.py scripts/blender/common.py
@@ -62,6 +69,7 @@ $(PLACEHOLDER_DIR)/sign-frame.glb: work/budget.json scripts/blender/placeholders
 
 .PHONY: optimize
 optimize: $(RAW_INPUTS) config/optimize.yaml config/budget.yaml scripts/optimize.ts
+	mkdir -p $(DIST)
 	DIST=$(DIST) $(NODE) scripts/optimize.ts
 
 .PHONY: manifest budget check

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, truncateSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -102,6 +102,17 @@ test("signage with no signs is an error, not a silent pass", async () => {
     const sign = m.assets.find((a) => a.kind === "signage") as Manifest["assets"][number];
     writeFileSync(join(dir, (sign.lods[0] as { path: string }).path), await (await import("./fixture.ts")).emptyGlb());
     await assert.rejects(readSignPx(dir, m), /no SIGN-\* nodes/);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
+
+test("loadBudget fails loudly when a required number is missing", () => {
+  const dir = mkdtempSync(join(tmpdir(), "budget-"));
+  try {
+    mkdirSync(join(dir, "config"));
+    writeFileSync(join(dir, "config/budget.yaml"), "payload_bytes:\n  value: 1\n  assumption: x\nprops: {}\n");
+    assert.throws(() => loadBudget(dir), /splash_bytes|sign_px_per_m/);
   } finally {
     rmSync(dir, { recursive: true });
   }
