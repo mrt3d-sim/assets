@@ -24,6 +24,18 @@
       "estimate": 30,
       "credits": 30,
       "date": "2026-11-20"
+    },
+    {
+      "taskId": "59600f21-fdda-41b1-bed1-524234482d10",
+      "prop": "ratangga-head",
+      "type": "image_to_model",
+      "model": "v3.1-20260211",
+      "textureModel": "v3.5-20260815",
+      "configHash": "73136b1b69f66725471404d030456cfd43e49a7a62962d339e898145ea276cc5",
+      "status": "success",
+      "estimate": 50,
+      "credits": 50,
+      "date": "2026-11-20"
     }
   ]
 }
