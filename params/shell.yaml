@@ -162,8 +162,8 @@ finishes:
 lighting:
   led:
     colour_temperature_k:
-      value: 5000
-      assumption: "DESIGN 3D look: cool-white linear LED strips 5000 K (DESIGN marks it assumption); converted to sRGB #FFE4CE in shell.py"
+      value: 6500
+      assumption: "owner decision 2026-11-20, DESIGN 3D look cool-white linear LED strips: 6500 K; converted to sRGB #FFFEFA in shell.py"
     emissive_strength:
       value: 2.0
       assumption: "DESIGN 3D look: emissive intensity 2.0 (KHR_materials_emissive_strength); also the bake light"

@@ -242,7 +242,7 @@ def led_strips(p: Params) -> MeshData:
 def kelvin_to_srgb(kelvin: float) -> tuple[float, float, float]:
     """Blackbody colour temperature to sRGB (0..1), Tanner Helland's fit to Mitchell Charity's
     blackbody table: https://tannerhelland.com/2012/09/18/convert-temperature-rgb-algorithm-code.html
-    (5000 K -> #FFE4CE)."""
+    (5000 K -> #FFE4CE, 6500 K -> #FFFEFA)."""
     t = kelvin / 100
 
     def clamp(v: float) -> float:

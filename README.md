@@ -53,10 +53,9 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   The list is in `requiredExtensions`.
 - Shell facility anchors are empty nodes named exactly `ESC-C1..C4`, `ESC-P1..P4`, `STR-C1..C2`, `STR-P1..P5`,
   `LFT-1`, `GATE-1..2`, `PSD-1`, `PSD-2`. Geometry nodes are prefixed `SHELL-`.
-- Shell lighting (DESIGN "3D look"): `SHELL-led-strips` uses the emissive `mat.led-strip` (5000 K, strength 2.0
-  via `KHR_materials_emissive_strength`). 5000 K converts to sRGB `#FFE4CE`, which renders warm-neutral rather
-  than the "cool-white" DESIGN names; the temperature is an `assumption` in `params/shell.yaml` the owner may
-  change. Floors, walls, ceilings and trackbeds carry a baked lightmap per level (`lightmap-platform`,
+- Shell lighting (DESIGN "3D look"): `SHELL-led-strips` uses the emissive `mat.led-strip` (6500 K, strength 2.0
+  via `KHR_materials_emissive_strength`). 6500 K converts to sRGB `#FFFEFA`, the DESIGN "cool-white" (owner
+  decision 2026-11-20, `params/shell.yaml`); the lightmap bake uses the same colour. Floors, walls, ceilings and trackbeds carry a baked lightmap per level (`lightmap-platform`,
   `lightmap-concourse`): Cycles diffuse irradiance without albedo, linear, multiplied by `lightmap.exposure`
   (16) and clamped to 1. glTF has no lightmap slot, so it is stored as `occlusionTexture` on `TEXCOORD_1`, with
   material extras `{ "lightMap": "<image>", "lightMapTexCoord": 1, "lightMapExposure": 16 }`. Lightmapped
