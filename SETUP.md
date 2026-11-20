@@ -10,14 +10,11 @@ committed outputs.
 
 ## Prerequisites
 
-1. Homebrew, Node.js LTS and pnpm, Python 3: `brew install node@24 pnpm python`. node@24 is keg-only: add `/opt/homebrew/opt/node@24/bin` to PATH (see `../platform/docs/SETUP-MACBOOK.md`).
-2. Blender, for rebuilding (headless use only): `brew install --cask blender`.
-3. Git LFS: `brew install git-lfs && git lfs install`.
-   **Owner action:** git-lfs was not installed on the machine where this skeleton was created.
-   `.gitattributes` already carries the LFS patterns; install git-lfs before committing any binary,
-   otherwise binaries land in plain git.
-4. gltf-transform CLI: no global install. It will be a project devDependency (version pinned in Phase 1) or run via `pnpm dlx`.
-5. Blender version pinned in Phase 1.
+1. Homebrew, Node 26, pnpm 11.9.0, Python 3: `brew install node pnpm python`. Node must be >= 26.13.1 (`node --env-file-if-exists` and native TypeScript type stripping are used).
+2. Blender 5.3.0, for rebuilding (headless use only): `brew install --cask blender`.
+3. Git LFS 3.8.1: `brew install git-lfs && git lfs install`. `.gitattributes` carries the LFS patterns (including `*.ttf`, `*.otf`).
+4. Project dependencies, exact-pinned in `package.json` (no global installs): `pnpm install --frozen-lockfile`. This provides gltf-transform CLI/core/functions/extensions 4.5.1, meshoptimizer 1.3.0, ajv 8.20.0, yaml 2.9.1, @resvg/resvg-js 2.6.2, opentype.js 2.0.0, @dotlottie/dotlottie-js 1.10.0, typescript 7.0.2, @types/node 26.6.6.
+5. Barlow SemiBold font (OFL) is vendored in `vendor/fonts/`; re-fetch with `bash scripts/fetch-font.sh` (pinned google/fonts commit, sha256 verified).
 
 ## Steps
 

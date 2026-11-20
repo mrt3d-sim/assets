@@ -1,0 +1,27 @@
+{
+  "name": "mrt3d-sim-assets",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.9.0",
+  "engines": {
+    "node": ">=26.13.1"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/"
+  },
+  "devDependencies": {
+    "@dotlottie/dotlottie-js": "1.10.0",
+    "@gltf-transform/cli": "4.5.1",
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
+    "@resvg/resvg-js": "2.6.2",
+    "@types/node": "26.6.6",
+    "ajv": "8.20.0",
+    "meshoptimizer": "1.3.0",
+    "opentype.js": "2.0.0",
+    "typescript": "7.0.2",
+    "yaml": "2.9.1"
+  }
+}
