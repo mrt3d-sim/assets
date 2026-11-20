@@ -127,3 +127,14 @@ test("ratangga-head dry run plans an upload of the cropped file at 50 credits pe
   assert.match(r.stdout, /"input":"<file_token of raw\/reference\/ratangga-head-front\.jpg>"/);
   assert.equal(estimateCredits(loadPropConfig(root, "ratangga-head")), 50);
 });
+
+test("crop output url equal to the untouched original is rejected", () => {
+  const cfg = loadPropConfigRaw();
+  const refs = cfg.references as Record<string, unknown>[];
+  const b = base({ references: [{ ...refs[0], url: "raw/reference/ratangga-head-original.jpg" }] });
+  try {
+    assert.throws(() => loadPropConfig(b, "ratangga-head"), /must not be the untouched original/);
+  } finally {
+    rmSync(b, { recursive: true });
+  }
+});

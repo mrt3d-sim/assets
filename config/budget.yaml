@@ -14,9 +14,20 @@ shell_triangles: 300000
 # ASSET-09 (proposed, accepted): sign textures >= 256 px per metre of sign width.
 sign_px_per_m: 256
 
+# Prop placement check (make budget): each prop's LOD0 bounds must match props.<id>.size within this
+# relative tolerance per axis, with the base on y = 0 and the box centred on X/Z within
+# floor_tolerance_m (README "Prop placement convention").
+size_tolerance:
+  value: 0.25
+  assumption: "±25% per axis: Tripo3D auto_size output only approximates the prompt dimensions; tight enough to catch a wrong axis or a model at the wrong scale"
+floor_tolerance_m:
+  value: 0.001
+  unit: m
+  assumption: "1 mm: covers meshopt position quantization; a prop must stand on the floor without visible gap"
+
 # ASSET-03/ASSET-05: per-prop face budget and placeholder bounding size (single source: Blender
-# placeholders and the budget check both read this). size is [x, y, z] metres in glTF axes:
-# X length along track/travel, Y up, Z depth. Ratangga budgets are for the Tripo3D prop; the
+# placeholders and the budget check both read this). size is [x, y, z] metres in glTF axes: the
+# overall bounding box with X the long side, Y up (overall height), Z depth (front faces +Z). Ratangga budgets are for the Tripo3D prop; the
 # scripted placeholders are far below them.
 props:
   ratangga-head:
@@ -64,9 +75,9 @@ props:
       value: 2000
       assumption: "face budget from ../platform/docs/research/3d-tooling.md (scripted budget assumption)"
     size:
-      value: [1.8, 0.45, 0.5]
+      value: [1.8, 0.85, 0.5]
       unit: m
-      assumption: "typical platform bench 1.8 m long, 0.45 m seat height, 0.5 m deep; not an MRT figure"
+      assumption: "typical platform bench 1.8 m long, 0.5 m deep; 0.85 m is the overall height with the low backrests (seat height 0.45 m, as in props/bench.yaml). The size is the overall box, not the seat; not an MRT figure"
   sign-frame:
     faces:
       value: 2000

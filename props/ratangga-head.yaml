@@ -32,3 +32,9 @@ face_limit: 20000
 pbr: true
 auto_size: true
 max_attempts: 3
+# Post-processing only (not sent to Tripo3D, not in configHash); README "Prop placement convention".
+# Front = right-hand body side in the direction of travel, so the cab nose points to +X.
+orientation:
+  front: right-hand body side in the direction of travel (cab nose at +X)
+  rawFront: "+z"
+  assumption: "expected Tripo3D convention (front faces raw +Z); verify after generation"

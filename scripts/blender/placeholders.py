@@ -4,6 +4,9 @@ Usage: blender -b --factory-startup --python scripts/blender/placeholders.py -- 
 
 Each prop is built in the glTF frame (X along track/travel, Y up, Z depth) centred on X and Z with its
 base on Y=0, sized from budget.json `props.<id>.size`. Root node is an empty named after the prop id.
+Front faces +Z as declared by `orientation.front` in props/<id>.yaml (README "Prop placement
+convention"); the shapes are symmetric in Z except as noted there (escalator rises toward +X, the
+ratangga-head nose points to +X).
 """
 
 import json

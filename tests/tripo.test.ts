@@ -27,6 +27,7 @@ const BENCH: PropConfig = {
   pbr: true,
   auto_size: true,
   max_attempts: 3,
+  orientation: { front: "seat side", rawFront: "+x" },
 };
 
 interface Harness {

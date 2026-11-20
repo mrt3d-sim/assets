@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { checkBudget, loadBudget, readSignPx } from "../scripts/budget.ts";
+import { checkBudget, checkPropConfigs, loadBudget, readPropBounds, readSignPx } from "../scripts/budget.ts";
 import { type Manifest, buildManifest, writeManifest } from "../scripts/manifest.ts";
-import { fixtureDist } from "./fixture.ts";
+import { parse, stringify } from "yaml";
+import { createIO } from "../scripts/lib/gltf.ts";
+import { fixtureDist, propGlb } from "./fixture.ts";
 
 const root = join(import.meta.dirname, "..");
 const budget = loadBudget();
@@ -15,9 +17,60 @@ test("fixture manifest is within budget", async () => {
   const dir = await fixtureDist();
   try {
     const m = await buildManifest(dir);
-    assert.deepEqual(checkBudget(m, budget, await readSignPx(dir, m)), []);
+    assert.deepEqual(checkBudget(m, budget, await readSignPx(dir, m), await readPropBounds(dir, m)), []);
   } finally {
     rmSync(dir, { recursive: true });
+  }
+});
+
+test("budget size tolerance and floor tolerance are sourced numbers; bench size is the overall box", () => {
+  assert.equal(budget.size_tolerance, 0.25);
+  assert.equal(budget.floor_tolerance_m, 0.001);
+  assert.deepEqual(budget.props.bench?.size, [1.8, 0.85, 0.5]);
+});
+
+test("prop LOD0 bounds: size outside tolerance, base off the floor, off-centre are breaches", async () => {
+  const dir = await fixtureDist();
+  try {
+    const m = await buildManifest(dir);
+    // Raw Tripo bench as committed before orientation: 0.61 x 0.85 x 1.80, centred on the origin.
+    const raw = await propGlb([0.61, 0.85, 1.8]);
+    const doc = await createIO();
+    const shifted = await doc.readBinary(raw);
+    shifted.getRoot().listNodes()[0]?.setTranslation([0, -0.425, 0]);
+    writeFileSync(join(dir, "props/bench.lod0.glb"), await doc.writeBinary(shifted));
+    const breaches = checkBudget(m, budget, [], await readPropBounds(dir, m));
+    assert.deepEqual(breaches, [
+      "prop bench: X extent 0.610 m vs budget 1.8 m (±25%)",
+      "prop bench: Z extent 1.800 m vs budget 0.5 m (±25%)",
+      "prop bench: min y -0.425 m, base must be on the floor (y = 0 ±0.001 m)",
+    ]);
+    writeFileSync(join(dir, "props/bench.lod0.glb"), await propGlb([1.8, 0.85, 0.61]));
+    assert.deepEqual(checkBudget(m, budget, [], await readPropBounds(dir, m)), [], "0.61 deep is within ±25% of 0.5");
+    const off = await doc.readBinary(await propGlb([1.8, 0.85, 0.5]));
+    off.getRoot().listNodes()[0]?.setTranslation([0.1, 0, 0]);
+    writeFileSync(join(dir, "props/bench.lod0.glb"), await doc.writeBinary(off));
+    assert.deepEqual(checkBudget(m, budget, [], await readPropBounds(dir, m)), ["prop bench: not centred on X/Z (centre 0.100, 0.000 m)"]);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
+
+test("prop configs without orientation are breaches naming the prop", () => {
+  assert.deepEqual(checkPropConfigs(root, Object.keys(budget.props)), []);
+  const base = mkdtempSync(join(tmpdir(), "budget-orient-"));
+  try {
+    mkdirSync(join(base, "props"));
+    mkdirSync(join(base, "config"));
+    writeFileSync(join(base, "config/budget.yaml"), readFileSync(join(root, "config/budget.yaml")));
+    const cfg = parse(readFileSync(join(root, "props/bench.yaml"), "utf8")) as Record<string, unknown>;
+    delete cfg.orientation;
+    writeFileSync(join(base, "props/bench.yaml"), stringify(cfg));
+    const issues = checkPropConfigs(base, ["bench"]);
+    assert.equal(issues.length, 1);
+    assert.match(issues[0] ?? "", /^props\/bench\.yaml: orientation missing/);
+  } finally {
+    rmSync(base, { recursive: true });
   }
 });
 
