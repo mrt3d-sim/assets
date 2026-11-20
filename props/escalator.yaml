@@ -1,0 +1,21 @@
+# Tripo3D generation config (ASSET-03). Concept/demo, data simulated.
+# Size from config/budget.yaml (12 x 6.0 x 1.6 m). Face budget 10,000.
+# text_to_model: no license-compatible isolated escalator photo of the line on Commons.
+id: escalator
+type: text_to_model
+prompt: >-
+  A single straight indoor escalator unit for an underground metro station, 12 m long, 1.6 m wide,
+  rising 6 m at a 30 degree incline. Brushed stainless-steel side cladding and truss skirt, clear glass
+  balustrades, black rubber handrails, grooved aluminium steps with yellow edge lines, flat landing
+  plates with comb plates at the top and bottom. Clean modern design, no text, no logos, no people,
+  isolated object on a plain background.
+references: []
+model: v3.1-20260211
+texture_version: v3.5-20260815
+texture_quality: standard
+geometry_quality: standard
+smart_low_poly: true
+face_limit: 10000
+pbr: true
+auto_size: true
+max_attempts: 2

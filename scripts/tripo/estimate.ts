@@ -1,0 +1,151 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { parse } from "yaml";
+import { loadSourced } from "../lib/sourced.ts";
+
+export const PROP_IDS = ["ratangga-head", "ratangga-middle", "escalator", "ticket-gate", "psd-panel", "bench", "sign-frame"] as const;
+export const MODEL = "v3.1-20260211";
+export const TEXTURE_MODEL = "v3.5-20260815";
+export const CAP_CREDITS = 1800;
+
+export type GenType = "text_to_model" | "image_to_model" | "multiview_to_model";
+export type TextureQuality = "standard" | "detailed" | "extreme";
+export type Role = "front" | "left" | "back" | "right";
+
+export interface Reference {
+  url: string;
+  page?: string;
+  license: string;
+  author?: string;
+  role: Role;
+}
+
+export interface PropConfig {
+  id: string;
+  type: GenType;
+  prompt?: string;
+  references: Reference[];
+  model: string;
+  texture_version: string;
+  texture?: boolean;
+  texture_quality: TextureQuality;
+  geometry_quality: "standard" | "detailed";
+  smart_low_poly: boolean;
+  quad?: boolean;
+  face_limit: number;
+  pbr: boolean;
+  auto_size: boolean;
+  max_attempts: number;
+}
+
+const LICENSES = /^(CC0( 1\.0)?|CC BY(-SA)? [1-4]\.0|Public domain)$/;
+const ROLES: Role[] = ["front", "left", "back", "right"];
+// Owner record credit table (developers.tripo3d.ai, read 2026-11-20): none/standard/detailed/extreme.
+const BASE: Record<GenType, [number, number, number, number]> = {
+  text_to_model: [10, 20, 30, 40],
+  image_to_model: [20, 30, 40, 50],
+  multiview_to_model: [20, 30, 40, 50],
+};
+const TIER: Record<TextureQuality, number> = { standard: 1, detailed: 2, extreme: 3 };
+
+export function estimateCredits(cfg: PropConfig): number {
+  const tier = cfg.texture === false ? 0 : TIER[cfg.texture_quality];
+  return BASE[cfg.type][tier] + (cfg.smart_low_poly ? 10 : 0) + (cfg.geometry_quality === "detailed" ? 20 : 0) + (cfg.quad ? 5 : 0);
+}
+
+function canonical(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(canonical);
+  if (v && typeof v === "object") {
+    return Object.fromEntries(
+      Object.keys(v)
+        .sort()
+        .filter((k) => (v as Record<string, unknown>)[k] !== undefined)
+        .map((k) => [k, canonical((v as Record<string, unknown>)[k])]),
+    );
+  }
+  return v;
+}
+
+export function configHash(cfg: PropConfig): string {
+  return createHash("sha256").update(JSON.stringify(canonical(cfg))).digest("hex");
+}
+
+function faceBudget(base: string, id: string): number {
+  const b = loadSourced(join(base, "config/budget.yaml")).plain as { props: Record<string, { faces: number }> };
+  const faces = b.props[id]?.faces;
+  if (!faces) throw new Error(`no face budget for prop "${id}" in config/budget.yaml`);
+  return faces;
+}
+
+export function validatePropConfig(cfg: PropConfig, id: string, budget: number): string[] {
+  const e: string[] = [];
+  if (cfg.id !== id) e.push(`id "${cfg.id}" does not match file name "${id}"`);
+  if (!(cfg.type in BASE)) e.push(`type "${cfg.type}" invalid`);
+  if (cfg.model !== MODEL) e.push(`model must be pinned to ${MODEL}`);
+  if (cfg.texture_version !== TEXTURE_MODEL) e.push(`texture_version must be pinned to ${TEXTURE_MODEL}`);
+  if (!(cfg.texture_quality in TIER)) e.push(`texture_quality "${cfg.texture_quality}" invalid`);
+  if (cfg.geometry_quality !== "standard" && cfg.geometry_quality !== "detailed") e.push("geometry_quality invalid");
+  if (cfg.smart_low_poly !== true || cfg.pbr !== true || cfg.auto_size !== true) e.push("smart_low_poly, pbr and auto_size must be true");
+  if (!Number.isInteger(cfg.face_limit) || cfg.face_limit < 500 || cfg.face_limit > 20000) e.push("face_limit must be an integer in 500..20000 (smart_low_poly range)");
+  if (cfg.face_limit > budget) e.push(`face_limit ${cfg.face_limit} > face budget ${budget}`);
+  if (!Number.isInteger(cfg.max_attempts) || cfg.max_attempts < 1 || cfg.max_attempts > 3) e.push("max_attempts must be 1..3");
+  if (cfg.prompt !== undefined && (typeof cfg.prompt !== "string" || cfg.prompt.length === 0 || cfg.prompt.length > 1024)) e.push("prompt must be 1..1024 chars");
+  if (cfg.type === "text_to_model" && !cfg.prompt) e.push("text_to_model needs a prompt");
+  const refs = cfg.references ?? [];
+  if (!Array.isArray(refs)) e.push("references must be a list");
+  if (cfg.type === "image_to_model" && refs.length !== 1) e.push("image_to_model needs exactly one reference");
+  if (cfg.type === "multiview_to_model" && (refs.length < 2 || !refs.some((r) => r.role === "front"))) e.push("multiview_to_model needs 2..4 references including front");
+  if (new Set(refs.map((r) => r.role)).size !== refs.length) e.push("reference roles must be distinct");
+  for (const r of refs) {
+    if (!ROLES.includes(r.role)) e.push(`reference role "${r.role}" invalid`);
+    if (!LICENSES.test(r.license ?? "")) e.push(`reference license "${r.license}" not CC BY / CC BY-SA / CC0 / public domain`);
+    const owner = /^raw\/reference\/[\w.-]+$/.test(r.url);
+    if (!owner && !/^https:\/\/upload\.wikimedia\.org\/\S+$/.test(r.url)) e.push(`reference url must be upload.wikimedia.org or raw/reference/: ${r.url}`);
+    if (!owner && !/^https:\/\/commons\.wikimedia\.org\/wiki\/File:\S+$/.test(r.page ?? "")) e.push(`Wikimedia reference needs its file page: ${r.url}`);
+  }
+  return e;
+}
+
+export function loadPropConfig(base: string, id: string): PropConfig {
+  if (!/^[a-z0-9-]+$/.test(id)) throw new Error(`invalid prop id "${id}"`);
+  const path = join(base, "props", `${id}.yaml`);
+  const cfg = parse(readFileSync(path, "utf8")) as PropConfig;
+  cfg.references ??= [];
+  const issues = validatePropConfig(cfg, id, faceBudget(base, id));
+  if (issues.length > 0) throw new Error(`props/${id}.yaml: ${issues.join("; ")}`);
+  return cfg;
+}
+
+export interface EstimateRow {
+  id: string;
+  type: GenType;
+  texture: string;
+  perAttempt: number;
+  maxAttempts: number;
+  worst: number;
+}
+
+export function estimateAll(base: string): { rows: EstimateRow[]; expected: number; worst: number } {
+  const rows = PROP_IDS.map((id) => {
+    const c = loadPropConfig(base, id);
+    const perAttempt = estimateCredits(c);
+    return { id, type: c.type, texture: c.texture === false ? "none" : c.texture_quality, perAttempt, maxAttempts: c.max_attempts, worst: perAttempt * c.max_attempts };
+  });
+  return { rows, expected: rows.reduce((s, r) => s + r.perAttempt, 0), worst: rows.reduce((s, r) => s + r.worst, 0) };
+}
+
+export function formatEstimate(est: ReturnType<typeof estimateAll>, cap: number = CAP_CREDITS): string {
+  const head = ["prop", "type", "texture", "est/attempt", "max attempts", "worst case"];
+  const body = est.rows.map((r) => [r.id, r.type, r.texture, String(r.perAttempt), String(r.maxAttempts), String(r.worst)]);
+  const widths = head.map((h, i) => Math.max(h.length, ...body.map((b) => (b[i] as string).length)));
+  const line = (cells: string[]): string => cells.map((c, i) => c.padEnd(widths[i] as number)).join("  ").trimEnd();
+  return [
+    line(head),
+    line(widths.map((w) => "-".repeat(w))),
+    ...body.map(line),
+    "",
+    `expected (1 attempt each): ${est.expected} credits`,
+    `worst case: ${est.worst} credits (cap ${cap})`,
+  ].join("\n");
+}

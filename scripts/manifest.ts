@@ -5,6 +5,7 @@ import { unzipSync } from "fflate";
 import { countTriangles, readGlb } from "./lib/gltf.ts";
 import { loadSourced } from "./lib/sourced.ts";
 import { splashProvenance } from "./splash/build.ts";
+import type { LedgerFile } from "./tripo/runner.ts";
 
 export const DISCLAIMER = "Concept/demo — not an official MRT Jakarta product; data simulated.";
 
@@ -77,21 +78,22 @@ function urlsIn(path: string): string[] {
   return [...new Set(found)].sort();
 }
 
+// Ledger shape: scripts/tripo/runner.ts LedgerFile. taskIds lists every attempt for the prop (failed
+// and unknown included, for audit); creditsUsed sums successful tasks only (failures are not charged).
 export function readTripoLedger(base: string, id: string): Tripo {
   const path = join(base, "raw/props/ledger.json");
   if (!existsSync(path)) throw new Error(`raw/props/${id}.glb exists but ${path} is missing`);
-  const ledger = JSON.parse(readFileSync(path, "utf8")) as {
-    tasks: { taskId: string; prop: string; model: string; textureModel: string; configHash: string; status: string; credits: number }[];
-  };
-  const done = ledger.tasks.filter((t) => t.prop === id && t.status === "success");
+  const ledger = JSON.parse(readFileSync(path, "utf8")) as LedgerFile;
+  const mine = ledger.tasks.filter((t) => t.prop === id);
+  const done = mine.filter((t) => t.status === "success");
   const last = done[done.length - 1];
   if (!last) throw new Error(`raw/props/${id}.glb exists but ledger.json has no successful task for "${id}"`);
   return {
-    taskIds: done.map((t) => t.taskId),
+    taskIds: mine.flatMap((t) => (t.taskId ? [t.taskId] : [])),
     model: last.model,
     textureModel: last.textureModel,
     configHash: last.configHash,
-    creditsUsed: ledger.tasks.filter((t) => t.prop === id).reduce((s, t) => s + t.credits, 0),
+    creditsUsed: done.reduce((s, t) => s + t.credits, 0),
   };
 }
 

@@ -15,7 +15,7 @@ clean:
 	rm -rf $(WORK) $(DIST)
 
 help:
-	@echo "targets: all clean manifest budget check params shell placeholders signage splash logo optimize test typecheck help"
+	@echo "targets: all clean manifest budget check params shell placeholders signage splash logo optimize props props-estimate test typecheck help"
 
 typecheck:
 	pnpm typecheck
@@ -90,3 +90,13 @@ budget:
 check:
 	$(NODE) scripts/manifest.ts validate $(DIST)
 	$(NODE) scripts/budget.ts $(DIST)
+
+# ASSET-03 Tripo3D runner. Never part of `all`: generation is not deterministic and spends credits.
+# One prop per call; dry run unless LIVE=1. Key comes from .env via $(NODE) only.
+.PHONY: props props-estimate
+props:
+	@test -n "$(PROP)" || { echo "usage: make props PROP=<id> [LIVE=1]"; exit 2; }
+	$(NODE) scripts/tripo/runner.ts --prop $(PROP) $(if $(LIVE),--live,)
+
+props-estimate:
+	node scripts/tripo/runner.ts --estimate

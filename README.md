@@ -21,11 +21,16 @@ make all      # params, shell, placeholders, signage, splash, optimize, manifest
 make check    # no Blender: validate dist/manifest.json (schema, files, bytes) and the budget
 make clean    # remove work/ and dist/
 make test     # node --test, one file at a time; make typecheck
-make props    # Tripo3D prop generation: needs owner-approved API credits and .env; NOT part of make all
+make props-estimate          # credit estimate for all props/<id>.yaml (no key, no network)
+make props PROP=<id>         # dry run: prints the plan and request body, no network
+make props PROP=<id> LIVE=1  # one live Tripo3D task: needs owner-approved credits and .env; NOT part of make all
 ```
 
-`make all` honours `DIST=<dir>` (default `dist`). `make props` is not implemented yet: until it lands, props
-are the scripted placeholders from `scripts/blender/placeholders.py`.
+`make all` honours `DIST=<dir>` (default `dist`). A prop uses `raw/props/<id>.glb` when it exists, else the
+scripted placeholder from `scripts/blender/placeholders.py`. The runner refuses a task when the ledger
+(`raw/props/ledger.json`: successful credits plus unresolved tasks at estimate) plus the estimate would pass
+1,800 credits, or when the account balance minus frozen credits is below the estimate. A create whose outcome
+is unknown, two consecutive failures, or code 2010 stop the runner for the owner.
 
 ## Outputs (`dist/`, Git LFS except the manifest)
 
