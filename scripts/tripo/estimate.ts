@@ -5,7 +5,9 @@ import { parse } from "yaml";
 import { loadSourced } from "../lib/sourced.ts";
 import type { GenType } from "./client.ts";
 
-export const PROP_IDS = ["ratangga-head", "ratangga-middle", "escalator", "ticket-gate", "psd-panel", "bench", "sign-frame"] as const;
+// Props with a Tripo3D config props/<id>.yaml. Scripted props (params/props.yaml, e.g. sign-frame) are not
+// listed; their past ledger tasks still count toward the cap (runner spentCredits).
+export const PROP_IDS = ["ratangga-head", "ratangga-middle", "escalator", "ticket-gate", "psd-panel", "bench"] as const;
 export const MODEL = "v3.1-20260211";
 export const TEXTURE_MODEL = "v3.5-20260815";
 export const CAP_CREDITS = 1800;

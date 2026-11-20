@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { unzipSync } from "fflate";
 import { countTriangles, readGlb } from "./lib/gltf.ts";
+import { SCRIPTED_PARAMS, SCRIPTED_SCRIPT, scriptedPropIds } from "./lib/scripted.ts";
 import { loadSourced } from "./lib/sourced.ts";
 import type { SimplifierRecord } from "./optimize.ts";
 import { splashProvenance } from "./splash/build.ts";
@@ -111,7 +112,12 @@ export function readTripoLedger(base: string, id: string): Omit<Tripo, "attribut
   };
 }
 
+// Scripted props (params/props.yaml) take precedence: they never carry a tripo block, even when Tripo3D
+// credits were spent on the same id before (ledger).
 export function propProvenance(base: string, id: string): Provenance {
+  if (scriptedPropIds(base).includes(id)) {
+    return { generator: "blender-script", script: SCRIPTED_SCRIPT, references: urlsIn(join(base, SCRIPTED_PARAMS)), params: SCRIPTED_PARAMS };
+  }
   if (existsSync(join(base, "raw/props", `${id}.glb`))) {
     // ASSET-10: reference photos (CC BY / CC BY-SA need attribution) come from the prop's config.
     const cfg = loadPropConfig(base, id);

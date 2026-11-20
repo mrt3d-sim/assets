@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -358,7 +358,8 @@ test("key never appears in logs, thrown messages, ledger or written files", asyn
 });
 
 test("committed prop configs are valid, pinned, and within face budgets", () => {
-  assert.deepEqual([...PROP_IDS].sort(), ["bench", "escalator", "psd-panel", "ratangga-head", "ratangga-middle", "sign-frame", "ticket-gate"]);
+  assert.deepEqual([...PROP_IDS].sort(), ["bench", "escalator", "psd-panel", "ratangga-head", "ratangga-middle", "ticket-gate"]);
+  assert.ok(!existsSync(join(root, "props/sign-frame.yaml")), "sign-frame is scripted: no Tripo3D config");
   for (const id of PROP_IDS) {
     const cfg = loadPropConfig(root, id);
     assert.equal(cfg.model, "v3.1-20260211");
@@ -407,6 +408,54 @@ test("--estimate total equals the sum of estimateCredits", () => {
   assert.match(out, new RegExp(`expected \\(1 attempt each\\): ${sum}\\b`));
   assert.match(out, new RegExp(`worst case: ${worst}\\b`));
   for (const id of PROP_IDS) assert.ok(out.includes(id), id);
+  const ledger = JSON.parse(readFileSync(join(root, "raw/props/ledger.json"), "utf8")) as LedgerFile;
+  const spent = spentCredits(ledger.tasks);
+  assert.ok(ledger.tasks.some((t) => t.prop === "sign-frame" && t.status === "success"), "spent sign-frame task stays in the ledger");
+  assert.match(out, new RegExp(`spent so far .*: ${spent} credits; ${1800 - spent} left under the cap`));
+});
+
+test("scripted sign-frame: runner refuses without network (dry and live), CLI exits 1", async () => {
+  const h = harness({});
+  try {
+    mkdirSync(join(h.base, "params"));
+    copyFileSync(join(root, "params/props.yaml"), join(h.base, "params/props.yaml"));
+    for (const live of [false, true]) {
+      const r = await runProp("sign-frame", { base: h.base, client: createClient({ apiKey: FAKE_KEY, fetch: h.mock.fetch }), ledger: fileLedger(h.ledgerPath), now: () => 0, sleep: async () => {}, log: () => {} }, { live });
+      assert.equal(r.outcome, "refused");
+      assert.match(r.reason ?? "", /sign-frame is a scripted Blender prop/);
+    }
+    const none = await runProp("chair", { base: h.base, client: createClient({ apiKey: FAKE_KEY, fetch: h.mock.fetch }), ledger: fileLedger(h.ledgerPath), now: () => 0, sleep: async () => {}, log: () => {} }, { live: true });
+    assert.equal(none.outcome, "refused");
+    assert.match(none.reason ?? "", /chair has no Tripo3D config props\/chair\.yaml/);
+    assert.equal(h.mock.calls.length, 0, "no network call");
+  } finally {
+    h.cleanup();
+  }
+  const cli1 = cli(["--prop", "sign-frame", "--live"]);
+  assert.equal(cli1.status, 1);
+  assert.match(String(cli1.stdout), /refused: sign-frame is a scripted Blender prop/);
+  assert.doesNotMatch(String(cli1.stderr), /TRIPO_API_KEY/, "refused before the key is read");
+});
+
+test("cap math counts a ledger task whose prop has no YAML (spent sign-frame)", async () => {
+  const signFrame = { ...prior("sign-frame", "success", 30), taskId: "b530c350" };
+  const filler = { ...prior("escalator", "success", 1750, 1750), taskId: "filler" };
+  assert.equal(spentCredits([signFrame, filler]), 1780);
+  const h = harness({}, { tasks: [signFrame, filler] });
+  try {
+    const r = await h.run();
+    assert.equal(r.outcome, "refused");
+    assert.match(r.reason ?? "", /spend cap: spent 1780 \+ estimate 30 > cap 1800/);
+    assert.equal(h.mock.calls.length, 0);
+  } finally {
+    h.cleanup();
+  }
+  const ok = harness({ task: [success(30)] }, { tasks: [signFrame] });
+  try {
+    assert.equal((await ok.run()).outcome, "success", "a spent scripted-prop task does not block other props");
+  } finally {
+    ok.cleanup();
+  }
 });
 
 test("--prop dry run needs no key; --live without key exits 1 naming only the variable", () => {

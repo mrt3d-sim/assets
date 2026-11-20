@@ -2,6 +2,7 @@
 
 import math
 
+import bmesh
 import bpy
 
 
@@ -131,3 +132,30 @@ def save_png(image: bpy.types.Image, path: str) -> None:
     image.filepath_raw = path
     image.file_format = "PNG"
     image.save()
+
+
+def bevel_edges(mesh: bpy.types.Mesh, width: float, segments: int) -> None:
+    """Round every edge of `mesh` (fixed-width offset, circular profile)."""
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bmesh.ops.bevel(
+        bm,
+        geom=[*bm.verts, *bm.edges],
+        offset=width,
+        offset_type="OFFSET",
+        profile_type="SUPERELLIPSE",
+        segments=segments,
+        profile=0.5,
+        affect="EDGES",
+        clamp_overlap=True,
+    )
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.update()
+
+
+def shade_smooth_by_angle(mesh: bpy.types.Mesh, angle_deg: float) -> None:
+    """Smooth shading, with edges sharper than `angle_deg` kept sharp (split normals in glTF)."""
+    mesh.shade_smooth()
+    mesh.set_sharp_from_angle(angle=math.radians(angle_deg))

@@ -123,18 +123,18 @@
     "mode": "none",
     "error": null,
     "target": 2000,
-    "reached": 48
+    "reached": 276
   },
   "props/sign-frame.lod1.glb": {
-    "mode": "none",
-    "error": null,
-    "target": 24,
-    "reached": 48
+    "mode": "standard",
+    "error": 0.002,
+    "target": 138,
+    "reached": 138
   },
   "props/sign-frame.lod2.glb": {
-    "mode": "none",
-    "error": null,
-    "target": 9,
-    "reached": 48
+    "mode": "standard",
+    "error": 0.005,
+    "target": 55,
+    "reached": 52
   }
 }

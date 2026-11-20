@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 7236494,
+  "payloadBytes": 7241574,
   "assets": [
     {
       "id": "shell",
@@ -364,44 +364,47 @@
         {
           "level": 0,
           "path": "props/sign-frame.lod0.glb",
-          "bytes": 2380,
-          "triangles": 48,
+          "bytes": 4548,
+          "triangles": 276,
           "simplifier": {
             "mode": "none",
             "error": null,
             "target": 2000,
-            "reached": 48
+            "reached": 276
           }
         },
         {
           "level": 1,
           "path": "props/sign-frame.lod1.glb",
-          "bytes": 2380,
-          "triangles": 48,
+          "bytes": 4016,
+          "triangles": 138,
           "simplifier": {
-            "mode": "none",
-            "error": null,
-            "target": 24,
-            "reached": 48
+            "mode": "standard",
+            "error": 0.002,
+            "target": 138,
+            "reached": 138
           }
         },
         {
           "level": 2,
           "path": "props/sign-frame.lod2.glb",
-          "bytes": 2380,
-          "triangles": 48,
+          "bytes": 3656,
+          "triangles": 52,
           "simplifier": {
-            "mode": "none",
-            "error": null,
-            "target": 9,
-            "reached": 48
+            "mode": "standard",
+            "error": 0.005,
+            "target": 55,
+            "reached": 52
           }
         }
       ],
       "provenance": {
-        "generator": "placeholder",
-        "script": "scripts/blender/placeholders.py",
-        "references": []
+        "generator": "blender-script",
+        "script": "scripts/blender/props.py",
+        "references": [
+          "https://commons.wikimedia.org/wiki/File:Bundaran_HI_Bank_DKI_MRT_station_signage.jpg"
+        ],
+        "params": "params/props.yaml"
       }
     },
     {

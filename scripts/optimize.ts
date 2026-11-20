@@ -9,6 +9,7 @@ import { MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
 import sharp from "sharp";
 import { countTriangles, createIO } from "./lib/gltf.ts";
 import { uniformFit } from "./lib/fit.ts";
+import { scriptedPropIds } from "./lib/scripted.ts";
 import { loadSourced } from "./lib/sourced.ts";
 import { loadPropConfig, type Orientation, type RawFront } from "./tripo/estimate.ts";
 
@@ -108,7 +109,10 @@ function propBudget(id: string): { faces: number; size: [number, number, number]
 
 const workDir = (): string => process.env.WORK || "work";
 
-export function propSource(base: string, id: string, exists: (p: string) => boolean = existsSync): string {
+// Scripted props come from scripts/blender/props.py; Tripo3D props from raw/props when generated, else
+// their placeholder.
+export function propSource(base: string, id: string, exists: (p: string) => boolean = existsSync, scripted: string[] = scriptedPropIds(base)): string {
+  if (scripted.includes(id)) return resolve(base, workDir(), "raw/scripted", `${id}.glb`);
   const tripo = join(base, "raw/props", `${id}.glb`);
   return exists(tripo) ? tripo : resolve(base, workDir(), "raw/placeholders", `${id}.glb`);
 }
@@ -582,12 +586,14 @@ export async function buildAll(base: string, dist: string): Promise<OutputRow[]>
   };
   await run(resolve(base, workDir(), "raw/shell.glb"), "shell.glb", "shell", 0);
   await run(resolve(base, workDir(), "raw/signage.glb"), "signage.glb", "signage", 0);
-  // Every prop YAML must declare its orientation, even while the prop is still a placeholder.
-  const orientations = new Map(Object.keys(budget.props).map((id) => [id, loadPropConfig(base, id).orientation]));
+  // Every Tripo3D prop YAML must declare its orientation, even while the prop is still a placeholder.
+  // Scripted props have no YAML.
+  const scripted = scriptedPropIds(base);
+  const orientations = new Map(Object.keys(budget.props).filter((id) => !scripted.includes(id)).map((id) => [id, loadPropConfig(base, id).orientation]));
   for (const id of Object.keys(budget.props)) {
     const tris: number[] = [];
-    const src = propSource(base, id);
-    // Scripted placeholders are built in the convention already; raw Tripo3D output is oriented and
+    const src = propSource(base, id, existsSync, scripted);
+    // Scripted props and placeholders are built in the convention already; raw Tripo3D output is oriented and
     // uniformly scaled to its budget's longest side here.
     const orientation = src === join(base, "raw/props", `${id}.glb`) ? orientations.get(id) : undefined;
     for (let lod = 0; lod < config.classes.prop.simplify.ratios.length; lod++) {
