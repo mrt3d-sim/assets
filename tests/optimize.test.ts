@@ -1,13 +1,25 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Document as GltfDocument, type Document, type Texture } from "@gltf-transform/core";
 import { countTriangles, createIO, nodeNames, readGlb } from "../scripts/lib/gltf.ts";
 import { loadSourced } from "../scripts/lib/sourced.ts";
-import { buildAll, loadOptimizeConfig, optimizeAsset, propSource } from "../scripts/optimize.ts";
+import sharp from "sharp";
+import {
+  assertLodsDecrease,
+  buildAll,
+  KTX2_MODEL,
+  KTX2_TRANSFER,
+  ktx2Info,
+  loadOptimizeConfig,
+  optimizeAsset,
+  propSource,
+  resizeRgba,
+  targetSize,
+} from "../scripts/optimize.ts";
 import { buildSignage } from "../scripts/signage/build.ts";
 import { loadSigns } from "../scripts/signage/render.ts";
 
@@ -42,7 +54,11 @@ function usedExtensions(doc: Document): string[] {
 
 function assertKtx2(doc: Document, label: string): void {
   const textures: Texture[] = doc.getRoot().listTextures();
-  for (const t of textures) assert.equal(t.getMimeType(), "image/ktx2", `${label}: texture ${t.getName()}`);
+  for (const t of textures) {
+    assert.equal(t.getMimeType(), "image/ktx2", `${label}: texture ${t.getName()}`);
+    const info = ktx2Info(t.getImage() as Uint8Array);
+    assert.ok(info.width % 4 === 0 && info.height % 4 === 0, `${label}: ${info.width}x${info.height} not multiple of 4`);
+  }
   if (textures.length > 0) assert.ok(usedExtensions(doc).includes("KHR_texture_basisu"), `${label}: KHR_texture_basisu`);
 }
 
@@ -57,8 +73,15 @@ test("optimize config: per-class settings from the brief", () => {
     assert.equal(c.dedup, true, cls);
     assert.equal(c.textures.format, "ktx2", cls);
   }
-  assert.deepEqual(cfg.classes.shell.instance, { min: 2 });
-  assert.deepEqual(cfg.classes.prop.instance, { min: 2 });
+  assert.deepEqual(cfg.classes.shell.instance, { min: 2, match: "^SHELL-baffle-\\d+$" });
+  assert.equal(cfg.classes.signage.instance, false);
+  assert.equal(cfg.classes.prop.instance, false);
+  assert.equal(cfg.dataMode, "uastc");
+  for (const cls of ["shell", "signage", "prop"] as const) {
+    const s = cfg.classes[cls].simplify;
+    for (const e of [s.error, ...(s.lodErrors ?? []), ...(s.budgetErrors ?? [])]) assert.ok(e <= 0.05, `${cls}: error ${e}`);
+  }
+  assert.equal(Math.max(...(cfg.classes.prop.simplify.budgetErrors ?? [])), 0.05);
   assert.equal(cfg.classes.signage.textures.mode, "uastc");
   assert.equal(cfg.classes.signage.textures.maxSize, "keep");
   assert.equal(cfg.classes.shell.textures.maxSize, 2048);
@@ -131,8 +154,10 @@ test("shell: instanced baffles, meshopt, triangle count and node names preserved
   assert.deepEqual(lift?.getExtras(), byName(raw, "LFT-1")?.getExtras());
   const baffles = byName(doc, "SHELL-baffles");
   assert.ok(baffles, "SHELL-baffles node");
-  assert.ok(baffles.getExtension("EXT_mesh_gpu_instancing"), "SHELL-baffles carries the instanced batch");
   assert.equal((baffles.getExtras() as { materialToken?: string }).materialToken, "mat.ceiling-baffle");
+  const batch = baffles.listChildren().find((n) => n.getExtension("EXT_mesh_gpu_instancing"));
+  assert.ok(batch, "SHELL-baffles holds the instanced batch");
+  assert.equal(batch.getName(), "SHELL-baffle-instances");
 });
 
 test("props: three LODs, non-increasing (strict above 500), LOD0 within face budget, deterministic", { skip: !rawReady, timeout: 600_000 }, async () => {
@@ -217,4 +242,120 @@ test("dense prop: LOD0 clamped to face budget, LOD0 > LOD1 > LOD2", { timeout: 3
   const [l0, l1, l2] = tris as [number, number, number];
   assert.ok(l0 <= faces && l0 > 500, `lod0 ${l0}`);
   assert.ok(l0 > l1 && l1 > l2, tris.join(" > "));
+});
+
+function quadDoc(name: string): { doc: GltfDocument; node: ReturnType<GltfDocument["createNode"]>; prim: ReturnType<GltfDocument["createPrimitive"]> } {
+  const doc = new GltfDocument();
+  const buffer = doc.createBuffer();
+  const acc = (type: "VEC2" | "VEC3", a: number[]) => doc.createAccessor().setType(type).setArray(new Float32Array(a)).setBuffer(buffer);
+  const prim = doc
+    .createPrimitive()
+    .setAttribute("POSITION", acc("VEC3", [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]))
+    .setAttribute("TEXCOORD_0", acc("VEC2", [0, 1, 1, 1, 1, 0, 0, 0]))
+    .setIndices(doc.createAccessor().setType("SCALAR").setArray(new Uint16Array([0, 1, 2, 0, 2, 3])).setBuffer(buffer));
+  const node = doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(prim));
+  doc.createScene().addChild(node);
+  return { doc, node, prim };
+}
+
+async function noise(w: number, h: number, format: "jpeg" | "png" | "webp"): Promise<Uint8Array> {
+  const raw = Buffer.alloc(w * h * 3);
+  for (let i = 0; i < raw.length; i++) raw[i] = (i * 2654435761) >>> 24;
+  const img = sharp(raw, { raw: { width: w, height: h, channels: 3 } });
+  return new Uint8Array(await (format === "jpeg" ? img.jpeg() : format === "png" ? img.png() : img.webp()).toBuffer());
+}
+
+test("targetSize fits maxSize and snaps to multiples of 4; resize is deterministic", () => {
+  assert.deepEqual(targetSize(4096, 4096, 2048), [2048, 2048]);
+  assert.deepEqual(targetSize(616, 154, "keep"), [616, 156]);
+  assert.deepEqual(targetSize(3000, 1001, 2048), [2048, 684]);
+  assert.deepEqual(targetSize(2, 2, "keep"), [4, 4]);
+  const src = new Uint8Array(10 * 6 * 4).map((_, i) => (i * 37) % 256);
+  const a = resizeRgba(src, 10, 6, 4, 4);
+  assert.equal(a.length, 4 * 4 * 4);
+  assert.deepEqual(a, resizeRgba(src, 10, 6, 4, 4));
+  const flat = new Uint8Array(8 * 8 * 4).fill(200);
+  assert.ok(resizeRgba(flat, 8, 8, 4, 4).every((v) => v === 200), "flat colour preserved");
+});
+
+test("4096x4096 JPEG baseColor → ETC1S sRGB KTX2 at <= 2048, multiple of 4", { timeout: 300_000 }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "opt-jpeg-"));
+  const { doc, prim } = quadDoc("bench");
+  const tex = doc.createTexture("albedo").setMimeType("image/jpeg").setImage(await noise(4096, 4096, "jpeg"));
+  prim.setMaterial(doc.createMaterial("m").setBaseColorTexture(tex));
+  const src = join(dir, "bench.glb");
+  await (await createIO()).write(src, doc);
+  await optimizeAsset(src, join(dir, "out.glb"), "prop", 0);
+  const out = await readGlb(join(dir, "out.glb"));
+  assertKtx2(out, "jpeg");
+  const info = ktx2Info(out.getRoot().listTextures()[0]?.getImage() as Uint8Array);
+  assert.ok(info.width <= 2048 && info.height <= 2048, `${info.width}x${info.height}`);
+  assert.equal(info.width % 4, 0);
+  assert.equal(info.height % 4, 0);
+  assert.equal(info.colorModel, KTX2_MODEL.ETC1S);
+  assert.equal(info.transfer, KTX2_TRANSFER.SRGB);
+});
+
+test("metallicRoughness (WebP) and normal maps → UASTC linear; odd sizes snapped", { timeout: 300_000 }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "opt-data-"));
+  const { doc, prim } = quadDoc("bench");
+  const orm = doc.createTexture("orm").setMimeType("image/webp").setImage(await noise(130, 66, "webp"));
+  const nrm = doc.createTexture("nrm").setMimeType("image/png").setImage(await noise(63, 63, "png"));
+  prim.setMaterial(doc.createMaterial("m").setMetallicRoughnessTexture(orm).setOcclusionTexture(orm).setNormalTexture(nrm));
+  const src = join(dir, "bench.glb");
+  await (await createIO()).write(src, doc);
+  await optimizeAsset(src, join(dir, "out.glb"), "prop", 0);
+  const out = await readGlb(join(dir, "out.glb"));
+  assertKtx2(out, "data");
+  const mat = out.getRoot().listMaterials()[0];
+  for (const t of [mat?.getMetallicRoughnessTexture(), mat?.getNormalTexture()]) {
+    const info = ktx2Info(t?.getImage() as Uint8Array);
+    assert.equal(info.colorModel, KTX2_MODEL.UASTC, t?.getName() ?? "");
+    assert.equal(info.transfer, KTX2_TRANSFER.LINEAR, t?.getName() ?? "");
+  }
+  const ormInfo = ktx2Info(mat?.getMetallicRoughnessTexture()?.getImage() as Uint8Array);
+  assert.deepEqual([ormInfo.width, ormInfo.height], [132, 68]);
+});
+
+test("instancing never swallows named nodes outside the match pattern", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "opt-inst-"));
+  const { doc, node } = quadDoc("ESC-C1");
+  const twin = doc.createNode("ESC-C2").setMesh(node.getMesh()).setTranslation([5, 0, 0]);
+  doc.getRoot().listScenes()[0]?.addChild(twin);
+  const group = doc.createNode("SHELL-baffles");
+  doc.getRoot().listScenes()[0]?.addChild(group);
+  const baffle = doc.createMesh("SHELL-baffle").addPrimitive(node.getMesh()?.listPrimitives()[0]?.clone() as ReturnType<GltfDocument["createPrimitive"]>);
+  for (let i = 0; i < 3; i++) group.addChild(doc.createNode(`SHELL-baffle-000${i}`).setMesh(baffle).setTranslation([0, 3, i]));
+  const src = join(dir, "shell.glb");
+  await (await createIO()).write(src, doc);
+  const r = await optimizeAsset(src, join(dir, "out.glb"), "shell", 0);
+  const out = await readGlb(join(dir, "out.glb"));
+  const names = nodeNames(out);
+  assert.ok(names.includes("ESC-C1") && names.includes("ESC-C2"), names.join(","));
+  for (const n of ["ESC-C1", "ESC-C2"]) {
+    assert.equal(out.getRoot().listNodes().find((x) => x.getName() === n)?.getExtension("EXT_mesh_gpu_instancing"), null, n);
+  }
+  assert.ok(names.includes("SHELL-baffle-instances"));
+  assert.equal(r.triangles, 5 * 2);
+});
+
+test("assertLodsDecrease: strict above 500 triangles, non-increasing below", () => {
+  assert.doesNotThrow(() => assertLodsDecrease("a", [12, 12, 12]));
+  assert.doesNotThrow(() => assertLodsDecrease("a", [2000, 1000, 400]));
+  assert.throws(() => assertLodsDecrease("a", [2000, 1997, 1997]), /strictly/);
+  assert.throws(() => assertLodsDecrease("a", [12, 14, 12]));
+});
+
+test("config validation rejects unsupported compress/format and oversized errors", () => {
+  const dir = mkdtempSync(join(tmpdir(), "opt-cfg-"));
+  const text = readFileSync(join(root, "config/optimize.yaml"), "utf8");
+  for (const [from, to] of [
+    ["compress: meshopt", "compress: draco"],
+    ["format: ktx2", "format: png"],
+    ["budgetErrors: [0.001, 0.005, 0.01, 0.02, 0.05]", "budgetErrors: [0.001, 1.0]"],
+  ] as const) {
+    const p = join(dir, "bad.yaml");
+    writeFileSync(p, text.replaceAll(from, to));
+    assert.throws(() => loadOptimizeConfig(p), /must be|must match|must be equal/, to);
+  }
 });

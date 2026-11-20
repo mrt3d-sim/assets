@@ -1,0 +1,85 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://mrt3d-sim.invalid/schema/optimize.schema.json",
+  "title": "gltf-transform optimization config (ASSET-04)",
+  "type": "object",
+  "required": ["normalMode", "dataMode", "classes"],
+  "additionalProperties": false,
+  "definitions": {
+    "mode": { "enum": ["uastc", "etc1s"] },
+    "errors": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 0.05 }
+    },
+    "class": {
+      "type": "object",
+      "required": ["dedup", "weld", "instance", "simplify", "compress", "meshoptLevel", "textures"],
+      "additionalProperties": false,
+      "properties": {
+        "dedup": { "type": "boolean" },
+        "weld": { "type": "boolean" },
+        "instance": {
+          "oneOf": [
+            { "const": false },
+            {
+              "type": "object",
+              "required": ["min", "match"],
+              "additionalProperties": false,
+              "properties": {
+                "min": { "type": "integer", "minimum": 2 },
+                "match": { "type": "string", "minLength": 1 }
+              }
+            }
+          ]
+        },
+        "simplify": {
+          "type": "object",
+          "required": ["ratios", "error"],
+          "additionalProperties": false,
+          "properties": {
+            "ratios": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }
+            },
+            "error": { "type": "number", "exclusiveMinimum": 0, "maximum": 0.05 },
+            "lodErrors": { "$ref": "#/definitions/errors" },
+            "budgetErrors": { "$ref": "#/definitions/errors" }
+          }
+        },
+        "compress": { "const": "meshopt" },
+        "meshoptLevel": { "enum": ["medium", "high"] },
+        "textures": {
+          "type": "object",
+          "required": ["format", "mode", "maxSize"],
+          "additionalProperties": false,
+          "properties": {
+            "format": { "const": "ktx2" },
+            "mode": { "$ref": "#/definitions/mode" },
+            "maxSize": {
+              "oneOf": [
+                { "const": "keep" },
+                { "type": "integer", "minimum": 4, "multipleOf": 4 }
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "properties": {
+    "normalMode": { "$ref": "#/definitions/mode" },
+    "dataMode": { "$ref": "#/definitions/mode" },
+    "classes": {
+      "type": "object",
+      "required": ["shell", "signage", "prop"],
+      "additionalProperties": false,
+      "properties": {
+        "shell": { "$ref": "#/definitions/class" },
+        "signage": { "$ref": "#/definitions/class" },
+        "prop": { "$ref": "#/definitions/class" }
+      }
+    }
+  }
+}
