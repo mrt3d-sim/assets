@@ -158,6 +158,62 @@ finishes:
     unit: m
     assumption: "height of floor decals above the floor to avoid z-fighting; rendering choice"
 
+# DESIGN "3D look" Lighting: cool-white emissive LED strips plus baked lightmaps (scripts/blender/bake.py).
+lighting:
+  led:
+    colour_temperature_k:
+      value: 5000
+      assumption: "DESIGN 3D look: cool-white linear LED strips 5000 K (DESIGN marks it assumption); converted to sRGB #FFE4CE in shell.py"
+    emissive_strength:
+      value: 2.0
+      assumption: "DESIGN 3D look: emissive intensity 2.0 (KHR_materials_emissive_strength); also the bake light"
+    width:
+      value: 0.1
+      unit: m
+      assumption: "linear LED strip luminaire width; unpublished"
+    depth:
+      value: 0.03
+      unit: m
+      assumption: "LED strip luminaire depth below the ceiling or baffles; unpublished"
+    platform_edge_inset:
+      value: 0.5
+      unit: m
+      assumption: "platform ceiling strip distance inside the platform edge, above the PSD (platform photo); unpublished"
+    concourse_rows_z:
+      value: [-10, 0, 10]
+      unit: m-coord
+      assumption: "three strip rows along the concourse under the baffles (DESIGN 3D look); positions unpublished"
+  world:
+    colour:
+      value: "#F4F6F8"
+      assumption: "bake background colour = DESIGN 3D look runtime hemisphere sky colour"
+    strength:
+      value: 0.05
+      assumption: "low ambient entering through portals and street voids so the bake is never pure black; rendering choice"
+
+lightmap:
+  size:
+    value: 2048
+    assumption: "one 2048 px lightmap per level (controller ruling; optimize caps shell textures at 2048)"
+  samples:
+    value: 64
+    assumption: "Cycles bake samples per texel; rendering choice, no denoiser (determinism)"
+  seed:
+    value: 1
+    assumption: "fixed Cycles seed so the bake is reproducible (NFR-21)"
+  bounces:
+    value: 4
+    assumption: "Cycles diffuse/glossy/total bounces for the bake; rendering choice"
+  margin_px:
+    value: 4
+    assumption: "bake margin (EXTEND); UV islands are spaced 2 x margin so texels never bleed; rendering choice"
+  uv_angle_limit_deg:
+    value: 66
+    assumption: "Blender smart-project default angle limit for the lightmap UV unwrap"
+  exposure:
+    value: 16
+    assumption: "linear scale from baked irradiance to the 8-bit lightmap: first bake at 1.0 had median lit texels at 12/255, x16 puts lit floors near 0.75; rendering choice"
+
 facilities:
   - {id: ESC-C1, kind: escalator, level: concourse, x: -60, z: -2.5, length: 12, width: 1.6, rotation_deg: 0,
      assumption: "position from reference photos; pending owner site check (PRD Conventions, dossier Open question 7)"}

@@ -358,3 +358,25 @@ test("config validation rejects unsupported compress/format and oversized errors
     assert.throws(() => loadOptimizeConfig(p), /must be|must match|must be equal/, to);
   }
 });
+
+test("shell lightmap stays on TEXCOORD_1 (occlusion texCoord 1) as UASTC linear", { timeout: 300_000 }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "opt-lightmap-"));
+  const { doc, prim } = quadDoc("SHELL-floor");
+  const uv1 = doc.createAccessor().setType("VEC2").setArray(new Float32Array([0, 0, 0.5, 0, 0.5, 0.5, 0, 0.5])).setBuffer(doc.getRoot().listBuffers()[0] ?? null);
+  prim.setAttribute("TEXCOORD_1", uv1);
+  const lm = doc.createTexture("lightmap-platform").setMimeType("image/png").setImage(await noise(64, 64, "png"));
+  const mat = doc.createMaterial("mat.floor@platform").setOcclusionTexture(lm).setExtras({ lightMap: "lightmap-platform", lightMapTexCoord: 1 });
+  mat.getOcclusionTextureInfo()?.setTexCoord(1);
+  prim.setMaterial(mat);
+  const src = join(dir, "shell.glb");
+  await (await createIO()).write(src, doc);
+  await optimizeAsset(src, join(dir, "out.glb"), "shell", 0);
+  const out = await readGlb(join(dir, "out.glb"));
+  const p = out.getRoot().listMeshes()[0]?.listPrimitives()[0];
+  assert.ok(p?.getAttribute("TEXCOORD_1"), "TEXCOORD_1 kept");
+  const m = p?.getMaterial();
+  assert.equal(m?.getOcclusionTextureInfo()?.getTexCoord(), 1);
+  const info = ktx2Info(m?.getOcclusionTexture()?.getImage() as Uint8Array);
+  assert.equal(info.colorModel, KTX2_MODEL.UASTC);
+  assert.equal(info.transfer, KTX2_TRANSFER.LINEAR);
+});

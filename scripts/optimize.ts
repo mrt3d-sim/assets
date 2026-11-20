@@ -17,6 +17,7 @@ type MaxSize = number | "keep";
 interface ClassConfig {
   dedup: boolean;
   weld: boolean;
+  keepAttributes?: boolean;
   instance: { min: number; match: string } | false;
   simplify: { ratios: number[]; error: number; lodErrors?: number[]; budgetErrors?: number[] };
   compress: "meshopt";
@@ -355,7 +356,7 @@ export async function optimizeAsset(
     doc = (await simplifyTo(doc, Math.floor(ratio * countTriangles(doc)), errors)).doc;
   }
 
-  await doc.transform(prune({ keepLeaves: true, keepExtras: true, keepSolidTextures: true }));
+  await doc.transform(prune({ keepLeaves: true, keepExtras: true, keepSolidTextures: true, keepAttributes: c.keepAttributes ?? false }));
   await doc.transform(ktx2(c.textures, config.normalMode, config.dataMode));
   await doc.transform(meshopt({ encoder: MeshoptEncoder, level: c.meshoptLevel }));
   assertNamesSurvive(names, doc, match, input);

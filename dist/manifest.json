@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 315626,
+  "payloadBytes": 4659062,
   "assets": [
     {
       "id": "shell",
@@ -15,8 +15,8 @@
         {
           "level": 0,
           "path": "shell.glb",
-          "bytes": 55292,
-          "triangles": 14964
+          "bytes": 4398728,
+          "triangles": 15024
         }
       ],
       "nodes": [
@@ -37,6 +37,7 @@
         "SHELL-concourse-ceiling",
         "SHELL-concourse-floor",
         "SHELL-concourse-walls",
+        "SHELL-led-strips",
         "SHELL-platform-ceiling",
         "SHELL-platform-floor",
         "SHELL-platform-walls",
@@ -336,6 +337,7 @@
   "requiredExtensions": [
     "EXT_mesh_gpu_instancing",
     "EXT_meshopt_compression",
+    "KHR_materials_emissive_strength",
     "KHR_mesh_quantization",
     "KHR_texture_basisu"
   ]

@@ -1,12 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { getBounds } from "@gltf-transform/core";
+import { type Document, getBounds, type Material, type Node } from "@gltf-transform/core";
 import { parse } from "yaml";
 import { countTriangles, nodeNames, readGlb } from "../scripts/lib/gltf.ts";
+import type { EmissiveStrength } from "@gltf-transform/extensions";
+import { KTX2_MODEL, KTX2_TRANSFER, ktx2Info } from "../scripts/optimize.ts";
 import { loadSourced } from "../scripts/lib/sourced.ts";
 
 const root = join(import.meta.dirname, "..");
@@ -36,15 +38,22 @@ function buildShell(out: string): void {
   execFileSync("make", ["shell", `SHELL_OUT=${out}`, `BLENDER=${blender}`], {
     cwd: root,
     stdio: "pipe",
-    timeout: 600_000,
+    timeout: 2_400_000,
   });
 }
 
-test("headless Blender builds a deterministic station shell", { skip: !hasBlender, timeout: 900_000 }, async () => {
-  const dir = mkdtempSync(join(tmpdir(), "shell-"));
-  const a = join(dir, "a.glb");
-  const b = join(dir, "b.glb");
-  buildShell(a);
+let shared: string | null = null;
+function sharedShell(): string {
+  if (!shared) {
+    shared = join(mkdtempSync(join(tmpdir(), "shell-")), "a.glb");
+    buildShell(shared);
+  }
+  return shared;
+}
+
+test("headless Blender builds a deterministic station shell", { skip: !hasBlender, timeout: 3_600_000 }, async () => {
+  const a = sharedShell();
+  const b = join(mkdtempSync(join(tmpdir(), "shell-")), "b.glb");
   buildShell(b);
 
   const doc = await readGlb(a);
@@ -71,13 +80,96 @@ test("headless Blender builds a deterministic station shell", { skip: !hasBlende
   assert.ok(Math.abs(sa - sb) / sa <= 0.01, `sizes differ: ${sa} vs ${sb}`);
 });
 
-test("baffles share one mesh across nodes", { skip: !hasBlender, timeout: 600_000 }, async () => {
-  const out = join(mkdtempSync(join(tmpdir(), "shell-")), "s.glb");
-  buildShell(out);
-  const doc = await readGlb(out);
+test("baffles share one mesh across nodes", { skip: !hasBlender, timeout: 3_600_000 }, async () => {
+  const doc = await readGlb(sharedShell());
   const parent = doc.getRoot().listNodes().find((n) => n.getName() === "SHELL-baffles");
   assert.ok(parent);
   const meshes = new Set(parent.listChildren().map((c) => c.getMesh()));
   assert.ok(parent.listChildren().length > 1);
   assert.equal(meshes.size, 1);
+});
+
+const LIGHTMAPPED: Record<string, "platform" | "concourse"> = {
+  "SHELL-trackbed-1": "platform",
+  "SHELL-trackbed-2": "platform",
+  "SHELL-platform-floor": "platform",
+  "SHELL-platform-walls": "platform",
+  "SHELL-platform-ceiling": "platform",
+  "SHELL-concourse-floor": "concourse",
+  "SHELL-concourse-walls": "concourse",
+  "SHELL-concourse-ceiling": "concourse",
+};
+
+function node(doc: Document, name: string): Node {
+  const n = doc.getRoot().listNodes().find((x) => x.getName() === name);
+  assert.ok(n, `missing node ${name}`);
+  return n;
+}
+
+function lightmappedMaterials(doc: Document): Map<Material, string> {
+  const owner = new Map<Material, string>();
+  for (const [name, level] of Object.entries(LIGHTMAPPED)) {
+    const prims = node(doc, name).getMesh()?.listPrimitives() ?? [];
+    assert.ok(prims.length > 0, `${name}: no primitives`);
+    for (const prim of prims) {
+      assert.ok(prim.getAttribute("TEXCOORD_1"), `${name}: no TEXCOORD_1`);
+      const mat = prim.getMaterial();
+      assert.ok(mat, `${name}: no material`);
+      const prev = owner.get(mat);
+      assert.ok(prev === undefined || prev === level, `${mat.getName()} shared by ${prev} and ${level}`);
+      owner.set(mat, level);
+      const tex = mat.getOcclusionTexture();
+      assert.ok(tex, `${mat.getName()}: no occlusionTexture`);
+      assert.equal(mat.getOcclusionTextureInfo()?.getTexCoord(), 1, `${mat.getName()}: occlusion texCoord`);
+      assert.equal(tex.getName(), `lightmap-${level}`, `${mat.getName()}: lightmap image`);
+      const extras = mat.getExtras() as { lightMap?: string; lightMapTexCoord?: number };
+      assert.equal(extras.lightMap, `lightmap-${level}`, `${mat.getName()}: extras.lightMap`);
+      assert.equal(extras.lightMapTexCoord, 1, `${mat.getName()}: extras.lightMapTexCoord`);
+    }
+  }
+  return owner;
+}
+
+function lightmapTextures(doc: Document): string[] {
+  return doc
+    .getRoot()
+    .listTextures()
+    .map((t) => t.getName())
+    .filter((n) => n.startsWith("lightmap-"))
+    .sort();
+}
+
+test("shell bakes one lightmap per level, wired as occlusion on TEXCOORD_1", { skip: !hasBlender, timeout: 3_600_000 }, async () => {
+  const out = sharedShell();
+  const doc = await readGlb(out);
+  lightmappedMaterials(doc);
+  assert.deepEqual(lightmapTextures(doc), ["lightmap-concourse", "lightmap-platform"]);
+  for (const t of doc.getRoot().listTextures().filter((x) => x.getName().startsWith("lightmap-"))) {
+    assert.equal(t.getMimeType(), "image/png");
+    assert.deepEqual(t.getSize(), [2048, 2048], t.getName());
+  }
+  for (const level of ["platform", "concourse"]) assert.ok(existsSync(join(out, "..", `lightmap-${level}.png`)), `lightmap-${level}.png`);
+
+  const baffle = node(doc, "SHELL-baffle-0000").getMesh()?.listPrimitives()[0];
+  assert.equal(baffle?.getAttribute("TEXCOORD_1") ?? null, null, "baffles carry no lightmap UVs");
+
+  const led = node(doc, "SHELL-led-strips").getMesh()?.listPrimitives()[0]?.getMaterial();
+  assert.equal(led?.getName(), "mat.led-strip");
+  const [r, g, b] = led?.getEmissiveFactor() ?? [0, 0, 0];
+  assert.ok(r === 1 && g < r && b < g && b > 0.5, `5000 K cool white, got ${[r, g, b].join(",")}`);
+  const strength = led?.getExtension<EmissiveStrength>("KHR_materials_emissive_strength");
+  assert.equal(strength?.getEmissiveStrength(), 2);
+});
+
+test("committed dist/shell.glb carries KTX2 UASTC linear lightmaps on TEXCOORD_1", { skip: !existsSync(join(root, "dist/shell.glb")) }, async () => {
+  const doc = await readGlb(join(root, "dist/shell.glb"));
+  lightmappedMaterials(doc);
+  assert.deepEqual(lightmapTextures(doc), ["lightmap-concourse", "lightmap-platform"]);
+  for (const t of doc.getRoot().listTextures().filter((x) => x.getName().startsWith("lightmap-"))) {
+    assert.equal(t.getMimeType(), "image/ktx2");
+    const info = ktx2Info(t.getImage() as Uint8Array);
+    assert.equal(info.colorModel, KTX2_MODEL.UASTC, t.getName());
+    assert.equal(info.transfer, KTX2_TRANSFER.LINEAR, t.getName());
+    assert.ok(info.width <= 2048 && info.height <= 2048, `${info.width}x${info.height}`);
+  }
 });

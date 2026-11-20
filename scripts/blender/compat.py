@@ -1,5 +1,7 @@
 """Blender-version-specific calls (Blender 5.3). The only module touching operator signatures."""
 
+import math
+
 import bpy
 
 
@@ -46,3 +48,86 @@ def principled_bsdf(material: bpy.types.Material) -> bpy.types.Node:
         if node.type == "BSDF_PRINCIPLED":
             return node
     raise RuntimeError(f"{material.name}: no Principled BSDF node")
+
+
+def set_emission(material: bpy.types.Material, rgb: tuple[float, float, float], strength: float) -> None:
+    bsdf = principled_bsdf(material)
+    bsdf.inputs["Emission Color"].default_value = (*rgb, 1.0)
+    bsdf.inputs["Emission Strength"].default_value = strength
+
+
+def set_world(rgb: tuple[float, float, float], strength: float) -> None:
+    world = bpy.data.worlds.new("bake-world")
+    world.use_nodes = True
+    background = next(n for n in world.node_tree.nodes if n.type == "BACKGROUND")
+    background.inputs["Color"].default_value = (*rgb, 1.0)
+    background.inputs["Strength"].default_value = strength
+    bpy.context.scene.world = world
+
+
+def configure_cycles_bake(seed: int, samples: int, bounces: int) -> None:
+    """CPU Cycles with a fixed seed and no denoiser or adaptive sampling: same input, same pixels."""
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.seed = seed
+    scene.cycles.use_animated_seed = False
+    scene.cycles.samples = samples
+    scene.cycles.use_adaptive_sampling = False
+    scene.cycles.use_denoising = False
+    scene.cycles.max_bounces = bounces
+    scene.cycles.diffuse_bounces = bounces
+    scene.cycles.glossy_bounces = bounces
+    scene.cycles.transmission_bounces = bounces
+
+
+def _select_only(objects: list[bpy.types.Object]) -> None:
+    for obj in bpy.context.view_layer.objects:
+        obj.select_set(False)
+    for obj in objects:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = objects[0]
+
+
+def smart_project(objects: list[bpy.types.Object], uv_layer: str, angle_limit_deg: float, island_margin: float) -> None:
+    """Unwrap all `objects` together into one 0..1 atlas on `uv_layer` (multi-object edit mode)."""
+    for obj in objects:
+        obj.data.uv_layers.active = obj.data.uv_layers[uv_layer]
+    _select_only(objects)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    result = bpy.ops.uv.smart_project(
+        angle_limit=math.radians(angle_limit_deg),
+        margin_method="FRACTION",
+        rotate_method="AXIS_ALIGNED",
+        island_margin=island_margin,
+        area_weight=0.0,
+        correct_aspect=True,
+        scale_to_bounds=False,
+    )
+    bpy.ops.object.mode_set(mode="OBJECT")
+    if result != {"FINISHED"}:
+        raise RuntimeError(f"smart_project failed: {result}")
+
+
+def bake_diffuse_light(objects: list[bpy.types.Object], uv_layer: str, margin_px: int) -> None:
+    """Bake diffuse direct + indirect light (no albedo) into each material's active image node."""
+    _select_only(objects)
+    result = bpy.ops.object.bake(
+        type="DIFFUSE",
+        pass_filter={"DIRECT", "INDIRECT"},
+        margin=margin_px,
+        margin_type="EXTEND",
+        use_selected_to_active=False,
+        target="IMAGE_TEXTURES",
+        use_clear=True,
+        uv_layer=uv_layer,
+    )
+    if result != {"FINISHED"}:
+        raise RuntimeError(f"bake failed: {result}")
+
+
+def save_png(image: bpy.types.Image, path: str) -> None:
+    image.filepath_raw = path
+    image.file_format = "PNG"
+    image.save()

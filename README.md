@@ -34,7 +34,7 @@ are the scripted placeholders from `scripts/blender/placeholders.py`.
 - `props/<id>.lod0.glb`, `.lod1.glb`, `.lod2.glb`: per-prop LODs (bench, escalator, psd-panel, ratangga-head,
   ratangga-middle, sign-frame, ticket-gate).
 - `splash.lottie`: dotLottie splash, 480x480, 30 fps.
-- `manifest.json`: the contract below. Current payload is about 316 KB of the 40 MB budget.
+- `manifest.json`: the contract below. Current payload is about 4.7 MB of the 40 MB budget (mostly the two shell lightmaps).
 
 ## Manifest contract for `viewer`
 
@@ -43,10 +43,17 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
 `triangles`), `nodes` (shell: facility and `SHELL-` names; signage: sorted `SIGN-*` names, required by the schema), and `provenance`. `payloadBytes` is the sum of every listed file.
 
 - Decoders to register: every glb requires `EXT_meshopt_compression` (meshoptimizer decoder) and
-  `KHR_texture_basisu` (KTX2 / Basis transcoder). Also used: `KHR_mesh_quantization`, `EXT_mesh_gpu_instancing`.
+  `KHR_texture_basisu` (KTX2 / Basis transcoder). Also used: `KHR_mesh_quantization`, `EXT_mesh_gpu_instancing`, `KHR_materials_emissive_strength`.
   The list is in `requiredExtensions`.
 - Shell facility anchors are empty nodes named exactly `ESC-C1..C4`, `ESC-P1..P4`, `STR-C1..C2`, `STR-P1..P5`,
   `LFT-1`, `GATE-1..2`, `PSD-1`, `PSD-2`. Geometry nodes are prefixed `SHELL-`.
+- Shell lighting (DESIGN "3D look"): `SHELL-led-strips` uses the emissive `mat.led-strip` (5000 K, strength 2.0
+  via `KHR_materials_emissive_strength`). Floors, walls, ceilings and trackbeds carry a baked lightmap per level
+  (`lightmap-platform`, `lightmap-concourse`; Cycles diffuse light, no albedo, linear, scaled by
+  `lightmap.exposure`) as `occlusionTexture` on `TEXCOORD_1`, with material extras
+  `{ "lightMap": "<image>", "lightMapTexCoord": 1 }` for use as a three.js `lightMap`. Their materials are
+  per-level copies named `<token>@<level>` with the token in extras `materialToken`. Stairs, baffles, PSD rails
+  and LED strips are not lightmapped.
 - Signage nodes are `SIGN-*` (for example `SIGN-exit-1`, `SIGN-station-name-west`) with a `widthM` extra.
 - LOD naming: `props/<id>.lod<N>.glb`, level 0 is the most detailed. Coordinates are glTF metres, +X north, +Y up,
   +Z east, origin at the box centre on the B2 platform floor.

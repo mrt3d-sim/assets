@@ -110,10 +110,15 @@ def srgb_to_linear(c: float) -> float:
     return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
 
 
-def make_material(token: str) -> bpy.types.Material:
+def hex_to_linear(hex_colour: str) -> tuple[float, float, float]:
+    r, g, b = (srgb_to_linear(int(hex_colour[i : i + 2], 16) / 255) for i in (1, 3, 5))
+    return (r, g, b)
+
+
+def make_material(token: str, name: str | None = None) -> bpy.types.Material:
     hex_colour, metallic, roughness, alpha = MATERIALS[token]
-    rgb = [srgb_to_linear(int(hex_colour[i : i + 2], 16) / 255) for i in (1, 3, 5)]
-    mat = bpy.data.materials.new(token)
+    rgb = hex_to_linear(hex_colour)
+    mat = bpy.data.materials.new(name or token)
     bsdf = compat.principled_bsdf(mat)
     bsdf.inputs["Base Color"].default_value = (*rgb, 1.0)
     bsdf.inputs["Metallic"].default_value = metallic
@@ -152,11 +157,12 @@ def add_mesh_object(
     tokens: list[str],
     mats: dict[str, bpy.types.Material],
     parent: bpy.types.Object | None = None,
-) -> None:
+) -> bpy.types.Object:
     obj = link(bpy.data.objects.new(name, make_mesh(name, data, [mats[t] for t in tokens])), parent)
     obj["materialToken"] = tokens[0]
     if len(tokens) > 1:
         obj["decalToken"] = tokens[1]
+    return obj
 
 
 def run_main(main: Callable[[], None]) -> None:
