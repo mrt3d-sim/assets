@@ -31,7 +31,7 @@ Implemented except `make props` (Tripo runner not yet written):
 
 ## Contracts
 
-- Output set: optimized `.glb` files, `.lottie` splash and `manifest.json` under `dist/` Git LFS tracked.
+- Output set: optimized `.glb` files, `.lottie` splash and `manifest.json` under `dist/`; the binaries are Git LFS tracked, `manifest.json` is plain text.
 - Manifest (ASSET-07): per asset path, bytes, triangle count, LOD levels, provenance (reference URLs, generator). `viewer` loads only from the manifest.
 - No HTTP/AMQP surface; nothing in `../platform/contracts` applies except the manifest schema, which is proposed to live there when defined.
 - Standalone/mock mode: the pipeline runs alone from committed raw inputs and needs no backend or other repo. Blender is required only to rebuild, not to run the demo.

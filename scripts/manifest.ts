@@ -174,6 +174,7 @@ export async function buildManifest(distDir: string, base: string = root): Promi
       id: "signage",
       kind: "signage",
       lods: [collect(sign)],
+      nodes: [...new Set(sign.nodes.filter((n) => n.startsWith("SIGN-")))].sort(),
       provenance: {
         generator: "signage-script",
         script: "scripts/signage/build.ts",

@@ -76,6 +76,16 @@
           "triangles": 16
         }
       ],
+      "nodes": [
+        "SIGN-escalator",
+        "SIGN-exit-1",
+        "SIGN-exit-2",
+        "SIGN-platform-1",
+        "SIGN-platform-2",
+        "SIGN-stair",
+        "SIGN-station-name-east",
+        "SIGN-station-name-west"
+      ],
       "provenance": {
         "generator": "signage-script",
         "script": "scripts/signage/build.ts",
