@@ -42,7 +42,7 @@ is unknown, two consecutive failures, or code 2010 stop the runner for the owner
 - `props/<id>.lod0.glb`, `.lod1.glb`, `.lod2.glb`: per-prop LODs (bench, escalator, psd-panel, ratangga-head,
   ratangga-middle, sign-frame, ticket-gate).
 - `splash.lottie`: dotLottie splash, 480x480, 30 fps.
-- `manifest.json`: the contract below. Current payload is about 4.7 MB of the 40 MB budget (mostly the two shell lightmaps).
+- `manifest.json`: the contract below. Current payload is about 7.2 MB of the 40 MB budget (shell with its two lightmaps 4.4 MB, Tripo3D bench 2.6 MB).
 
 ## Manifest contract for `viewer`
 
