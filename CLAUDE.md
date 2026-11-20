@@ -16,7 +16,7 @@ Python is allowed here only as Blender/Lottie scripting; no Go, no web framework
 
 ## Commands
 
-All planned — Phase 1 (no code exists yet):
+Implemented except `make props` (Tripo runner not yet written):
 
 - `make shell` — run the Blender script on `params/shell.yaml`, export raw shell glTF (ASSET-01, ASSET-02)
 - `make props` — run recorded Tripo3D generation configs (ASSET-03); not part of the rebuild
@@ -25,12 +25,13 @@ All planned — Phase 1 (no code exists yet):
 - `make optimize` — gltf-transform stage: decimate, meshopt/Draco, KTX2, LOD (ASSET-04)
 - `make budget` — fail if initial payload > 40 MB or a prop exceeds its face budget (ASSET-05)
 - `make manifest` — write and validate the output manifest (ASSET-07)
-- `make all` — shell + signage + splash + optimize + budget + manifest from committed raw inputs
+- `make all` — params, shell, placeholders, signage, splash, optimize, manifest, budget from committed inputs (`DIST=` overrides `dist`)
+- `make check` — validate committed manifest and budget, no Blender
 - `bash ../platform/scripts/check-secrets.sh .` — run before every commit
 
 ## Contracts
 
-- Output set: optimized `.glb` files, `.lottie` splash and `manifest.json` under `dist/` (planned), Git LFS tracked.
+- Output set: optimized `.glb` files, `.lottie` splash and `manifest.json` under `dist/` Git LFS tracked.
 - Manifest (ASSET-07): per asset path, bytes, triangle count, LOD levels, provenance (reference URLs, generator). `viewer` loads only from the manifest.
 - No HTTP/AMQP surface; nothing in `../platform/contracts` applies except the manifest schema, which is proposed to live there when defined.
 - Standalone/mock mode: the pipeline runs alone from committed raw inputs and needs no backend or other repo. Blender is required only to rebuild, not to run the demo.

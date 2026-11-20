@@ -14,6 +14,47 @@ The `viewer` (React Three Fiber) needs a station shell, props and a loading spla
 - Optimization: gltf-transform (face limits, meshopt/Draco, KTX2, LOD, instancing-ready props).
 - Budget check, output manifest (JSON) with provenance, and a scripted Lottie splash (`.lottie`).
 
+## Commands
+
+```bash
+make all      # params, shell, placeholders, signage, splash, optimize, manifest, budget (from committed inputs)
+make check    # no Blender: validate dist/manifest.json (schema, files, bytes) and the budget
+make clean    # remove work/ and dist/
+make test     # node --test; make typecheck
+make props    # Tripo3D prop generation: needs owner-approved API credits and .env; NOT part of make all
+```
+
+`make all` honours `DIST=<dir>` (default `dist`). `make props` is not implemented yet: until it lands, props
+are the scripted placeholders from `scripts/blender/placeholders.py`.
+
+## Outputs (`dist/`, Git LFS except the manifest)
+
+- `shell.glb`: Bundaran HI station shell (one file, LOD 0).
+- `signage.glb`: textured `SIGN-*` planes (KTX2 textures).
+- `props/<id>.lod0.glb`, `.lod1.glb`, `.lod2.glb`: per-prop LODs (bench, escalator, psd-panel, ratangga-head,
+  ratangga-middle, sign-frame, ticket-gate).
+- `splash.lottie`: dotLottie splash, 480x480, 30 fps.
+- `manifest.json`: the contract below. Current payload is about 316 KB of the 40 MB budget.
+
+## Manifest contract for `viewer`
+
+`viewer` loads only what `manifest.json` lists; it validates against `schema/manifest.schema.json`.
+Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path` relative to `dist/`, `bytes`,
+`triangles`), `nodes` (shell), and `provenance`. `payloadBytes` is the sum of every listed file.
+
+- Decoders to register: every glb requires `EXT_meshopt_compression` (meshoptimizer decoder) and
+  `KHR_texture_basisu` (KTX2 / Basis transcoder). Also used: `KHR_mesh_quantization`, `EXT_mesh_gpu_instancing`.
+  The list is in `requiredExtensions`.
+- Shell facility anchors are empty nodes named exactly `ESC-C1..C4`, `ESC-P1..P4`, `STR-C1..C2`, `STR-P1..P5`,
+  `LFT-1`, `GATE-1..2`, `PSD-1`, `PSD-2`. Geometry nodes are prefixed `SHELL-`.
+- Signage nodes are `SIGN-*` (for example `SIGN-exit-1`, `SIGN-station-name-west`) with a `widthM` extra.
+- LOD naming: `props/<id>.lod<N>.glb`, level 0 is the most detailed. Coordinates are glTF metres, +X north, +Y up,
+  +Z east, origin at the box centre on the B2 platform floor.
+- Splash: `splash.markers` are `intro` 0-72, `loop` 72-120, `outro` 120-135 (frames); `reducedMotionFrame` is 72
+  (show that static frame under `prefers-reduced-motion`).
+- Disclaimer: the Lottie does not contain it. Apps render the HTML disclaimer bar over the splash
+  ("Concept/demo — not an official MRT Jakarta product; data simulated."); the same text is in `manifest.disclaimer`.
+
 ## How it fits
 
 Build-time only: no runtime service, no ports, no backend. `viewer` reads the optimized output and
@@ -30,4 +71,3 @@ ASSET-01 to ASSET-12 (see `CLAUDE.md` for the list), plus NFR-21 and the asset s
   `../platform/docs/decisions/0001-ai-3d-tool.md`, `../platform/docs/decisions/0008-headless-blender-shell.md`
 - Whole-system MacBook setup: `../platform/docs/SETUP-MACBOOK.md`
 
-Status: skeleton only, no pipeline code yet (Phase 1).

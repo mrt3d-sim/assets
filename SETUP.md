@@ -24,15 +24,20 @@ committed outputs.
 cd ~/code/mrt3d-sim        # or any folder that also holds the platform clone
 gh repo clone mrt3d-sim/assets
 cd assets
-cp .env.example .env     # fill TRIPO_API_KEY only after owner approves the purchase
+cp .env.example .env     # optional: only for make props, after owner approves credits
 ```
 
-## Run (planned — Phase 1)
+## Run
 
 ```bash
-make shell      # headless Blender: work/shell.params.json -> work/raw/shell.glb (ASSET-01)
-make all        # shell + signage + splash + optimize + budget + manifest from committed raw inputs
-make budget     # fail on > 40 MB payload or over-budget props
+git lfs install && git lfs pull   # fetch binaries (dist/, raw/, vendor/)
+pnpm install --frozen-lockfile
+make all        # params, shell, placeholders, signage, splash, optimize, manifest, budget
+make check      # validate dist/manifest.json and the budget (no Blender needed)
 ```
 
-No pipeline code exists yet; these commands arrive in Phase 1.
+`make all` needs only this repo (no `../platform`). `.env` is needed only for `make props` (Tripo3D, owner-approved credits).
+
+## Exact versions
+
+Blender 5.3.0, Node 26.13.1, pnpm 11.9.0, Git LFS 3.8.1, gltf-transform 4.5.1, ktx2-encoder 0.6.0, sharp 0.35.5.
