@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { type Manifest, buildManifest, checkFiles, propProvenance, validateManifest, writeManifest } from "../scripts/manifest.ts";
 import { loadSourced } from "../scripts/lib/sourced.ts";
-import { fixtureDist, propGlb } from "./fixture.ts";
+import { fixtureDist } from "./fixture.ts";
 
 const root = join(import.meta.dirname, "..");
 const PROPS = Object.keys((loadSourced(join(root, "config/budget.yaml")).plain as { props: object }).props);
@@ -31,22 +31,35 @@ test("fixture manifest validates, paths exist, bytes match", async () => {
   }
 });
 
-test("every LOD records its simplifier (none by default, else from the glb root extras)", async () => {
+test("every LOD records its own simplifier step from simplify.json", async () => {
   const dir = await fixtureDist();
   try {
-    writeFileSync(join(dir, "props/bench.lod2.glb"), await propGlb([1.8, 0.85, 0.5], { simplifier: { mode: "permissive", error: 0.01 } }));
+    const logPath = join(dir, "simplify.json");
+    const log = JSON.parse(readFileSync(logPath, "utf8")) as Record<string, unknown>;
+    log["props/bench.lod1.glb"] = { mode: "none", error: null, target: 999, reached: 1999 };
+    log["props/bench.lod2.glb"] = { mode: "permissive", error: 0.01, target: 399, reached: 390 };
+    writeFileSync(logPath, JSON.stringify(log));
     const m = await writeManifest(dir);
-    for (const a of m.assets) for (const l of a.lods) {
-      const want = a.id === "bench" && l.level === 2 ? { mode: "permissive", error: 0.01 } : { mode: "none", error: null };
-      assert.deepEqual(l.simplifier, want, `${a.id} lod${l.level}`);
-    }
+    const bench = m.assets.find((a) => a.id === "bench");
+    assert.deepEqual(bench?.lods.map((l) => l.simplifier), [
+      { mode: "none", error: null, target: null, reached: null },
+      { mode: "none", error: null, target: 999, reached: 1999 },
+      { mode: "permissive", error: 0.01, target: 399, reached: 390 },
+    ]);
     const bad = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8")) as Manifest;
-    (bad.assets[0]?.lods[0] as { simplifier: unknown }).simplifier = { mode: "aggressive", error: 1 };
+    const lod0 = bad.assets[0]?.lods[0] as { simplifier?: unknown };
+    lod0.simplifier = { mode: "aggressive", error: 1, target: 1, reached: 1 };
     assert.ok(validateManifest(bad).length > 0, "unknown mode rejected");
-    delete (bad.assets[0]?.lods[0] as { simplifier?: unknown }).simplifier;
+    lod0.simplifier = { mode: "standard", error: 0.01 };
+    assert.ok(validateManifest(bad).some((e) => /target|reached/.test(e)), "target and reached required");
+    delete lod0.simplifier;
     assert.ok(validateManifest(bad).some((e) => /simplifier/.test(e)), "simplifier required");
-    writeFileSync(join(dir, "props/bench.lod2.glb"), await propGlb([1.8, 0.85, 0.5], { simplifier: { mode: "fast" } }));
-    await assert.rejects(buildManifest(dir), /bench\.lod2\.glb.*simplifier/);
+
+    delete log["props/bench.lod2.glb"];
+    writeFileSync(logPath, JSON.stringify(log));
+    await assert.rejects(buildManifest(dir), /simplify\.json has no record for props\/bench\.lod2\.glb/);
+    rmSync(logPath);
+    await assert.rejects(buildManifest(dir), /simplify\.json.*make optimize/);
   } finally {
     rmSync(dir, { recursive: true });
   }

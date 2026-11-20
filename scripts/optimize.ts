@@ -35,11 +35,15 @@ export interface OptimizeConfig {
 
 export type SimplifierMode = "none" | "standard" | "permissive";
 
-// What simplification produced a LOD: the most permissive simplifier that removed triangles and the
-// highest ladder error it used ("none"/null when no triangle was removed).
+// The simplification step that belongs to one LOD: LOD0 the face-budget fit (from the raw mesh), LOD1+
+// their ratio step (from LOD0). mode/error: simplifier and ladder error of the kept candidate ("none"/null
+// when the step removed no triangle). target/reached: the step's triangle target and the triangles it
+// produced (null when the asset class has no simplification step).
 export interface SimplifierRecord {
   mode: SimplifierMode;
   error: number | null;
+  target: number | null;
+  reached: number | null;
 }
 
 export interface OutputRow {
@@ -370,13 +374,15 @@ export async function simplifyTo(doc: Document, target: number, errors: number[]
   return best ?? { doc, error: null, triangles: start, mode: "none", reached: false };
 }
 
-export function simplifierRecord(steps: Simplified[]): SimplifierRecord {
-  const used = steps.filter((s) => s.mode !== "none");
-  if (used.length === 0) return { mode: "none", error: null };
-  return {
-    mode: used.some((s) => s.mode === "permissive") ? "permissive" : "standard",
-    error: Math.max(...used.map((s) => s.error ?? 0)),
-  };
+export interface Step {
+  step: Simplified;
+  target: number;
+}
+
+export function lodRecord(lod: number, fit: Step | null, ratioStep: Step | null): SimplifierRecord {
+  const own = lod === 0 ? fit : ratioStep;
+  if (!own) return { mode: "none", error: null, target: null, reached: null };
+  return { mode: own.step.mode, error: own.step.error, target: own.target, reached: own.step.triangles };
 }
 
 // Props expose one scene root named after the prop id (placeholders already do); Tripo3D outputs
@@ -415,10 +421,18 @@ function mul(a: number[], b: number[]): mat4 {
 // Pushes `parent`'s local transform into its children (child' = parent * child) and resets the parent
 // to identity. gltf-transform's clearNodeTransform scales the parent translation by a scaled child's
 // scale (Tripo3D roots carry a uniform scale), so the product is formed here.
+// Children must be uniformly scaled: a Y rotation over a non-uniform scale would need shear, which the
+// TRS decomposition in setMatrix drops.
 function pushTransformDown(parent: Node): void {
+  if (parent.getMesh()) throw new Error(`${parent.getName()}: prop root must not carry a mesh to orient`);
+  for (const child of parent.listChildren()) {
+    const [sx, sy, sz] = child.getScale();
+    if (Math.abs(sx - sy) > 1e-6 * Math.abs(sx) || Math.abs(sx - sz) > 1e-6 * Math.abs(sx)) {
+      throw new Error(`${parent.getName()}: child ${child.getName()} has non-uniform scale ${[sx, sy, sz].join(", ")}; cannot orient without shear`);
+    }
+  }
   const m = parent.getMatrix();
   for (const child of parent.listChildren()) child.setMatrix(mul(m, child.getMatrix()));
-  if (parent.getMesh()) throw new Error(`${parent.getName()}: prop root must not carry a mesh to orient`);
   parent.setTranslation([0, 0, 0]).setRotation([0, 0, 0, 1]).setScale([1, 1, 1]);
 }
 
@@ -478,7 +492,8 @@ export async function optimizeAsset(
   if (c.instance && match) await doc.transform(instanceMatching(c.instance.min, match));
 
   const id = cls === "prop" ? basename(input, ".glb") : cls;
-  const steps: Simplified[] = [];
+  let fit: Step | null = null;
+  let ratioStep: Step | null = null;
   const describe = (s: Simplified): string => `${s.mode}${s.error === null ? "" : ` error ${s.error}`}`;
   if (cls === "prop") {
     wrapInRootNode(doc, id);
@@ -488,13 +503,13 @@ export async function optimizeAsset(
     }
     const faces = faceBudget(id);
     const before = countTriangles(doc);
-    const fit = await simplifyTo(doc, faces, c.simplify.budgetErrors ?? [c.simplify.error]);
-    if (fit.triangles > faces) {
-      throw new Error(`${input}: cannot reach face budget at error ${fit.error}: ${fit.triangles} > ${faces}`);
+    const fitted = await simplifyTo(doc, faces, c.simplify.budgetErrors ?? [c.simplify.error]);
+    if (fitted.triangles > faces) {
+      throw new Error(`${input}: cannot reach face budget at error ${fitted.error}: ${fitted.triangles} > ${faces}`);
     }
-    if (lod === 0) console.log(`${id} lod0: ${before} -> ${fit.triangles} <= ${faces} faces (budget), ${describe(fit)}`);
-    steps.push(fit);
-    doc = fit.doc;
+    if (lod === 0) console.log(`${id} lod0: ${before} -> ${fitted.triangles} <= ${faces} faces (budget), ${describe(fitted)}`);
+    fit = { step: fitted, target: faces };
+    doc = fitted.doc;
   }
   if (ratio < 1) {
     const errors = [c.simplify.error, ...(c.simplify.lodErrors ?? []).filter((e) => e > c.simplify.error)];
@@ -502,11 +517,10 @@ export async function optimizeAsset(
     const target = Math.floor(ratio * before);
     const step = await simplifyTo(doc, target, errors, (c.simplify.permissiveLods ?? []).includes(lod));
     console.log(`${id} lod${lod}: ${before} -> ${step.triangles} (target ${target}${step.reached ? "" : ", not reached, fewest kept"}), ${describe(step)}`);
-    steps.push(step);
+    ratioStep = { step, target };
     doc = step.doc;
   }
-  const record = simplifierRecord(steps);
-  if (record.mode !== "none") doc.getRoot().setExtras({ ...doc.getRoot().getExtras(), simplifier: record });
+  const record = lodRecord(lod, fit, ratioStep);
 
   await doc.transform(prune({ keepLeaves: true, keepExtras: true, keepSolidTextures: true, keepAttributes: c.keepAttributes ?? false }));
   await doc.transform(ktx2(c.textures, textureMaxSize(config, cls, id, lod), config.normalMode, config.dataMode));
@@ -560,6 +574,9 @@ export async function buildAll(base: string, dist: string): Promise<OutputRow[]>
     }
     assertLodsDecrease(id, tris);
   }
+  // Per-output simplifier record, read into manifest.json by scripts/manifest.ts (kept out of the glbs so
+  // unsimplified outputs stay byte-identical).
+  writeFileSync(join(dist, "simplify.json"), `${JSON.stringify(Object.fromEntries(rows.map((r) => [r.path, r.simplifier])), null, 2)}\n`);
   return rows;
 }
 

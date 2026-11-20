@@ -102,14 +102,16 @@
               "simplifier": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["mode", "error"],
+                "required": ["mode", "error", "target", "reached"],
                 "properties": {
                   "mode": { "enum": ["none", "standard", "permissive"] },
-                  "error": { "type": ["number", "null"] }
+                  "error": { "type": ["number", "null"] },
+                  "target": { "type": ["integer", "null"], "minimum": 0 },
+                  "reached": { "type": ["integer", "null"], "minimum": 0 }
                 },
                 "oneOf": [
                   { "properties": { "mode": { "const": "none" }, "error": { "type": "null" } } },
-                  { "properties": { "mode": { "enum": ["standard", "permissive"] }, "error": { "type": "number", "exclusiveMinimum": 0 } } }
+                  { "properties": { "mode": { "enum": ["standard", "permissive"] }, "error": { "type": "number", "exclusiveMinimum": 0 }, "target": { "type": "integer" }, "reached": { "type": "integer" } } }
                 ]
               }
             }

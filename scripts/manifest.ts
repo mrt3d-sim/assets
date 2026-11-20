@@ -146,21 +146,21 @@ interface Probed {
   extensions: string[];
 }
 
-// scripts/optimize.ts writes root extras `simplifier` only when it removed triangles.
-function simplifierOf(path: string, extras: Record<string, unknown>): SimplifierRecord {
-  const s = extras.simplifier as Partial<SimplifierRecord> | undefined;
-  if (s === undefined) return { mode: "none", error: null };
-  const ok = (s.mode === "standard" || s.mode === "permissive") && typeof s.error === "number";
-  if (!ok) throw new Error(`${path}: invalid simplifier extras ${JSON.stringify(s)}`);
-  return { mode: s.mode as SimplifierRecord["mode"], error: s.error as number };
+// dist/simplify.json is written by scripts/optimize.ts buildAll: one SimplifierRecord per output path.
+function readSimplifyLog(distDir: string): Record<string, SimplifierRecord> {
+  const path = join(distDir, "simplify.json");
+  if (!existsSync(path)) throw new Error(`${path} is missing; run make optimize`);
+  return JSON.parse(readFileSync(path, "utf8")) as Record<string, SimplifierRecord>;
 }
 
-async function probe(distDir: string, level: number, path: string): Promise<Probed> {
+async function probe(distDir: string, level: number, path: string, log: Record<string, SimplifierRecord>): Promise<Probed> {
+  const simplifier = log[path];
+  if (!simplifier) throw new Error(`simplify.json has no record for ${path}; run make optimize`);
   const file = join(distDir, path);
   const doc = await readGlb(file);
   const r = doc.getRoot();
   return {
-    lod: { level, path, bytes: statSync(file).size, triangles: countTriangles(doc), simplifier: simplifierOf(path, r.getExtras()) },
+    lod: { level, path, bytes: statSync(file).size, triangles: countTriangles(doc), simplifier },
     nodes: r.listNodes().map((n) => n.getName()),
     extensions: [...r.listExtensionsUsed(), ...r.listExtensionsRequired()].map((e) => e.extensionName),
   };
@@ -190,8 +190,9 @@ export async function buildManifest(distDir: string, base: string = root): Promi
     return p.lod;
   };
 
-  const shell = await probe(distDir, 0, "shell.glb");
-  const sign = await probe(distDir, 0, "signage.glb");
+  const log = readSimplifyLog(distDir);
+  const shell = await probe(distDir, 0, "shell.glb", log);
+  const sign = await probe(distDir, 0, "signage.glb", log);
   const shellNodes = shell.nodes.filter((n) => (FACILITY.test(n) || n.startsWith("SHELL-")) && !/^SHELL-baffle-\d+$/.test(n) && !n.endsWith("-instances"));
   const shellUrls = urlsIn(join(base, "params/shell.yaml"));
   const signUrls = urlsIn(join(base, "params/signage.yaml"));
@@ -220,7 +221,7 @@ export async function buildManifest(distDir: string, base: string = root): Promi
   ];
   for (const id of Object.keys(budget.props).sort()) {
     const lods: Lod[] = [];
-    for (let level = 0; level < LOD_COUNT; level++) lods.push(collect(await probe(distDir, level, `props/${id}.lod${level}.glb`)));
+    for (let level = 0; level < LOD_COUNT; level++) lods.push(collect(await probe(distDir, level, `props/${id}.lod${level}.glb`, log)));
     assets.push({ id, kind: "prop", lods, provenance: propProvenance(base, id) });
   }
 
