@@ -13,6 +13,7 @@ export interface Budget {
   splash_bytes: number;
   size_tolerance: number;
   scripted_size_tolerance_m: number;
+  scale_tolerance: number;
   floor_tolerance_m: number;
   lod1_warn_ratio: number;
   props: Record<string, { faces: number; size?: [number, number, number] }>;
@@ -36,7 +37,7 @@ export function loadBudget(base: string = root): Budget {
   const { plain, issues } = loadSourced(join(base, "config/budget.yaml"));
   if (issues.length > 0) throw new Error(`config/budget.yaml: ${issues.join("; ")}`);
   const b = plain as Record<string, unknown>;
-  for (const key of ["payload_bytes", "splash_bytes", "sign_px_per_m", "size_tolerance", "scripted_size_tolerance_m", "floor_tolerance_m", "lod1_warn_ratio"]) {
+  for (const key of ["payload_bytes", "splash_bytes", "sign_px_per_m", "size_tolerance", "scale_tolerance", "scripted_size_tolerance_m", "floor_tolerance_m", "lod1_warn_ratio"]) {
     if (typeof b[key] !== "number" || !Number.isFinite(b[key])) throw new Error(`config/budget.yaml: ${key} must be a number`);
   }
   if (typeof b.props !== "object" || b.props === null) throw new Error("config/budget.yaml: props must be a map");
@@ -47,7 +48,8 @@ export function loadBudget(base: string = root): Budget {
 const STRICT_LOD_MIN = 500;
 
 // Size check by generator (README "Prop placement convention"). Tripo3D: scripts/optimize.ts scaled the
-// longest side onto the budget's (within floor_tolerance_m); the other two sides must be within
+// longest side onto the budget's (within scale_tolerance, relative: simplification and quantization after the
+// scale move a 20 m model by more than 1 mm); the other two sides must be within
 // size_tolerance after that one uniform scale. Scripted props: every axis exact within
 // scripted_size_tolerance_m. Placeholders: each axis within size_tolerance.
 function checkSize(b: PropBounds, size: [number, number, number], budget: Budget): string[] {
@@ -56,8 +58,9 @@ function checkSize(b: PropBounds, size: [number, number, number], budget: Budget
   if (b.generator === "tripo3d") {
     const fit = uniformFit(b.id, extent, size, tol);
     const out = [...fit.issues];
-    if (Math.abs(fit.scale - 1) * Math.max(...size) > budget.floor_tolerance_m) {
-      out.push(`prop ${b.id}: longest side ${Math.max(...extent).toFixed(4)} m is not scaled to the budget's ${Math.max(...size)} m (±${budget.floor_tolerance_m} m); run make optimize`);
+    const [have, want] = [Math.max(...extent), Math.max(...size)];
+    if (Math.abs(have - want) > budget.scale_tolerance * want) {
+      out.push(`prop ${b.id}: longest side ${have.toFixed(4)} m is not scaled to the budget's ${want} m (±${budget.scale_tolerance * 100}%); run make optimize`);
     }
     return out;
   }

@@ -17,12 +17,15 @@ sign_px_per_m: 256
 # Prop placement check (make budget, README "Prop placement convention"): LOD0 base on y = 0 and box
 # centred on X/Z within floor_tolerance_m, and the size checked by generator. Tripo3D props: optimize
 # applies one uniform scale so the longest side equals the budget's longest side (checked within
-# floor_tolerance_m); the other two sides must then be within size_tolerance of the budget. Scripted
+# scale_tolerance, relative); the other two sides must then be within size_tolerance of the budget. Scripted
 # props: every axis within scripted_size_tolerance_m. Placeholders (budget-sized, never scaled): every
 # axis within size_tolerance.
 size_tolerance:
   value: 0.25
   assumption: "±25%: Tripo3D only approximates prompt proportions (bench Z 0.61 m vs 0.5 m = 1.22 after the uniform scale); tight enough to catch a wrong axis or wrong proportions"
+scale_tolerance:
+  value: 0.005
+  assumption: "0.5% of the budget's longest side: LOD0 face-budget simplification and meshopt quantization run after the uniform scale and can move a 20 m Ratangga car's length by several mm (14-bit quantization step about 1.2 mm); a missing scale is far larger"
 scripted_size_tolerance_m:
   value: 0.001
   unit: m
