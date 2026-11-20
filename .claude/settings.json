@@ -20,7 +20,12 @@
       "Bash(git reset --hard*)",
       "Bash(git * --output*)", "Bash(git * --ext-diff*)",
       "Bash(gh repo edit*)", "Bash(gh repo create*)",
-      "Bash(rm -rf*)"
+      "Bash(rm -rf*)",
+      "Read(./.env)",
+      "Read(./.env.local)",
+      "Read(./.env.*.local)",
+      "Bash(cat .env)",
+      "Bash(* .env)"
     ]
   }
 }
