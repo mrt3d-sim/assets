@@ -95,7 +95,7 @@ test("tripo prop with a CC BY reference carries page URL and attribution into th
     const page = "https://commons.wikimedia.org/wiki/File:Jakarta_MRT_front_of_the_train.jpg";
     assert.deepEqual(p.references, ["https://developers.tripo3d.ai", page]);
     assert.deepEqual(p.tripo?.attribution, [
-      { url: "https://upload.wikimedia.org/wikipedia/commons/e/eb/Jakarta_MRT_front_of_the_train.jpg", page, license: "CC BY 4.0", author: "VulcanSphere" },
+      { url: "https://upload.wikimedia.org/wikipedia/commons/e/eb/Jakarta_MRT_front_of_the_train.jpg", page, license: "CC BY 4.0", author: "VulcanSphere", modification: "cropped" },
     ]);
   } finally {
     rmSync(base, { recursive: true });
@@ -137,6 +137,10 @@ test("schema requires tripo block for tripo3d", async () => {
   assert.ok(validateManifest(m).some((e) => e.includes("attribution")));
   asset.provenance.tripo = { ...tripo, attribution: [{ url: "https://upload.wikimedia.org/x.jpg", page: "https://commons.wikimedia.org/wiki/File:x.jpg", license: "CC BY 4.0", author: "A" }] };
   assert.deepEqual(validateManifest(m), []);
+  asset.provenance.tripo = { ...tripo, attribution: [{ url: "https://upload.wikimedia.org/x.jpg", license: "CC BY 4.0", modification: "cropped" }] };
+  assert.deepEqual(validateManifest(m), []);
+  asset.provenance.tripo = { ...tripo, attribution: [{ url: "https://upload.wikimedia.org/x.jpg", license: "CC BY 4.0", modification: "" }] } as unknown as typeof asset.provenance.tripo;
+  assert.ok(validateManifest(m).some((e) => e.includes("modification")));
 });
 
 test("checkFiles flags missing and wrong-size files", async () => {
