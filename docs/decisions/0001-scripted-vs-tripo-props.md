@@ -30,14 +30,34 @@ Platform ADR 0001 sends every prop to Tripo3D. The first two live props showed w
 - **Dimension-critical → Blender script.** `scripts/blender/props.py` builds the prop exactly to its
   `config/budget.yaml` size, with every other dimension in `params/props.yaml` (sourced or
   `assumption`). One script, one builder function per prop. Manifest generator `blender-script`; the
-  size check is exact (±1 mm, `scripted_size_tolerance_m`). sign-frame is the first; escalator,
-  ticket-gate and psd-panel are expected to follow as builders in the same script.
+  size check is exact (±1 mm, `scripted_size_tolerance_m`). Each scripted prop declares its `front`.
 - **Shape-heavy → Tripo3D** (`props/<id>.yaml`, `scripts/tripo/runner.ts`). The size check applies
   one uniform scale so the model's longest side equals the budget's longest side, then requires the
   other two sides within ±25% (`size_tolerance`). It fails only on wrong proportions and never
   scales per axis; the scale is recorded per prop as `uniformScale` in the manifest.
 - A scripted prop has no `props/<id>.yaml`; the runner refuses it without any network call. Credits
   already spent on it stay in `raw/props/ledger.json` and count toward the 1,800-credit cap.
+
+## Classification (owner, 2026-11-21)
+
+| Prop | Path | Reason |
+|---|---|---|
+| sign-frame | Blender script | carries fixed-width sign textures (ASSET-09); Tripo task `b530c350` returned wrong proportions |
+| psd-panel | Blender script | one door bay must equal the shell's `psd.door_pitch` (5.0 m) and `psd.height` (2.4 m), asserted |
+| ticket-gate | Blender script | cabinet length must fit the shell's GATE-1/GATE-2 gate-line depth (3 m), asserted |
+| escalator | Blender script (decided), not yet built | must meet the shell's 12 x 1.6 m ESC footprint and the 6.0 m platform-to-concourse rise; see Open issue |
+| bench, ratangga-head, ratangga-middle | Tripo3D | shape-heavy; proportions matter less than form |
+
+psd-panel and ticket-gate replaced their Tripo3D configs (never run, 0 credits). Neither has a placeholder any more.
+
+## Open issue: escalator height
+
+The budget size [12, 6.0, 1.6] (overall box) and the shell rise (`levels.concourse_ffl` 6.0 -
+`platform_ffl` 0 = 6.0 m) cannot both hold: an escalator rising 6.0 m from y = 0 needs its
+balustrades and handrails (about 1 m) above the upper landing, so its overall height is about 7.0 m.
+Either the budget height becomes rise + balustrade height, or the step band rises less than the shell
+(the top landing would miss the concourse floor). The escalator stays a placeholder with its Tripo3D
+config until the owner decides.
 
 ## Consequences
 
