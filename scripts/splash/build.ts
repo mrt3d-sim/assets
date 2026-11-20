@@ -199,7 +199,8 @@ export async function packageSplash(lottie: Lottie): Promise<Uint8Array> {
   dl.addAnimation({ id: "splash", data: lottie as never });
   await dl.build();
   const entries = unzipSync(new Uint8Array(await dl.toArrayBuffer()));
-  const names = Object.keys(entries).sort((a, b) => (a === "manifest.json" ? -1 : b === "manifest.json" ? 1 : a.localeCompare(b)));
+  const rank = (n: string): string => (n === "manifest.json" ? "" : n);
+  const names = Object.keys(entries).sort((a, b) => (rank(a) < rank(b) ? -1 : rank(a) > rank(b) ? 1 : 0));
   return zipSync(Object.fromEntries(names.map((n) => [n, [entries[n], { mtime: ZIP_MTIME, level: 9 }]])));
 }
 
