@@ -1,0 +1,15 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://mrt3d-sim.invalid/schema/params.schema.json",
+  "title": "Sourced parameter value (ASSET-02)",
+  "type": "object",
+  "required": ["value"],
+  "properties": {
+    "value": {},
+    "unit": { "type": "string", "minLength": 1 },
+    "source": { "type": "string", "pattern": "^https://[^\\s]+$" },
+    "assumption": { "type": "string", "minLength": 1 }
+  },
+  "oneOf": [{ "required": ["source"] }, { "required": ["assumption"] }],
+  "additionalProperties": false
+}

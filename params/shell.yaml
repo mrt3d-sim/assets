@@ -1,0 +1,159 @@
+# Bundaran HI Bank Jakarta shell parameters (ASSET-02). Single input for scripts/blender/shell.py.
+# Concept/demo, data simulated. Metres, glTF frame: origin = box centre on the B2 platform finished
+# floor, +X north (box length), +Y up, +Z east (box width). Rotation 0 = along +X.
+#
+# Provenance: a mapping with `value` is a sourced value and needs exactly one of `source` (https URL)
+# or `assumption` (reason); `unit: m` values must be > 0, `unit: m-coord` values are coordinates or
+# offsets (0 / negative allowed). `node scripts/lib/sourced.ts` checks this and writes plain JSON.
+#
+# Facilities: positions are unpublished (PRD Conventions, dossier Open question 7), so each facility
+# is a plain-number mapping carrying ONE facility-level `assumption`; this keeps the list readable
+# and lets the tests require an assumption on every facility. Exit anchors are not modelled.
+
+box:
+  length:
+    value: 300
+    unit: m
+    source: https://www.jakartamrt.co.id/layanan-pelanggan/stasiun/bundaran-hi-bank-jakarta
+  width:
+    value: 33.8
+    unit: m
+    source: https://www.jakartamrt.co.id/layanan-pelanggan/stasiun/bundaran-hi-bank-jakarta
+
+levels:
+  platform_name:
+    value: "B2"
+    source: https://en.wikipedia.org/wiki/Bundaran_HI_Bank_Jakarta_MRT_station
+  concourse_name:
+    value: "B1"
+    source: https://en.wikipedia.org/wiki/Bundaran_HI_Bank_Jakarta_MRT_station
+  platform_ffl:
+    value: 0
+    unit: m-coord
+    assumption: "origin of the frame; platform finished floor"
+  concourse_ffl:
+    value: 6.0
+    unit: m-coord
+    assumption: "B1 finished floor above B2; floor-to-floor heights unpublished (dossier Open question 3)"
+  concourse_height:
+    value: 4.5
+    unit: m
+    assumption: "clear height of a typical metro concourse; unpublished"
+  platform_height:
+    value: 5.0
+    unit: m
+    assumption: "clear height of a typical underground platform; unpublished"
+  slab:
+    value: 1.0
+    unit: m
+    assumption: "structural slab between B2 ceiling and B1 floor; unpublished"
+
+platform:
+  length:
+    value: 140
+    unit: m
+    assumption: "six-car Ratangga train (~20 m per car, six cars per https://en.wikipedia.org/wiki/Jakarta_MRT) plus end margin; not published (dossier Open question 4)"
+  width:
+    value: 10
+    unit: m
+    assumption: "island platform between two tracks; unpublished"
+  edge_offset:
+    value: 5
+    unit: m-coord
+    assumption: "platform edge distance from centreline, equals half of platform.width"
+
+track:
+  train_cars:
+    value: 6
+    source: https://en.wikipedia.org/wiki/Jakarta_MRT
+  gauge:
+    value: 1.067
+    unit: m
+    source: https://en.wikipedia.org/wiki/Jakarta_MRT
+  bed_depth:
+    value: 0.4
+    unit: m
+    assumption: "ballastless track bed below platform floor; unpublished"
+  centre_offset:
+    value: 6.6
+    unit: m-coord
+    assumption: "track centreline distance from station centreline: platform half-width plus about 1.6 m"
+
+concourse:
+  length:
+    value: 200
+    unit: m
+    assumption: "concourse occupies the middle of the 300 m box, rest is plant rooms; unpublished"
+  ceiling:
+    baffle_depth:
+      value: 0.1
+      unit: m
+      assumption: "DESIGN 3D look: aluminium baffles 100 mm deep (interior text, geometry assumed)"
+    baffle_pitch:
+      value: 0.2
+      unit: m
+      assumption: "DESIGN 3D look: baffles at 200 mm pitch (interior text, geometry assumed)"
+
+tiles:
+  concourse:
+    value: 0.6
+    unit: m
+    assumption: "DESIGN 3D look: 600 x 600 mm concourse tile grid"
+  platform:
+    value: 0.6
+    unit: m
+    assumption: "DESIGN 3D look: 600 mm tile grid, assumed same as concourse"
+
+psd:
+  full_height:
+    value: true
+    source: https://finance.detik.com/infrastruktur/d-8376034/mrt-pesan-336-pintu-tepi-peron-ke-china-buat-lintas-thamrin-kota/amp
+  height:
+    value: 2.4
+    unit: m
+    assumption: "full-height PSD (type per https://finance.detik.com/infrastruktur/d-8376034/mrt-pesan-336-pintu-tepi-peron-ke-china-buat-lintas-thamrin-kota/amp); height unpublished"
+  door_pitch:
+    value: 5.0
+    unit: m
+    assumption: "four doors per car, ~20 m per car; unpublished (dossier Open question 4)"
+  door_count_per_side:
+    value: 24
+    assumption: "six cars x four doors per side; unpublished"
+
+facilities:
+  - {id: ESC-C1, kind: escalator, level: concourse, x: -60, z: -2.5, length: 12, width: 1.6, rotation_deg: 0,
+     assumption: "position from reference photos; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: ESC-C2, kind: escalator, level: concourse, x: -60, z: 2.5, length: 12, width: 1.6, rotation_deg: 0,
+     assumption: "position from reference photos; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: ESC-C3, kind: escalator, level: concourse, x: 60, z: -2.5, length: 12, width: 1.6, rotation_deg: 0,
+     assumption: "position from reference photos; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: ESC-C4, kind: escalator, level: concourse, x: 60, z: 2.5, length: 12, width: 1.6, rotation_deg: 0,
+     assumption: "position from reference photos; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: STR-C1, kind: stair, level: concourse, x: -45, z: -2.5, length: 8, width: 2.4, rotation_deg: 0,
+     assumption: "position from reference photos; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: STR-C2, kind: stair, level: concourse, x: 45, z: 2.5, length: 8, width: 2.4, rotation_deg: 0,
+     assumption: "position from reference photos; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: ESC-P1, kind: escalator, level: platform, x: -30, z: -1.6, length: 12, width: 1.6, rotation_deg: 0,
+     assumption: "position from reference photos; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: ESC-P2, kind: escalator, level: platform, x: -30, z: 1.6, length: 12, width: 1.6, rotation_deg: 0,
+     assumption: "position from reference photos; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: ESC-P3, kind: escalator, level: platform, x: 30, z: -1.6, length: 12, width: 1.6, rotation_deg: 0,
+     assumption: "position from reference photos; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: ESC-P4, kind: escalator, level: platform, x: 30, z: 1.6, length: 12, width: 1.6, rotation_deg: 0,
+     assumption: "position from reference photos; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: STR-P1, kind: stair, level: platform, x: -55, z: 0, length: 8, width: 2.4, rotation_deg: 0,
+     assumption: "position from reference photos; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: STR-P2, kind: stair, level: platform, x: -45, z: 0, length: 8, width: 2.4, rotation_deg: 0,
+     assumption: "position from reference photos; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: STR-P3, kind: stair, level: platform, x: 0, z: 0, length: 8, width: 2.4, rotation_deg: 0,
+     assumption: "position from reference photos; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: STR-P4, kind: stair, level: platform, x: 45, z: 0, length: 8, width: 2.4, rotation_deg: 0,
+     assumption: "position from reference photos; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: STR-P5, kind: stair, level: platform, x: 55, z: 0, length: 8, width: 2.4, rotation_deg: 0,
+     assumption: "position from reference photos; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: LFT-1, kind: lift, level: platform, x: 15, z: 0, length: 2.0, width: 2.0, rotation_deg: 0,
+     assumption: "position from reference photos; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: GATE-1, kind: gate, level: concourse, x: -30, z: -8, length: 8, width: 3, rotation_deg: 90,
+     assumption: "reference photo; count pending owner site check (PRD Open question 4)"}
+  - {id: GATE-2, kind: gate, level: concourse, x: -30, z: 8, length: 8, width: 3, rotation_deg: 90,
+     assumption: "reference photo; count pending owner site check (PRD Open question 4)"}
