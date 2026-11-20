@@ -20,6 +20,11 @@ const root = join(import.meta.dirname, "..");
 export function loadBudget(base: string = root): Budget {
   const { plain, issues } = loadSourced(join(base, "config/budget.yaml"));
   if (issues.length > 0) throw new Error(`config/budget.yaml: ${issues.join("; ")}`);
+  const b = plain as Record<string, unknown>;
+  for (const key of ["payload_bytes", "splash_bytes", "sign_px_per_m"]) {
+    if (typeof b[key] !== "number" || !Number.isFinite(b[key])) throw new Error(`config/budget.yaml: ${key} must be a number`);
+  }
+  if (typeof b.props !== "object" || b.props === null) throw new Error("config/budget.yaml: props must be a map");
   return plain as Budget;
 }
 
