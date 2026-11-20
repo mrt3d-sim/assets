@@ -69,19 +69,19 @@
     "mode": "none",
     "error": null,
     "target": 10000,
-    "reached": 24
+    "reached": 144
   },
   "props/ticket-gate.lod1.glb": {
-    "mode": "none",
-    "error": null,
-    "target": 12,
-    "reached": 24
+    "mode": "standard",
+    "error": 0.02,
+    "target": 72,
+    "reached": 90
   },
   "props/ticket-gate.lod2.glb": {
-    "mode": "none",
-    "error": null,
-    "target": 4,
-    "reached": 24
+    "mode": "standard",
+    "error": 0.02,
+    "target": 28,
+    "reached": 56
   },
   "props/psd-panel.lod0.glb": {
     "mode": "none",

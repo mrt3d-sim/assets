@@ -63,11 +63,20 @@ def sign_frame(prop_id: str, size: Size, p: Params) -> None:
     finish(rod_obj, 0.0, 0, p["smooth_angle_deg"])
 
 
-def mesh_part(name: str, data: MeshData, token: str, mats: dict[str, bpy.types.Material], parent: bpy.types.Object, smooth_angle_deg: float) -> bpy.types.Object:
+def mesh_part(
+    name: str,
+    data: MeshData,
+    token: str,
+    mats: dict[str, bpy.types.Material],
+    parent: bpy.types.Object,
+    smooth_angle_deg: float,
+    bevel_width: float = 0.0,
+    bevel_segments: int = 0,
+) -> bpy.types.Object:
     if token not in mats:
         mats[token] = make_material(token)
     obj = add_mesh_object(name, data, [token], mats, parent)
-    finish(obj, 0.0, 0, smooth_angle_deg)
+    finish(obj, bevel_width, bevel_segments, smooth_angle_deg)
     return obj
 
 
@@ -118,9 +127,35 @@ def psd_panel(prop_id: str, size: Size, p: Params) -> None:
         mesh_part(f"{prop_id}-leaf-{side}-glass", pane, p["material_glass"], mats, leaf, angle)
 
 
+def ticket_gate(prop_id: str, size: Size, p: Params) -> None:
+    """One flap-gate cabinet, long side along the passage (X), front (+Z) = the lane face: bevelled body,
+    top panel overhanging the lane side, one retracted flap under the overhang, reader pad at the entry
+    end (-X)."""
+    sx, sy, sz = size
+    hx, hz = sx / 2, sz / 2
+    angle = p["smooth_angle_deg"]
+    top_y = sy - p["pad_thickness"]
+    body_top = top_y - p["top_thickness"]
+    lane_face = hz - p["top_overhang"]
+    mats: dict[str, bpy.types.Material] = {}
+    root = link(bpy.data.objects.new(prop_id, None))
+
+    body = box(-hx, hx, 0.0, body_top, -hz, lane_face)
+    mesh_part(f"{prop_id}-body", body, p["material_body"], mats, root, angle, p["bevel_width"], p["bevel_segments"])
+    mesh_part(f"{prop_id}-top", box(-hx, hx, body_top, top_y, -hz, hz), p["material_top"], mats, root, angle)
+    half_flap = p["flap_length"] / 2
+    flap = box(-half_flap, half_flap, body_top - p["flap_height"], body_top, lane_face, lane_face + p["flap_thickness"])
+    mesh_part(f"{prop_id}-flap", flap, p["material_flap"], mats, root, angle)
+    pad_x0 = -hx + p["pad_inset"]
+    half_pad = p["pad_size"] / 2
+    pad = box(pad_x0, pad_x0 + p["pad_size"], top_y, sy, -half_pad, half_pad)
+    mesh_part(f"{prop_id}-reader-pad", pad, p["material_pad"], mats, root, angle)
+
+
 BUILDERS: dict[str, Callable[[str, Size, Params], None]] = {
     "sign-frame": sign_frame,
     "psd-panel": psd_panel,
+    "ticket-gate": ticket_gate,
 }
 
 

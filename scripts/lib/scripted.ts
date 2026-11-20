@@ -70,10 +70,32 @@ function psdPanel(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
   return e;
 }
 
+// One flap-gate cabinet; long side along the passage. It must fit the shell's gate-line footprint depth
+// (GATE-n width, measured along the passage).
+function ticketGate(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
+  const keys = ["top_thickness", "top_overhang", "flap_length", "flap_height", "flap_thickness", "pad_size", "pad_inset", "pad_thickness", "bevel_width"];
+  const e = common(p, keys, ["bevel_segments"], ["material_body", "material_top", "material_flap", "material_pad"]);
+  const gates = shell.facilities.filter((f) => f.kind === "gate");
+  if (gates.length === 0) e.push("params/shell.yaml has no gate facility to fit");
+  for (const g of gates) if (!(sx <= g.width)) e.push(`budget length ${sx} must fit ${g.id} width ${g.width} (gate line depth along the passage)`);
+  if (keys.some((k) => !(num(p, k) > 0))) e.push(`${keys.join(", ")} must be > 0`);
+  const bodyTop = sy - num(p, "pad_thickness") - num(p, "top_thickness");
+  const bodyDepth = sz - num(p, "top_overhang");
+  const bevel = num(p, "bevel_width");
+  if (!(num(p, "flap_thickness") <= num(p, "top_overhang"))) e.push("flap_thickness must fit under top_overhang");
+  if (!(num(p, "flap_length") < sx - 2 * bevel)) e.push(`flap_length must be < budget length ${sx} minus the bevels`);
+  if (!(num(p, "flap_height") < bodyTop)) e.push(`flap_height must be < body height ${bodyTop}`);
+  if (!(2 * bevel < Math.min(bodyDepth, bodyTop))) e.push(`bevel_width ${bevel} must leave flat body faces`);
+  if (!(num(p, "pad_inset") + num(p, "pad_size") < sx / 2)) e.push("reader pad (pad_inset + pad_size) must stay in the entry half of the top");
+  if (!(num(p, "pad_size") < sz)) e.push(`pad_size must be < depth ${sz}`);
+  return e;
+}
+
 // One validator per builder in scripts/blender/props.py BUILDERS (kept in step by tests/scripted.test.ts).
 export const SCRIPTED_VALIDATORS: Record<string, (p: Params, size: Size, shell: ShellLinks) => string[]> = {
   "sign-frame": signFrame,
   "psd-panel": psdPanel,
+  "ticket-gate": ticketGate,
 };
 
 export interface ScriptedProps {

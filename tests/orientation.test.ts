@@ -18,7 +18,6 @@ const HASHES: Record<string, string> = {
   "ratangga-head": "73136b1b69f66725471404d030456cfd43e49a7a62962d339e898145ea276cc5",
   "ratangga-middle": "1a33d174baaca0dabf5d36b80968397df62406a16bcef12bf981d55332a1be1a",
   escalator: "6c33b8f21c249f718c6379829b3226214e428f5fd02562c7bd89718c5ac8f88f",
-  "ticket-gate": "a02a0a7641c4313df5015ff89c71d8ebc65cfb7d1312ea66e276b72e1454cccd",
   bench: "305a0a787678f33354fd9d82092444db15ee9d7a31e347dcf14ab7e836671846",
 };
 

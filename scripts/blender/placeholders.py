@@ -28,7 +28,6 @@ Part = tuple[str, MeshData, str]  # node name suffix, geometry, material token
 CAR_BODY_MIN_Y = 0.0
 CAR_NOSE_SCALE = 0.85
 ESCALATOR_TRUSS = 0.8
-GATE_FLAP = 0.02
 BENCH_SEAT_THICKNESS = 0.05
 BENCH_LEG = 0.06
 
@@ -70,13 +69,6 @@ def escalator(size: Size) -> list[Part]:
     return [("body", MeshData(verts, faces, [0] * len(faces)), "mat.stainless")]
 
 
-def ticket_gate(size: Size) -> list[Part]:
-    sx, sy, sz = size
-    body_top = sy - 0.1
-    flap = box(-sx / 4, sx / 4, body_top, sy, -GATE_FLAP / 2, GATE_FLAP / 2)
-    return [("body", centred(size, 0.0, body_top), "mat.stainless"), ("flap", flap, "mat.stainless")]
-
-
 def bench(size: Size) -> list[Part]:
     sx, sy, sz = size
     out = MeshData()
@@ -90,7 +82,6 @@ BUILDERS: dict[str, Callable[[Size], list[Part]]] = {
     "ratangga-head": ratangga_head,
     "ratangga-middle": ratangga_middle,
     "escalator": escalator,
-    "ticket-gate": ticket_gate,
     "bench": bench,
 }
 

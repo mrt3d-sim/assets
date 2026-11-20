@@ -17,7 +17,7 @@ const hasBlender = spawnSync(blender, ["--version"], { stdio: "ignore" }).status
 const budget = loadSourced(join(root, "config/budget.yaml")).plain as { props: Record<string, { faces: number; size: [number, number, number] }>; scripted_size_tolerance_m: number };
 const shell = loadSourced(join(root, "params/shell.yaml")).plain as { psd: { height: number; door_pitch: number } };
 
-const IDS = ["sign-frame", "psd-panel"];
+const IDS = ["sign-frame", "psd-panel", "ticket-gate"];
 
 type Doc = { props: Record<string, Record<string, unknown>> };
 type ShellDoc = Record<string, Record<string, unknown>>;
@@ -79,6 +79,11 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
     [set("psd-panel", "material_glass", "glass"), /psd-panel: material_glass must be a mat\.\* token/],
     [() => {}, /psd-panel: budget width 5 must equal params\/shell\.yaml psd\.door_pitch 4\.5/, (s) => ((s.psd?.door_pitch as Record<string, unknown>).value = 4.5)],
     [() => {}, /psd-panel: budget height 2\.4 must equal params\/shell\.yaml psd\.height 2\.6/, (s) => ((s.psd?.height as Record<string, unknown>).value = 2.6)],
+    [(d) => delete d.props["ticket-gate"]?.front, /ticket-gate: front missing/],
+    [set("ticket-gate", "flap_thickness", 0.05), /ticket-gate: flap_thickness must fit under top_overhang/],
+    [set("ticket-gate", "pad_inset", 0.7), /ticket-gate: reader pad \(pad_inset \+ pad_size\) must stay in the entry half/],
+    [set("ticket-gate", "bevel_width", 0.2), /ticket-gate: bevel_width 0\.2 must leave flat body faces/],
+    [() => {}, /ticket-gate: budget length 1\.6 must fit GATE-1 width 1\.2/, (s) => ((s.facilities as unknown as Record<string, unknown>[]).find((f) => f.id === "GATE-1")!.width = 1.2)],
     [(d) => (d.props.escalator = { front: "x" }), /escalator: no scripted builder/],
     [(d) => (d.props.chair = { front: "x" }), /chair: no size in config\/budget\.yaml/],
   ];
@@ -115,6 +120,7 @@ function materials(doc: Document): Map<string, Material> {
 
 const CHILDREN: Record<string, string[]> = {
   "sign-frame": ["sign-frame-panel", "sign-frame-rods"],
+  "ticket-gate": ["ticket-gate-body", "ticket-gate-top", "ticket-gate-flap", "ticket-gate-reader-pad"],
   "psd-panel": ["psd-panel-frame", "psd-panel-fixed-glass", "psd-panel-header-strip", "psd-panel-leaf-left", "psd-panel-leaf-right"],
 };
 
@@ -152,6 +158,10 @@ test("scripted props: exact budget size, placement convention, within face budge
     assert.equal(glass?.getMetallicFactor(), 0);
     assert.ok(Math.abs((glass?.getRoughnessFactor() ?? 0) - 0.05) < 1e-6);
     assert.equal(psd.get("mat.stainless")?.getMetallicFactor(), 1);
+
+    const gate = materials(await readGlb(join(a, "ticket-gate.glb")));
+    assert.deepEqual([...gate.keys()].sort(), ["mat.psd-glass", "mat.queue-line", "mat.sign-panel", "mat.stainless"]);
+    assert.equal(gate.get("mat.psd-glass")?.getAlphaMode(), "BLEND");
   } finally {
     for (const d of dirs) rmSync(d, { recursive: true, force: true });
   }
