@@ -6,7 +6,7 @@ NODE = node --env-file-if-exists=.env
 .PHONY: help test typecheck
 
 help:
-	@echo "targets: params shell placeholders test typecheck help"
+	@echo "targets: params shell placeholders signage test typecheck help"
 
 typecheck:
 	pnpm typecheck
@@ -34,3 +34,7 @@ work/budget.json: config/budget.yaml scripts/lib/sourced.ts
 placeholders: work/budget.json
 	mkdir -p $(PLACEHOLDER_DIR)
 	$(BLENDER) -b --factory-startup --python scripts/blender/placeholders.py -- work/budget.json $(PLACEHOLDER_DIR)
+
+.PHONY: signage
+signage:
+	$(NODE) scripts/signage/build.ts params/signage.yaml work/raw/signage.glb work/raw/signage
