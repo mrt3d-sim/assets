@@ -240,6 +240,72 @@ test("dense prop: LOD0 clamped to face budget, LOD0 > LOD1 > LOD2", { timeout: 3
   assert.ok(l0 > l1 && l1 > l2, tris.join(" > "));
 });
 
+// UV islands every `island` quads: vertices are split along island edges (same position, different
+// UV), like a textured Tripo3D mesh. Plain meshopt simplify cannot collapse across these seams.
+async function writeSeamedSphere(path: string, id: string, segments: number, island: number): Promise<number> {
+  const doc = new GltfDocument();
+  const buffer = doc.createBuffer();
+  const pos: number[] = [];
+  const uv: number[] = [];
+  const idx: number[] = [];
+  const rings = segments / 2;
+  const at = (r: number, s: number): number[] => {
+    const phi = (Math.PI * r) / rings;
+    const th = (2 * Math.PI * s) / segments;
+    return [Math.sin(phi) * Math.cos(th), Math.cos(phi), Math.sin(phi) * Math.sin(th)];
+  };
+  for (let r0 = 0; r0 < rings; r0 += island) {
+    for (let s0 = 0; s0 < segments; s0 += island) {
+      const base = pos.length / 3;
+      const n = island + 1;
+      const tile = (r0 / island) * (segments / island) + s0 / island;
+      for (let r = 0; r <= island; r++) {
+        for (let s = 0; s <= island; s++) {
+          pos.push(...at(r0 + r, s0 + s));
+          uv.push((tile % 16) / 16 + s / (16 * island + 16), Math.floor(tile / 16) / 16 + r / (16 * island + 16));
+        }
+      }
+      for (let r = 0; r < island; r++) {
+        for (let s = 0; s < island; s++) {
+          const a = base + r * n + s;
+          const b = a + n;
+          idx.push(a, b, a + 1, a + 1, b, b + 1);
+        }
+      }
+    }
+  }
+  const acc = (type: "VEC2" | "VEC3", a: number[]) => doc.createAccessor().setType(type).setArray(new Float32Array(a)).setBuffer(buffer);
+  const prim = doc
+    .createPrimitive()
+    .setAttribute("POSITION", acc("VEC3", pos))
+    .setAttribute("TEXCOORD_0", acc("VEC2", uv))
+    .setIndices(doc.createAccessor().setType("SCALAR").setArray(new Uint32Array(idx)).setBuffer(buffer));
+  prim.setMaterial(doc.createMaterial("m").setBaseColorTexture(doc.createTexture("t").setMimeType("image/png").setImage(await sharp({ create: { width: 8, height: 8, channels: 3, background: "#888" } }).png().toBuffer())));
+  const node = doc.createNode(id).setMesh(doc.createMesh(id).addPrimitive(prim));
+  doc.createScene().addChild(node);
+  await (await createIO()).write(path, doc);
+  return idx.length / 3;
+}
+
+test("seamed prop (UV islands): permissive fallback still gives LOD0 > LOD1 > LOD2", { timeout: 300_000 }, async () => {
+  const cfg = loadOptimizeConfig(join(root, "config/optimize.yaml"));
+  assert.equal(cfg.classes.prop.simplify.permissiveFallback, true);
+  assert.equal(cfg.classes.shell.simplify.permissiveFallback ?? false, false);
+  const dir = mkdtempSync(join(tmpdir(), "opt-seams-"));
+  const src = join(dir, "bench.glb");
+  const raw = await writeSeamedSphere(src, "tripo_node_test", 64, 1);
+  const faces = budget.props.bench?.faces ?? 0;
+  assert.ok(raw > faces, `synthetic sphere ${raw} must exceed budget ${faces}`);
+  const tris: number[] = [];
+  for (const lod of [0, 1, 2]) tris.push((await optimizeAsset(src, join(dir, `bench.lod${lod}.glb`), "prop", lod)).triangles);
+  const [l0, l1, l2] = tris as [number, number, number];
+  assert.ok(l0 <= faces && l0 > 500, `lod0 ${l0}`);
+  assert.ok(l0 > l1 && l1 > l2, tris.join(" > "));
+  const roots = (await readGlb(join(dir, "bench.lod0.glb"))).getRoot().listScenes()[0]?.listChildren() ?? [];
+  assert.deepEqual(roots.map((n) => n.getName()), ["bench"], "Tripo output is wrapped in a root node named after the prop");
+  assert.deepEqual(roots[0]?.listChildren().map((n) => n.getName()), ["tripo_node_test"]);
+});
+
 function quadDoc(name: string): { doc: GltfDocument; node: ReturnType<GltfDocument["createNode"]>; prim: ReturnType<GltfDocument["createPrimitive"]> } {
   const doc = new GltfDocument();
   const buffer = doc.createBuffer();

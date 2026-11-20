@@ -5,7 +5,9 @@
 #   simplifier; error = max deviation as a fraction of mesh radius). Each LOD tries `error` first
 #   and escalates through lodErrors only while the target is not reached (0.001 alone cannot
 #   halve a smooth mesh). LOD0 of a prop is first simplified with budgetErrors until it fits its
-#   face budget in config/budget.yaml; the build fails if it cannot. Every escalation step
+#   face budget in config/budget.yaml; the build fails if it cannot. permissiveFallback (props):
+#   if the whole error ladder misses the target, retry it with meshoptimizer's Permissive flag,
+#   which may collapse across UV seams (Tripo3D meshes stall at ~1,700 tris without it). Every escalation step
 #   simplifies a fresh copy of the pre-simplify mesh. Errors are capped at 0.05 (controller
 #   ruling; enforced by schema/optimize.schema.json).
 # instance: EXT_mesh_gpu_instancing for nodes whose name matches `match` (regex) and that share a
@@ -70,6 +72,7 @@ classes:
       error: 0.001
       lodErrors: [0.001, 0.002, 0.005, 0.01, 0.02]
       budgetErrors: [0.001, 0.005, 0.01, 0.02, 0.05]
+      permissiveFallback: true
     compress: meshopt
     meshoptLevel: high
     textures:

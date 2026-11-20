@@ -1,4 +1,17 @@
 {
   "capCredits": 1800,
-  "tasks": []
+  "tasks": [
+    {
+      "taskId": "b3e07384-ae5d-42be-9a0c-cdf6c6b1251e",
+      "prop": "bench",
+      "type": "text_to_model",
+      "model": "v3.1-20260211",
+      "textureModel": "v3.5-20260815",
+      "configHash": "305a0a787678f33354fd9d82092444db15ee9d7a31e347dcf14ab7e836671846",
+      "status": "success",
+      "estimate": 30,
+      "credits": 30,
+      "date": "2026-11-20"
+    }
+  ]
 }
