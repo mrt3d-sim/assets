@@ -12,6 +12,18 @@
       "estimate": 30,
       "credits": 30,
       "date": "2026-11-20"
+    },
+    {
+      "taskId": "b530c350-67c2-4848-9cde-fb26186236d2",
+      "prop": "sign-frame",
+      "type": "text_to_model",
+      "model": "v3.1-20260211",
+      "textureModel": "v3.5-20260815",
+      "configHash": "d4715a71b84fd6e54f75facb0aa196747b2e18b325c199f19c085e7073a029da",
+      "status": "success",
+      "estimate": 30,
+      "credits": 30,
+      "date": "2026-11-20"
     }
   ]
 }

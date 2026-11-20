@@ -3,19 +3,21 @@ DIST ?= dist
 WORK ?= work
 SHELL_OUT ?= $(WORK)/raw/shell.glb
 PLACEHOLDER_DIR ?= $(WORK)/raw/placeholders
+SCRIPTED_DIR ?= $(WORK)/raw/scripted
 NODE = node --env-file-if-exists=.env
 
 .PHONY: help test typecheck all clean
 .DELETE_ON_ERROR:
 
-# Rebuild from committed raw inputs (NFR-21); props stay placeholders unless raw/props/*.glb exist.
-all: params shell placeholders signage splash optimize manifest budget
+# Rebuild from committed raw inputs (NFR-21). Scripted props (params/props.yaml) are built by Blender;
+# Tripo3D props stay placeholders unless raw/props/*.glb exist.
+all: params shell placeholders scripted-props signage splash optimize manifest budget
 
 clean:
 	rm -rf $(WORK) $(DIST)
 
 help:
-	@echo "targets: all clean manifest budget check params shell placeholders signage splash logo optimize props props-estimate test typecheck help"
+	@echo "targets: all clean manifest budget check params shell placeholders scripted-props signage splash logo optimize props props-estimate test typecheck help"
 
 typecheck:
 	pnpm typecheck
@@ -24,7 +26,7 @@ test:
 	pnpm test
 
 .PHONY: params
-params: $(WORK)/shell.params.json
+params: $(WORK)/shell.params.json $(WORK)/props.params.json
 
 $(WORK)/shell.params.json: params/shell.yaml scripts/lib/sourced.ts
 	mkdir -p $(WORK)
@@ -44,6 +46,11 @@ $(WORK)/budget.json: config/budget.yaml scripts/lib/sourced.ts
 	mkdir -p $(WORK)
 	$(NODE) scripts/lib/sourced.ts config/budget.yaml $(WORK)/budget.json
 
+# Validates params/props.yaml (provenance + geometry against config/budget.yaml) and writes plain JSON.
+$(WORK)/props.params.json: params/props.yaml config/budget.yaml scripts/lib/scripted.ts scripts/lib/sourced.ts
+	mkdir -p $(WORK)
+	$(NODE) scripts/lib/scripted.ts $(WORK)/props.params.json
+
 .PHONY: placeholders
 placeholders: $(WORK)/budget.json
 	mkdir -p $(PLACEHOLDER_DIR)
@@ -62,7 +69,12 @@ splash:
 logo:
 	bash scripts/splash/fetch-logo.sh
 
-RAW_INPUTS = $(WORK)/raw/shell.glb $(WORK)/raw/signage.glb $(PLACEHOLDER_DIR)/sign-frame.glb
+.PHONY: scripted-props
+scripted-props: $(WORK)/budget.json $(WORK)/props.params.json
+	mkdir -p $(SCRIPTED_DIR)
+	$(BLENDER) -b --factory-startup --python scripts/blender/props.py -- $(WORK)/budget.json $(WORK)/props.params.json $(SCRIPTED_DIR)
+
+RAW_INPUTS = $(WORK)/raw/shell.glb $(WORK)/raw/signage.glb $(PLACEHOLDER_DIR)/ratangga-head.glb $(SCRIPTED_DIR)/sign-frame.glb
 
 $(WORK)/raw/shell.glb: $(WORK)/shell.params.json scripts/blender/shell.py scripts/blender/bake.py scripts/blender/compat.py scripts/blender/common.py scripts/lightmap.ts
 	$(MAKE) shell SHELL_OUT=$@
@@ -70,12 +82,16 @@ $(WORK)/raw/shell.glb: $(WORK)/shell.params.json scripts/blender/shell.py script
 $(WORK)/raw/signage.glb: params/signage.yaml scripts/signage/build.ts scripts/signage/render.ts
 	$(MAKE) signage
 
-# placeholders.py writes every prop in one run; sign-frame.glb stands in for the set.
-$(PLACEHOLDER_DIR)/sign-frame.glb: $(WORK)/budget.json scripts/blender/placeholders.py scripts/blender/compat.py scripts/blender/common.py
+# placeholders.py writes every placeholder in one run; ratangga-head.glb stands in for the set.
+$(PLACEHOLDER_DIR)/ratangga-head.glb: $(WORK)/budget.json scripts/blender/placeholders.py scripts/blender/compat.py scripts/blender/common.py
 	$(MAKE) placeholders
 
+# props.py writes every scripted prop in one run; sign-frame.glb stands in for the set.
+$(SCRIPTED_DIR)/sign-frame.glb: $(WORK)/budget.json $(WORK)/props.params.json scripts/blender/props.py scripts/blender/compat.py scripts/blender/common.py
+	$(MAKE) scripted-props
+
 .PHONY: optimize
-optimize: $(RAW_INPUTS) config/optimize.yaml config/budget.yaml scripts/optimize.ts
+optimize: $(RAW_INPUTS) config/optimize.yaml config/budget.yaml params/props.yaml scripts/optimize.ts
 	mkdir -p $(DIST)
 	DIST=$(DIST) WORK=$(WORK) $(NODE) scripts/optimize.ts
 

@@ -2,6 +2,7 @@
 // Never part of `make all`: generation is not deterministic and costs credits.
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
+import { scriptedPropIds } from "../lib/scripted.ts";
 import { type TripoClient, TripoError, createClient, makeRedactor } from "./client.ts";
 import { CAP_CREDITS, type PropConfig, configHash, estimateAll, estimateCredits, formatEstimate, loadPropConfig } from "./estimate.ts";
 
@@ -195,7 +196,19 @@ async function fetchGlb(id: string, url: string, deps: RunDeps): Promise<string>
   return out;
 }
 
+// Scripted props and ids without props/<id>.yaml are refused before anything else (no network call).
+function notTripo(base: string, id: string): string | null {
+  if (scriptedPropIds(base).includes(id)) return `${id} is a scripted Blender prop (params/props.yaml, scripts/blender/props.py), not generated with Tripo3D`;
+  if (!/^[a-z0-9-]+$/.test(id) || !existsSync(join(base, "props", `${id}.yaml`))) return `${id} has no Tripo3D config props/${id}.yaml`;
+  return null;
+}
+
 export async function runProp(id: string, deps: RunDeps, opts: { live: boolean; regenerate?: boolean }): Promise<RunResult> {
+  const skip = notTripo(deps.base, id);
+  if (skip) {
+    deps.log(`refused: ${skip}`);
+    return { outcome: "refused", reason: skip, taskIds: [], credits: 0 };
+  }
   const cfg = loadPropConfig(deps.base, id);
   const estimate = estimateCredits(cfg);
   const hash = configHash(cfg);
@@ -297,6 +310,8 @@ async function main(argv: string[]): Promise<number> {
   if (argv.length === 1 && argv[0] === "--estimate") {
     const est = estimateAll(root);
     console.log(formatEstimate(est));
+    const spent = spentCredits(fileLedger(join(root, "raw/props/ledger.json")).data.tasks);
+    console.log(`spent so far (ledger, every task incl. scripted props): ${spent} credits; ${CAP_CREDITS - spent} left under the cap`);
     if (est.worst > CAP_CREDITS) {
       console.error(`worst case ${est.worst} > cap ${CAP_CREDITS}: lower max_attempts or texture quality`);
       return 1;
@@ -308,6 +323,11 @@ async function main(argv: string[]): Promise<number> {
   const rest = argv.filter((a) => a !== "--live" && a !== "--regenerate");
   if (rest.length !== 2 || rest[0] !== "--prop" || !rest[1]) usage();
   const id = rest[1];
+  const skip = notTripo(root, id);
+  if (skip) {
+    console.log(`refused: ${skip}`);
+    return 1;
+  }
   const apiKey = live ? (process.env.TRIPO_API_KEY ?? "") : "";
   if (live && !apiKey) {
     console.error("TRIPO_API_KEY is not set (put it in .env; make props loads it)");

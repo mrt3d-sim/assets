@@ -24,7 +24,7 @@ from common import COORD_DECIMALS, MATERIALS, MeshData, Rect, add_mesh_object, b
 
 Params = dict[str, Any]
 
-SHELL_MATERIALS = tuple(t for t in MATERIALS if t != "mat.train-body")
+SHELL_MATERIALS = tuple(t for t in MATERIALS if t not in ("mat.train-body", "mat.sign-panel"))
 LED_TOKEN = "mat.led-strip"
 
 

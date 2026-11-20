@@ -21,7 +21,6 @@ const HASHES: Record<string, string> = {
   "ticket-gate": "a02a0a7641c4313df5015ff89c71d8ebc65cfb7d1312ea66e276b72e1454cccd",
   "psd-panel": "4483e5e8d081681d8ebcb075fac5b21ab33db9d15596c3644ebd3cfcd19376a1",
   bench: "305a0a787678f33354fd9d82092444db15ee9d7a31e347dcf14ab7e836671846",
-  "sign-frame": "d4715a71b84fd6e54f75facb0aa196747b2e18b325c199f19c085e7073a029da",
 };
 
 test("every prop YAML declares its front; bench rawFront +x (rendered), others +z pending verification", () => {

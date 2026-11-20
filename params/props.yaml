@@ -1,0 +1,40 @@
+# Scripted prop parameters for scripts/blender/props.py. Concept/demo, data simulated.
+# Dimension-critical props are Blender scripts (docs/decisions/0001-scripted-vs-tripo-props.md). The
+# overall size [x, y, z] and face budget come from config/budget.yaml props.<id>; every other dimension
+# lives here. Metres, glTF frame, README "Prop placement convention" (front +Z, base y = 0, long side X).
+#
+# Provenance as in params/shell.yaml: a mapping with `value` needs exactly one of `source` (https URL) or
+# `assumption`. `node scripts/lib/scripted.ts` checks provenance and geometry and writes plain JSON.
+# Only props listed here are scripted; every other prop is a Tripo3D prop (props/<id>.yaml) or a
+# placeholder until generated.
+
+props:
+  sign-frame:
+    material:
+      value: mat.sign-panel
+      source: https://commons.wikimedia.org/wiki/File:Bundaran_HI_Bank_DKI_MRT_station_signage.jpg
+    rod_length:
+      value: 0.1
+      unit: m
+      assumption: "short ceiling hanger rods; part of the 0.6 m overall budget height, so the panel itself is 0.5 m tall"
+    rod_diameter:
+      value: 0.02
+      unit: m
+      assumption: "20 mm threaded hanger rod, typical for suspended signs; fits inside the 60 mm panel depth"
+    rod_inset:
+      value: 0.3
+      unit: m
+      assumption: "rod axis 0.3 m in from each panel end, so the two rods carry the 2.0 m panel at roughly its quarter points"
+    rod_segments:
+      value: 12
+      assumption: "sides per rod cylinder; round at viewing distance, few triangles"
+    bevel_width:
+      value: 0.008
+      unit: m
+      assumption: "8 mm rounded edge on the extruded aluminium frame; leaves a flat front and a 44 mm flat top for the rods"
+    bevel_segments:
+      value: 3
+      assumption: "segments per rounded edge; smooth at viewing distance, far below the 2,000-face budget"
+    smooth_angle_deg:
+      value: 35
+      assumption: "smooth shading across bevel and rod segments (<= 30 deg apart), sharp at the 90 deg corners and rod caps"

@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { getBounds } from "@gltf-transform/core";
 import { AXES, uniformFit } from "./lib/fit.ts";
 import { readGlb } from "./lib/gltf.ts";
+import { scriptedPropIds } from "./lib/scripted.ts";
 import { loadSourced } from "./lib/sourced.ts";
 import { type Manifest, type Provenance, listPaths, readManifest, validateManifest } from "./manifest.ts";
 import { loadPropConfig } from "./tripo/estimate.ts";
@@ -11,6 +12,7 @@ export interface Budget {
   sign_px_per_m: number;
   splash_bytes: number;
   size_tolerance: number;
+  scripted_size_tolerance_m: number;
   floor_tolerance_m: number;
   lod1_warn_ratio: number;
   props: Record<string, { faces: number; size?: [number, number, number] }>;
@@ -34,7 +36,7 @@ export function loadBudget(base: string = root): Budget {
   const { plain, issues } = loadSourced(join(base, "config/budget.yaml"));
   if (issues.length > 0) throw new Error(`config/budget.yaml: ${issues.join("; ")}`);
   const b = plain as Record<string, unknown>;
-  for (const key of ["payload_bytes", "splash_bytes", "sign_px_per_m", "size_tolerance", "floor_tolerance_m", "lod1_warn_ratio"]) {
+  for (const key of ["payload_bytes", "splash_bytes", "sign_px_per_m", "size_tolerance", "scripted_size_tolerance_m", "floor_tolerance_m", "lod1_warn_ratio"]) {
     if (typeof b[key] !== "number" || !Number.isFinite(b[key])) throw new Error(`config/budget.yaml: ${key} must be a number`);
   }
   if (typeof b.props !== "object" || b.props === null) throw new Error("config/budget.yaml: props must be a map");
@@ -46,7 +48,8 @@ const STRICT_LOD_MIN = 500;
 
 // Size check by generator (README "Prop placement convention"). Tripo3D: scripts/optimize.ts scaled the
 // longest side onto the budget's (within floor_tolerance_m); the other two sides must be within
-// size_tolerance after that one uniform scale. Placeholders: each axis within size_tolerance.
+// size_tolerance after that one uniform scale. Scripted props: every axis exact within
+// scripted_size_tolerance_m. Placeholders: each axis within size_tolerance.
 function checkSize(b: PropBounds, size: [number, number, number], budget: Budget): string[] {
   const extent = [0, 1, 2].map((i) => b.max[i]! - b.min[i]!);
   const tol = budget.size_tolerance;
@@ -59,6 +62,13 @@ function checkSize(b: PropBounds, size: [number, number, number], budget: Budget
     return out;
   }
   const out: string[] = [];
+  if (b.generator === "blender-script") {
+    const tol = budget.scripted_size_tolerance_m;
+    for (let i = 0; i < 3; i++) {
+      if (Math.abs(extent[i]! - size[i]!) > tol) out.push(`prop ${b.id}: ${AXES[i]} extent ${extent[i]!.toFixed(4)} m vs budget ${size[i]} m (scripted, ±${tol} m)`);
+    }
+    return out;
+  }
   for (let i = 0; i < 3; i++) {
     const want = size[i]!;
     if (Math.abs(extent[i]! - want) > tol * want) out.push(`prop ${b.id}: ${AXES[i]} extent ${extent[i]!.toFixed(3)} m vs budget ${want} m (±${Math.round(tol * 100)}%)`);
@@ -128,10 +138,18 @@ export async function readPropBounds(distDir: string, manifest: Manifest): Promi
   return out;
 }
 
-// Every prop YAML must be valid, including its orientation (README "Prop placement convention").
+// Every Tripo3D prop YAML must be valid, including its orientation (README "Prop placement convention").
+// Scripted props (params/props.yaml) have no YAML; their params are validated instead.
 export function checkPropConfigs(base: string, ids: string[]): string[] {
   const issues: string[] = [];
+  let scripted: string[] = [];
+  try {
+    scripted = scriptedPropIds(base);
+  } catch (err) {
+    issues.push(err instanceof Error ? err.message : String(err));
+  }
   for (const id of ids) {
+    if (scripted.includes(id)) continue;
     try {
       loadPropConfig(base, id);
     } catch (err) {

@@ -31,6 +31,7 @@ MATERIALS: dict[str, tuple[str, float, float, float]] = {
     "mat.psd-glass": ("#DDE6EC", 0.0, 0.05, 0.25),
     "mat.stainless": ("#B8BCC2", 1.0, 0.25, 1.0),
     "mat.train-body": ("#C4C8CE", 1.0, 0.3, 1.0),
+    "mat.sign-panel": ("#111721", 0.0, 0.4, 1.0),
 }
 
 

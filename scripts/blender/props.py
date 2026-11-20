@@ -1,0 +1,98 @@
+"""Scripted props: dimension-critical props built exactly to their budget size, one GLB per prop id.
+
+Usage: blender -b --factory-startup --python scripts/blender/props.py -- <budget.json> <props.params.json> <out-dir>
+
+Rule (docs/decisions/0001-scripted-vs-tripo-props.md): dimension-critical props are Blender scripts,
+shape-heavy props come from Tripo3D. The overall size [x, y, z] comes from budget.json `props.<id>.size`;
+every other dimension from props.params.json `props.<id>` (params/props.yaml). Each prop follows the README
+"Prop placement convention": root empty named after the prop id, front +Z, long side X, base on Y = 0,
+centred on X and Z. Add a prop by writing a builder and registering it in BUILDERS.
+"""
+
+import json
+import math
+import sys
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import bpy
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import compat  # noqa: E402
+from common import MeshData, add_mesh_object, box, link, make_material, run_main  # noqa: E402
+
+Size = tuple[float, float, float]
+Params = dict[str, Any]
+
+
+def cylinder_y(cx: float, cz: float, radius: float, y0: float, y1: float, segments: int) -> MeshData:
+    """Closed prism around a vertical axis at (cx, cz), `segments` sides, from y0 to y1."""
+    ring = [(cx + radius * math.cos(2 * math.pi * i / segments), cz + radius * math.sin(2 * math.pi * i / segments)) for i in range(segments)]
+    verts = [(x, y, z) for y in (y0, y1) for x, z in ring]
+    n = segments
+    sides = [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
+    caps = [tuple(reversed(range(n))), tuple(range(n, 2 * n))]
+    faces = [*sides, *caps]
+    return MeshData(verts, faces, [0] * len(faces))
+
+
+def finish(obj: bpy.types.Object, bevel_width: float, bevel_segments: int, smooth_angle_deg: float) -> None:
+    if bevel_width > 0:
+        compat.bevel_edges(obj.data, bevel_width, bevel_segments)
+    compat.shade_smooth_by_angle(obj.data, smooth_angle_deg)
+
+
+def sign_frame(prop_id: str, size: Size, p: Params) -> None:
+    """Slim panel with rounded edges and a flat blank front (+Z), two hanger rods on top. The budget
+    height is the overall height: panel height = size y - rod_length."""
+    sx, sy, sz = size
+    panel_h = sy - p["rod_length"]
+    mat = make_material(p["material"])
+    mats = {p["material"]: mat}
+    root = link(bpy.data.objects.new(prop_id, None))
+
+    panel = add_mesh_object(f"{prop_id}-panel", box(-sx / 2, sx / 2, 0.0, panel_h, -sz / 2, sz / 2), [p["material"]], mats, root)
+    finish(panel, p["bevel_width"], p["bevel_segments"], p["smooth_angle_deg"])
+
+    rods = MeshData()
+    rod_x = sx / 2 - p["rod_inset"]
+    for cx in (-rod_x, rod_x):
+        rods.extend(cylinder_y(cx, 0.0, p["rod_diameter"] / 2, panel_h, sy, p["rod_segments"]))
+    rod_obj = add_mesh_object(f"{prop_id}-rods", rods, [p["material"]], mats, root)
+    finish(rod_obj, 0.0, 0, p["smooth_angle_deg"])
+
+
+BUILDERS: dict[str, Callable[[str, Size, Params], None]] = {
+    "sign-frame": sign_frame,
+}
+
+
+def parse_args(argv: list[str]) -> tuple[Path, Path, Path]:
+    args = argv[argv.index("--") + 1 :] if "--" in argv else []
+    if len(args) != 3:
+        raise SystemExit("usage: blender -b --python scripts/blender/props.py -- <budget.json> <props.params.json> <out-dir>")
+    return Path(args[0]), Path(args[1]), Path(args[2])
+
+
+def main() -> None:
+    budget_path, params_path, out_dir = parse_args(sys.argv)
+    budget: dict[str, Any] = json.loads(budget_path.read_text(encoding="utf-8"))["props"]
+    params: dict[str, Any] = json.loads(params_path.read_text(encoding="utf-8"))["props"]
+    if set(params) != set(BUILDERS):
+        raise RuntimeError(f"params/props.yaml props {sorted(params)} must match the scripted builders {sorted(BUILDERS)}")
+    missing = sorted(set(BUILDERS) - set(budget))
+    if missing:
+        raise RuntimeError(f"budget.json has no props entry for: {', '.join(missing)}")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for prop_id, builder in BUILDERS.items():
+        size: Size = tuple(float(v) for v in budget[prop_id]["size"])  # type: ignore[assignment]
+        compat.reset_scene()
+        builder(prop_id, size, params[prop_id])
+        compat.export_glb(str((out_dir / f"{prop_id}.glb").resolve()))
+        print(f"props: wrote {prop_id}.glb")
+    print(f"props: done (Blender {compat.blender_version()})")
+
+
+if __name__ == "__main__":
+    run_main(main)

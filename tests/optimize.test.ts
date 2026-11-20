@@ -37,13 +37,14 @@ const PROP_IDS = Object.keys(budget.props);
 
 const RAW_SHELL = join(root, "work/raw/shell.glb");
 const RAW_SIGNAGE = join(root, "work/raw/signage.glb");
-const RAW_SENTINEL = join(root, "work/raw/placeholders/sign-frame.glb");
+const RAW_SENTINEL = join(root, "work/raw/placeholders/ratangga-head.glb");
+const RAW_SCRIPTED = join(root, "work/raw/scripted/sign-frame.glb");
 
 async function ensureRaw(): Promise<boolean> {
   if (hasBlender) {
-    await run("make", ["work/raw/shell.glb", "work/raw/signage.glb", "work/raw/placeholders/sign-frame.glb", `BLENDER=${blender}`], root, 1_800_000);
+    await run("make", ["work/raw/shell.glb", "work/raw/signage.glb", "work/raw/placeholders/ratangga-head.glb", "work/raw/scripted/sign-frame.glb", `BLENDER=${blender}`], root, 1_800_000);
   }
-  return existsSync(RAW_SHELL) && existsSync(RAW_SIGNAGE) && existsSync(RAW_SENTINEL);
+  return existsSync(RAW_SHELL) && existsSync(RAW_SIGNAGE) && existsSync(RAW_SENTINEL) && existsSync(RAW_SCRIPTED);
 }
 
 const rawReady = await ensureRaw();
@@ -92,9 +93,10 @@ test("optimize config: per-class settings from the brief", () => {
   assert.equal(cfg.normalMode, "uastc");
 });
 
-test("prop source prefers raw/props over placeholders", () => {
+test("prop source: scripted props from work/raw/scripted, else raw/props over placeholders", () => {
   assert.equal(relative(root, propSource(root, "bench", () => false)), join("work", "raw", "placeholders", "bench.glb"));
   assert.equal(relative(root, propSource(root, "bench", () => true)), join("raw", "props", "bench.glb"));
+  assert.equal(relative(root, propSource(root, "sign-frame", () => true)), join("work", "raw", "scripted", "sign-frame.glb"), "scripted wins over a stray raw glb");
 });
 
 test("signage: KTX2 UASTC textures, meshopt, names and pxPerMetre extras survive, deterministic", async () => {

@@ -60,6 +60,22 @@ test("tripo prop LOD0: uniform-scale ratio check, scale applied, base on the flo
   }
 });
 
+test("scripted prop LOD0 must match the budget size exactly (±1 mm per axis)", async () => {
+  assert.equal(budget.scripted_size_tolerance_m, 0.001);
+  const dir = await fixtureDist();
+  try {
+    const m = await buildManifest(dir);
+    assert.equal(m.assets.find((a) => a.id === "sign-frame")?.provenance.generator, "blender-script");
+    assert.deepEqual(checkBudget(m, budget, [], await readPropBounds(dir, m)), []);
+    writeFileSync(join(dir, "props/sign-frame.lod0.glb"), await propGlb([2.0, 0.6009, 0.06]));
+    assert.deepEqual(checkBudget(m, budget, [], await readPropBounds(dir, m)), [], "0.9 mm is within 1 mm");
+    writeFileSync(join(dir, "props/sign-frame.lod0.glb"), await propGlb([2.0, 0.62, 0.06]));
+    assert.deepEqual(checkBudget(m, budget, [], await readPropBounds(dir, m)), ["prop sign-frame: Y extent 0.6200 m vs budget 0.6 m (scripted, ±0.001 m)"]);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
+
 test("placeholder prop LOD0 keeps the ±25% per-axis check (no scaling)", async () => {
   const dir = await fixtureDist();
   try {

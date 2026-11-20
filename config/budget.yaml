@@ -17,11 +17,16 @@ sign_px_per_m: 256
 # Prop placement check (make budget, README "Prop placement convention"): LOD0 base on y = 0 and box
 # centred on X/Z within floor_tolerance_m, and the size checked by generator. Tripo3D props: optimize
 # applies one uniform scale so the longest side equals the budget's longest side (checked within
-# floor_tolerance_m); the other two sides must then be within size_tolerance of the budget. Placeholders
-# (budget-sized, never scaled): every axis within size_tolerance.
+# floor_tolerance_m); the other two sides must then be within size_tolerance of the budget. Scripted
+# props: every axis within scripted_size_tolerance_m. Placeholders (budget-sized, never scaled): every
+# axis within size_tolerance.
 size_tolerance:
   value: 0.25
   assumption: "±25%: Tripo3D only approximates prompt proportions (bench Z 0.61 m vs 0.5 m = 1.22 after the uniform scale); tight enough to catch a wrong axis or wrong proportions"
+scripted_size_tolerance_m:
+  value: 0.001
+  unit: m
+  assumption: "1 mm per axis: scripted props (params/props.yaml) are built exactly to the budget size; covers meshopt position quantization only"
 floor_tolerance_m:
   value: 0.001
   unit: m
@@ -33,8 +38,8 @@ lod1_warn_ratio:
   value: 0.9
   assumption: "review gate-b-fixes I1, 2026-11-21: 90% flags a LOD1 that saves almost nothing; not a failure per owner ruling (LOD1 may stay close to LOD0)"
 
-# ASSET-03/ASSET-05: per-prop face budget and placeholder bounding size (single source: Blender
-# placeholders and the budget check both read this). size is [x, y, z] metres in glTF axes: the
+# ASSET-03/ASSET-05: per-prop face budget and bounding size (single source: Blender scripted props,
+# placeholders and the budget check all read this). size is [x, y, z] metres in glTF axes: the
 # overall bounding box with X the long side, Y up (overall height), Z depth (front faces +Z). Ratangga budgets are for the Tripo3D prop; the
 # scripted placeholders are far below them.
 props:
@@ -93,4 +98,4 @@ props:
     size:
       value: [2.0, 0.6, 0.06]
       unit: m
-      assumption: "typical framed wayfinding sign 2.0 x 0.6 m, 60 mm thick; real sign sizes come from params/signage.yaml"
+      assumption: "typical framed wayfinding sign 2.0 m wide, 60 mm thick; 0.6 m is the overall height including the hanger rods on top (params/props.yaml rod_length 0.1 m, so the panel is 0.5 m). Scripted prop, exact size; real sign sizes come from params/signage.yaml"

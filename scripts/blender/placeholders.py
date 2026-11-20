@@ -1,4 +1,5 @@
-"""ASSET-03 placeholders: scripted stand-in props, one GLB per prop id.
+"""ASSET-03 placeholders: scripted stand-in props for Tripo3D props not yet generated, one GLB per prop id.
+Scripted props (params/props.yaml, scripts/blender/props.py) have no placeholder.
 
 Usage: blender -b --factory-startup --python scripts/blender/placeholders.py -- <budget.json> <out-dir>
 
@@ -32,7 +33,6 @@ ESCALATOR_TRUSS = 0.8
 GATE_FLAP = 0.02
 BENCH_SEAT_THICKNESS = 0.05
 BENCH_LEG = 0.06
-SIGN_BAR = 0.04
 
 
 def centred(size: Size, y0: float, y1: float, x0: float | None = None, x1: float | None = None) -> MeshData:
@@ -103,20 +103,6 @@ def bench(size: Size) -> list[Part]:
     return [("body", out, "mat.stainless")]
 
 
-def sign_frame(size: Size) -> list[Part]:
-    sx, sy, sz = size
-    hx, hz, bar = sx / 2, sz / 2, SIGN_BAR
-    out = MeshData()
-    for x0, x1, y0, y1 in (
-        (-hx, hx, 0.0, bar),
-        (-hx, hx, sy - bar, sy),
-        (-hx, -hx + bar, bar, sy - bar),
-        (hx - bar, hx, bar, sy - bar),
-    ):
-        out.extend(box(x0, x1, y0, y1, -hz, hz))
-    return [("frame", out, "mat.stainless")]
-
-
 BUILDERS: dict[str, Callable[[Size], list[Part]]] = {
     "ratangga-head": ratangga_head,
     "ratangga-middle": ratangga_middle,
@@ -124,7 +110,6 @@ BUILDERS: dict[str, Callable[[Size], list[Part]]] = {
     "ticket-gate": ticket_gate,
     "psd-panel": psd_panel,
     "bench": bench,
-    "sign-frame": sign_frame,
 }
 
 

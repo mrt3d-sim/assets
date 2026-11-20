@@ -12,7 +12,8 @@ const root = join(import.meta.dirname, "..");
 const blender = process.env.BLENDER ?? "blender";
 const hasBlender = spawnSync(blender, ["--version"], { stdio: "ignore" }).status === 0;
 
-const IDS = ["ratangga-head", "ratangga-middle", "escalator", "ticket-gate", "psd-panel", "bench", "sign-frame"];
+// Scripted props (params/props.yaml, here sign-frame) have no placeholder.
+const IDS = ["ratangga-head", "ratangga-middle", "escalator", "ticket-gate", "psd-panel", "bench"];
 
 type Budget = { props: Record<string, { faces: number; size: [number, number, number] }> };
 type Params = { psd: { height: number; door_pitch: number } };
@@ -31,7 +32,7 @@ function build(dir: string): void {
 
 test("budget.yaml props are sourced and complete", () => {
   assert.deepEqual(loaded.issues, []);
-  assert.deepEqual(Object.keys(budget.props).sort(), [...IDS].sort());
+  assert.deepEqual(Object.keys(budget.props).sort(), [...IDS, "sign-frame"].sort());
   const psd = budget.props["psd-panel"];
   assert.ok(psd);
   assert.equal(psd.size[0], params.psd.door_pitch);
@@ -49,6 +50,7 @@ test("placeholder props build, fit budgets and are deterministic", { skip: !hasB
     assert.ok(spec, id);
     const path = join(a, `${id}.glb`);
     assert.ok(existsSync(path), `missing ${path}`);
+    assert.ok(!existsSync(join(a, "sign-frame.glb")), "scripted sign-frame has no placeholder");
     const doc = await readGlb(path);
     assert.ok(nodeNames(doc).includes(id), `${id}: no root node named ${id}`);
 
