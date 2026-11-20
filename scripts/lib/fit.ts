@@ -16,7 +16,9 @@ export function longestAxis(v: readonly number[]): number {
 
 // Tripo3D size check (ADR docs/decisions/0001-scripted-vs-tripo-props.md): one uniform scale maps the
 // model's longest side onto the budget's longest side; the other two sides must then match the budget
-// within ±tolerance. Never scales per axis, so it fails only on wrong proportions.
+// within ±tolerance. Never scales per axis, so it fails only on wrong proportions. Assumes the budget's
+// longest side is unambiguous (> 1 + size_tolerance times the next; tests/budget.test.ts pins it), so a
+// longest-axis mismatch is always a wrong model, never a near-tie.
 export function uniformFit(id: string, extent: readonly number[], size: readonly number[], tolerance: number): UniformFit {
   const want = longestAxis(size);
   const have = longestAxis(extent);

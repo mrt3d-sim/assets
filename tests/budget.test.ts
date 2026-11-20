@@ -50,11 +50,40 @@ test("tripo prop LOD0: uniform-scale ratio check, scale applied, base on the flo
     writeFileSync(join(dir, "props/bench.lod0.glb"), await propGlb([1.8, 0.85, 0.7]));
     assert.deepEqual(checkBudget(m, budget, [], await bounds()), ["prop bench: Z 0.700 m after uniform scale 1.0000 is 1.400 x budget 0.5 m (±25%)"]);
     writeFileSync(join(dir, "props/bench.lod0.glb"), await propGlb([3.6, 1.7, 1.0]));
-    assert.deepEqual(checkBudget(m, budget, [], await bounds()), ["prop bench: longest side 3.6000 m is not scaled to the budget's 1.8 m (±0.001 m); run make optimize"]);
+    assert.deepEqual(checkBudget(m, budget, [], await bounds()), ["prop bench: longest side 3.6000 m is not scaled to the budget's 1.8 m (±0.5%); run make optimize"]);
     const off = await doc.readBinary(await propGlb([1.8, 0.85, 0.5]));
     off.getRoot().listNodes()[0]?.setTranslation([0.1, 0, 0]);
     writeFileSync(join(dir, "props/bench.lod0.glb"), await doc.writeBinary(off));
     assert.deepEqual(checkBudget(m, budget, [], await bounds()), ["prop bench: not centred on X/Z (centre 0.100, 0.000 m)"]);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
+
+test("tripo longest side: relative scale_tolerance (0.5%), so a 20 m prop drifting ~5 mm passes and 2% fails", () => {
+  assert.equal(budget.scale_tolerance, 0.005);
+  const m = { assets: [], splash: { bytes: 1 } } as unknown as Manifest;
+  const at = (x: number) => [{ id: "ratangga-head", generator: "tripo3d" as const, min: [-x / 2, 0, -1.5] as [number, number, number], max: [x / 2, 3.7, 1.5] as [number, number, number] }];
+  assert.deepEqual(checkBudget(m, budget, [], at(20.005)), [], "5 mm over 20 m (simplify + quantization) is not a breach");
+  assert.deepEqual(checkBudget(m, budget, [], at(19.995)), []);
+  assert.deepEqual(checkBudget(m, budget, [], at(20.4)), ["prop ratangga-head: longest side 20.4000 m is not scaled to the budget's 20 m (±0.5%); run make optimize"]);
+});
+
+test("every budget size has an unambiguous longest side (uniform fit picks the budget's longest axis)", () => {
+  for (const [id, p] of Object.entries(budget.props)) {
+    const s = [...(p.size ?? [])].sort((a, b) => b - a);
+    assert.ok(s[0]! > (1 + budget.size_tolerance) * s[1]!, `${id}: ${p.size?.join(" x ")}`);
+  }
+});
+
+test("CLI exits 1 on a wrong-proportion Tripo prop", async () => {
+  const dir = await fixtureDist();
+  try {
+    writeFileSync(join(dir, "props/bench.lod0.glb"), await propGlb([1.8, 0.85, 0.7]));
+    await writeManifest(dir);
+    const r = spawnSync("node", [join(root, "scripts/budget.ts"), dir], { encoding: "utf8", cwd: root });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /BREACH: prop bench: Z 0\.700 m after uniform scale 1\.0000 is 1\.400 x budget 0\.5 m/);
   } finally {
     rmSync(dir, { recursive: true });
   }
