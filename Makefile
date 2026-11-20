@@ -47,7 +47,7 @@ $(WORK)/budget.json: config/budget.yaml scripts/lib/sourced.ts
 	$(NODE) scripts/lib/sourced.ts config/budget.yaml $(WORK)/budget.json
 
 # Validates params/props.yaml (provenance + geometry against config/budget.yaml) and writes plain JSON.
-$(WORK)/props.params.json: params/props.yaml config/budget.yaml scripts/lib/scripted.ts scripts/lib/sourced.ts
+$(WORK)/props.params.json: params/props.yaml params/shell.yaml config/budget.yaml scripts/lib/scripted.ts scripts/lib/sourced.ts
 	mkdir -p $(WORK)
 	$(NODE) scripts/lib/scripted.ts $(WORK)/props.params.json
 

@@ -4,7 +4,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { getBounds } from "@gltf-transform/core";
+import { type Document, type Material, getBounds } from "@gltf-transform/core";
 import { parse, stringify } from "yaml";
 import { countTriangles, nodeNames, readGlb } from "../scripts/lib/gltf.ts";
 import { SCRIPTED_VALIDATORS, loadScriptedProps, scriptedPropIds } from "../scripts/lib/scripted.ts";
@@ -15,25 +15,46 @@ const root = join(import.meta.dirname, "..");
 const blender = process.env.BLENDER ?? "blender";
 const hasBlender = spawnSync(blender, ["--version"], { stdio: "ignore" }).status === 0;
 const budget = loadSourced(join(root, "config/budget.yaml")).plain as { props: Record<string, { faces: number; size: [number, number, number] }>; scripted_size_tolerance_m: number };
+const shell = loadSourced(join(root, "params/shell.yaml")).plain as { psd: { height: number; door_pitch: number } };
 
-function tempBase(edit: (doc: { props: Record<string, Record<string, unknown>> }) => void): string {
+const IDS = ["sign-frame", "psd-panel"];
+
+type Doc = { props: Record<string, Record<string, unknown>> };
+type ShellDoc = Record<string, Record<string, unknown>>;
+
+function tempBase(edit: (doc: Doc) => void, editShell: (doc: ShellDoc) => void = () => {}): string {
   const base = mkdtempSync(join(tmpdir(), "scripted-"));
   mkdirSync(join(base, "params"));
   mkdirSync(join(base, "config"));
   mkdirSync(join(base, "props"));
   copyFileSync(join(root, "config/budget.yaml"), join(base, "config/budget.yaml"));
-  const doc = parse(readFileSync(join(root, "params/props.yaml"), "utf8")) as { props: Record<string, Record<string, unknown>> };
+  const doc = parse(readFileSync(join(root, "params/props.yaml"), "utf8")) as Doc;
   edit(doc);
   writeFileSync(join(base, "params/props.yaml"), stringify(doc));
+  const shellDoc = parse(readFileSync(join(root, "params/shell.yaml"), "utf8")) as ShellDoc;
+  editShell(shellDoc);
+  writeFileSync(join(base, "params/shell.yaml"), stringify(shellDoc));
   return base;
 }
 
-test("params/props.yaml: sign-frame is the only scripted prop, sourced, valid, no Tripo3D config", () => {
-  assert.deepEqual(scriptedPropIds(root), ["sign-frame"]);
-  assert.deepEqual(Object.keys(SCRIPTED_VALIDATORS), ["sign-frame"]);
-  const p = loadScriptedProps(root).props["sign-frame"];
-  assert.equal(p?.material, "mat.sign-panel");
-  assert.equal(p?.rod_length, 0.1);
+const set = (id: string, key: string, value: unknown) => (d: Doc) => {
+  (d.props[id]?.[key] as Record<string, unknown>).value = value;
+};
+
+test("params/props.yaml: scripted props, sourced, valid, each declares its front, no Tripo3D config", () => {
+  assert.deepEqual(scriptedPropIds(root), IDS);
+  assert.deepEqual(Object.keys(SCRIPTED_VALIDATORS), IDS);
+  const props = loadScriptedProps(root).props;
+  assert.equal(props["sign-frame"]?.material, "mat.sign-panel");
+  assert.equal(props["sign-frame"]?.rod_length, 0.1);
+  assert.equal(props["psd-panel"]?.material_glass, "mat.psd-glass");
+  for (const id of IDS) assert.ok(typeof props[id]?.front === "string" && (props[id]?.front as string).length > 0, id);
+});
+
+test("psd-panel shares the shell's PSD door pitch and height", () => {
+  const size = budget.props["psd-panel"]?.size ?? [0, 0, 0];
+  assert.equal(size[0], shell.psd.door_pitch);
+  assert.equal(size[1], shell.psd.height);
 });
 
 test("scripted builders in props.py match the TS validators", () => {
@@ -43,18 +64,26 @@ test("scripted builders in props.py match the TS validators", () => {
   assert.deepEqual(ids, Object.keys(SCRIPTED_VALIDATORS));
 });
 
-test("scripted params fail loudly: provenance, geometry, unknown prop, conflicting Tripo3D YAML", () => {
-  const cases: [(d: { props: Record<string, Record<string, unknown>> }) => void, RegExp][] = [
+test("scripted params fail loudly: provenance, geometry, front, shell drift, unknown prop, conflicting Tripo3D YAML", () => {
+  const cases: [(d: Doc) => void, RegExp, ((d: ShellDoc) => void)?][] = [
     [(d) => delete (d.props["sign-frame"]?.rod_length as Record<string, unknown>).assumption, /sign-frame\.rod_length: missing source or assumption/],
-    [(d) => ((d.props["sign-frame"]?.rod_length as Record<string, unknown>).value = 0.6), /rod_length 0\.6 must be > 0 and < budget height 0\.6/],
-    [(d) => ((d.props["sign-frame"]?.rod_diameter as Record<string, unknown>).value = 0.05), /rod_diameter 0\.05 must fit on the flat panel top/],
-    [(d) => ((d.props["sign-frame"]?.bevel_width as Record<string, unknown>).value = 0.03), /bevel_width 0\.03 must leave a flat face/],
-    [(d) => ((d.props["sign-frame"]?.rod_segments as Record<string, unknown>).value = 2.5), /rod_segments must be an integer >= 3/],
-    [(d) => (d.props.escalator = {}), /escalator: no scripted builder/],
-    [(d) => (d.props.chair = {}), /chair: no size in config\/budget\.yaml/],
+    [set("sign-frame", "rod_length", 0.6), /rod_length 0\.6 must be > 0 and < budget height 0\.6/],
+    [set("sign-frame", "rod_diameter", 0.05), /rod_diameter 0\.05 must fit on the flat panel top/],
+    [set("sign-frame", "bevel_width", 0.03), /bevel_width 0\.03 must leave a flat face/],
+    [set("sign-frame", "rod_segments", 2.5), /rod_segments must be an integer >= 3/],
+    [(d) => delete d.props["sign-frame"]?.front, /sign-frame: front missing/],
+    [(d) => delete d.props["psd-panel"]?.front, /psd-panel: front missing/],
+    [set("psd-panel", "door_opening", 4.8), /psd-panel: door_opening \+ 2 x \(jamb_width \+ post_width\) must be < budget width 5/],
+    [set("psd-panel", "header_strip_height", 0.5), /psd-panel: header_strip_height must be < header_height/],
+    [set("psd-panel", "leaf_offset", 0.09), /psd-panel: leaf_offset \+ leaf_depth \/ 2 must stay inside/],
+    [set("psd-panel", "material_glass", "glass"), /psd-panel: material_glass must be a mat\.\* token/],
+    [() => {}, /psd-panel: budget width 5 must equal params\/shell\.yaml psd\.door_pitch 4\.5/, (s) => ((s.psd?.door_pitch as Record<string, unknown>).value = 4.5)],
+    [() => {}, /psd-panel: budget height 2\.4 must equal params\/shell\.yaml psd\.height 2\.6/, (s) => ((s.psd?.height as Record<string, unknown>).value = 2.6)],
+    [(d) => (d.props.escalator = { front: "x" }), /escalator: no scripted builder/],
+    [(d) => (d.props.chair = { front: "x" }), /chair: no size in config\/budget\.yaml/],
   ];
-  for (const [edit, msg] of cases) {
-    const base = tempBase(edit);
+  for (const [edit, msg, editShell] of cases) {
+    const base = tempBase(edit, editShell);
     try {
       assert.throws(() => loadScriptedProps(base), msg, String(msg));
     } finally {
@@ -63,9 +92,12 @@ test("scripted params fail loudly: provenance, geometry, unknown prop, conflicti
   }
   const base = tempBase(() => {});
   try {
-    assert.deepEqual(scriptedPropIds(base), ["sign-frame"]);
+    assert.deepEqual(scriptedPropIds(base), IDS);
     writeFileSync(join(base, "props/sign-frame.yaml"), "id: sign-frame\n");
     assert.throws(() => loadScriptedProps(base), /scripted prop must not have a Tripo3D config props\/sign-frame\.yaml/);
+    rmSync(join(base, "props/sign-frame.yaml"));
+    rmSync(join(base, "params/shell.yaml"));
+    assert.throws(() => loadScriptedProps(base), /params\/shell\.yaml is missing/);
   } finally {
     rmSync(base, { recursive: true });
   }
@@ -77,29 +109,49 @@ test("scripted params fail loudly: provenance, geometry, unknown prop, conflicti
   }
 });
 
-test("scripted sign-frame: exact budget size, placement convention, within face budget, deterministic", { skip: !hasBlender, timeout: 600_000 }, async () => {
+function materials(doc: Document): Map<string, Material> {
+  return new Map(doc.getRoot().listMaterials().map((m) => [m.getName(), m]));
+}
+
+const CHILDREN: Record<string, string[]> = {
+  "sign-frame": ["sign-frame-panel", "sign-frame-rods"],
+  "psd-panel": ["psd-panel-frame", "psd-panel-fixed-glass", "psd-panel-header-strip", "psd-panel-leaf-left", "psd-panel-leaf-right"],
+};
+
+test("scripted props: exact budget size, placement convention, within face budget, deterministic", { skip: !hasBlender, timeout: 600_000 }, async () => {
   const dirs = [mkdtempSync(join(tmpdir(), "sp-a-")), mkdtempSync(join(tmpdir(), "sp-b-"))];
   try {
     for (const d of dirs) await run("make", ["scripted-props", `SCRIPTED_DIR=${d}`, `BLENDER=${blender}`], root, 600_000);
     const [a, b] = dirs as [string, string];
-    const doc = await readGlb(join(a, "sign-frame.glb"));
-    assert.ok(nodeNames(doc).includes("sign-frame"));
-    assert.ok(nodeNames(doc).includes("sign-frame-panel") && nodeNames(doc).includes("sign-frame-rods"));
-    const scene = doc.getRoot().listScenes()[0];
-    assert.ok(scene);
-    const { min, max } = getBounds(scene);
-    const size = budget.props["sign-frame"]?.size ?? [0, 0, 0];
-    const tol = 1e-4;
-    for (let i = 0; i < 3; i++) assert.ok(Math.abs(max[i]! - min[i]! - size[i]!) <= tol, `axis ${i}: ${max[i]! - min[i]!} vs ${size[i]}`);
-    assert.ok(Math.abs(min[1]) <= tol, "base on y = 0");
-    assert.ok(Math.abs(min[0] + max[0]) <= tol && Math.abs(min[2] + max[2]) <= tol, "centred on X/Z");
-    const tris = countTriangles(doc);
-    assert.ok(tris > 0 && tris <= (budget.props["sign-frame"]?.faces ?? 0), `${tris} triangles`);
-    const mats = doc.getRoot().listMaterials();
-    assert.deepEqual(mats.map((m) => m.getName()), ["mat.sign-panel"]);
-    assert.equal(mats[0]?.getMetallicFactor(), 0);
-    assert.ok(Math.abs((mats[0]?.getRoughnessFactor() ?? 0) - 0.4) < 1e-6);
-    assert.ok(readFileSync(join(a, "sign-frame.glb")).equals(readFileSync(join(b, "sign-frame.glb"))), "rebuild is byte-identical");
+    for (const id of IDS) {
+      const doc = await readGlb(join(a, `${id}.glb`));
+      const names = nodeNames(doc);
+      for (const n of [id, ...(CHILDREN[id] ?? [])]) assert.ok(names.includes(n), `${id}: node ${n}`);
+      const scene = doc.getRoot().listScenes()[0];
+      assert.ok(scene);
+      const { min, max } = getBounds(scene);
+      const size = budget.props[id]?.size ?? [0, 0, 0];
+      const tol = 1e-4;
+      for (let i = 0; i < 3; i++) assert.ok(Math.abs(max[i]! - min[i]! - size[i]!) <= tol, `${id} axis ${i}: ${max[i]! - min[i]!} vs ${size[i]}`);
+      assert.ok(Math.abs(min[1]) <= tol, `${id}: base on y = 0`);
+      assert.ok(Math.abs(min[0] + max[0]) <= tol && Math.abs(min[2] + max[2]) <= tol, `${id}: centred on X/Z`);
+      const tris = countTriangles(doc);
+      assert.ok(tris > 0 && tris <= (budget.props[id]?.faces ?? 0) / 4, `${id}: ${tris} triangles, want well under the face budget`);
+      assert.ok(readFileSync(join(a, `${id}.glb`)).equals(readFileSync(join(b, `${id}.glb`))), `${id}: rebuild is byte-identical`);
+    }
+    const sign = materials(await readGlb(join(a, "sign-frame.glb")));
+    assert.deepEqual([...sign.keys()], ["mat.sign-panel"]);
+    assert.equal(sign.get("mat.sign-panel")?.getMetallicFactor(), 0);
+    assert.ok(Math.abs((sign.get("mat.sign-panel")?.getRoughnessFactor() ?? 0) - 0.4) < 1e-6);
+
+    const psd = materials(await readGlb(join(a, "psd-panel.glb")));
+    assert.deepEqual([...psd.keys()].sort(), ["mat.psd-glass", "mat.sign-panel", "mat.stainless"]);
+    const glass = psd.get("mat.psd-glass");
+    assert.equal(glass?.getAlphaMode(), "BLEND");
+    assert.ok(Math.abs((glass?.getBaseColorFactor()[3] ?? 0) - 0.25) < 1e-6);
+    assert.equal(glass?.getMetallicFactor(), 0);
+    assert.ok(Math.abs((glass?.getRoughnessFactor() ?? 0) - 0.05) < 1e-6);
+    assert.equal(psd.get("mat.stainless")?.getMetallicFactor(), 1);
   } finally {
     for (const d of dirs) rmSync(d, { recursive: true, force: true });
   }

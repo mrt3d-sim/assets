@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 7241574,
+  "payloadBytes": 7257258,
   "assets": [
     {
       "id": "shell",
@@ -223,44 +223,47 @@
         {
           "level": 0,
           "path": "props/psd-panel.lod0.glb",
-          "bytes": 3952,
-          "triangles": 60,
+          "bytes": 9180,
+          "triangles": 228,
           "simplifier": {
             "mode": "none",
             "error": null,
             "target": 10000,
-            "reached": 60
+            "reached": 228
           }
         },
         {
           "level": 1,
           "path": "props/psd-panel.lod1.glb",
-          "bytes": 3952,
-          "triangles": 60,
+          "bytes": 9180,
+          "triangles": 228,
           "simplifier": {
             "mode": "none",
             "error": null,
-            "target": 30,
-            "reached": 60
+            "target": 114,
+            "reached": 228
           }
         },
         {
           "level": 2,
           "path": "props/psd-panel.lod2.glb",
-          "bytes": 3952,
-          "triangles": 60,
+          "bytes": 9180,
+          "triangles": 228,
           "simplifier": {
             "mode": "none",
             "error": null,
-            "target": 12,
-            "reached": 60
+            "target": 45,
+            "reached": 228
           }
         }
       ],
       "provenance": {
-        "generator": "placeholder",
-        "script": "scripts/blender/placeholders.py",
-        "references": []
+        "generator": "blender-script",
+        "script": "scripts/blender/props.py",
+        "references": [
+          "https://commons.wikimedia.org/wiki/File:Inside_Jakarta_MRT_Station_Bundaran_HI.jpg"
+        ],
+        "params": "params/props.yaml"
       }
     },
     {

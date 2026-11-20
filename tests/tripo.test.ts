@@ -11,6 +11,8 @@ import { type PropConfig, PROP_IDS, estimateCredits, loadPropConfig } from "../s
 import { type LedgerFile, type LedgerStatus, fileLedger, runProp, spentCredits } from "../scripts/tripo/runner.ts";
 import { FAKE_KEY, MODEL_URL, type MockScript, glbBytes as glb, mockTripo, ok, success, taskReply } from "./fixtures/tripo-mock.ts";
 
+const SCRIPTED = ["sign-frame", "psd-panel"];
+
 const root = join(import.meta.dirname, "..");
 
 const BENCH: PropConfig = {
@@ -358,8 +360,8 @@ test("key never appears in logs, thrown messages, ledger or written files", asyn
 });
 
 test("committed prop configs are valid, pinned, and within face budgets", () => {
-  assert.deepEqual([...PROP_IDS].sort(), ["bench", "escalator", "psd-panel", "ratangga-head", "ratangga-middle", "ticket-gate"]);
-  assert.ok(!existsSync(join(root, "props/sign-frame.yaml")), "sign-frame is scripted: no Tripo3D config");
+  assert.deepEqual([...PROP_IDS].sort(), ["bench", "escalator", "ratangga-head", "ratangga-middle", "ticket-gate"]);
+  for (const id of SCRIPTED) assert.ok(!existsSync(join(root, `props/${id}.yaml`)), `${id} is scripted: no Tripo3D config`);
   for (const id of PROP_IDS) {
     const cfg = loadPropConfig(root, id);
     assert.equal(cfg.model, "v3.1-20260211");
@@ -414,15 +416,18 @@ test("--estimate total equals the sum of estimateCredits", () => {
   assert.match(out, new RegExp(`spent so far .*: ${spent} credits; ${1800 - spent} left under the cap`));
 });
 
-test("scripted sign-frame: runner refuses without network (dry and live), CLI exits 1", async () => {
+test("scripted props: runner refuses without network (dry and live), CLI exits 1", async () => {
   const h = harness({});
   try {
     mkdirSync(join(h.base, "params"));
     copyFileSync(join(root, "params/props.yaml"), join(h.base, "params/props.yaml"));
-    for (const live of [false, true]) {
-      const r = await runProp("sign-frame", { base: h.base, client: createClient({ apiKey: FAKE_KEY, fetch: h.mock.fetch }), ledger: fileLedger(h.ledgerPath), now: () => 0, sleep: async () => {}, log: () => {} }, { live });
-      assert.equal(r.outcome, "refused");
-      assert.match(r.reason ?? "", /sign-frame is a scripted Blender prop/);
+    copyFileSync(join(root, "params/shell.yaml"), join(h.base, "params/shell.yaml"));
+    for (const id of SCRIPTED) {
+      for (const live of [false, true]) {
+        const r = await runProp(id, { base: h.base, client: createClient({ apiKey: FAKE_KEY, fetch: h.mock.fetch }), ledger: fileLedger(h.ledgerPath), now: () => 0, sleep: async () => {}, log: () => {} }, { live });
+        assert.equal(r.outcome, "refused", id);
+        assert.match(r.reason ?? "", new RegExp(`${id} is a scripted Blender prop`));
+      }
     }
     const none = await runProp("chair", { base: h.base, client: createClient({ apiKey: FAKE_KEY, fetch: h.mock.fetch }), ledger: fileLedger(h.ledgerPath), now: () => 0, sleep: async () => {}, log: () => {} }, { live: true });
     assert.equal(none.outcome, "refused");
@@ -431,10 +436,12 @@ test("scripted sign-frame: runner refuses without network (dry and live), CLI ex
   } finally {
     h.cleanup();
   }
-  const cli1 = cli(["--prop", "sign-frame", "--live"]);
-  assert.equal(cli1.status, 1);
-  assert.match(String(cli1.stdout), /refused: sign-frame is a scripted Blender prop/);
-  assert.doesNotMatch(String(cli1.stderr), /TRIPO_API_KEY/, "refused before the key is read");
+  for (const id of SCRIPTED) {
+    const r = cli(["--prop", id, "--live"]);
+    assert.equal(r.status, 1, id);
+    assert.match(String(r.stdout), new RegExp(`refused: ${id} is a scripted Blender prop`));
+    assert.doesNotMatch(String(r.stderr), /TRIPO_API_KEY/, "refused before the key is read");
+  }
 });
 
 test("cap math counts a ledger task whose prop has no YAML (spent sign-frame)", async () => {

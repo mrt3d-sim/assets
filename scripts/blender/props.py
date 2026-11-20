@@ -63,8 +63,64 @@ def sign_frame(prop_id: str, size: Size, p: Params) -> None:
     finish(rod_obj, 0.0, 0, p["smooth_angle_deg"])
 
 
+def mesh_part(name: str, data: MeshData, token: str, mats: dict[str, bpy.types.Material], parent: bpy.types.Object, smooth_angle_deg: float) -> bpy.types.Object:
+    if token not in mats:
+        mats[token] = make_material(token)
+    obj = add_mesh_object(name, data, [token], mats, parent)
+    finish(obj, 0.0, 0, smooth_angle_deg)
+    return obj
+
+
+def psd_panel(prop_id: str, size: Size, p: Params) -> None:
+    """One platform-screen-door bay, front (+Z) = platform side: end posts, sill, header with a dark strip
+    set into its front, jambs, fixed side glass behind the bay centre plane and two closed sliding leaves
+    (each its own node, so the viewer can slide it along X) in front of it."""
+    sx, sy, sz = size
+    hx, hz = sx / 2, sz / 2
+    angle = p["smooth_angle_deg"]
+    door_top = sy - p["header_height"]
+    half_door = p["door_opening"] / 2
+    jamb_out = half_door + p["jamb_width"]
+    inner = hx - p["post_width"]
+    mats: dict[str, bpy.types.Material] = {}
+    root = link(bpy.data.objects.new(prop_id, None))
+
+    frame = MeshData()
+    for sign in (-1, 1):
+        frame.extend(box(*sorted((sign * hx, sign * inner)), 0.0, sy, -hz, hz))
+        frame.extend(box(*sorted((sign * half_door, sign * jamb_out)), p["sill_height"], door_top, -hz, hz))
+    frame.extend(box(-inner, inner, 0.0, p["sill_height"], -hz, hz))
+    frame.extend(box(-inner, inner, door_top, sy, -hz, hz - p["header_strip_depth"]))
+    mesh_part(f"{prop_id}-frame", frame, p["material_frame"], mats, root, angle)
+
+    strip_y0 = door_top + (p["header_height"] - p["header_strip_height"]) / 2
+    strip = box(-inner, inner, strip_y0, strip_y0 + p["header_strip_height"], hz - p["header_strip_depth"], hz)
+    mesh_part(f"{prop_id}-header-strip", strip, p["material_header_strip"], mats, root, angle)
+
+    g = p["glass_thickness"] / 2
+    fixed = MeshData()
+    for sign in (-1, 1):
+        fixed.extend(box(*sorted((sign * jamb_out, sign * inner)), p["sill_height"], door_top, -p["leaf_offset"] - g, -p["leaf_offset"] + g))
+    mesh_part(f"{prop_id}-fixed-glass", fixed, p["material_glass"], mats, root, angle)
+
+    s, d = p["leaf_stile"], p["leaf_depth"] / 2
+    z0, z1 = p["leaf_offset"] - d, p["leaf_offset"] + d
+    y0, y1 = p["sill_height"], door_top
+    for side, (x0, x1) in (("left", (-half_door, 0.0)), ("right", (0.0, half_door))):
+        leaf = link(bpy.data.objects.new(f"{prop_id}-leaf-{side}", None), root)
+        stiles = MeshData()
+        stiles.extend(box(x0, x0 + s, y0, y1, z0, z1))
+        stiles.extend(box(x1 - s, x1, y0, y1, z0, z1))
+        stiles.extend(box(x0 + s, x1 - s, y0, y0 + s, z0, z1))
+        stiles.extend(box(x0 + s, x1 - s, y1 - s, y1, z0, z1))
+        mesh_part(f"{prop_id}-leaf-{side}-frame", stiles, p["material_frame"], mats, leaf, angle)
+        pane = box(x0 + s, x1 - s, y0 + s, y1 - s, p["leaf_offset"] - g, p["leaf_offset"] + g)
+        mesh_part(f"{prop_id}-leaf-{side}-glass", pane, p["material_glass"], mats, leaf, angle)
+
+
 BUILDERS: dict[str, Callable[[str, Size, Params], None]] = {
     "sign-frame": sign_frame,
+    "psd-panel": psd_panel,
 }
 
 

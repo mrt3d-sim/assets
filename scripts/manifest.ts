@@ -2,6 +2,7 @@ import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { unzipSync } from "fflate";
+import { parse } from "yaml";
 import { countTriangles, readGlb } from "./lib/gltf.ts";
 import { SCRIPTED_PARAMS, SCRIPTED_SCRIPT, scriptedPropIds } from "./lib/scripted.ts";
 import { loadSourced } from "./lib/sourced.ts";
@@ -93,6 +94,16 @@ function urlsIn(path: string): string[] {
   return [...new Set(found)].sort();
 }
 
+// `source` URLs of one scripted prop's own entries in params/props.yaml (not the whole file).
+function scriptedSources(base: string, id: string): string[] {
+  const doc = parse(readFileSync(join(base, SCRIPTED_PARAMS), "utf8")) as { props?: Record<string, Record<string, unknown>> };
+  const found = Object.values(doc.props?.[id] ?? {}).flatMap((v) => {
+    const source = typeof v === "object" && v !== null ? (v as { source?: unknown }).source : undefined;
+    return typeof source === "string" && source.startsWith("https://") ? [source] : [];
+  });
+  return [...new Set(found)].sort();
+}
+
 // Ledger shape: scripts/tripo/runner.ts LedgerFile. taskIds lists every attempt for the prop (failed
 // and unknown included, for audit); creditsUsed sums successful tasks only (failures are not charged).
 export function readTripoLedger(base: string, id: string): Omit<Tripo, "attribution"> {
@@ -116,7 +127,7 @@ export function readTripoLedger(base: string, id: string): Omit<Tripo, "attribut
 // credits were spent on the same id before (ledger).
 export function propProvenance(base: string, id: string): Provenance {
   if (scriptedPropIds(base).includes(id)) {
-    return { generator: "blender-script", script: SCRIPTED_SCRIPT, references: urlsIn(join(base, SCRIPTED_PARAMS)), params: SCRIPTED_PARAMS };
+    return { generator: "blender-script", script: SCRIPTED_SCRIPT, references: scriptedSources(base, id), params: SCRIPTED_PARAMS };
   }
   if (existsSync(join(base, "raw/props", `${id}.glb`))) {
     // ASSET-10: reference photos (CC BY / CC BY-SA need attribution) come from the prop's config.
