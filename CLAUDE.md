@@ -20,12 +20,13 @@ Implemented except `make props` (Tripo runner not yet written):
 
 - `make shell` — run the Blender script on `params/shell.yaml`, export raw shell glTF (ASSET-01, ASSET-02)
 - `make props` — run recorded Tripo3D generation configs (ASSET-03); not part of the rebuild
+- `make scripted-props` — Blender: dimension-critical props (sign-frame) from `params/props.yaml`, exact budget size
 - `make signage` — scripted textured sign planes from text/SVG (ASSET-09)
 - `make splash` — generate the `.lottie` splash (ASSET-08)
 - `make optimize` — gltf-transform stage: decimate, meshopt/Draco, KTX2, LOD (ASSET-04)
 - `make budget` — fail if initial payload > 40 MB or a prop exceeds its face budget (ASSET-05)
 - `make manifest` — write and validate the output manifest (ASSET-07)
-- `make all` — params, shell, placeholders, signage, splash, optimize, manifest, budget from committed inputs (`DIST=` overrides `dist`)
+- `make all` — params, shell, placeholders, scripted-props, signage, splash, optimize, manifest, budget from committed inputs (`DIST=` overrides `dist`)
 - `make check` — validate committed manifest and budget, no Blender
 - `bash ../platform/scripts/check-secrets.sh .` — run before every commit
 
