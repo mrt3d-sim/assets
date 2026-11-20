@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 7236582,
+  "payloadBytes": 7236494,
   "assets": [
     {
       "id": "shell",
@@ -115,7 +115,7 @@
         {
           "level": 0,
           "path": "props/bench.lod0.glb",
-          "bytes": 1882876,
+          "bytes": 1882848,
           "triangles": 1999,
           "simplifier": {
             "mode": "standard",
@@ -127,7 +127,7 @@
         {
           "level": 1,
           "path": "props/bench.lod1.glb",
-          "bytes": 553224,
+          "bytes": 553192,
           "triangles": 1721,
           "simplifier": {
             "mode": "standard",
@@ -139,7 +139,7 @@
         {
           "level": 2,
           "path": "props/bench.lod2.glb",
-          "bytes": 152660,
+          "bytes": 152632,
           "triangles": 390,
           "simplifier": {
             "mode": "permissive",
@@ -149,6 +149,7 @@
           }
         }
       ],
+      "uniformScale": 0.9987337087683618,
       "provenance": {
         "generator": "tripo3d",
         "script": "scripts/tripo/runner.ts",

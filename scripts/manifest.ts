@@ -49,6 +49,8 @@ export interface Asset {
   kind: "shell" | "signage" | "prop";
   lods: Lod[];
   nodes?: string[];
+  // Tripo3D props only: the uniform scale scripts/optimize.ts applied (longest side onto the budget's).
+  uniformScale?: number;
   provenance: Provenance;
 }
 
@@ -153,6 +155,13 @@ function readSimplifyLog(distDir: string): Record<string, SimplifierRecord> {
   return JSON.parse(readFileSync(path, "utf8")) as Record<string, SimplifierRecord>;
 }
 
+// dist/scale.json is written by scripts/optimize.ts buildAll: the uniform scale per Tripo3D prop id.
+function readScaleLog(distDir: string): Record<string, number> {
+  const path = join(distDir, "scale.json");
+  if (!existsSync(path)) throw new Error(`${path} is missing; run make optimize`);
+  return JSON.parse(readFileSync(path, "utf8")) as Record<string, number>;
+}
+
 async function probe(distDir: string, level: number, path: string, log: Record<string, SimplifierRecord>): Promise<Probed> {
   const simplifier = log[path];
   if (!simplifier) throw new Error(`simplify.json has no record for ${path}; run make optimize`);
@@ -191,6 +200,7 @@ export async function buildManifest(distDir: string, base: string = root): Promi
   };
 
   const log = readSimplifyLog(distDir);
+  const scales = readScaleLog(distDir);
   const shell = await probe(distDir, 0, "shell.glb", log);
   const sign = await probe(distDir, 0, "signage.glb", log);
   const shellNodes = shell.nodes.filter((n) => (FACILITY.test(n) || n.startsWith("SHELL-")) && !/^SHELL-baffle-\d+$/.test(n) && !n.endsWith("-instances"));
@@ -222,7 +232,11 @@ export async function buildManifest(distDir: string, base: string = root): Promi
   for (const id of Object.keys(budget.props).sort()) {
     const lods: Lod[] = [];
     for (let level = 0; level < LOD_COUNT; level++) lods.push(collect(await probe(distDir, level, `props/${id}.lod${level}.glb`, log)));
-    assets.push({ id, kind: "prop", lods, provenance: propProvenance(base, id) });
+    const provenance = propProvenance(base, id);
+    const scale = scales[id];
+    if (provenance.generator === "tripo3d" && scale === undefined) throw new Error(`scale.json has no uniform scale for Tripo3D prop ${id}; run make optimize`);
+    if (provenance.generator !== "tripo3d" && scale !== undefined) throw new Error(`scale.json scales ${id}, which is not a Tripo3D prop; run make optimize`);
+    assets.push({ id, kind: "prop", lods, ...(scale === undefined ? {} : { uniformScale: scale }), provenance });
   }
 
   const splash = readSplash(distDir, "splash.lottie");

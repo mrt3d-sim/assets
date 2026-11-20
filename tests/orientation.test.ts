@@ -144,3 +144,28 @@ test("orientation: long side ending up along Z fails naming the prop", async () 
   const orientation = loadPropConfig(root, "bench").orientation;
   await assert.rejects(optimizeAsset(src, join(dir, "out.glb"), "prop", 0, { orientation }), /bench: .*longest horizontal side.*Z/);
 });
+
+test("uniform fit: Tripo prop scaled once so its longest side equals the budget's; scale returned", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "orient-fit-"));
+  try {
+    const src = join(dir, "bench.glb");
+    await rawBench(src, "z");
+    const io = await createIO();
+    const doc = await io.read(src);
+    doc.getRoot().listNodes()[0]?.setScale([SCALE * 1.25, SCALE * 1.25, SCALE * 1.25]);
+    await io.write(src, doc);
+    const orientation = loadPropConfig(root, "bench").orientation;
+    const r = await optimizeAsset(src, join(dir, "out.glb"), "prop", 0, { orientation, fit: true });
+    assert.ok(r.scale !== null && Math.abs(r.scale - 0.8) < 1e-6, `scale ${r.scale}`);
+    const scene = (await readGlb(join(dir, "out.glb"))).getRoot().listScenes()[0];
+    assert.ok(scene);
+    const { min, max } = getBounds(scene);
+    const near = (a: number, b: number, tol = 1e-3) => Math.abs(a - b) <= tol;
+    assert.ok(near(max[0] - min[0], 1.8) && near(max[1] - min[1], 0.84) && near(max[2] - min[2], 0.6), `${min} ${max}`);
+    assert.ok(near(min[1], 0) && near(min[0] + max[0], 0) && near(min[2] + max[2], 0), "floor and centre after the scale");
+    const plain = await optimizeAsset(src, join(dir, "plain.glb"), "prop", 0, { orientation });
+    assert.equal(plain.scale, null, "no fit without fit: true");
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
