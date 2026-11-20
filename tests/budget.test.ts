@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, truncateSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { checkBudget, checkPropConfigs, loadBudget, readPropBounds, readSignPx } from "../scripts/budget.ts";
+import { checkBudget, checkPropConfigs, loadBudget, lodWarnings, readPropBounds, readSignPx } from "../scripts/budget.ts";
 import { type Manifest, buildManifest, writeManifest } from "../scripts/manifest.ts";
 import { parse, stringify } from "yaml";
 import { createIO } from "../scripts/lib/gltf.ts";
@@ -166,6 +166,31 @@ test("loadBudget fails loudly when a required number is missing", () => {
     mkdirSync(join(dir, "config"));
     writeFileSync(join(dir, "config/budget.yaml"), "payload_bytes:\n  value: 1\n  assumption: x\nprops: {}\n");
     assert.throws(() => loadBudget(dir), /splash_bytes|sign_px_per_m/);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
+
+test("LOD1 above lod1_warn_ratio x LOD0 (LOD0 > 500) is a warning naming the prop, not a breach; CLI exits 0", async () => {
+  assert.equal(budget.lod1_warn_ratio, 0.9);
+  const dir = await fixtureDist();
+  try {
+    const m = await writeManifest(dir);
+    assert.deepEqual(lodWarnings(m, budget), []);
+    const bench = m.assets.find((a) => a.id === "bench") as Manifest["assets"][number];
+    const set = (tris: number[]) => tris.forEach((t, i) => ((bench.lods[i] as { triangles: number }).triangles = t));
+    set([1999, 1721, 390]);
+    assert.deepEqual(lodWarnings(m, budget), [], "0.86 is below 0.9");
+    set([1999, 1900, 390]);
+    assert.deepEqual(lodWarnings(m, budget), ["prop bench: LOD1 1900 triangles > 0.9 x LOD0 1999 (LOD1 saves little; standard simplification stalled)"]);
+    set([400, 400, 400]);
+    assert.deepEqual(lodWarnings(m, budget), [], "LOD0 <= 500 never warns");
+    set([1999, 1999, 390]);
+    writeFileSync(join(dir, "manifest.json"), JSON.stringify(m));
+    const r = spawnSync("node", [join(root, "scripts/budget.ts"), dir], { encoding: "utf8", cwd: root });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /WARNING: prop bench: LOD1 1999 triangles > 0\.9 x LOD0 1999/);
+    assert.match(r.stdout, /OK: within budget/);
   } finally {
     rmSync(dir, { recursive: true });
   }

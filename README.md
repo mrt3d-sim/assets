@@ -72,8 +72,12 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
 - Signage nodes are `SIGN-*` (for example `SIGN-exit-1`, `SIGN-station-name-west`) with a `widthM` extra.
 - LOD naming: `props/<id>.lod<N>.glb`, level 0 is the most detailed. Prop textures are at most 1024 / 512 /
   256 px for LOD 0 / 1 / 2 (ratangga-head LOD 0: 2048; `config/optimize.yaml`). `lods[].simplifier` is
-  `{ "mode": "none" | "standard" | "permissive", "error": number | null }`: the meshoptimizer mode that removed
-  triangles and the highest ladder error used. `permissive` collapses across UV seams and may smear textures; only
+  `{ "mode": "none" | "standard" | "permissive", "error": number | null, "target": number | null, "reached": number | null }`:
+  that LOD's own simplification step (LOD 0: the face-budget fit from the raw mesh; LOD 1/2: the ratio step from
+  LOD 0), with the meshoptimizer mode and ladder error of the kept result (`none`/`null` when the step removed no
+  triangle) and its triangle target and result (`null` for shell and signage, which have no step). The records come
+  from `dist/simplify.json`, written by `make optimize`. `make budget` prints a WARNING when LOD 1 keeps more than
+  `lod1_warn_ratio` (90%) of LOD 0's triangles. `permissive` collapses across UV seams and may smear textures; only
   LOD 2 may use it. LOD 1 can stay close to LOD 0 when standard simplification stalls on UV seams. Coordinates are glTF metres, +X north, +Y up,
   +Z east, origin at the box centre on the B2 platform floor.
 - Props follow the placement convention below.
@@ -92,13 +96,15 @@ Every prop glb (Tripo3D output and scripted placeholder alike), in glTF metres:
   and the raw model axis that is the front (`orientation.rawFront`: `+x`, `-x`, `+z` or `-z`).
 - The longest horizontal side runs along **X** (`orientation.longAxis`, default `x`; `z` is allowed per prop).
 - The base sits on the floor (**min y = 0**) and the box is centred on X and Z (origin = centre of the footprint).
+  This is set and checked on LOD 0. LOD 1/2 share LOD 0's origin; simplification can pull their hull in by a few
+  millimetres (bench LOD 2 is about 2 mm off-centre on Z), so they are not re-centred.
 - Overall size matches `config/budget.yaml` `props.<id>.size` [x, y, z] (overall bounding box).
 
 `scripts/optimize.ts` applies this to raw Tripo3D output: it rotates about Y so `rawFront` faces +Z, then
 translates the base to y = 0 and centres X/Z, and fails if the long side is not along `longAxis`. Scripted
 placeholders are built in the convention already. `make all` and `make check` fail (naming the prop) when a prop
 YAML has no valid `orientation.front` / `orientation.rawFront`, and `make budget` fails when a prop's LOD0 size
-differs from its budget size by more than `size_tolerance` (25%) on any axis, or its min y / X-Z centre is more
+differs from its budget size by more than `size_tolerance` (25%) on any axis, or its LOD0 min y / X-Z centre is more
 than `floor_tolerance_m` (1 mm) off. Orientation is post-processing only: it is not sent to Tripo3D and not part
 of the config hash in the ledger. Props not yet generated declare `rawFront: "+z"` as an assumption to verify
 after generation.
