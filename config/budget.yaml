@@ -10,3 +10,65 @@ shell_triangles: 300000
 
 # ASSET-09 (proposed, accepted): sign textures >= 256 px per metre of sign width.
 sign_px_per_m: 256
+
+# ASSET-03/ASSET-05: per-prop face budget and placeholder bounding size (single source: Blender
+# placeholders and the budget check both read this). size is [x, y, z] metres in glTF axes:
+# X length along track/travel, Y up, Z depth. Ratangga budgets are for the Tripo3D prop; the
+# scripted placeholders are far below them.
+props:
+  ratangga-head:
+    faces:
+      value: 50000
+      assumption: "face budget from ../platform/docs/research/3d-tooling.md (scripted budget assumption)"
+    size:
+      value: [20, 3.7, 3.0]
+      unit: m
+      assumption: "MRTJ 1000 series approx. car dimensions, https://en.wikipedia.org/wiki/MRTJ_1000_series; exact values assumption"
+  ratangga-middle:
+    faces:
+      value: 50000
+      assumption: "face budget from ../platform/docs/research/3d-tooling.md (scripted budget assumption)"
+    size:
+      value: [20, 3.7, 3.0]
+      unit: m
+      assumption: "MRTJ 1000 series approx. car dimensions, https://en.wikipedia.org/wiki/MRTJ_1000_series; exact values assumption"
+  escalator:
+    faces:
+      value: 10000
+      assumption: "face budget from ../platform/docs/research/3d-tooling.md (scripted budget assumption)"
+    size:
+      value: [12, 6.0, 1.6]
+      unit: m
+      assumption: "length and width match the ESC footprints in params/shell.yaml (12 x 1.6 m); 6.0 m overall height is the concourse-to-platform rise plus truss, unpublished"
+  ticket-gate:
+    faces:
+      value: 10000
+      assumption: "face budget from ../platform/docs/research/3d-tooling.md (scripted budget assumption)"
+    size:
+      value: [1.6, 1.0, 0.3]
+      unit: m
+      assumption: "typical flap-gate cabinet: 1.6 m along the passage, 1.0 m high, 0.3 m wide; not an MRT figure"
+  psd-panel:
+    faces:
+      value: 10000
+      assumption: "face budget from ../platform/docs/research/3d-tooling.md (scripted budget assumption)"
+    size:
+      value: [5.0, 2.4, 0.2]
+      unit: m
+      assumption: "one PSD door bay: params/shell.yaml psd.door_pitch (5.0 m) by psd.height (2.4 m); 0.2 m frame depth assumed"
+  bench:
+    faces:
+      value: 2000
+      assumption: "face budget from ../platform/docs/research/3d-tooling.md (scripted budget assumption)"
+    size:
+      value: [1.8, 0.45, 0.5]
+      unit: m
+      assumption: "typical platform bench 1.8 m long, 0.45 m seat height, 0.5 m deep; not an MRT figure"
+  sign-frame:
+    faces:
+      value: 2000
+      assumption: "face budget from ../platform/docs/research/3d-tooling.md (scripted budget assumption)"
+    size:
+      value: [2.0, 0.6, 0.06]
+      unit: m
+      assumption: "typical framed wayfinding sign 2.0 x 0.6 m, 60 mm thick; real sign sizes come from params/signage.yaml"
