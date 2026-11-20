@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 7257258,
+  "payloadBytes": 7266678,
   "assets": [
     {
       "id": "shell",
@@ -417,44 +417,47 @@
         {
           "level": 0,
           "path": "props/ticket-gate.lod0.glb",
-          "bytes": 2924,
-          "triangles": 24,
+          "bytes": 6340,
+          "triangles": 144,
           "simplifier": {
             "mode": "none",
             "error": null,
             "target": 10000,
-            "reached": 24
+            "reached": 144
           }
         },
         {
           "level": 1,
           "path": "props/ticket-gate.lod1.glb",
-          "bytes": 2924,
-          "triangles": 24,
+          "bytes": 6040,
+          "triangles": 90,
           "simplifier": {
-            "mode": "none",
-            "error": null,
-            "target": 12,
-            "reached": 24
+            "mode": "standard",
+            "error": 0.02,
+            "target": 72,
+            "reached": 90
           }
         },
         {
           "level": 2,
           "path": "props/ticket-gate.lod2.glb",
-          "bytes": 2924,
-          "triangles": 24,
+          "bytes": 5812,
+          "triangles": 56,
           "simplifier": {
-            "mode": "none",
-            "error": null,
-            "target": 4,
-            "reached": 24
+            "mode": "standard",
+            "error": 0.02,
+            "target": 28,
+            "reached": 56
           }
         }
       ],
       "provenance": {
-        "generator": "placeholder",
-        "script": "scripts/blender/placeholders.py",
-        "references": []
+        "generator": "blender-script",
+        "script": "scripts/blender/props.py",
+        "references": [
+          "https://commons.wikimedia.org/wiki/File:Ticket_barriers_at_Bundaran_HI_MRT_Station.jpg"
+        ],
+        "params": "params/props.yaml"
       }
     }
   ],

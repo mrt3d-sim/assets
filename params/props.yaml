@@ -10,7 +10,8 @@
 #
 # `front` (required, plain text) names the side that faces +Z, like orientation.front in a Tripo3D YAML.
 # Values shared with params/shell.yaml are not repeated here; scripts/lib/scripted.ts asserts the budget
-# size against them (psd-panel: psd.door_pitch and psd.height).
+# size against them (psd-panel: psd.door_pitch and psd.height; ticket-gate: length within every
+# GATE-n facility width).
 
 props:
   sign-frame:
@@ -104,3 +105,62 @@ props:
     smooth_angle_deg:
       value: 30
       assumption: "flat-shaded boxes: every 90 deg edge stays sharp"
+  ticket-gate:
+    # One flap-gate cabinet (not a lane): bevelled stainless body, dark top panel overhanging the lane
+    # side, one retracted flap panel under the overhang, yellow reader pad at the entry end (-X; the
+    # passenger walks towards +X). Length must fit the shell's GATE-1/GATE-2 footprint width (asserted).
+    front: passage side (the lane face with the flap and the reader pad overhang; the back faces the next cabinet)
+    material_body:
+      value: mat.stainless
+      source: https://commons.wikimedia.org/wiki/File:Ticket_barriers_at_Bundaran_HI_MRT_Station.jpg
+    material_top:
+      value: mat.sign-panel
+      assumption: "dark top panel / reader housing; reuses the DESIGN dark sign token"
+    material_flap:
+      value: mat.psd-glass
+      assumption: "translucent acrylic flap; reuses the DESIGN glass token (alpha blend)"
+    material_pad:
+      value: mat.queue-line
+      assumption: "yellow reader pad marking; the concourse photo shows yellow/green LED indicators on the gates, the DESIGN yellow token stands in"
+    top_thickness:
+      value: 0.04
+      unit: m
+      assumption: "top panel thickness"
+    top_overhang:
+      value: 0.04
+      unit: m
+      assumption: "top panel overhangs the body on the lane side (+Z); the flap sits under it, so the body is 0.26 m deep"
+    flap_length:
+      value: 0.5
+      unit: m
+      assumption: "flap panel length along the passage, retracted into the lane face"
+    flap_height:
+      value: 0.35
+      unit: m
+      assumption: "flap panel height, hanging from below the top panel"
+    flap_thickness:
+      value: 0.02
+      unit: m
+      assumption: "acrylic flap thickness"
+    pad_size:
+      value: 0.2
+      unit: m
+      assumption: "square card / QR reader pad on the top panel"
+    pad_inset:
+      value: 0.1
+      unit: m
+      assumption: "reader pad distance from the entry end (-X)"
+    pad_thickness:
+      value: 0.005
+      unit: m
+      assumption: "reader pad raised above the top panel (avoids z-fighting; sets the 1.0 m overall height)"
+    bevel_width:
+      value: 0.02
+      unit: m
+      assumption: "rounded vertical and top edges of the stainless body"
+    bevel_segments:
+      value: 2
+      assumption: "segments per rounded edge; low-poly"
+    smooth_angle_deg:
+      value: 35
+      assumption: "smooth shading across the bevel segments, sharp at 90 deg corners"
