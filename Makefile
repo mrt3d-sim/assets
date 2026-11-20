@@ -6,7 +6,7 @@ NODE = node --env-file-if-exists=.env
 .PHONY: help test typecheck
 
 help:
-	@echo "targets: params shell placeholders signage test typecheck help"
+	@echo "targets: params shell placeholders signage splash logo test typecheck help"
 
 typecheck:
 	pnpm typecheck
@@ -38,3 +38,11 @@ placeholders: work/budget.json
 .PHONY: signage
 signage:
 	$(NODE) scripts/signage/build.ts params/signage.yaml work/raw/signage.glb work/raw/signage
+
+.PHONY: splash
+splash:
+	$(NODE) scripts/splash/build.ts dist/splash.lottie
+
+.PHONY: logo
+logo:
+	bash scripts/splash/fetch-logo.sh
