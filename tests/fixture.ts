@@ -51,6 +51,9 @@ export async function fixtureDist(signTexWidth = 600): Promise<string> {
   writeFileSync(join(dir, "shell.glb"), await glb(["ESC-C1", "GATE-1", "SHELL-floor", "SHELL-baffle-0001"]));
   writeFileSync(join(dir, "signage.glb"), await glb(["SIGN-a"], { pxPerMetre: 300, widthM: SIGN_WIDTH_M }, signTexWidth));
   for (const id of PROPS) for (let l = 0; l < 3; l++) writeFileSync(join(dir, `props/${id}.lod${l}.glb`), await propGlb(SIZES[id]?.size ?? [1, 1, 1]));
+  const none = { mode: "none", error: null, target: null, reached: null };
+  const log = Object.fromEntries(["shell.glb", "signage.glb", ...PROPS.flatMap((id) => [0, 1, 2].map((l) => `props/${id}.lod${l}.glb`))].map((p) => [p, none]));
+  writeFileSync(join(dir, "simplify.json"), `${JSON.stringify(log, null, 2)}\n`);
   cpSync(join(root, "dist/splash.lottie"), join(dir, "splash.lottie"));
   return dir;
 }

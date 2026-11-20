@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 7236758,
+  "payloadBytes": 7236582,
   "assets": [
     {
       "id": "shell",
@@ -19,7 +19,9 @@
           "triangles": 15024,
           "simplifier": {
             "mode": "none",
-            "error": null
+            "error": null,
+            "target": null,
+            "reached": null
           }
         }
       ],
@@ -81,7 +83,9 @@
           "triangles": 16,
           "simplifier": {
             "mode": "none",
-            "error": null
+            "error": null,
+            "target": null,
+            "reached": null
           }
         }
       ],
@@ -111,31 +115,37 @@
         {
           "level": 0,
           "path": "props/bench.lod0.glb",
-          "bytes": 1882936,
+          "bytes": 1882876,
           "triangles": 1999,
           "simplifier": {
             "mode": "standard",
-            "error": 0.01
+            "error": 0.01,
+            "target": 2000,
+            "reached": 1999
           }
         },
         {
           "level": 1,
           "path": "props/bench.lod1.glb",
-          "bytes": 553280,
+          "bytes": 553224,
           "triangles": 1721,
           "simplifier": {
             "mode": "standard",
-            "error": 0.02
+            "error": 0.02,
+            "target": 999,
+            "reached": 1721
           }
         },
         {
           "level": 2,
           "path": "props/bench.lod2.glb",
-          "bytes": 152720,
+          "bytes": 152660,
           "triangles": 390,
           "simplifier": {
             "mode": "permissive",
-            "error": 0.01
+            "error": 0.01,
+            "target": 399,
+            "reached": 390
           }
         }
       ],
@@ -169,7 +179,9 @@
           "triangles": 12,
           "simplifier": {
             "mode": "none",
-            "error": null
+            "error": null,
+            "target": 10000,
+            "reached": 12
           }
         },
         {
@@ -179,7 +191,9 @@
           "triangles": 12,
           "simplifier": {
             "mode": "none",
-            "error": null
+            "error": null,
+            "target": 6,
+            "reached": 12
           }
         },
         {
@@ -189,7 +203,9 @@
           "triangles": 12,
           "simplifier": {
             "mode": "none",
-            "error": null
+            "error": null,
+            "target": 2,
+            "reached": 12
           }
         }
       ],
@@ -210,7 +226,9 @@
           "triangles": 60,
           "simplifier": {
             "mode": "none",
-            "error": null
+            "error": null,
+            "target": 10000,
+            "reached": 60
           }
         },
         {
@@ -220,7 +238,9 @@
           "triangles": 60,
           "simplifier": {
             "mode": "none",
-            "error": null
+            "error": null,
+            "target": 30,
+            "reached": 60
           }
         },
         {
@@ -230,7 +250,9 @@
           "triangles": 60,
           "simplifier": {
             "mode": "none",
-            "error": null
+            "error": null,
+            "target": 12,
+            "reached": 60
           }
         }
       ],
@@ -251,7 +273,9 @@
           "triangles": 12,
           "simplifier": {
             "mode": "none",
-            "error": null
+            "error": null,
+            "target": 50000,
+            "reached": 12
           }
         },
         {
@@ -261,7 +285,9 @@
           "triangles": 12,
           "simplifier": {
             "mode": "none",
-            "error": null
+            "error": null,
+            "target": 6,
+            "reached": 12
           }
         },
         {
@@ -271,7 +297,9 @@
           "triangles": 12,
           "simplifier": {
             "mode": "none",
-            "error": null
+            "error": null,
+            "target": 2,
+            "reached": 12
           }
         }
       ],
@@ -292,7 +320,9 @@
           "triangles": 12,
           "simplifier": {
             "mode": "none",
-            "error": null
+            "error": null,
+            "target": 50000,
+            "reached": 12
           }
         },
         {
@@ -302,7 +332,9 @@
           "triangles": 12,
           "simplifier": {
             "mode": "none",
-            "error": null
+            "error": null,
+            "target": 6,
+            "reached": 12
           }
         },
         {
@@ -312,7 +344,9 @@
           "triangles": 12,
           "simplifier": {
             "mode": "none",
-            "error": null
+            "error": null,
+            "target": 2,
+            "reached": 12
           }
         }
       ],
@@ -333,7 +367,9 @@
           "triangles": 48,
           "simplifier": {
             "mode": "none",
-            "error": null
+            "error": null,
+            "target": 2000,
+            "reached": 48
           }
         },
         {
@@ -343,7 +379,9 @@
           "triangles": 48,
           "simplifier": {
             "mode": "none",
-            "error": null
+            "error": null,
+            "target": 24,
+            "reached": 48
           }
         },
         {
@@ -353,7 +391,9 @@
           "triangles": 48,
           "simplifier": {
             "mode": "none",
-            "error": null
+            "error": null,
+            "target": 9,
+            "reached": 48
           }
         }
       ],
@@ -374,7 +414,9 @@
           "triangles": 24,
           "simplifier": {
             "mode": "none",
-            "error": null
+            "error": null,
+            "target": 10000,
+            "reached": 24
           }
         },
         {
@@ -384,7 +426,9 @@
           "triangles": 24,
           "simplifier": {
             "mode": "none",
-            "error": null
+            "error": null,
+            "target": 12,
+            "reached": 24
           }
         },
         {
@@ -394,7 +438,9 @@
           "triangles": 24,
           "simplifier": {
             "mode": "none",
-            "error": null
+            "error": null,
+            "target": 4,
+            "reached": 24
           }
         }
       ],

@@ -14,6 +14,7 @@ import {
   KTX2_MODEL,
   KTX2_TRANSFER,
   ktx2Info,
+  lodRecord,
   loadOptimizeConfig,
   optimizeAsset,
   propSource,
@@ -186,6 +187,17 @@ test("props: three LODs, LOD1 <= LOD0, LOD2 < LOD1 above 500, LOD0 within face b
   assert.ok(readFileSync(again).equals(readFileSync(join(dir, `${first}.lod1.glb`))), "prop output differs between runs");
 });
 
+test("lodRecord: LOD0 records the budget fit, LOD1+ only their own step", async () => {
+  const doc = new GltfDocument();
+  const fit = { doc, error: 0.01, triangles: 1999, mode: "standard" as const, reached: true };
+  const none = { doc, error: null, triangles: 1999, mode: "none" as const, reached: false };
+  const perm = { doc, error: 0.002, triangles: 390, mode: "permissive" as const, reached: true };
+  assert.deepEqual(lodRecord(0, { step: fit, target: 2000 }, null), { mode: "standard", error: 0.01, target: 2000, reached: 1999 });
+  assert.deepEqual(lodRecord(1, { step: fit, target: 2000 }, { step: none, target: 999 }), { mode: "none", error: null, target: 999, reached: 1999 });
+  assert.deepEqual(lodRecord(2, { step: fit, target: 2000 }, { step: perm, target: 399 }), { mode: "permissive", error: 0.002, target: 399, reached: 390 });
+  assert.deepEqual(lodRecord(0, null, null), { mode: "none", error: null, target: null, reached: null });
+});
+
 test("buildAll writes every output into DIST", { skip: !rawReady, timeout: 600_000 }, async () => {
   const dist = mkdtempSync(join(tmpdir(), "opt-dist-"));
   const rows = await buildAll(root, dist);
@@ -198,6 +210,10 @@ test("buildAll writes every output into DIST", { skip: !rawReady, timeout: 600_0
     assert.equal(row?.bytes, readFileSync(file).length, p);
     assert.ok(usedExtensions(await readGlb(file)).includes("EXT_meshopt_compression"), p);
   }
+  const log = JSON.parse(readFileSync(join(dist, "simplify.json"), "utf8")) as Record<string, unknown>;
+  assert.deepEqual(Object.keys(log).sort(), [...expected].sort(), "simplify.json has a record per output");
+  assert.deepEqual(log["shell.glb"], { mode: "none", error: null, target: null, reached: null });
+  for (const r of rows) assert.deepEqual(log[r.path], r.simplifier, r.path);
 });
 
 async function writeSphere(path: string, id: string, segments: number): Promise<number> {
@@ -322,13 +338,14 @@ test("seamed prop (UV islands): Permissive only on LOD2, LOD1 keeps its best sta
   assert.ok(l0 <= faces && l0 > 500, `lod0 ${l0}`);
   assert.ok(l1 <= l0 && l1 > l2, `${l0} >= ${l1} > ${l2}`);
   assert.ok(l1 > Math.floor(0.5 * l0), `lod1 ${l1} must miss its target here, so the stall path is covered`);
-  assert.notEqual(runs[0]?.simplifier.mode, "permissive", "lod0 never permissive");
-  assert.notEqual(runs[1]?.simplifier.mode, "permissive", "lod1 never permissive");
-  assert.equal(runs[2]?.simplifier.mode, "permissive");
+  // Each LOD records its own step: LOD0 the budget fit, LOD1/LOD2 their ratio step from LOD0.
+  assert.deepEqual(runs[0]?.simplifier, { mode: "standard", error: 0.005, target: faces, reached: l0 });
+  assert.deepEqual(runs[1]?.simplifier, { mode: "standard", error: 0.02, target: Math.floor(0.5 * l0), reached: l1 });
+  assert.deepEqual(runs[2]?.simplifier, { mode: "permissive", error: 0.02, target: Math.floor(0.2 * l0), reached: l2 });
   assert.doesNotThrow(() => assertLodsDecrease("bench", [l0, l1, l2]));
   for (const lod of [0, 1, 2]) {
     const extras = (await readGlb(join(dir, `bench.lod${lod}.glb`))).getRoot().getExtras() as { simplifier?: unknown };
-    assert.deepEqual(extras.simplifier, runs[lod]?.simplifier, `lod${lod}: simplifier recorded in the glb`);
+    assert.equal(extras.simplifier, undefined, `lod${lod}: the record lives in simplify.json, not in the glb`);
   }
   const roots = (await readGlb(join(dir, "bench.lod0.glb"))).getRoot().listScenes()[0]?.listChildren() ?? [];
   assert.deepEqual(roots.map((n) => n.getName()), ["bench"], "Tripo output is wrapped in a root node named after the prop");
@@ -460,9 +477,17 @@ test("per-LOD texture size: 4096 baseColor → 1024 / 512 / 256 for LOD0/1/2; no
     const out = await readGlb(join(dir, `out${lod}.glb`));
     const info = ktx2Info(out.getRoot().listTextures()[0]?.getImage() as Uint8Array);
     assert.deepEqual([info.width, info.height], [w, w / 2], `lod${lod}`);
-    assert.deepEqual(r.simplifier, { mode: "none", error: null });
-    assert.deepEqual(out.getRoot().getExtras(), {}, `lod${lod}: no extras when nothing was simplified`);
+    const target = lod === 0 ? (budget.props.bench?.faces ?? 0) : Math.floor([1, 0.5, 0.2][lod]! * 2);
+    assert.deepEqual(r.simplifier, { mode: "none", error: null, target, reached: 2 }, `lod${lod}`);
+    assert.deepEqual(out.getRoot().getExtras(), {}, `lod${lod}: no extras`);
   }
+});
+
+test("config validation: Permissive may not be enabled below LOD2", () => {
+  const dir = mkdtempSync(join(tmpdir(), "opt-cfg-perm-"));
+  const p = join(dir, "bad.yaml");
+  writeFileSync(p, readFileSync(join(root, "config/optimize.yaml"), "utf8").replace("permissiveLods: [2]", "permissiveLods: [1, 2]"));
+  assert.throws(() => loadOptimizeConfig(p), /must be >= 2/);
 });
 
 test("config validation: per-LOD maxSize must match the LOD count", () => {

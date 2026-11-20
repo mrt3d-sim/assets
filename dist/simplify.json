@@ -1,0 +1,140 @@
+{
+  "shell.glb": {
+    "mode": "none",
+    "error": null,
+    "target": null,
+    "reached": null
+  },
+  "signage.glb": {
+    "mode": "none",
+    "error": null,
+    "target": null,
+    "reached": null
+  },
+  "props/ratangga-head.lod0.glb": {
+    "mode": "none",
+    "error": null,
+    "target": 50000,
+    "reached": 12
+  },
+  "props/ratangga-head.lod1.glb": {
+    "mode": "none",
+    "error": null,
+    "target": 6,
+    "reached": 12
+  },
+  "props/ratangga-head.lod2.glb": {
+    "mode": "none",
+    "error": null,
+    "target": 2,
+    "reached": 12
+  },
+  "props/ratangga-middle.lod0.glb": {
+    "mode": "none",
+    "error": null,
+    "target": 50000,
+    "reached": 12
+  },
+  "props/ratangga-middle.lod1.glb": {
+    "mode": "none",
+    "error": null,
+    "target": 6,
+    "reached": 12
+  },
+  "props/ratangga-middle.lod2.glb": {
+    "mode": "none",
+    "error": null,
+    "target": 2,
+    "reached": 12
+  },
+  "props/escalator.lod0.glb": {
+    "mode": "none",
+    "error": null,
+    "target": 10000,
+    "reached": 12
+  },
+  "props/escalator.lod1.glb": {
+    "mode": "none",
+    "error": null,
+    "target": 6,
+    "reached": 12
+  },
+  "props/escalator.lod2.glb": {
+    "mode": "none",
+    "error": null,
+    "target": 2,
+    "reached": 12
+  },
+  "props/ticket-gate.lod0.glb": {
+    "mode": "none",
+    "error": null,
+    "target": 10000,
+    "reached": 24
+  },
+  "props/ticket-gate.lod1.glb": {
+    "mode": "none",
+    "error": null,
+    "target": 12,
+    "reached": 24
+  },
+  "props/ticket-gate.lod2.glb": {
+    "mode": "none",
+    "error": null,
+    "target": 4,
+    "reached": 24
+  },
+  "props/psd-panel.lod0.glb": {
+    "mode": "none",
+    "error": null,
+    "target": 10000,
+    "reached": 60
+  },
+  "props/psd-panel.lod1.glb": {
+    "mode": "none",
+    "error": null,
+    "target": 30,
+    "reached": 60
+  },
+  "props/psd-panel.lod2.glb": {
+    "mode": "none",
+    "error": null,
+    "target": 12,
+    "reached": 60
+  },
+  "props/bench.lod0.glb": {
+    "mode": "standard",
+    "error": 0.01,
+    "target": 2000,
+    "reached": 1999
+  },
+  "props/bench.lod1.glb": {
+    "mode": "standard",
+    "error": 0.02,
+    "target": 999,
+    "reached": 1721
+  },
+  "props/bench.lod2.glb": {
+    "mode": "permissive",
+    "error": 0.01,
+    "target": 399,
+    "reached": 390
+  },
+  "props/sign-frame.lod0.glb": {
+    "mode": "none",
+    "error": null,
+    "target": 2000,
+    "reached": 48
+  },
+  "props/sign-frame.lod1.glb": {
+    "mode": "none",
+    "error": null,
+    "target": 24,
+    "reached": 48
+  },
+  "props/sign-frame.lod2.glb": {
+    "mode": "none",
+    "error": null,
+    "target": 9,
+    "reached": 48
+  }
+}
