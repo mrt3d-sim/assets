@@ -1,10 +1,11 @@
 BLENDER ?= blender
+SHELL_OUT ?= work/raw/shell.glb
 NODE = node --env-file-if-exists=.env
 
 .PHONY: help test typecheck
 
 help:
-	@echo "targets: params test typecheck help"
+	@echo "targets: params shell test typecheck help"
 
 typecheck:
 	pnpm typecheck
@@ -18,3 +19,8 @@ params: work/shell.params.json
 work/shell.params.json: params/shell.yaml scripts/lib/sourced.ts
 	mkdir -p work
 	$(NODE) scripts/lib/sourced.ts params/shell.yaml work/shell.params.json
+
+.PHONY: shell
+shell: work/shell.params.json
+	mkdir -p $(dir $(SHELL_OUT))
+	$(BLENDER) -b --factory-startup --python scripts/blender/shell.py -- work/shell.params.json $(SHELL_OUT)

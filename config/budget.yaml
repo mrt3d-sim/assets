@@ -1,0 +1,12 @@
+# Build budgets (ASSET-05, NFR-02, ASSET-09). Read by tests and scripts/budget.ts.
+# Concept/demo, data simulated.
+
+# NFR-02: initial payload <= 40 MB, sum of bytes of every file the manifest lists.
+payload_bytes: 40000000
+
+# assumption: raw shell triangle ceiling before optimisation; leaves headroom under NFR-01 (60 fps,
+# with viewer) for props, train and signage. Not published; revisit after viewer profiling.
+shell_triangles: 300000
+
+# ASSET-09 (proposed, accepted): sign textures >= 256 px per metre of sign width.
+sign_px_per_m: 256
