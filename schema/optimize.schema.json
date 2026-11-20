@@ -7,6 +7,7 @@
   "additionalProperties": false,
   "definitions": {
     "mode": { "enum": ["uastc", "etc1s"] },
+    "size": { "type": "integer", "minimum": 4, "multipleOf": 4 },
     "errors": {
       "type": "array",
       "minItems": 1,
@@ -47,7 +48,11 @@
             "error": { "type": "number", "exclusiveMinimum": 0, "maximum": 0.05 },
             "lodErrors": { "$ref": "#/definitions/errors" },
             "budgetErrors": { "$ref": "#/definitions/errors" },
-            "permissiveFallback": { "type": "boolean" }
+            "permissiveLods": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": { "type": "integer", "minimum": 0 }
+            }
           }
         },
         "compress": { "const": "meshopt" },
@@ -62,7 +67,8 @@
             "maxSize": {
               "oneOf": [
                 { "const": "keep" },
-                { "type": "integer", "minimum": 4, "multipleOf": 4 }
+                { "$ref": "#/definitions/size" },
+                { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/size" } }
               ]
             }
           }
@@ -81,6 +87,25 @@
         "shell": { "$ref": "#/definitions/class" },
         "signage": { "$ref": "#/definitions/class" },
         "prop": { "$ref": "#/definitions/class" }
+      }
+    },
+    "propOverrides": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z0-9-]+$" },
+      "additionalProperties": {
+        "type": "object",
+        "required": ["textures"],
+        "additionalProperties": false,
+        "properties": {
+          "textures": {
+            "type": "object",
+            "required": ["maxSize"],
+            "additionalProperties": false,
+            "properties": {
+              "maxSize": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/size" } }
+            }
+          }
+        }
       }
     }
   }

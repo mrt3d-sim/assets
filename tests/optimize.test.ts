@@ -18,7 +18,9 @@ import {
   optimizeAsset,
   propSource,
   resizeRgba,
+  simplifyTo,
   targetSize,
+  textureMaxSize,
 } from "../scripts/optimize.ts";
 import { buildSignage } from "../scripts/signage/build.ts";
 import { run } from "./run.ts";
@@ -82,7 +84,9 @@ test("optimize config: per-class settings from the brief", () => {
   assert.equal(cfg.classes.signage.textures.mode, "uastc");
   assert.equal(cfg.classes.signage.textures.maxSize, "keep");
   assert.equal(cfg.classes.shell.textures.maxSize, 2048);
-  assert.equal(cfg.classes.prop.textures.maxSize, 2048);
+  assert.deepEqual(cfg.classes.prop.textures.maxSize, [1024, 512, 256]);
+  assert.deepEqual(cfg.propOverrides?.["ratangga-head"]?.textures.maxSize, [2048, 512, 256]);
+  assert.deepEqual(cfg.classes.prop.simplify.permissiveLods, [2]);
   assert.equal(cfg.classes.prop.textures.mode, "etc1s");
   assert.equal(cfg.normalMode, "uastc");
 });
@@ -156,7 +160,7 @@ test("shell: instanced baffles, meshopt, triangle count and node names preserved
   assert.equal(batch.getName(), "SHELL-baffle-instances");
 });
 
-test("props: three LODs, non-increasing (strict above 500), LOD0 within face budget, deterministic", { skip: !rawReady, timeout: 600_000 }, async () => {
+test("props: three LODs, LOD1 <= LOD0, LOD2 < LOD1 above 500, LOD0 within face budget, deterministic", { skip: !rawReady, timeout: 600_000 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), "opt-props-"));
   for (const id of PROP_IDS) {
     const src = propSource(root, id);
@@ -174,8 +178,7 @@ test("props: three LODs, non-increasing (strict above 500), LOD0 within face bud
     const [l0, l1, l2] = tris as [number, number, number];
     const faces = budget.props[id]?.faces ?? 0;
     assert.ok(l0 > 0 && l0 <= faces, `${id}: lod0 ${l0} vs budget ${faces}`);
-    if (l0 > 500) assert.ok(l0 > l1 && l1 > l2, `${id}: ${tris.join(" > ")}`);
-    else assert.ok(l0 >= l1 && l1 >= l2, `${id}: ${tris.join(" >= ")}`);
+    assert.doesNotThrow(() => assertLodsDecrease(id, tris), `${id}: ${tris.join(", ")}`);
   }
   const first = PROP_IDS[0] as string;
   const again = join(dir, "again.glb");
@@ -287,20 +290,46 @@ async function writeSeamedSphere(path: string, id: string, segments: number, isl
   return idx.length / 3;
 }
 
-test("seamed prop (UV islands): permissive fallback still gives LOD0 > LOD1 > LOD2", { timeout: 300_000 }, async () => {
+test("seamed prop: plain simplify stalls on UV seams, Permissive reaches the target", { timeout: 300_000 }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "opt-seams-m1-"));
+  const src = join(dir, "seams.glb");
+  await writeSeamedSphere(src, "seams", 64, 1);
+  const doc = await readGlb(src);
+  const errors = [0.001, 0.005, 0.01, 0.02, 0.05];
+  const plain = await simplifyTo(doc, 400, errors, false);
+  assert.ok(plain.triangles > 400, `plain reached ${plain.triangles}`);
+  assert.equal(plain.reached, false);
+  const permissive = await simplifyTo(doc, 400, errors, true);
+  assert.ok(permissive.triangles <= 400, `permissive reached ${permissive.triangles}`);
+  assert.equal(permissive.mode, "permissive");
+  assert.equal(permissive.reached, true);
+});
+
+test("seamed prop (UV islands): Permissive only on LOD2, LOD1 keeps its best standard result", { timeout: 300_000 }, async () => {
   const cfg = loadOptimizeConfig(join(root, "config/optimize.yaml"));
-  assert.equal(cfg.classes.prop.simplify.permissiveFallback, true);
-  assert.equal(cfg.classes.shell.simplify.permissiveFallback ?? false, false);
+  assert.deepEqual(cfg.classes.prop.simplify.permissiveLods, [2]);
+  assert.equal(cfg.classes.shell.simplify.permissiveLods, undefined);
   const dir = mkdtempSync(join(tmpdir(), "opt-seams-"));
   const src = join(dir, "bench.glb");
-  const raw = await writeSeamedSphere(src, "tripo_node_test", 64, 1);
+  // 2x2-quad UV islands: standard simplify reaches the 2,000 budget but stalls near 1,140, above the
+  // LOD1 target (like the Tripo bench), so LOD1 keeps its best standard result and only LOD2 goes permissive.
+  const raw = await writeSeamedSphere(src, "tripo_node_test", 64, 2);
   const faces = budget.props.bench?.faces ?? 0;
   assert.ok(raw > faces, `synthetic sphere ${raw} must exceed budget ${faces}`);
-  const tris: number[] = [];
-  for (const lod of [0, 1, 2]) tris.push((await optimizeAsset(src, join(dir, `bench.lod${lod}.glb`), "prop", lod)).triangles);
-  const [l0, l1, l2] = tris as [number, number, number];
+  const runs = [];
+  for (const lod of [0, 1, 2]) runs.push(await optimizeAsset(src, join(dir, `bench.lod${lod}.glb`), "prop", lod));
+  const [l0, l1, l2] = runs.map((r) => r.triangles) as [number, number, number];
   assert.ok(l0 <= faces && l0 > 500, `lod0 ${l0}`);
-  assert.ok(l0 > l1 && l1 > l2, tris.join(" > "));
+  assert.ok(l1 <= l0 && l1 > l2, `${l0} >= ${l1} > ${l2}`);
+  assert.ok(l1 > Math.floor(0.5 * l0), `lod1 ${l1} must miss its target here, so the stall path is covered`);
+  assert.notEqual(runs[0]?.simplifier.mode, "permissive", "lod0 never permissive");
+  assert.notEqual(runs[1]?.simplifier.mode, "permissive", "lod1 never permissive");
+  assert.equal(runs[2]?.simplifier.mode, "permissive");
+  assert.doesNotThrow(() => assertLodsDecrease("bench", [l0, l1, l2]));
+  for (const lod of [0, 1, 2]) {
+    const extras = (await readGlb(join(dir, `bench.lod${lod}.glb`))).getRoot().getExtras() as { simplifier?: unknown };
+    assert.deepEqual(extras.simplifier, runs[lod]?.simplifier, `lod${lod}: simplifier recorded in the glb`);
+  }
   const roots = (await readGlb(join(dir, "bench.lod0.glb"))).getRoot().listScenes()[0]?.listChildren() ?? [];
   assert.deepEqual(roots.map((n) => n.getName()), ["bench"], "Tripo output is wrapped in a root node named after the prop");
   assert.deepEqual(roots[0]?.listChildren().map((n) => n.getName()), ["tripo_node_test"]);
@@ -340,7 +369,7 @@ test("targetSize fits maxSize and snaps to multiples of 4; resize is determinist
   assert.ok(resizeRgba(flat, 8, 8, 4, 4).every((v) => v === 200), "flat colour preserved");
 });
 
-test("4096x4096 JPEG baseColor → ETC1S sRGB KTX2 at <= 2048, multiple of 4", { timeout: 300_000 }, async () => {
+test("4096x4096 JPEG baseColor → ETC1S sRGB KTX2 at <= 1024 (prop LOD0), multiple of 4", { timeout: 300_000 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), "opt-jpeg-"));
   const { doc, prim } = quadDoc("bench");
   const tex = doc.createTexture("albedo").setMimeType("image/jpeg").setImage(await noise(4096, 4096, "jpeg"));
@@ -351,7 +380,7 @@ test("4096x4096 JPEG baseColor → ETC1S sRGB KTX2 at <= 2048, multiple of 4", {
   const out = await readGlb(join(dir, "out.glb"));
   assertKtx2(out, "jpeg");
   const info = ktx2Info(out.getRoot().listTextures()[0]?.getImage() as Uint8Array);
-  assert.ok(info.width <= 2048 && info.height <= 2048, `${info.width}x${info.height}`);
+  assert.ok(info.width <= 1024 && info.height <= 1024, `${info.width}x${info.height}`);
   assert.equal(info.width % 4, 0);
   assert.equal(info.height % 4, 0);
   assert.equal(info.colorModel, KTX2_MODEL.ETC1S);
@@ -401,11 +430,46 @@ test("instancing never swallows named nodes outside the match pattern", async ()
   assert.equal(r.triangles, 5 * 2);
 });
 
-test("assertLodsDecrease: strict above 500 triangles, non-increasing below", () => {
+test("assertLodsDecrease: LOD1 <= LOD0, LOD2 < LOD1 strictly above 500 triangles", () => {
   assert.doesNotThrow(() => assertLodsDecrease("a", [12, 12, 12]));
   assert.doesNotThrow(() => assertLodsDecrease("a", [2000, 1000, 400]));
+  assert.doesNotThrow(() => assertLodsDecrease("a", [1999, 1999, 390]));
+  assert.doesNotThrow(() => assertLodsDecrease("a", [1999, 1752, 390]));
   assert.throws(() => assertLodsDecrease("a", [2000, 1997, 1997]), /strictly/);
+  assert.throws(() => assertLodsDecrease("a", [2000, 2001, 400]));
   assert.throws(() => assertLodsDecrease("a", [12, 14, 12]));
+});
+
+test("textureMaxSize: per LOD for props, per-prop override, scalar for other classes", () => {
+  const cfg = loadOptimizeConfig(join(root, "config/optimize.yaml"));
+  assert.deepEqual([0, 1, 2].map((l) => textureMaxSize(cfg, "prop", "bench", l)), [1024, 512, 256]);
+  assert.deepEqual([0, 1, 2].map((l) => textureMaxSize(cfg, "prop", "ratangga-head", l)), [2048, 512, 256]);
+  assert.equal(textureMaxSize(cfg, "shell", "shell", 0), 2048);
+  assert.equal(textureMaxSize(cfg, "signage", "signage", 0), "keep");
+  assert.throws(() => textureMaxSize(cfg, "prop", "bench", 3), /LOD 3/);
+});
+
+test("per-LOD texture size: 4096 baseColor → 1024 / 512 / 256 for LOD0/1/2; no simplifier record without removed triangles", { timeout: 300_000 }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "opt-lodtex-"));
+  const { doc, prim } = quadDoc("bench");
+  prim.setMaterial(doc.createMaterial("m").setBaseColorTexture(doc.createTexture("albedo").setMimeType("image/jpeg").setImage(await noise(4096, 2048, "jpeg"))));
+  const src = join(dir, "bench.glb");
+  await (await createIO()).write(src, doc);
+  for (const [lod, w] of [[0, 1024], [1, 512], [2, 256]] as const) {
+    const r = await optimizeAsset(src, join(dir, `out${lod}.glb`), "prop", lod);
+    const out = await readGlb(join(dir, `out${lod}.glb`));
+    const info = ktx2Info(out.getRoot().listTextures()[0]?.getImage() as Uint8Array);
+    assert.deepEqual([info.width, info.height], [w, w / 2], `lod${lod}`);
+    assert.deepEqual(r.simplifier, { mode: "none", error: null });
+    assert.deepEqual(out.getRoot().getExtras(), {}, `lod${lod}: no extras when nothing was simplified`);
+  }
+});
+
+test("config validation: per-LOD maxSize must match the LOD count", () => {
+  const dir = mkdtempSync(join(tmpdir(), "opt-cfg-lod-"));
+  const p = join(dir, "bad.yaml");
+  writeFileSync(p, readFileSync(join(root, "config/optimize.yaml"), "utf8").replace("maxSize: [1024, 512, 256]", "maxSize: [1024, 512]"));
+  assert.throws(() => loadOptimizeConfig(p), /maxSize/);
 });
 
 test("config validation rejects unsupported compress/format and oversized errors", () => {
