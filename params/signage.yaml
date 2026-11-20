@@ -6,6 +6,10 @@
 # so every sign carries one `assumption`. Station name text per DESIGN Brand table; typeface Barlow 600 stand-in.
 # badge = roundel station code or platform numeral.
 
+# Public reference photos for the sign look (DESIGN 3D look Signage); listed in the manifest provenance.
+references:
+  - https://commons.wikimedia.org/wiki/File:Bundaran_HI_Bank_DKI_MRT_station_signage.jpg
+
 signs:
   - {id: SIGN-station-name-west, kind: station-name, text_id: "Bundaran HI Bank Jakarta", text_en: "", badge: "BHI",
      width_m: 6.4, height_m: 1.0, position: [0, 2.5, -16.58], rotation_deg: 0,

@@ -33,7 +33,7 @@ test("manifest is deterministic apart from generatedBy", async () => {
   try {
     const a = await buildManifest(dir);
     const b = await buildManifest(dir);
-    assert.deepEqual({ ...a, generatedBy: 0 }, { ...b, generatedBy: 0 });
+    assert.equal(JSON.stringify(a), JSON.stringify(b));
     assert.ok(!JSON.stringify(a).match(/\d{4}-\d{2}-\d{2}T/), "no timestamps");
   } finally {
     rmSync(dir, { recursive: true });
@@ -115,4 +115,14 @@ test("current dist manifest validates when dist is built", { skip: !existsSync(j
   const m = JSON.parse(readFileSync(join(root, "dist/manifest.json"), "utf8")) as Manifest;
   assert.deepEqual(validateManifest(m), []);
   assert.deepEqual(checkFiles(join(root, "dist"), m), []);
+});
+
+test("generatedBy.gltfTransform is the resolved version", async () => {
+  const dir = await fixtureDist();
+  try {
+    const m = await buildManifest(dir);
+    assert.match(m.generatedBy.gltfTransform, /^\d+\.\d+\.\d+/);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
 });

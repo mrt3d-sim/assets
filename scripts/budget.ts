@@ -6,6 +6,7 @@ import { type Manifest, listPaths, readManifest, validateManifest } from "./mani
 export interface Budget {
   payload_bytes: number;
   sign_px_per_m: number;
+  splash_bytes: number;
   props: Record<string, { faces: number }>;
 }
 
@@ -13,8 +14,6 @@ export interface SignPx {
   id: string;
   pxPerMetre: number;
 }
-
-export const SPLASH_MAX_BYTES = 300 * 1024;
 
 const root = join(import.meta.dirname, "..");
 
@@ -38,19 +37,27 @@ export function checkBudget(manifest: Manifest, budget: Budget, signs: SignPx[] 
   for (const s of signs) {
     if (s.pxPerMetre < budget.sign_px_per_m) breaches.push(`sign ${s.id}: ${s.pxPerMetre} px/m < ${budget.sign_px_per_m}`);
   }
-  if (manifest.splash.bytes > SPLASH_MAX_BYTES) breaches.push(`splash ${manifest.splash.bytes} bytes > ${SPLASH_MAX_BYTES}`);
+  if (manifest.splash.bytes > budget.splash_bytes) breaches.push(`splash ${manifest.splash.bytes} bytes > ${budget.splash_bytes}`);
   return breaches;
 }
 
+// px/m comes from the shipped baseColor texture header (KTX2 or PNG), not from self-reported extras.
 export async function readSignPx(distDir: string, manifest: Manifest): Promise<SignPx[]> {
   const path = manifest.assets.find((a) => a.kind === "signage")?.lods[0]?.path;
   if (!path) return [];
   const doc = await readGlb(join(distDir, path));
   const out: SignPx[] = [];
   for (const node of doc.getRoot().listNodes()) {
-    const px = (node.getExtras() as { pxPerMetre?: unknown }).pxPerMetre;
-    if (typeof px === "number") out.push({ id: node.getName(), pxPerMetre: px });
+    if (!node.getName().startsWith("SIGN-")) continue;
+    const widthM = (node.getExtras() as { widthM?: unknown }).widthM;
+    const texture = node.getMesh()?.listPrimitives()[0]?.getMaterial()?.getBaseColorTexture();
+    const width = texture?.getSize()?.[0];
+    if (typeof widthM !== "number" || !(widthM > 0) || !width) {
+      throw new Error(`${path}: ${node.getName()} has no widthM extra or baseColor texture`);
+    }
+    out.push({ id: node.getName(), pxPerMetre: width / widthM });
   }
+  if (out.length === 0) throw new Error(`${path}: no SIGN-* nodes found`);
   return out;
 }
 

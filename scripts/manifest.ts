@@ -73,7 +73,7 @@ export function validateManifest(m: unknown): string[] {
 
 function urlsIn(path: string): string[] {
   const text = readFileSync(path, "utf8");
-  const found = [...text.matchAll(/source:\s*(https:\/\/\S+)/g)].map((m) => m[1] as string);
+  const found = [...text.matchAll(/(?:source:|^\s*-)\s*(https:\/\/\S+)/gm)].map((m) => m[1] as string);
   return [...new Set(found)].sort();
 }
 
@@ -110,8 +110,8 @@ export function propProvenance(base: string, id: string): Provenance {
 
 function toolchain(base: string): Manifest["generatedBy"] {
   const tc = loadSourced(join(base, "config/toolchain.yaml")).plain as { blender: string };
-  const pkg = JSON.parse(readFileSync(join(base, "package.json"), "utf8")) as { devDependencies: Record<string, string> };
-  return { blender: tc.blender, node: process.versions.node, gltfTransform: pkg.devDependencies["@gltf-transform/core"] as string };
+  const pkg = JSON.parse(readFileSync(join(root, "node_modules/@gltf-transform/core/package.json"), "utf8")) as { version: string };
+  return { blender: tc.blender, node: process.versions.node, gltfTransform: pkg.version };
 }
 
 interface Probed {
@@ -160,6 +160,7 @@ export async function buildManifest(distDir: string, base: string = root): Promi
   const shellNodes = shell.nodes.filter((n) => (FACILITY.test(n) || n.startsWith("SHELL-")) && !/^SHELL-baffle-\d+$/.test(n) && !n.endsWith("-instances"));
   const shellUrls = urlsIn(join(base, "params/shell.yaml"));
   const signUrls = urlsIn(join(base, "params/signage.yaml"));
+  if (signUrls.length === 0) throw new Error("params/signage.yaml has no source URLs for signage provenance");
 
   const assets: Asset[] = [
     {
@@ -176,7 +177,7 @@ export async function buildManifest(distDir: string, base: string = root): Promi
       provenance: {
         generator: "signage-script",
         script: "scripts/signage/build.ts",
-        references: signUrls.length > 0 ? signUrls : shellUrls.slice(0, 1),
+        references: signUrls,
         params: "params/signage.yaml",
       },
     },
