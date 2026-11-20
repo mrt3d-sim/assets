@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { Document } from "@gltf-transform/core";
 import { PNG } from "pngjs";
-import { attachLightmaps } from "../scripts/lightmap.ts";
+import { readGlb } from "../scripts/lib/gltf.ts";
+import { attachLightmaps, type LightMapExtras } from "../scripts/lightmap.ts";
+
+const DIST_SHELL = join(import.meta.dirname, "..", "dist/shell.glb");
 
 function doc(withUv1: boolean): Document {
   const d = new Document();
@@ -39,4 +42,15 @@ test("attachLightmaps wires extras.lightMap PNG as occlusionTexture on TEXCOORD_
 test("attachLightmaps fails on a lightmapped primitive without TEXCOORD_1 or a missing PNG", () => {
   assert.throws(() => attachLightmaps(doc(false), pngDir()), /TEXCOORD_1/);
   assert.throws(() => attachLightmaps(doc(true), mkdtempSync(join(tmpdir(), "lightmap-"))), /missing baked lightmap/);
+});
+
+test("committed dist/shell.glb: every lightmapped material keeps materialToken and lightMapExposure", { skip: !existsSync(DIST_SHELL) }, async () => {
+  const doc = await readGlb(DIST_SHELL);
+  const lit = doc.getRoot().listMaterials().filter((m) => m.getOcclusionTexture() && m.getOcclusionTextureInfo()?.getTexCoord() === 1);
+  assert.ok(lit.length > 0, "no lightmapped materials");
+  for (const mat of lit) {
+    const extras = mat.getExtras() as LightMapExtras & { materialToken?: string };
+    assert.ok(typeof extras.materialToken === "string" && extras.materialToken.startsWith("mat."), `${mat.getName()}: materialToken`);
+    assert.ok((extras.lightMapExposure ?? 0) > 0, `${mat.getName()}: lightMapExposure`);
+  }
 });

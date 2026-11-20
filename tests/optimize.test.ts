@@ -362,7 +362,7 @@ test("shell lightmap stays on TEXCOORD_1 (occlusion texCoord 1) as UASTC linear"
   const uv1 = doc.createAccessor().setType("VEC2").setArray(new Float32Array([0, 0, 0.5, 0, 0.5, 0.5, 0, 0.5])).setBuffer(doc.getRoot().listBuffers()[0] ?? null);
   prim.setAttribute("TEXCOORD_1", uv1);
   const lm = doc.createTexture("lightmap-platform").setMimeType("image/png").setImage(await noise(64, 64, "png"));
-  const mat = doc.createMaterial("mat.floor@platform").setOcclusionTexture(lm).setExtras({ lightMap: "lightmap-platform", lightMapTexCoord: 1 });
+  const mat = doc.createMaterial("mat.floor@platform").setOcclusionTexture(lm).setExtras({ lightMap: "lightmap-platform", lightMapTexCoord: 1, lightMapExposure: 16, materialToken: "mat.floor" });
   mat.getOcclusionTextureInfo()?.setTexCoord(1);
   prim.setMaterial(mat);
   const src = join(dir, "shell.glb");
@@ -373,6 +373,7 @@ test("shell lightmap stays on TEXCOORD_1 (occlusion texCoord 1) as UASTC linear"
   assert.ok(p?.getAttribute("TEXCOORD_1"), "TEXCOORD_1 kept");
   const m = p?.getMaterial();
   assert.equal(m?.getOcclusionTextureInfo()?.getTexCoord(), 1);
+  assert.deepEqual(m?.getExtras(), { lightMap: "lightmap-platform", lightMapTexCoord: 1, lightMapExposure: 16, materialToken: "mat.floor" });
   const info = ktx2Info(m?.getOcclusionTexture()?.getImage() as Uint8Array);
   assert.equal(info.colorModel, KTX2_MODEL.UASTC);
   assert.equal(info.transfer, KTX2_TRANSFER.LINEAR);
