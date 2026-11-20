@@ -148,7 +148,7 @@ test("shell bakes one lightmap per level, wired as occlusion on TEXCOORD_1", { s
   const led = node(doc, "SHELL-led-strips").getMesh()?.listPrimitives()[0]?.getMaterial();
   assert.equal(led?.getName(), "mat.led-strip");
   const [r, g, b] = led?.getEmissiveFactor() ?? [0, 0, 0];
-  assert.ok(r === 1 && g < r && b < g && b > 0.5, `5000 K cool white, got ${[r, g, b].join(",")}`);
+  assert.ok(r === 1 && g <= r && b < g && g > 0.98 && b > 0.95, `6500 K cool white (#FFFEFA), got ${[r, g, b].join(",")}`);
   const strength = led?.getExtension<EmissiveStrength>("KHR_materials_emissive_strength");
   assert.equal(strength?.getEmissiveStrength(), 2);
 });
