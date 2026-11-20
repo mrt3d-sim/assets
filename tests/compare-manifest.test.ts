@@ -38,3 +38,12 @@ test("triangle, id, path and splash differences are reported", () => {
   b.assets[0]!.id = "chair";
   assert.ok(compareManifests(base(), b).some((d) => d.includes("bench")));
 });
+
+test("dropped LOD is reported by level, not index", () => {
+  const a = clone(base());
+  (a.assets[0] as { lods: unknown[] }).lods.push({ level: 1, path: "props/bench.lod1.glb", bytes: 500, triangles: 50 });
+  const diffs = compareManifests(a, base());
+  assert.equal(diffs.length, 1);
+  assert.match(diffs[0]!, /lod1/);
+  assert.equal(compareManifests(base(), a).length, 1);
+});

@@ -16,17 +16,19 @@ export function compareManifests(a: Manifest, b: Manifest): string[] {
   for (const assetA of a.assets) {
     const assetB = b.assets.find((x) => x.id === assetA.id);
     if (!assetB) continue;
-    if (assetA.lods.length !== assetB.lods.length) {
-      diffs.push(`asset ${assetA.id}: ${assetA.lods.length} LODs vs ${assetB.lods.length}`);
-      continue;
-    }
-    assetA.lods.forEach((lodA, i) => {
-      const lodB = assetB.lods[i]!;
-      const tag = `asset ${assetA.id} lod${lodA.level}`;
+    const levels = [...new Set([...assetA.lods, ...assetB.lods].map((l) => l.level))].sort((x, y) => x - y);
+    for (const level of levels) {
+      const lodA = assetA.lods.find((l) => l.level === level);
+      const lodB = assetB.lods.find((l) => l.level === level);
+      const tag = `asset ${assetA.id} lod${level}`;
+      if (!lodA || !lodB) {
+        diffs.push(`${tag}: missing in ${lodA ? "second" : "first"} manifest`);
+        continue;
+      }
       if (lodA.path !== lodB.path) diffs.push(`${tag}: path ${lodA.path} vs ${lodB.path}`);
       if (lodA.triangles !== lodB.triangles) diffs.push(`${tag}: triangles ${lodA.triangles} vs ${lodB.triangles}`);
       if (!bytesClose(lodA.bytes, lodB.bytes)) diffs.push(`${tag}: bytes ${lodA.bytes} vs ${lodB.bytes} (>1%)`);
-    });
+    }
   }
   if (!bytesClose(a.splash.bytes, b.splash.bytes)) diffs.push(`splash: bytes ${a.splash.bytes} vs ${b.splash.bytes} (>1%)`);
   return diffs;

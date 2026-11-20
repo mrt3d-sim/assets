@@ -12,15 +12,15 @@ const blender = process.env.BLENDER ?? "blender";
 const hasBlender = spawnSync(blender, ["--version"]).status === 0;
 
 test("two clean builds produce matching manifests", { skip: !hasBlender && "blender not available", timeout: 900_000 }, () => {
-  const dirs = [mkdtempSync(join(tmpdir(), "dist-a-")), mkdtempSync(join(tmpdir(), "dist-b-"))];
+  const runs = ["a", "b"].map((n) => ({ dist: mkdtempSync(join(tmpdir(), `dist-${n}-`)), work: mkdtempSync(join(tmpdir(), `work-${n}-`)) }));
   try {
-    for (const dist of dirs) {
-      const r = spawnSync("make", ["all", `DIST=${dist}`, `BLENDER=${blender}`], { cwd: root, encoding: "utf8" });
+    for (const { dist, work } of runs) {
+      const r = spawnSync("make", ["all", `DIST=${dist}`, `WORK=${work}`, `BLENDER=${blender}`], { cwd: root, encoding: "utf8" });
       assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
     }
-    const [a, b] = dirs.map((d) => readManifest(d) as Manifest) as [Manifest, Manifest];
+    const [a, b] = runs.map((r) => readManifest(r.dist) as Manifest) as [Manifest, Manifest];
     assert.deepEqual(compareManifests(a, b), []);
   } finally {
-    for (const d of dirs) rmSync(d, { recursive: true, force: true });
+    for (const r of runs) for (const d of [r.dist, r.work]) rmSync(d, { recursive: true, force: true });
   }
 });
