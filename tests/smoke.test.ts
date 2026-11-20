@@ -1,10 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { join } from "node:path";
 import { existsSync, readFileSync } from "node:fs";
 
-const fontPath = "vendor/fonts/Barlow-SemiBold.ttf";
-const script = readFileSync("scripts/fetch-font.sh", "utf8");
+const root = join(import.meta.dirname, "..");
+const fontPath = join(root, "vendor/fonts/Barlow-SemiBold.ttf");
+const script = readFileSync(join(root, "scripts/fetch-font.sh"), "utf8");
 
 test("node major >= 26", () => {
   assert.ok(Number(process.versions.node.split(".")[0]) >= 26);
@@ -19,5 +21,5 @@ test("vendored Barlow SemiBold matches sha256 in fetch-font.sh", () => {
 });
 
 test("OFL license vendored", () => {
-  assert.ok(existsSync("vendor/fonts/OFL.txt"));
+  assert.ok(existsSync(join(root, "vendor/fonts/OFL.txt")));
 });
