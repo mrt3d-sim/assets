@@ -44,9 +44,14 @@ test("manifest is deterministic apart from generatedBy", async () => {
 });
 
 test("missing raw prop gives placeholder provenance", () => {
-  const p = propProvenance(root, "bench");
-  assert.equal(p.generator, "placeholder");
-  assert.equal(p.script, "scripts/blender/placeholders.py");
+  const base = mkdtempSync(join(tmpdir(), "base-"));
+  try {
+    const p = propProvenance(base, "bench");
+    assert.equal(p.generator, "placeholder");
+    assert.equal(p.script, "scripts/blender/placeholders.py");
+  } finally {
+    rmSync(base, { recursive: true });
+  }
 });
 
 test("raw prop without ledger entry is an error", () => {
@@ -122,8 +127,8 @@ test("schema rejects empty references for non-placeholder, allows for placeholde
   assert.deepEqual(validateManifest(m), []);
   (m.assets[0] as Manifest["assets"][number]).provenance.references = [];
   assert.ok(validateManifest(m).length > 0);
-  const prop = m.assets.find((a) => a.kind === "prop") as Manifest["assets"][number];
-  assert.equal(prop.provenance.generator, "placeholder");
+  const prop = m.assets.find((a) => a.kind === "prop" && a.provenance.generator === "placeholder") as Manifest["assets"][number];
+  assert.ok(prop, "fixture has a placeholder prop");
   assert.equal(prop.provenance.references.length, 0);
 });
 

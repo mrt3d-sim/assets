@@ -46,7 +46,8 @@
             },
             "error": { "type": "number", "exclusiveMinimum": 0, "maximum": 0.05 },
             "lodErrors": { "$ref": "#/definitions/errors" },
-            "budgetErrors": { "$ref": "#/definitions/errors" }
+            "budgetErrors": { "$ref": "#/definitions/errors" },
+            "permissiveFallback": { "type": "boolean" }
           }
         },
         "compress": { "const": "meshopt" },

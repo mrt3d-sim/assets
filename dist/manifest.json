@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 4655094,
+  "payloadBytes": 24397246,
   "assets": [
     {
       "id": "shell",
@@ -103,26 +103,39 @@
         {
           "level": 0,
           "path": "props/bench.lod0.glb",
-          "bytes": 2424,
-          "triangles": 36
+          "bytes": 6597552,
+          "triangles": 1999
         },
         {
           "level": 1,
           "path": "props/bench.lod1.glb",
-          "bytes": 2424,
-          "triangles": 36
+          "bytes": 6580732,
+          "triangles": 999
         },
         {
           "level": 2,
           "path": "props/bench.lod2.glb",
-          "bytes": 2424,
-          "triangles": 36
+          "bytes": 6571140,
+          "triangles": 390
         }
       ],
       "provenance": {
-        "generator": "placeholder",
-        "script": "scripts/blender/placeholders.py",
-        "references": []
+        "generator": "tripo3d",
+        "script": "scripts/tripo/runner.ts",
+        "references": [
+          "https://developers.tripo3d.ai"
+        ],
+        "params": "props/bench.yaml",
+        "tripo": {
+          "taskIds": [
+            "b3e07384-ae5d-42be-9a0c-cdf6c6b1251e"
+          ],
+          "model": "v3.1-20260211",
+          "textureModel": "v3.5-20260815",
+          "configHash": "305a0a787678f33354fd9d82092444db15ee9d7a31e347dcf14ab7e836671846",
+          "creditsUsed": 30,
+          "attribution": []
+        }
       }
     },
     {

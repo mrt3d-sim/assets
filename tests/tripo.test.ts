@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -409,6 +409,8 @@ test("--estimate total equals the sum of estimateCredits", () => {
 });
 
 test("--prop dry run needs no key; --live without key exits 1 naming only the variable", () => {
+  const glbPath = join(root, "raw/props/bench.glb");
+  const before = existsSync(glbPath) ? statSync(glbPath).mtimeMs : null;
   const dry = cli(["--prop", "bench"]);
   assert.equal(dry.status, 0, String(dry.stderr));
   assert.match(String(dry.stdout), /dry run/);
@@ -416,7 +418,7 @@ test("--prop dry run needs no key; --live without key exits 1 naming only the va
   assert.equal(live.status, 1);
   assert.match(String(live.stderr), /TRIPO_API_KEY is not set/);
   assert.equal(cli(["--all"]).status, 2);
-  assert.ok(!existsSync(join(root, "raw/props/bench.glb")));
+  assert.equal(existsSync(glbPath) ? statSync(glbPath).mtimeMs : null, before, "CLI never writes raw/props/bench.glb");
 });
 
 const COMMON_KEYS = ["auto_size", "face_limit", "geometry_quality", "model", "pbr", "smart_low_poly", "texture", "texture_quality", "texture_version"];

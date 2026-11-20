@@ -19,7 +19,7 @@ interface ClassConfig {
   weld: boolean;
   keepAttributes?: boolean;
   instance: { min: number; match: string } | false;
-  simplify: { ratios: number[]; error: number; lodErrors?: number[]; budgetErrors?: number[] };
+  simplify: { ratios: number[]; error: number; lodErrors?: number[]; budgetErrors?: number[]; permissiveFallback?: boolean };
   compress: "meshopt";
   meshoptLevel: "medium" | "high";
   textures: { format: "ktx2"; mode: TextureMode; maxSize: MaxSize };
@@ -297,19 +297,52 @@ interface Simplified {
   triangles: number;
 }
 
-// Every escalation step simplifies a fresh clone of `doc`, so errors never compound.
-async function simplifyTo(doc: Document, target: number, errors: number[]): Promise<Simplified> {
+// LOD triangle counts must strictly decrease above this LOD0 size; below it, LODs may repeat.
+const STRICT_LOD_MIN = 500;
+
+// gltf-transform passes only LockBorder to meshoptimizer; this wrapper adds Permissive, which lets
+// collapses cross attribute seams (UV islands of textured AI meshes) that otherwise stall simplification.
+const PermissiveSimplifier = {
+  ready: MeshoptSimplifier.ready,
+  simplify: (...args: Parameters<typeof MeshoptSimplifier.simplify>): ReturnType<typeof MeshoptSimplifier.simplify> => {
+    const [indices, positions, stride, target, error, flags] = args;
+    return MeshoptSimplifier.simplify(indices, positions, stride, target, error, [...(flags ?? []), "Permissive"]);
+  },
+};
+
+// Every escalation step simplifies a fresh clone of `doc`, so errors never compound. With
+// `permissive`, the error ladder is retried with PermissiveSimplifier only if plain simplify fails and
+// the mesh is above STRICT_LOD_MIN (low-poly placeholders keep their shapes).
+export async function simplifyTo(doc: Document, target: number, errors: number[], permissive = false): Promise<Simplified> {
   const start = countTriangles(doc);
   if (start <= target) return { doc, error: null, triangles: start };
   let last: Simplified | null = null;
-  for (const error of errors) {
-    const candidate = cloneDocument(doc);
-    candidate.setLogger(new Logger(Logger.Verbosity.WARN));
-    await candidate.transform(simplify({ simplifier: MeshoptSimplifier, ratio: target / start, error }));
-    last = { doc: candidate, error, triangles: countTriangles(candidate) };
-    if (last.triangles <= target) return last;
+  const tryPermissive = permissive && start > STRICT_LOD_MIN;
+  for (const simplifier of tryPermissive ? [MeshoptSimplifier, PermissiveSimplifier] : [MeshoptSimplifier]) {
+    for (const error of errors) {
+      const candidate = cloneDocument(doc);
+      candidate.setLogger(new Logger(Logger.Verbosity.WARN));
+      await candidate.transform(simplify({ simplifier, ratio: target / start, error }));
+      last = { doc: candidate, error, triangles: countTriangles(candidate) };
+      if (last.triangles <= target) return last;
+    }
   }
   return last ?? { doc, error: null, triangles: start };
+}
+
+// Props expose one scene root named after the prop id (placeholders already do); Tripo3D outputs
+// have a `tripo_node_<task>` root, so they are wrapped in an identity node named `id`.
+function wrapInRootNode(doc: Document, id: string): void {
+  for (const scene of doc.getRoot().listScenes()) {
+    const roots = scene.listChildren();
+    if (roots.length === 1 && roots[0]?.getName() === id) continue;
+    const wrapper = doc.createNode(id);
+    for (const n of roots) {
+      scene.removeChild(n);
+      wrapper.addChild(n);
+    }
+    scene.addChild(wrapper);
+  }
 }
 
 function assertNamesSurvive(before: string[], after: Document, match: RegExp | null, label: string): void {
@@ -343,8 +376,9 @@ export async function optimizeAsset(
 
   if (cls === "prop") {
     const id = basename(input, ".glb");
+    wrapInRootNode(doc, id);
     const faces = faceBudget(id);
-    const fit = await simplifyTo(doc, faces, c.simplify.budgetErrors ?? [c.simplify.error]);
+    const fit = await simplifyTo(doc, faces, c.simplify.budgetErrors ?? [c.simplify.error], c.simplify.permissiveFallback);
     if (fit.triangles > faces) {
       throw new Error(`${input}: cannot reach face budget at error ${fit.error}: ${fit.triangles} > ${faces}`);
     }
@@ -353,7 +387,7 @@ export async function optimizeAsset(
   }
   if (ratio < 1) {
     const errors = [c.simplify.error, ...(c.simplify.lodErrors ?? []).filter((e) => e > c.simplify.error)];
-    doc = (await simplifyTo(doc, Math.floor(ratio * countTriangles(doc)), errors)).doc;
+    doc = (await simplifyTo(doc, Math.floor(ratio * countTriangles(doc)), errors, c.simplify.permissiveFallback)).doc;
   }
 
   await doc.transform(prune({ keepLeaves: true, keepExtras: true, keepSolidTextures: true, keepAttributes: c.keepAttributes ?? false }));
@@ -369,7 +403,7 @@ export async function optimizeAsset(
 }
 
 export function assertLodsDecrease(id: string, tris: number[]): void {
-  const strict = (tris[0] ?? 0) > 500;
+  const strict = (tris[0] ?? 0) > STRICT_LOD_MIN;
   for (let i = 1; i < tris.length; i++) {
     const a = tris[i - 1] as number;
     const b = tris[i] as number;
