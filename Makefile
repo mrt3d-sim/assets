@@ -1,7 +1,8 @@
 BLENDER ?= blender
 DIST ?= dist
-SHELL_OUT ?= work/raw/shell.glb
-PLACEHOLDER_DIR ?= work/raw/placeholders
+WORK ?= work
+SHELL_OUT ?= $(WORK)/raw/shell.glb
+PLACEHOLDER_DIR ?= $(WORK)/raw/placeholders
 NODE = node --env-file-if-exists=.env
 
 .PHONY: help test typecheck all clean
@@ -10,7 +11,7 @@ NODE = node --env-file-if-exists=.env
 all: params shell placeholders signage splash optimize manifest budget
 
 clean:
-	rm -rf work dist
+	rm -rf $(WORK) $(DIST)
 
 help:
 	@echo "targets: all clean manifest budget check params shell placeholders signage splash logo optimize test typecheck help"
@@ -22,29 +23,29 @@ test:
 	pnpm test
 
 .PHONY: params
-params: work/shell.params.json
+params: $(WORK)/shell.params.json
 
-work/shell.params.json: params/shell.yaml scripts/lib/sourced.ts
-	mkdir -p work
-	$(NODE) scripts/lib/sourced.ts params/shell.yaml work/shell.params.json
+$(WORK)/shell.params.json: params/shell.yaml scripts/lib/sourced.ts
+	mkdir -p $(WORK)
+	$(NODE) scripts/lib/sourced.ts params/shell.yaml $(WORK)/shell.params.json
 
 .PHONY: shell
-shell: work/shell.params.json
+shell: $(WORK)/shell.params.json
 	mkdir -p $(dir $(SHELL_OUT))
-	$(BLENDER) -b --factory-startup --python scripts/blender/shell.py -- work/shell.params.json $(SHELL_OUT)
+	$(BLENDER) -b --factory-startup --python scripts/blender/shell.py -- $(WORK)/shell.params.json $(SHELL_OUT)
 
-work/budget.json: config/budget.yaml scripts/lib/sourced.ts
-	mkdir -p work
-	$(NODE) scripts/lib/sourced.ts config/budget.yaml work/budget.json
+$(WORK)/budget.json: config/budget.yaml scripts/lib/sourced.ts
+	mkdir -p $(WORK)
+	$(NODE) scripts/lib/sourced.ts config/budget.yaml $(WORK)/budget.json
 
 .PHONY: placeholders
-placeholders: work/budget.json
+placeholders: $(WORK)/budget.json
 	mkdir -p $(PLACEHOLDER_DIR)
-	$(BLENDER) -b --factory-startup --python scripts/blender/placeholders.py -- work/budget.json $(PLACEHOLDER_DIR)
+	$(BLENDER) -b --factory-startup --python scripts/blender/placeholders.py -- $(WORK)/budget.json $(PLACEHOLDER_DIR)
 
 .PHONY: signage
 signage:
-	$(NODE) scripts/signage/build.ts params/signage.yaml work/raw/signage.glb work/raw/signage
+	$(NODE) scripts/signage/build.ts params/signage.yaml $(WORK)/raw/signage.glb $(WORK)/raw/signage
 
 .PHONY: splash
 splash:
@@ -55,22 +56,22 @@ splash:
 logo:
 	bash scripts/splash/fetch-logo.sh
 
-RAW_INPUTS = work/raw/shell.glb work/raw/signage.glb $(PLACEHOLDER_DIR)/sign-frame.glb
+RAW_INPUTS = $(WORK)/raw/shell.glb $(WORK)/raw/signage.glb $(PLACEHOLDER_DIR)/sign-frame.glb
 
-work/raw/shell.glb: work/shell.params.json scripts/blender/shell.py scripts/blender/compat.py scripts/blender/common.py
+$(WORK)/raw/shell.glb: $(WORK)/shell.params.json scripts/blender/shell.py scripts/blender/compat.py scripts/blender/common.py
 	$(MAKE) shell SHELL_OUT=$@
 
-work/raw/signage.glb: params/signage.yaml scripts/signage/build.ts scripts/signage/render.ts
+$(WORK)/raw/signage.glb: params/signage.yaml scripts/signage/build.ts scripts/signage/render.ts
 	$(MAKE) signage
 
 # placeholders.py writes every prop in one run; sign-frame.glb stands in for the set.
-$(PLACEHOLDER_DIR)/sign-frame.glb: work/budget.json scripts/blender/placeholders.py scripts/blender/compat.py scripts/blender/common.py
+$(PLACEHOLDER_DIR)/sign-frame.glb: $(WORK)/budget.json scripts/blender/placeholders.py scripts/blender/compat.py scripts/blender/common.py
 	$(MAKE) placeholders
 
 .PHONY: optimize
 optimize: $(RAW_INPUTS) config/optimize.yaml config/budget.yaml scripts/optimize.ts
 	mkdir -p $(DIST)
-	DIST=$(DIST) $(NODE) scripts/optimize.ts
+	DIST=$(DIST) WORK=$(WORK) $(NODE) scripts/optimize.ts
 
 .PHONY: manifest budget check
 manifest:

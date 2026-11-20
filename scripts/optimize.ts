@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { type Document, Logger, type Mesh, type Node, type Scene, type Texture, type Transform } from "@gltf-transform/core";
 import { EXTMeshGPUInstancing, KHRTextureBasisu } from "@gltf-transform/extensions";
 import { cloneDocument, dedup, meshopt, prune, simplify, weld } from "@gltf-transform/functions";
@@ -68,9 +68,11 @@ function faceBudget(id: string): number {
   return faces;
 }
 
+const workDir = (): string => process.env.WORK || "work";
+
 export function propSource(base: string, id: string, exists: (p: string) => boolean = existsSync): string {
   const tripo = join(base, "raw/props", `${id}.glb`);
-  return exists(tripo) ? tripo : join(base, "work/raw/placeholders", `${id}.glb`);
+  return exists(tripo) ? tripo : resolve(base, workDir(), "raw/placeholders", `${id}.glb`);
 }
 
 export function ktx2Info(buf: Uint8Array): Ktx2Info {
@@ -386,8 +388,8 @@ export async function buildAll(base: string, dist: string): Promise<OutputRow[]>
     rows.push(row);
     return row;
   };
-  await run(join(base, "work/raw/shell.glb"), "shell.glb", "shell", 0);
-  await run(join(base, "work/raw/signage.glb"), "signage.glb", "signage", 0);
+  await run(resolve(base, workDir(), "raw/shell.glb"), "shell.glb", "shell", 0);
+  await run(resolve(base, workDir(), "raw/signage.glb"), "signage.glb", "signage", 0);
   for (const id of Object.keys(budget.props)) {
     const tris: number[] = [];
     for (let lod = 0; lod < config.classes.prop.simplify.ratios.length; lod++) {
