@@ -21,6 +21,7 @@
     "@types/pngjs": "6.0.5",
     "ajv": "8.20.0",
     "fflate": "0.8.3",
+    "ktx2-encoder": "0.6.0",
     "meshoptimizer": "1.3.0",
     "opentype.js": "2.0.0",
     "pngjs": "7.0.0",

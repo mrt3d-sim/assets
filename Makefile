@@ -6,7 +6,7 @@ NODE = node --env-file-if-exists=.env
 .PHONY: help test typecheck
 
 help:
-	@echo "targets: params shell placeholders signage splash logo test typecheck help"
+	@echo "targets: params shell placeholders signage splash logo optimize test typecheck help"
 
 typecheck:
 	pnpm typecheck
@@ -46,3 +46,20 @@ splash:
 .PHONY: logo
 logo:
 	bash scripts/splash/fetch-logo.sh
+
+DIST ?= dist
+RAW_INPUTS = work/raw/shell.glb work/raw/signage.glb $(PLACEHOLDER_DIR)/sign-frame.glb
+
+work/raw/shell.glb: work/shell.params.json scripts/blender/shell.py scripts/blender/compat.py scripts/blender/common.py
+	$(MAKE) shell SHELL_OUT=$@
+
+work/raw/signage.glb: params/signage.yaml scripts/signage/build.ts scripts/signage/render.ts
+	$(MAKE) signage
+
+# placeholders.py writes every prop in one run; sign-frame.glb stands in for the set.
+$(PLACEHOLDER_DIR)/sign-frame.glb: work/budget.json scripts/blender/placeholders.py scripts/blender/compat.py scripts/blender/common.py
+	$(MAKE) placeholders
+
+.PHONY: optimize
+optimize: $(RAW_INPUTS) config/optimize.yaml config/budget.yaml scripts/optimize.ts
+	DIST=$(DIST) $(NODE) scripts/optimize.ts
