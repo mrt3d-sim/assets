@@ -1,0 +1,63 @@
+# gltf-transform optimization settings per asset class (ASSET-04). Read by scripts/optimize.ts.
+# Concept/demo, data simulated. Settings live here, never in shell history (.claude rules).
+#
+# simplify.ratios: one entry per LOD; LOD n targets ratios[n] of the LOD0 triangles (meshoptimizer
+#   simplifier; error = max deviation as a fraction of mesh radius). Each LOD tries `error` first
+#   and escalates through lodErrors only while the target is not reached (0.001 alone cannot
+#   halve a smooth mesh). LOD0 of a prop is first simplified with budgetErrors until it fits its
+#   face budget in config/budget.yaml; the build fails if it cannot.
+# instance: EXT_mesh_gpu_instancing for meshes used by >= min nodes; false disables it.
+# compress: meshopt = EXT_meshopt_compression (quantize + reorder + encode), level medium|high.
+# textures: KTX2 via ktx2-encoder (Basis Universal wasm). mode uastc (quality) | etc1s (size).
+#   Colour textures use the class mode; normal maps always use normalMode. maxSize is the
+#   largest allowed edge in px ("keep" = no limit); larger sources fail the build.
+
+normalMode: uastc
+
+classes:
+  shell:
+    dedup: true
+    weld: true
+    instance:
+      min: 2
+    simplify:
+      ratios: [1.0]
+      error: 0.001
+    compress: meshopt
+    meshoptLevel: high
+    textures:
+      format: ktx2
+      mode: etc1s
+      maxSize: 2048
+
+  signage:
+    dedup: true
+    weld: true
+    # Each sign has its own material; instancing would only ever risk merging SIGN-* nodes.
+    instance: false
+    simplify:
+      ratios: [1.0]
+      error: 0.001
+    compress: meshopt
+    meshoptLevel: high
+    textures:
+      format: ktx2
+      mode: uastc
+      maxSize: keep
+
+  prop:
+    dedup: true
+    weld: true
+    instance:
+      min: 2
+    simplify:
+      ratios: [1.0, 0.5, 0.2]
+      error: 0.001
+      lodErrors: [0.001, 0.002, 0.005, 0.01, 0.02]
+      budgetErrors: [0.001, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0]
+    compress: meshopt
+    meshoptLevel: high
+    textures:
+      format: ktx2
+      mode: etc1s
+      maxSize: 2048
