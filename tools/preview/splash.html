@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Splash preview</title>
+<style>
+  body { margin: 0; background: #fff; font: 14px system-ui, sans-serif; color: #1c252e; display: grid; place-items: center; min-height: 100vh; }
+  canvas { width: 480px; height: 480px; outline: 1px dashed #dfe3e8; }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 12px; }
+  output { display: block; text-align: center; margin-top: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <canvas id="splash" width="480" height="480"></canvas>
+  <div class="controls">
+    <button data-frame="0">Frame 0</button>
+    <button data-frame="36">Frame 36</button>
+    <button data-frame="72">Frame 72</button>
+    <button data-frame="130">Frame 130</button>
+    <button id="play">Play</button>
+  </div>
+  <output id="status">loading…</output>
+</main>
+<script type="module">
+  import { DotLottie } from "https://cdn.jsdelivr.net/npm/@lottiefiles/dotlottie-web@0.82.1/+esm";
+
+  const status = document.getElementById("status");
+  const player = new DotLottie({
+    canvas: document.getElementById("splash"),
+    src: "../../dist/splash.lottie",
+    autoplay: false,
+    loop: false,
+  });
+  const show = () => { status.textContent = `frame ${Math.round(player.currentFrame)} / ${player.totalFrames}`; };
+  player.addEventListener("load", show);
+  player.addEventListener("frame", show);
+  player.addEventListener("loadError", (e) => { status.textContent = `load error: ${e.error}`; });
+  document.querySelectorAll("button[data-frame]").forEach((b) =>
+    b.addEventListener("click", () => { player.pause(); player.setFrame(Number(b.dataset.frame)); show(); }),
+  );
+  document.getElementById("play").addEventListener("click", () => { player.setFrame(0); player.play(); });
+</script>
+</body>
+</html>
