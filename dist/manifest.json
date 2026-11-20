@@ -1,0 +1,332 @@
+{
+  "schemaVersion": 1,
+  "generatedBy": {
+    "blender": "5.3.0",
+    "node": "26.13.1",
+    "gltfTransform": "4.5.1"
+  },
+  "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
+  "payloadBytes": 315626,
+  "assets": [
+    {
+      "id": "shell",
+      "kind": "shell",
+      "lods": [
+        {
+          "level": 0,
+          "path": "shell.glb",
+          "bytes": 55292,
+          "triangles": 14964
+        }
+      ],
+      "nodes": [
+        "ESC-C1",
+        "ESC-C2",
+        "ESC-C3",
+        "ESC-C4",
+        "ESC-P1",
+        "ESC-P2",
+        "ESC-P3",
+        "ESC-P4",
+        "GATE-1",
+        "GATE-2",
+        "LFT-1",
+        "PSD-1",
+        "PSD-2",
+        "SHELL-baffles",
+        "SHELL-concourse-ceiling",
+        "SHELL-concourse-floor",
+        "SHELL-concourse-walls",
+        "SHELL-platform-ceiling",
+        "SHELL-platform-floor",
+        "SHELL-platform-walls",
+        "SHELL-psd-rail-1",
+        "SHELL-psd-rail-2",
+        "SHELL-stairs",
+        "SHELL-trackbed-1",
+        "SHELL-trackbed-2",
+        "STR-C1",
+        "STR-C2",
+        "STR-P1",
+        "STR-P2",
+        "STR-P3",
+        "STR-P4",
+        "STR-P5"
+      ],
+      "provenance": {
+        "generator": "blender-script",
+        "script": "scripts/blender/shell.py",
+        "references": [
+          "https://en.wikipedia.org/wiki/Bundaran_HI_Bank_Jakarta_MRT_station",
+          "https://en.wikipedia.org/wiki/Jakarta_MRT",
+          "https://finance.detik.com/infrastruktur/d-8376034/mrt-pesan-336-pintu-tepi-peron-ke-china-buat-lintas-thamrin-kota/amp",
+          "https://www.jakartamrt.co.id/layanan-pelanggan/stasiun/bundaran-hi-bank-jakarta"
+        ],
+        "params": "params/shell.yaml"
+      }
+    },
+    {
+      "id": "signage",
+      "kind": "signage",
+      "lods": [
+        {
+          "level": 0,
+          "path": "signage.glb",
+          "bytes": 200596,
+          "triangles": 16
+        }
+      ],
+      "provenance": {
+        "generator": "signage-script",
+        "script": "scripts/signage/build.ts",
+        "references": [
+          "https://commons.wikimedia.org/wiki/File:Bundaran_HI_Bank_DKI_MRT_station_signage.jpg"
+        ],
+        "params": "params/signage.yaml"
+      }
+    },
+    {
+      "id": "bench",
+      "kind": "prop",
+      "lods": [
+        {
+          "level": 0,
+          "path": "props/bench.lod0.glb",
+          "bytes": 2424,
+          "triangles": 36
+        },
+        {
+          "level": 1,
+          "path": "props/bench.lod1.glb",
+          "bytes": 2424,
+          "triangles": 36
+        },
+        {
+          "level": 2,
+          "path": "props/bench.lod2.glb",
+          "bytes": 2424,
+          "triangles": 36
+        }
+      ],
+      "provenance": {
+        "generator": "placeholder",
+        "script": "scripts/blender/placeholders.py",
+        "references": []
+      }
+    },
+    {
+      "id": "escalator",
+      "kind": "prop",
+      "lods": [
+        {
+          "level": 0,
+          "path": "props/escalator.lod0.glb",
+          "bytes": 2116,
+          "triangles": 12
+        },
+        {
+          "level": 1,
+          "path": "props/escalator.lod1.glb",
+          "bytes": 2116,
+          "triangles": 12
+        },
+        {
+          "level": 2,
+          "path": "props/escalator.lod2.glb",
+          "bytes": 2116,
+          "triangles": 12
+        }
+      ],
+      "provenance": {
+        "generator": "placeholder",
+        "script": "scripts/blender/placeholders.py",
+        "references": []
+      }
+    },
+    {
+      "id": "psd-panel",
+      "kind": "prop",
+      "lods": [
+        {
+          "level": 0,
+          "path": "props/psd-panel.lod0.glb",
+          "bytes": 3952,
+          "triangles": 60
+        },
+        {
+          "level": 1,
+          "path": "props/psd-panel.lod1.glb",
+          "bytes": 3952,
+          "triangles": 60
+        },
+        {
+          "level": 2,
+          "path": "props/psd-panel.lod2.glb",
+          "bytes": 3952,
+          "triangles": 60
+        }
+      ],
+      "provenance": {
+        "generator": "placeholder",
+        "script": "scripts/blender/placeholders.py",
+        "references": []
+      }
+    },
+    {
+      "id": "ratangga-head",
+      "kind": "prop",
+      "lods": [
+        {
+          "level": 0,
+          "path": "props/ratangga-head.lod0.glb",
+          "bytes": 2164,
+          "triangles": 12
+        },
+        {
+          "level": 1,
+          "path": "props/ratangga-head.lod1.glb",
+          "bytes": 2164,
+          "triangles": 12
+        },
+        {
+          "level": 2,
+          "path": "props/ratangga-head.lod2.glb",
+          "bytes": 2164,
+          "triangles": 12
+        }
+      ],
+      "provenance": {
+        "generator": "placeholder",
+        "script": "scripts/blender/placeholders.py",
+        "references": []
+      }
+    },
+    {
+      "id": "ratangga-middle",
+      "kind": "prop",
+      "lods": [
+        {
+          "level": 0,
+          "path": "props/ratangga-middle.lod0.glb",
+          "bytes": 2144,
+          "triangles": 12
+        },
+        {
+          "level": 1,
+          "path": "props/ratangga-middle.lod1.glb",
+          "bytes": 2144,
+          "triangles": 12
+        },
+        {
+          "level": 2,
+          "path": "props/ratangga-middle.lod2.glb",
+          "bytes": 2144,
+          "triangles": 12
+        }
+      ],
+      "provenance": {
+        "generator": "placeholder",
+        "script": "scripts/blender/placeholders.py",
+        "references": []
+      }
+    },
+    {
+      "id": "sign-frame",
+      "kind": "prop",
+      "lods": [
+        {
+          "level": 0,
+          "path": "props/sign-frame.lod0.glb",
+          "bytes": 2380,
+          "triangles": 48
+        },
+        {
+          "level": 1,
+          "path": "props/sign-frame.lod1.glb",
+          "bytes": 2380,
+          "triangles": 48
+        },
+        {
+          "level": 2,
+          "path": "props/sign-frame.lod2.glb",
+          "bytes": 2380,
+          "triangles": 48
+        }
+      ],
+      "provenance": {
+        "generator": "placeholder",
+        "script": "scripts/blender/placeholders.py",
+        "references": []
+      }
+    },
+    {
+      "id": "ticket-gate",
+      "kind": "prop",
+      "lods": [
+        {
+          "level": 0,
+          "path": "props/ticket-gate.lod0.glb",
+          "bytes": 2924,
+          "triangles": 24
+        },
+        {
+          "level": 1,
+          "path": "props/ticket-gate.lod1.glb",
+          "bytes": 2924,
+          "triangles": 24
+        },
+        {
+          "level": 2,
+          "path": "props/ticket-gate.lod2.glb",
+          "bytes": 2924,
+          "triangles": 24
+        }
+      ],
+      "provenance": {
+        "generator": "placeholder",
+        "script": "scripts/blender/placeholders.py",
+        "references": []
+      }
+    }
+  ],
+  "splash": {
+    "path": "splash.lottie",
+    "bytes": 5426,
+    "markers": [
+      {
+        "name": "intro",
+        "start": 0,
+        "end": 72
+      },
+      {
+        "name": "loop",
+        "start": 72,
+        "end": 120
+      },
+      {
+        "name": "outro",
+        "start": 120,
+        "end": 135
+      }
+    ],
+    "reducedMotionFrame": 72,
+    "provenance": {
+      "generator": "splash-script",
+      "references": [
+        "https://www.jakartamrt.co.id/assets/logo-Dyhr3-Ve.png"
+      ],
+      "logo": {
+        "url": "https://www.jakartamrt.co.id/assets/logo-Dyhr3-Ve.png",
+        "downloadedAt": "2026-11-20",
+        "sha256": "40c8319ca320c3ae8d4d7e5abbdb5c4445355eb60f5e85f6a881eac11782447b"
+      },
+      "script": "scripts/splash/build.ts"
+    }
+  },
+  "requiredExtensions": [
+    "EXT_mesh_gpu_instancing",
+    "EXT_meshopt_compression",
+    "KHR_mesh_quantization",
+    "KHR_texture_basisu"
+  ]
+}
