@@ -43,6 +43,11 @@ test("trace: >= 2 blue and >= 1 green closed shapes inside the 480 artboard", ()
   assert.ok(parts.monogram.length >= 1, `monogram shapes: ${parts.monogram.length}`);
   assert.ok(parts.j.length >= 1, `green shapes: ${parts.j.length}`);
   assert.ok(parts.wordmark.length >= 10, `wordmark shapes: ${parts.wordmark.length}`);
+  assert.deepEqual(
+    { monogram: parts.monogram.length, j: parts.j.length, wordmark: parts.wordmark.length },
+    { monogram: 1, j: 1, wordmark: 11 },
+    "official logo: joined monogram, one J, 10 letters + j dot",
+  );
   for (const s of [...traced.blue, ...traced.green]) {
     for (const p of s.paths) {
       assert.equal(p.c, true);
@@ -77,15 +82,31 @@ test("lottie: artboard, frame rate, range and markers", () => {
   ]);
 });
 
-test("lottie: only brand colours in fills and strokes", () => {
+test("lottie: no gradients, solid layers or effects", () => {
+  walk(lottie, (o) => {
+    assert.ok(o.ty !== "gf" && o.ty !== "gs", `gradient ${String(o.ty)} present`);
+    assert.ok(!("sc" in o), "solid layer colour present");
+    assert.ok(o.ty !== 1, "solid layer present");
+    assert.ok(!("ef" in o), "effects present");
+  });
+});
+
+test("lottie: every colour property is static and a brand colour", () => {
   const allowed = ALLOWED.map(hexToRgb);
   let count = 0;
   walk(lottie, (o) => {
-    if (o.ty !== "fl" && o.ty !== "st") return;
-    const k = (o.c as { k: number[] }).k;
+    const c = o.c;
+    if (!c || typeof c !== "object" || Array.isArray(c) || !("k" in c)) return;
+    const prop = c as { a?: unknown; k: unknown };
+    assert.equal(prop.a, 0, `animated colour on ${String(o.ty)}`);
+    assert.ok(
+      Array.isArray(prop.k) && (prop.k.length === 3 || prop.k.length === 4) && prop.k.every((v) => typeof v === "number"),
+      `colour-shaped value expected, got ${JSON.stringify(prop.k)}`,
+    );
+    const k = prop.k as number[];
     count++;
     assert.ok(
-      allowed.some((c) => c.every((v, j) => Math.abs(v - k[j]) <= 1 / 255)),
+      allowed.some((rgb) => rgb.every((v, j) => Math.abs(v - k[j]) <= 1 / 255)),
       `colour ${JSON.stringify(k)} not in ${ALLOWED.join(", ")}`,
     );
   });
@@ -108,8 +129,10 @@ test("dotLottie: manifest lists animation splash with the built JSON", () => {
   const anim = Object.keys(files).find((k) => /(^|\/)splash\.json$/.test(k));
   assert.ok(anim, `no splash.json in ${Object.keys(files).join(", ")}`);
   assert.deepEqual(JSON.parse(strFromU8(files[anim])), lottie);
-  const raw = Buffer.from(packed).toString("latin1");
-  assert.ok(!raw.includes("Concept/demo") && !raw.includes("Konsep/demo"));
+  for (const [name, bytes] of Object.entries(files)) {
+    const text = strFromU8(bytes);
+    assert.ok(!text.includes("Concept/demo") && !text.includes("Konsep/demo"), `disclaimer text in ${name}`);
+  }
 });
 
 test("dotLottie: within the 300 KB hard limit", () => {
