@@ -8,6 +8,7 @@ import { encodeToKTX2 } from "ktx2-encoder";
 import { MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
 import sharp from "sharp";
 import { countTriangles, createIO } from "./lib/gltf.ts";
+import { uniformFit } from "./lib/fit.ts";
 import { loadSourced } from "./lib/sourced.ts";
 import { loadPropConfig, type Orientation, type RawFront } from "./tripo/estimate.ts";
 
@@ -51,6 +52,7 @@ export interface OutputRow {
   triangles: number;
   bytes: number;
   simplifier: SimplifierRecord;
+  scale: number | null;
 }
 
 export interface Ktx2Info {
@@ -97,11 +99,11 @@ export function textureMaxSize(config: OptimizeConfig, cls: AssetClass, id: stri
   return size;
 }
 
-function faceBudget(id: string): number {
-  const budget = loadSourced(join(root, "config/budget.yaml")).plain as { props: Record<string, { faces: number }> };
-  const faces = budget.props[id]?.faces;
-  if (!faces) throw new Error(`no face budget for prop "${id}" in config/budget.yaml`);
-  return faces;
+function propBudget(id: string): { faces: number; size: [number, number, number] } {
+  const budget = loadSourced(join(root, "config/budget.yaml")).plain as { props: Record<string, { faces: number; size: [number, number, number] }> };
+  const prop = budget.props[id];
+  if (!prop?.faces) throw new Error(`no face budget for prop "${id}" in config/budget.yaml`);
+  return prop;
 }
 
 const workDir = (): string => process.env.WORK || "work";
@@ -436,16 +438,30 @@ function pushTransformDown(parent: Node): void {
   parent.setTranslation([0, 0, 0]).setRotation([0, 0, 0, 1]).setScale([1, 1, 1]);
 }
 
+export interface Oriented {
+  size: [number, number, number];
+  scale: number | null;
+}
+
 // Prop placement convention (README): front faces +Z, base on y = 0, centred on X/Z, longest
-// horizontal side along longAxis (default X). The root node `id` keeps an identity transform; the
-// rotation and offset are pushed into its children.
-export function orientProp(doc: Document, id: string, o: Orientation): [number, number, number] {
+// horizontal side along longAxis (default X). With `fitSize` (Tripo3D props), one uniform scale maps the
+// longest side onto the budget's longest side after the rotation and before the floor/centre offset
+// (scripts/lib/fit.ts). The root node `id` keeps an identity transform; rotation, scale and offset are
+// pushed into its children.
+export function orientProp(doc: Document, id: string, o: Orientation, fitSize?: readonly number[]): Oriented {
   const scene = doc.getRoot().listScenes()[0];
   const rootNode = scene?.listChildren()[0];
   if (!scene || !rootNode) throw new Error(`${id}: no root node to orient`);
   pushTransformDown(rootNode);
   rootNode.setRotation(FRONT_TO_POS_Z[o.rawFront]);
   pushTransformDown(rootNode);
+  let scale: number | null = null;
+  if (fitSize) {
+    const { min, max } = getBounds(scene);
+    scale = uniformFit(id, [max[0] - min[0], max[1] - min[1], max[2] - min[2]], fitSize, Number.POSITIVE_INFINITY).scale;
+    rootNode.setScale([scale, scale, scale]);
+    pushTransformDown(rootNode);
+  }
   const { min, max } = getBounds(scene);
   rootNode.setTranslation([-(min[0] + max[0]) / 2, -min[1], -(min[2] + max[2]) / 2]);
   pushTransformDown(rootNode);
@@ -458,7 +474,7 @@ export function orientProp(doc: Document, id: string, o: Orientation): [number, 
         `(${size.map((v) => v.toFixed(3)).join(" x ")} m), not ${long.toUpperCase()}; check props/${id}.yaml orientation`,
     );
   }
-  return size;
+  return { size, scale };
 }
 
 function assertNamesSurvive(before: string[], after: Document, match: RegExp | null, label: string): void {
@@ -472,8 +488,8 @@ export async function optimizeAsset(
   out: string,
   cls: AssetClass,
   lod: number,
-  opts: { orientation?: Orientation } = {},
-): Promise<{ triangles: number; bytes: number; simplifier: SimplifierRecord }> {
+  opts: { orientation?: Orientation; fit?: boolean } = {},
+): Promise<Omit<OutputRow, "path">> {
   const config = loadOptimizeConfig(join(root, "config/optimize.yaml"));
   const c = config.classes[cls];
   const ratio = c.simplify.ratios[lod];
@@ -494,14 +510,18 @@ export async function optimizeAsset(
   const id = cls === "prop" ? basename(input, ".glb") : cls;
   let fit: Step | null = null;
   let ratioStep: Step | null = null;
+  let scale: number | null = null;
   const describe = (s: Simplified): string => `${s.mode}${s.error === null ? "" : ` error ${s.error}`}`;
   if (cls === "prop") {
     wrapInRootNode(doc, id);
+    const { faces, size: budgetSize } = propBudget(id);
+    if (opts.fit && !opts.orientation) throw new Error(`${id}: uniform fit needs an orientation`);
     if (opts.orientation) {
-      const size = orientProp(doc, id, opts.orientation);
-      if (lod === 0) console.log(`${id} orientation: rawFront ${opts.orientation.rawFront} -> +Z, ${size.map((v) => v.toFixed(3)).join(" x ")} m (X x Y x Z), base y = 0`);
+      const o = orientProp(doc, id, opts.orientation, opts.fit ? budgetSize : undefined);
+      scale = o.scale;
+      const scaled = scale === null ? "" : `, uniform scale ${scale.toFixed(6)}`;
+      if (lod === 0) console.log(`${id} orientation: rawFront ${opts.orientation.rawFront} -> +Z${scaled}, ${o.size.map((v) => v.toFixed(3)).join(" x ")} m (X x Y x Z), base y = 0`);
     }
-    const faces = faceBudget(id);
     const before = countTriangles(doc);
     const fitted = await simplifyTo(doc, faces, c.simplify.budgetErrors ?? [c.simplify.error]);
     if (fitted.triangles > faces) {
@@ -531,7 +551,7 @@ export async function optimizeAsset(
   const bytes = await io.writeBinary(doc);
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, bytes);
-  return { triangles, bytes: bytes.byteLength, simplifier: record };
+  return { triangles, bytes: bytes.byteLength, simplifier: record, scale };
 }
 
 // LOD1 may stay at LOD0 (it never uses Permissive and keeps its best standard result); from LOD2 on,
@@ -556,7 +576,7 @@ export async function buildAll(base: string, dist: string): Promise<OutputRow[]>
   const rows: OutputRow[] = [];
   const run = async (input: string, path: string, cls: AssetClass, lod: number, orientation?: Orientation): Promise<OutputRow> => {
     if (!existsSync(input)) throw new Error(`missing raw input ${input}`);
-    const row = { path, ...(await optimizeAsset(input, join(dist, path), cls, lod, { orientation })) };
+    const row = { path, ...(await optimizeAsset(input, join(dist, path), cls, lod, { orientation, fit: orientation !== undefined })) };
     rows.push(row);
     return row;
   };
@@ -567,7 +587,8 @@ export async function buildAll(base: string, dist: string): Promise<OutputRow[]>
   for (const id of Object.keys(budget.props)) {
     const tris: number[] = [];
     const src = propSource(base, id);
-    // Scripted placeholders are built in the convention already; raw Tripo3D output is oriented here.
+    // Scripted placeholders are built in the convention already; raw Tripo3D output is oriented and
+    // uniformly scaled to its budget's longest side here.
     const orientation = src === join(base, "raw/props", `${id}.glb`) ? orientations.get(id) : undefined;
     for (let lod = 0; lod < config.classes.prop.simplify.ratios.length; lod++) {
       tris.push((await run(src, `props/${id}.lod${lod}.glb`, "prop", lod, orientation)).triangles);
@@ -577,6 +598,9 @@ export async function buildAll(base: string, dist: string): Promise<OutputRow[]>
   // Per-output simplifier record, read into manifest.json by scripts/manifest.ts (kept out of the glbs so
   // unsimplified outputs stay byte-identical).
   writeFileSync(join(dist, "simplify.json"), `${JSON.stringify(Object.fromEntries(rows.map((r) => [r.path, r.simplifier])), null, 2)}\n`);
+  // Uniform scale applied per Tripo3D prop (same for every LOD), read into manifest.json `uniformScale`.
+  const scales = rows.filter((r) => r.scale !== null && r.path.endsWith(".lod0.glb")).map((r) => [basename(r.path, ".lod0.glb"), r.scale]);
+  writeFileSync(join(dist, "scale.json"), `${JSON.stringify(Object.fromEntries(scales), null, 2)}\n`);
   return rows;
 }
 

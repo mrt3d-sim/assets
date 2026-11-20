@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PNG } from "pngjs";
@@ -54,6 +54,9 @@ export async function fixtureDist(signTexWidth = 600): Promise<string> {
   const none = { mode: "none", error: null, target: null, reached: null };
   const log = Object.fromEntries(["shell.glb", "signage.glb", ...PROPS.flatMap((id) => [0, 1, 2].map((l) => `props/${id}.lod${l}.glb`))].map((p) => [p, none]));
   writeFileSync(join(dir, "simplify.json"), `${JSON.stringify(log, null, 2)}\n`);
+  // Tripo3D props (committed raw/props/<id>.glb) carry a uniform scale; the fixture boxes are budget-sized.
+  const tripo = PROPS.filter((id) => existsSync(join(root, "raw/props", `${id}.glb`)));
+  writeFileSync(join(dir, "scale.json"), `${JSON.stringify(Object.fromEntries(tripo.map((id) => [id, 1])), null, 2)}\n`);
   cpSync(join(root, "dist/splash.lottie"), join(dir, "splash.lottie"));
   return dir;
 }

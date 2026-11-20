@@ -29,28 +29,48 @@ test("budget size tolerance and floor tolerance are sourced numbers; bench size 
   assert.deepEqual(budget.props.bench?.size, [1.8, 0.85, 0.5]);
 });
 
-test("prop LOD0 bounds: size outside tolerance, base off the floor, off-centre are breaches", async () => {
+test("tripo prop LOD0: uniform-scale ratio check, scale applied, base on the floor, centred", async () => {
   const dir = await fixtureDist();
   try {
     const m = await buildManifest(dir);
+    assert.equal(m.assets.find((a) => a.id === "bench")?.provenance.generator, "tripo3d");
+    const bounds = async () => readPropBounds(dir, m);
     // Raw Tripo bench as committed before orientation: 0.61 x 0.85 x 1.80, centred on the origin.
-    const raw = await propGlb([0.61, 0.85, 1.8]);
     const doc = await createIO();
-    const shifted = await doc.readBinary(raw);
+    const shifted = await doc.readBinary(await propGlb([0.61, 0.85, 1.8]));
     shifted.getRoot().listNodes()[0]?.setTranslation([0, -0.425, 0]);
     writeFileSync(join(dir, "props/bench.lod0.glb"), await doc.writeBinary(shifted));
-    const breaches = checkBudget(m, budget, [], await readPropBounds(dir, m));
-    assert.deepEqual(breaches, [
-      "prop bench: X extent 0.610 m vs budget 1.8 m (±25%)",
-      "prop bench: Z extent 1.800 m vs budget 0.5 m (±25%)",
-      "prop bench: min y -0.425 m, base must be on the floor (y = 0 ±0.001 m)",
-    ]);
+    const breaches = checkBudget(m, budget, [], await bounds());
+    assert.equal(breaches.length, 3, breaches.join("\n"));
+    assert.match(breaches[0] ?? "", /^prop bench: longest side runs along Z/);
+    assert.match(breaches[1] ?? "", /^prop bench: Z 1\.800 m after uniform scale 1\.0000 is 3\.600 x budget 0\.5 m/);
+    assert.equal(breaches[2], "prop bench: min y -0.425 m, base must be on the floor (y = 0 ±0.001 m)");
     writeFileSync(join(dir, "props/bench.lod0.glb"), await propGlb([1.8, 0.85, 0.61]));
-    assert.deepEqual(checkBudget(m, budget, [], await readPropBounds(dir, m)), [], "0.61 deep is within ±25% of 0.5");
+    assert.deepEqual(checkBudget(m, budget, [], await bounds()), [], "0.61 deep is within ±25% of 0.5 after uniform scale 1");
+    writeFileSync(join(dir, "props/bench.lod0.glb"), await propGlb([1.8, 0.85, 0.7]));
+    assert.deepEqual(checkBudget(m, budget, [], await bounds()), ["prop bench: Z 0.700 m after uniform scale 1.0000 is 1.400 x budget 0.5 m (±25%)"]);
+    writeFileSync(join(dir, "props/bench.lod0.glb"), await propGlb([3.6, 1.7, 1.0]));
+    assert.deepEqual(checkBudget(m, budget, [], await bounds()), ["prop bench: longest side 3.6000 m is not scaled to the budget's 1.8 m (±0.001 m); run make optimize"]);
     const off = await doc.readBinary(await propGlb([1.8, 0.85, 0.5]));
     off.getRoot().listNodes()[0]?.setTranslation([0.1, 0, 0]);
     writeFileSync(join(dir, "props/bench.lod0.glb"), await doc.writeBinary(off));
-    assert.deepEqual(checkBudget(m, budget, [], await readPropBounds(dir, m)), ["prop bench: not centred on X/Z (centre 0.100, 0.000 m)"]);
+    assert.deepEqual(checkBudget(m, budget, [], await bounds()), ["prop bench: not centred on X/Z (centre 0.100, 0.000 m)"]);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
+
+test("placeholder prop LOD0 keeps the ±25% per-axis check (no scaling)", async () => {
+  const dir = await fixtureDist();
+  try {
+    const m = await buildManifest(dir);
+    assert.equal(m.assets.find((a) => a.id === "escalator")?.provenance.generator, "placeholder");
+    writeFileSync(join(dir, "props/escalator.lod0.glb"), await propGlb([24, 12, 3.2]));
+    assert.deepEqual(checkBudget(m, budget, [], await readPropBounds(dir, m)), [
+      "prop escalator: X extent 24.000 m vs budget 12 m (±25%)",
+      "prop escalator: Y extent 12.000 m vs budget 6 m (±25%)",
+      "prop escalator: Z extent 3.200 m vs budget 1.6 m (±25%)",
+    ]);
   } finally {
     rmSync(dir, { recursive: true });
   }

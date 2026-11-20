@@ -79,11 +79,20 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "kind", "lods", "provenance"],
-      "if": { "properties": { "kind": { "const": "signage" } }, "required": ["kind"] },
-      "then": {
-        "required": ["nodes"],
-        "properties": { "nodes": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^SIGN-" } } }
-      },
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "signage" } }, "required": ["kind"] },
+          "then": {
+            "required": ["nodes"],
+            "properties": { "nodes": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^SIGN-" } } }
+          }
+        },
+        {
+          "if": { "properties": { "provenance": { "type": "object", "properties": { "generator": { "const": "tripo3d" } }, "required": ["generator"] } }, "required": ["provenance"] },
+          "then": { "required": ["uniformScale"] },
+          "else": { "not": { "required": ["uniformScale"] } }
+        }
+      ],
       "properties": {
         "id": { "type": "string", "minLength": 1 },
         "kind": { "enum": ["shell", "signage", "prop"] },
@@ -118,6 +127,7 @@
           }
         },
         "nodes": { "type": "array", "items": { "type": "string" } },
+        "uniformScale": { "type": "number", "exclusiveMinimum": 0 },
         "provenance": { "$ref": "#/$defs/provenance" }
       }
     },

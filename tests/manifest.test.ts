@@ -182,6 +182,35 @@ test("schema requires tripo block for tripo3d", async () => {
   assert.ok(validateManifest(m).some((e) => e.includes("modification")));
 });
 
+test("uniformScale: from scale.json for Tripo3D props only; schema requires it there and forbids it elsewhere", async () => {
+  const dir = await fixtureDist();
+  try {
+    writeFileSync(join(dir, "scale.json"), JSON.stringify({ bench: 0.998734 }));
+    const m = await buildManifest(dir);
+    const bench = m.assets.find((a) => a.id === "bench") as Manifest["assets"][number];
+    assert.equal(bench.provenance.generator, "tripo3d");
+    assert.equal(bench.uniformScale, 0.998734);
+    assert.ok(m.assets.filter((a) => a.id !== "bench").every((a) => a.uniformScale === undefined));
+    assert.deepEqual(validateManifest(m), []);
+    delete bench.uniformScale;
+    assert.ok(validateManifest(m).some((e) => e.includes("uniformScale")), "required for tripo3d");
+    bench.uniformScale = 0;
+    assert.ok(validateManifest(m).length > 0, "must be > 0");
+    bench.uniformScale = 1;
+    (m.assets.find((a) => a.id === "escalator") as Manifest["assets"][number]).uniformScale = 1;
+    assert.ok(validateManifest(m).length > 0, "placeholders are never scaled");
+
+    writeFileSync(join(dir, "scale.json"), "{}");
+    await assert.rejects(buildManifest(dir), /scale\.json has no uniform scale for Tripo3D prop bench/);
+    writeFileSync(join(dir, "scale.json"), JSON.stringify({ bench: 1, escalator: 2 }));
+    await assert.rejects(buildManifest(dir), /scale\.json scales escalator, which is not a Tripo3D prop/);
+    rmSync(join(dir, "scale.json"));
+    await assert.rejects(buildManifest(dir), /scale\.json is missing; run make optimize/);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
+
 test("checkFiles flags missing and wrong-size files", async () => {
   const dir = await fixtureDist();
   try {

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import type { Manifest } from "./manifest.ts";
 
 const BYTES_TOLERANCE = 0.01;
+const SCALE_TOLERANCE = 1e-9;
 
 function bytesClose(a: number, b: number): boolean {
   return Math.abs(a - b) <= Math.max(a, b) * BYTES_TOLERANCE;
@@ -16,6 +17,10 @@ export function compareManifests(a: Manifest, b: Manifest): string[] {
   for (const assetA of a.assets) {
     const assetB = b.assets.find((x) => x.id === assetA.id);
     if (!assetB) continue;
+    const [sa, sb] = [assetA.uniformScale, assetB.uniformScale];
+    if ((sa === undefined) !== (sb === undefined) || (sa !== undefined && sb !== undefined && Math.abs(sa - sb) > SCALE_TOLERANCE)) {
+      diffs.push(`asset ${assetA.id}: uniformScale ${sa} vs ${sb}`);
+    }
     const levels = [...new Set([...assetA.lods, ...assetB.lods].map((l) => l.level))].sort((x, y) => x - y);
     for (const level of levels) {
       const lodA = assetA.lods.find((l) => l.level === level);

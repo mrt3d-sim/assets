@@ -47,3 +47,14 @@ test("dropped LOD is reported by level, not index", () => {
   assert.match(diffs[0]!, /lod1/);
   assert.equal(compareManifests(base(), a).length, 1);
 });
+
+test("uniformScale differences are reported", () => {
+  const a = clone(base());
+  a.assets[0]!.uniformScale = 0.998734;
+  const b = clone(a);
+  assert.deepEqual(compareManifests(a, b), []);
+  b.assets[0]!.uniformScale = 0.9988;
+  assert.deepEqual(compareManifests(a, b), ["asset bench: uniformScale 0.998734 vs 0.9988"]);
+  delete b.assets[0]!.uniformScale;
+  assert.equal(compareManifests(a, b).length, 1);
+});

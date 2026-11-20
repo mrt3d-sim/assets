@@ -14,12 +14,14 @@ shell_triangles: 300000
 # ASSET-09 (proposed, accepted): sign textures >= 256 px per metre of sign width.
 sign_px_per_m: 256
 
-# Prop placement check (make budget): each prop's LOD0 bounds must match props.<id>.size within this
-# relative tolerance per axis, with the base on y = 0 and the box centred on X/Z within
-# floor_tolerance_m (README "Prop placement convention").
+# Prop placement check (make budget, README "Prop placement convention"): LOD0 base on y = 0 and box
+# centred on X/Z within floor_tolerance_m, and the size checked by generator. Tripo3D props: optimize
+# applies one uniform scale so the longest side equals the budget's longest side (checked within
+# floor_tolerance_m); the other two sides must then be within size_tolerance of the budget. Placeholders
+# (budget-sized, never scaled): every axis within size_tolerance.
 size_tolerance:
   value: 0.25
-  assumption: "±25% per axis: Tripo3D auto_size output only approximates the prompt dimensions; tight enough to catch a wrong axis or a model at the wrong scale"
+  assumption: "±25%: Tripo3D only approximates prompt proportions (bench Z 0.61 m vs 0.5 m = 1.22 after the uniform scale); tight enough to catch a wrong axis or wrong proportions"
 floor_tolerance_m:
   value: 0.001
   unit: m

@@ -1,8 +1,9 @@
 import { join } from "node:path";
 import { getBounds } from "@gltf-transform/core";
+import { AXES, uniformFit } from "./lib/fit.ts";
 import { readGlb } from "./lib/gltf.ts";
 import { loadSourced } from "./lib/sourced.ts";
-import { type Manifest, listPaths, readManifest, validateManifest } from "./manifest.ts";
+import { type Manifest, type Provenance, listPaths, readManifest, validateManifest } from "./manifest.ts";
 import { loadPropConfig } from "./tripo/estimate.ts";
 
 export interface Budget {
@@ -17,6 +18,7 @@ export interface Budget {
 
 export interface PropBounds {
   id: string;
+  generator: Provenance["generator"];
   min: [number, number, number];
   max: [number, number, number];
 }
@@ -39,22 +41,37 @@ export function loadBudget(base: string = root): Budget {
   return plain as Budget;
 }
 
-const AXES = ["X", "Y", "Z"] as const;
 // Same threshold as scripts/optimize.ts assertLodsDecrease: smaller props may repeat LODs.
 const STRICT_LOD_MIN = 500;
 
-// Prop placement convention (README): LOD0 bounds match the budget size within size_tolerance, the
-// base sits on y = 0 and the box is centred on X/Z (both within floor_tolerance_m).
+// Size check by generator (README "Prop placement convention"). Tripo3D: scripts/optimize.ts scaled the
+// longest side onto the budget's (within floor_tolerance_m); the other two sides must be within
+// size_tolerance after that one uniform scale. Placeholders: each axis within size_tolerance.
+function checkSize(b: PropBounds, size: [number, number, number], budget: Budget): string[] {
+  const extent = [0, 1, 2].map((i) => b.max[i]! - b.min[i]!);
+  const tol = budget.size_tolerance;
+  if (b.generator === "tripo3d") {
+    const fit = uniformFit(b.id, extent, size, tol);
+    const out = [...fit.issues];
+    if (Math.abs(fit.scale - 1) * Math.max(...size) > budget.floor_tolerance_m) {
+      out.push(`prop ${b.id}: longest side ${Math.max(...extent).toFixed(4)} m is not scaled to the budget's ${Math.max(...size)} m (±${budget.floor_tolerance_m} m); run make optimize`);
+    }
+    return out;
+  }
+  const out: string[] = [];
+  for (let i = 0; i < 3; i++) {
+    const want = size[i]!;
+    if (Math.abs(extent[i]! - want) > tol * want) out.push(`prop ${b.id}: ${AXES[i]} extent ${extent[i]!.toFixed(3)} m vs budget ${want} m (±${Math.round(tol * 100)}%)`);
+  }
+  return out;
+}
+
+// Prop placement convention (README): LOD0 size per checkSize, the base sits on y = 0 and the box is
+// centred on X/Z (both within floor_tolerance_m).
 function checkBounds(b: PropBounds, budget: Budget): string[] {
   const size = budget.props[b.id]?.size;
   if (!size) return [`prop ${b.id}: no size in config/budget.yaml`];
-  const out: string[] = [];
-  const tol = budget.size_tolerance;
-  for (let i = 0; i < 3; i++) {
-    const extent = b.max[i]! - b.min[i]!;
-    const want = size[i]!;
-    if (Math.abs(extent - want) > tol * want) out.push(`prop ${b.id}: ${AXES[i]} extent ${extent.toFixed(3)} m vs budget ${want} m (±${Math.round(tol * 100)}%)`);
-  }
+  const out = checkSize(b, size, budget);
   const floor = budget.floor_tolerance_m;
   if (Math.abs(b.min[1]) > floor) out.push(`prop ${b.id}: min y ${b.min[1].toFixed(3)} m, base must be on the floor (y = 0 ±${floor} m)`);
   const cx = (b.min[0] + b.max[0]) / 2;
@@ -106,7 +123,7 @@ export async function readPropBounds(distDir: string, manifest: Manifest): Promi
     const scene = doc.getRoot().getDefaultScene() ?? doc.getRoot().listScenes()[0];
     if (!scene) throw new Error(`${path}: no scene`);
     const { min, max } = getBounds(scene);
-    out.push({ id: a.id, min: [min[0], min[1], min[2]], max: [max[0], max[1], max[2]] });
+    out.push({ id: a.id, generator: a.provenance.generator, min: [min[0], min[1], min[2]], max: [max[0], max[1], max[2]] });
   }
   return out;
 }

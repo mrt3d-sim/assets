@@ -80,7 +80,8 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   `lod1_warn_ratio` (90%) of LOD 0's triangles. `permissive` collapses across UV seams and may smear textures; only
   LOD 2 may use it. LOD 1 can stay close to LOD 0 when standard simplification stalls on UV seams. Coordinates are glTF metres, +X north, +Y up,
   +Z east, origin at the box centre on the B2 platform floor.
-- Props follow the placement convention below.
+- Props follow the placement convention below. Tripo3D props carry `uniformScale` (the one uniform scale the
+  pipeline applied to the raw model); other props have none.
 - Splash: `splash.markers` are `intro` 0-72, `loop` 72-120, `outro` 120-135 (frames); `reducedMotionFrame` is 72
   (show that static frame under `prefers-reduced-motion`).
 - Disclaimer: the Lottie does not contain it. Apps render the HTML disclaimer bar over the splash
@@ -100,12 +101,15 @@ Every prop glb (Tripo3D output and scripted placeholder alike), in glTF metres:
   millimetres (bench LOD 2 is about 2 mm off-centre on Z), so they are not re-centred.
 - Overall size matches `config/budget.yaml` `props.<id>.size` [x, y, z] (overall bounding box).
 
-`scripts/optimize.ts` applies this to raw Tripo3D output: it rotates about Y so `rawFront` faces +Z, then
-translates the base to y = 0 and centres X/Z, and fails if the long side is not along `longAxis`. Scripted
-placeholders are built in the convention already. `make all` and `make check` fail (naming the prop) when a prop
-YAML has no valid `orientation.front` / `orientation.rawFront`, and `make budget` fails when a prop's LOD0 size
-differs from its budget size by more than `size_tolerance` (25%) on any axis, or its LOD0 min y / X-Z centre is more
-than `floor_tolerance_m` (1 mm) off. Orientation is post-processing only: it is not sent to Tripo3D and not part
+`scripts/optimize.ts` applies this to raw Tripo3D output: it rotates about Y so `rawFront` faces +Z, applies
+**one uniform scale** so the model's longest side equals the budget's longest side (never per axis), then
+translates the base to y = 0 and centres X/Z, and fails if the long side is not along `longAxis`. The scale is
+recorded per prop as `uniformScale` in `manifest.json` (via `dist/scale.json`). Scripted placeholders are built in
+the convention already and are not scaled. `make all` and `make check` fail (naming the prop) when a prop YAML has
+no valid `orientation.front` / `orientation.rawFront`. `make budget` fails when a Tripo3D prop's longest LOD0 side
+is not the budget's longest side (on the same axis, within `floor_tolerance_m`) or either other side differs from
+the budget by more than `size_tolerance` (25%) after that scale (wrong proportions); when a placeholder differs by
+more than 25% on any axis; or when a LOD0 min y / X-Z centre is more than `floor_tolerance_m` (1 mm) off. Orientation is post-processing only: it is not sent to Tripo3D and not part
 of the config hash in the ledger. Props not yet generated declare `rawFront: "+z"` as an assumption to verify
 after generation.
 
