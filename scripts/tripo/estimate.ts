@@ -3,13 +3,14 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
 import { loadSourced } from "../lib/sourced.ts";
+import type { GenType } from "./client.ts";
 
 export const PROP_IDS = ["ratangga-head", "ratangga-middle", "escalator", "ticket-gate", "psd-panel", "bench", "sign-frame"] as const;
 export const MODEL = "v3.1-20260211";
 export const TEXTURE_MODEL = "v3.5-20260815";
 export const CAP_CREDITS = 1800;
 
-export type GenType = "text_to_model" | "image_to_model" | "multiview_to_model";
+export type { GenType };
 export type TextureQuality = "standard" | "detailed" | "extreme";
 export type Role = "front" | "left" | "back" | "right";
 

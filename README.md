@@ -24,6 +24,7 @@ make test     # node --test, one file at a time; make typecheck
 make props-estimate          # credit estimate for all props/<id>.yaml (no key, no network)
 make props PROP=<id>         # dry run: prints the plan and request body, no network
 make props PROP=<id> LIVE=1  # one live Tripo3D task: needs owner-approved credits and .env; NOT part of make all
+make props PROP=<id> LIVE=1 REGENERATE=1  # replace an already generated prop (spends credits again)
 ```
 
 `make all` honours `DIST=<dir>` (default `dist`). A prop uses `raw/props/<id>.glb` when it exists, else the

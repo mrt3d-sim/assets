@@ -4,6 +4,9 @@
 export const BASE_URL = "https://openapi.tripo3d.ai/v3";
 const MAX_429_RETRIES = 5;
 const DEFAULT_RETRY_MS = 2000;
+const MAX_RETRY_AFTER_S = 60;
+
+export type GenType = "text_to_model" | "image_to_model" | "multiview_to_model";
 
 export type ApiStatus = "queued" | "running" | "success" | "failed" | "cancelled" | "banned" | "expired" | "unknown";
 
@@ -11,13 +14,13 @@ export interface TaskStatus {
   taskId: string;
   status: ApiStatus;
   modelUrl?: string;
-  credits: number;
+  credits: number | null;
 }
 
 export interface TripoClient {
   balance(): Promise<{ balance: number; frozen: number }>;
   upload(file: Buffer, name: string): Promise<string>;
-  createTask(body: object): Promise<string>;
+  createTask(type: GenType, body: object): Promise<string>;
   getTask(id: string): Promise<TaskStatus>;
   download(url: string): Promise<Buffer>;
 }
@@ -64,7 +67,7 @@ export function createClient(opts: { apiKey: string; fetch: typeof fetch; baseUr
       const code = typeof env?.code === "number" ? env.code : null;
       if (res.status === 429 && attempt < MAX_429_RETRIES) {
         const after = Number(res.headers.get("retry-after"));
-        await sleep(Number.isFinite(after) && after > 0 ? after * 1000 : DEFAULT_RETRY_MS);
+        await sleep(Number.isFinite(after) && after > 0 ? Math.min(after, MAX_RETRY_AFTER_S) * 1000 : DEFAULT_RETRY_MS);
         continue;
       }
       if (!res.ok || code !== 0) {
@@ -87,11 +90,10 @@ export function createClient(opts: { apiKey: string; fetch: typeof fetch; baseUr
       if (typeof d.file_token !== "string") throw new TripoError("POST /files: response has no file_token", 200, 0);
       return d.file_token;
     },
-    async createTask(body) {
-      const { type, ...rest } = body as { type?: string };
-      if (!type || !/^(text|image|multiview)_to_model$/.test(type)) throw new TripoError(`createTask: invalid type "${type}"`, null, null);
+    async createTask(type, body) {
+      if (!/^(text|image|multiview)_to_model$/.test(type)) throw new TripoError(`createTask: invalid type "${type}"`, null, null);
       const path = `/generation/${type.replaceAll("_", "-")}`;
-      const d = await request("POST", path, rest);
+      const d = await request("POST", path, body);
       if (typeof d.task_id !== "string" || d.task_id.length === 0) throw new TripoError(`POST ${path}: response has no task_id`, 200, 0);
       return d.task_id;
     },
@@ -102,7 +104,7 @@ export function createClient(opts: { apiKey: string; fetch: typeof fetch; baseUr
         taskId: id,
         status: String(d.status ?? "unknown") as ApiStatus,
         modelUrl: typeof output.model_url === "string" ? output.model_url : undefined,
-        credits: Number(d.credits_consumed ?? 0),
+        credits: typeof d.credits_consumed === "number" && Number.isFinite(d.credits_consumed) ? d.credits_consumed : null,
       };
     },
     async download(url) {

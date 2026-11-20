@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -52,8 +52,7 @@ test("missing raw prop gives placeholder provenance", () => {
 test("raw prop without ledger entry is an error", () => {
   const base = mkdtempSync(join(tmpdir(), "base-"));
   try {
-    mkdirSync(join(base, "raw/props"), { recursive: true });
-    writeFileSync(join(base, "raw/props/bench.glb"), "x");
+    tripoBase(base, "bench");
     assert.throws(() => propProvenance(base, "bench"), /ledger/);
     writeFileSync(join(base, "raw/props/ledger.json"), JSON.stringify({ capCredits: 1800, tasks: [] }));
     assert.throws(() => propProvenance(base, "bench"), /no successful task/);
@@ -70,7 +69,34 @@ test("raw prop without ledger entry is an error", () => {
     );
     const p = propProvenance(base, "bench");
     assert.equal(p.generator, "tripo3d");
-    assert.deepEqual(p.tripo, { taskIds: ["t0", "t1"], model: "m", textureModel: "tm", configHash: "h", creditsUsed: 30 });
+    assert.deepEqual(p.tripo, { taskIds: ["t0", "t1"], attribution: [], model: "m", textureModel: "tm", configHash: "h", creditsUsed: 30 });
+    assert.deepEqual(p.references, ["https://developers.tripo3d.ai"]);
+  } finally {
+    rmSync(base, { recursive: true });
+  }
+});
+
+function tripoBase(base: string, id: string): void {
+  mkdirSync(join(base, "raw/props"), { recursive: true });
+  mkdirSync(join(base, "props"));
+  mkdirSync(join(base, "config"));
+  copyFileSync(join(root, "config/budget.yaml"), join(base, "config/budget.yaml"));
+  copyFileSync(join(root, `props/${id}.yaml`), join(base, `props/${id}.yaml`));
+  writeFileSync(join(base, `raw/props/${id}.glb`), "x");
+}
+
+test("tripo prop with a CC BY reference carries page URL and attribution into the manifest", () => {
+  const base = mkdtempSync(join(tmpdir(), "base-"));
+  try {
+    tripoBase(base, "ratangga-head");
+    const task = { taskId: "h1", prop: "ratangga-head", type: "image_to_model", model: "v3.1-20260211", textureModel: "v3.5-20260815", configHash: "h", status: "success", estimate: 50, credits: 50 };
+    writeFileSync(join(base, "raw/props/ledger.json"), JSON.stringify({ capCredits: 1800, tasks: [task] }));
+    const p = propProvenance(base, "ratangga-head");
+    const page = "https://commons.wikimedia.org/wiki/File:Jakarta_MRT_front_of_the_train.jpg";
+    assert.deepEqual(p.references, ["https://developers.tripo3d.ai", page]);
+    assert.deepEqual(p.tripo?.attribution, [
+      { url: "https://upload.wikimedia.org/wikipedia/commons/e/eb/Jakarta_MRT_front_of_the_train.jpg", page, license: "CC BY 4.0", author: "VulcanSphere" },
+    ]);
   } finally {
     rmSync(base, { recursive: true });
   }
@@ -103,8 +129,14 @@ test("schema rejects empty references for non-placeholder, allows for placeholde
 
 test("schema requires tripo block for tripo3d", async () => {
   const m = await good();
-  (m.assets[2] as Manifest["assets"][number]).provenance = { generator: "tripo3d", script: "s", references: ["https://developers.tripo3d.ai"] };
+  const asset = m.assets[2] as Manifest["assets"][number];
+  asset.provenance = { generator: "tripo3d", script: "s", references: ["https://developers.tripo3d.ai"] };
   assert.ok(validateManifest(m).length > 0);
+  const tripo = { taskIds: ["t"], model: "m", textureModel: "tm", configHash: "h", creditsUsed: 1 };
+  asset.provenance.tripo = tripo as Manifest["assets"][number]["provenance"]["tripo"];
+  assert.ok(validateManifest(m).some((e) => e.includes("attribution")));
+  asset.provenance.tripo = { ...tripo, attribution: [{ url: "https://upload.wikimedia.org/x.jpg", page: "https://commons.wikimedia.org/wiki/File:x.jpg", license: "CC BY 4.0", author: "A" }] };
+  assert.deepEqual(validateManifest(m), []);
 });
 
 test("checkFiles flags missing and wrong-size files", async () => {
