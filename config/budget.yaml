@@ -25,6 +25,12 @@ floor_tolerance_m:
   unit: m
   assumption: "1 mm: covers meshopt position quantization; a prop must stand on the floor without visible gap"
 
+# make budget prints a WARNING (no failure) when a prop's LOD1 keeps more than this share of its LOD0
+# triangles (LOD0 > 500): LOD1 never uses Permissive, so on UV-seamed Tripo3D meshes it can stall near LOD0.
+lod1_warn_ratio:
+  value: 0.9
+  assumption: "review gate-b-fixes I1, 2026-11-21: 90% flags a LOD1 that saves almost nothing; not a failure per owner ruling (LOD1 may stay close to LOD0)"
+
 # ASSET-03/ASSET-05: per-prop face budget and placeholder bounding size (single source: Blender
 # placeholders and the budget check both read this). size is [x, y, z] metres in glTF axes: the
 # overall bounding box with X the long side, Y up (overall height), Z depth (front faces +Z). Ratangga budgets are for the Tripo3D prop; the

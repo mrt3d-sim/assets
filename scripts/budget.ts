@@ -11,6 +11,7 @@ export interface Budget {
   splash_bytes: number;
   size_tolerance: number;
   floor_tolerance_m: number;
+  lod1_warn_ratio: number;
   props: Record<string, { faces: number; size?: [number, number, number] }>;
 }
 
@@ -31,7 +32,7 @@ export function loadBudget(base: string = root): Budget {
   const { plain, issues } = loadSourced(join(base, "config/budget.yaml"));
   if (issues.length > 0) throw new Error(`config/budget.yaml: ${issues.join("; ")}`);
   const b = plain as Record<string, unknown>;
-  for (const key of ["payload_bytes", "splash_bytes", "sign_px_per_m", "size_tolerance", "floor_tolerance_m"]) {
+  for (const key of ["payload_bytes", "splash_bytes", "sign_px_per_m", "size_tolerance", "floor_tolerance_m", "lod1_warn_ratio"]) {
     if (typeof b[key] !== "number" || !Number.isFinite(b[key])) throw new Error(`config/budget.yaml: ${key} must be a number`);
   }
   if (typeof b.props !== "object" || b.props === null) throw new Error("config/budget.yaml: props must be a map");
@@ -39,6 +40,8 @@ export function loadBudget(base: string = root): Budget {
 }
 
 const AXES = ["X", "Y", "Z"] as const;
+// Same threshold as scripts/optimize.ts assertLodsDecrease: smaller props may repeat LODs.
+const STRICT_LOD_MIN = 500;
 
 // Prop placement convention (README): LOD0 bounds match the budget size within size_tolerance, the
 // base sits on y = 0 and the box is centred on X/Z (both within floor_tolerance_m).
@@ -77,6 +80,20 @@ export function checkBudget(manifest: Manifest, budget: Budget, signs: SignPx[] 
   for (const b of bounds) breaches.push(...checkBounds(b, budget));
   if (manifest.splash.bytes > budget.splash_bytes) breaches.push(`splash ${manifest.splash.bytes} bytes > ${budget.splash_bytes}`);
   return breaches;
+}
+
+// LOD1 never uses Permissive and may stay close to LOD0 (owner ruling 2026-11-21); flag it without failing.
+export function lodWarnings(manifest: Manifest, budget: Budget): string[] {
+  const out: string[] = [];
+  for (const a of manifest.assets) {
+    if (a.kind !== "prop") continue;
+    const l0 = a.lods.find((l) => l.level === 0)?.triangles ?? 0;
+    const l1 = a.lods.find((l) => l.level === 1)?.triangles;
+    if (l0 > STRICT_LOD_MIN && l1 !== undefined && l1 > budget.lod1_warn_ratio * l0) {
+      out.push(`prop ${a.id}: LOD1 ${l1} triangles > ${budget.lod1_warn_ratio} x LOD0 ${l0} (LOD1 saves little; standard simplification stalled)`);
+    }
+  }
+  return out;
 }
 
 export async function readPropBounds(distDir: string, manifest: Manifest): Promise<PropBounds[]> {
@@ -148,6 +165,7 @@ if (import.meta.main) {
     printTable(m);
     const payload = listPaths(m).reduce((s, p) => s + p.bytes, 0);
     console.log(`payload ${payload} / ${budget.payload_bytes} bytes`);
+    for (const w of lodWarnings(m, budget)) console.log(`WARNING: ${w}`);
     const breaches = [
       ...checkPropConfigs(root, Object.keys(budget.props)),
       ...checkBudget(m, budget, await readSignPx(dist, m), await readPropBounds(dist, m)),
