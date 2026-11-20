@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, statSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Document, getBounds, type Material, type Node } from "@gltf-transform/core";
@@ -10,6 +10,7 @@ import { countTriangles, nodeNames, readGlb } from "../scripts/lib/gltf.ts";
 import type { EmissiveStrength } from "@gltf-transform/extensions";
 import { KTX2_MODEL, KTX2_TRANSFER, ktx2Info } from "../scripts/optimize.ts";
 import { loadSourced } from "../scripts/lib/sourced.ts";
+import { run } from "./run.ts";
 
 const root = join(import.meta.dirname, "..");
 const blender = process.env.BLENDER ?? "blender";
@@ -30,33 +31,28 @@ const SHELL_NODES = [
   "SHELL-baffles",
 ];
 
-type Params = { box: { length: number; width: number }; facilities: { id: string }[] };
+type Params = { box: { length: number; width: number }; facilities: { id: string }[]; lightmap: { exposure: number } };
 const params = loadSourced(join(root, "params/shell.yaml")).plain as Params;
 const budget = parse(readFileSync(join(root, "config/budget.yaml"), "utf8")) as { shell_triangles: number };
 
-function buildShell(out: string): void {
-  execFileSync("make", ["shell", `SHELL_OUT=${out}`, `BLENDER=${blender}`], {
-    cwd: root,
-    stdio: "pipe",
-    timeout: 2_400_000,
-  });
-}
+const BUILD_TIMEOUT_MS = 1_800_000;
 
-let shared: string | null = null;
-function sharedShell(): string {
-  if (!shared) {
-    shared = join(mkdtempSync(join(tmpdir(), "shell-")), "a.glb");
-    buildShell(shared);
-  }
+// One Blender build (with the ~8 min lightmap bake) shared by every test in this file. A failed build
+// rejects here, so each test fails with the build output. Determinism of two full builds is covered
+// by tests/reproducible.test.ts.
+let shared: Promise<string> | null = null;
+function sharedShell(): Promise<string> {
+  shared ??= (async () => {
+    const out = join(mkdtempSync(join(tmpdir(), "shell-")), "a.glb");
+    await run("make", ["shell", `SHELL_OUT=${out}`, `BLENDER=${blender}`], root, BUILD_TIMEOUT_MS);
+    if (!existsSync(out)) throw new Error(`make shell exited 0 but wrote no ${out}`);
+    return out;
+  })();
   return shared;
 }
 
-test("headless Blender builds a deterministic station shell", { skip: !hasBlender, timeout: 3_600_000 }, async () => {
-  const a = sharedShell();
-  const b = join(mkdtempSync(join(tmpdir(), "shell-")), "b.glb");
-  buildShell(b);
-
-  const doc = await readGlb(a);
+test("headless Blender builds the station shell", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
+  const doc = await readGlb(await sharedShell());
   const names = new Set(nodeNames(doc));
   for (const n of SHELL_NODES) assert.ok(names.has(n), `missing node ${n}`);
   for (const id of [...params.facilities.map((f) => f.id), "PSD-1", "PSD-2"]) {
@@ -72,16 +68,10 @@ test("headless Blender builds a deterministic station shell", { skip: !hasBlende
   const tris = countTriangles(doc);
   assert.ok(tris > 0, "no triangles");
   assert.ok(tris <= budget.shell_triangles, `${tris} triangles > ${budget.shell_triangles}`);
-
-  const trisB = countTriangles(await readGlb(b));
-  assert.equal(trisB, tris);
-  const sa = statSync(a).size;
-  const sb = statSync(b).size;
-  assert.ok(Math.abs(sa - sb) / sa <= 0.01, `sizes differ: ${sa} vs ${sb}`);
 });
 
-test("baffles share one mesh across nodes", { skip: !hasBlender, timeout: 3_600_000 }, async () => {
-  const doc = await readGlb(sharedShell());
+test("baffles share one mesh across nodes", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
+  const doc = await readGlb(await sharedShell());
   const parent = doc.getRoot().listNodes().find((n) => n.getName() === "SHELL-baffles");
   assert.ok(parent);
   const meshes = new Set(parent.listChildren().map((c) => c.getMesh()));
@@ -122,9 +112,11 @@ function lightmappedMaterials(doc: Document): Map<Material, string> {
       assert.ok(tex, `${mat.getName()}: no occlusionTexture`);
       assert.equal(mat.getOcclusionTextureInfo()?.getTexCoord(), 1, `${mat.getName()}: occlusion texCoord`);
       assert.equal(tex.getName(), `lightmap-${level}`, `${mat.getName()}: lightmap image`);
-      const extras = mat.getExtras() as { lightMap?: string; lightMapTexCoord?: number };
+      const extras = mat.getExtras() as { lightMap?: string; lightMapTexCoord?: number; lightMapExposure?: number; materialToken?: string };
       assert.equal(extras.lightMap, `lightmap-${level}`, `${mat.getName()}: extras.lightMap`);
       assert.equal(extras.lightMapTexCoord, 1, `${mat.getName()}: extras.lightMapTexCoord`);
+      assert.equal(extras.lightMapExposure, params.lightmap.exposure, `${mat.getName()}: extras.lightMapExposure`);
+      assert.equal(mat.getName(), `${extras.materialToken}@${level}`, `${mat.getName()}: extras.materialToken`);
     }
   }
   return owner;
@@ -139,8 +131,8 @@ function lightmapTextures(doc: Document): string[] {
     .sort();
 }
 
-test("shell bakes one lightmap per level, wired as occlusion on TEXCOORD_1", { skip: !hasBlender, timeout: 3_600_000 }, async () => {
-  const out = sharedShell();
+test("shell bakes one lightmap per level, wired as occlusion on TEXCOORD_1", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
+  const out = await sharedShell();
   const doc = await readGlb(out);
   lightmappedMaterials(doc);
   assert.deepEqual(lightmapTextures(doc), ["lightmap-concourse", "lightmap-platform"]);

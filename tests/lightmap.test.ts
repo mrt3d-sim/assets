@@ -14,7 +14,7 @@ function doc(withUv1: boolean): Document {
   const prim = d.createPrimitive().setAttribute("POSITION", acc("VEC3", [0, 0, 0, 1, 0, 0, 0, 1, 0]));
   prim.setAttribute("TEXCOORD_0", acc("VEC2", [0, 0, 1, 0, 0, 1]));
   if (withUv1) prim.setAttribute("TEXCOORD_1", acc("VEC2", [0, 0, 1, 0, 0, 1]));
-  prim.setMaterial(d.createMaterial("mat.floor@platform").setExtras({ lightMap: "lightmap-platform", lightMapTexCoord: 1 }));
+  prim.setMaterial(d.createMaterial("mat.floor@platform").setExtras({ lightMap: "lightmap-platform", lightMapTexCoord: 1, lightMapExposure: 16 }));
   d.createScene().addChild(d.createNode("SHELL-floor").setMesh(d.createMesh("m").addPrimitive(prim)));
   return d;
 }
