@@ -11,7 +11,7 @@ const root = join(import.meta.dirname, "..");
 const blender = process.env.BLENDER ?? "blender";
 const hasBlender = spawnSync(blender, ["--version"]).status === 0;
 
-test("two clean builds produce matching manifests", { skip: !hasBlender && "blender not available", timeout: 900_000 }, () => {
+test("two clean builds produce matching manifests", { skip: !hasBlender && "blender not available", timeout: 3_600_000 }, () => {
   const runs = ["a", "b"].map((n) => ({ dist: mkdtempSync(join(tmpdir(), `dist-${n}-`)), work: mkdtempSync(join(tmpdir(), `work-${n}-`)) }));
   try {
     for (const { dist, work } of runs) {

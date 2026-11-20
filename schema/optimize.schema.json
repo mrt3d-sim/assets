@@ -19,6 +19,7 @@
       "properties": {
         "dedup": { "type": "boolean" },
         "weld": { "type": "boolean" },
+        "keepAttributes": { "type": "boolean" },
         "instance": {
           "oneOf": [
             { "const": false },

@@ -33,6 +33,7 @@ $(WORK)/shell.params.json: params/shell.yaml scripts/lib/sourced.ts
 shell: $(WORK)/shell.params.json
 	mkdir -p $(dir $(SHELL_OUT))
 	$(BLENDER) -b --factory-startup --python scripts/blender/shell.py -- $(WORK)/shell.params.json $(SHELL_OUT)
+	$(NODE) scripts/lightmap.ts $(SHELL_OUT) $(dir $(SHELL_OUT))
 
 $(WORK)/budget.json: config/budget.yaml scripts/lib/sourced.ts
 	mkdir -p $(WORK)
@@ -58,7 +59,7 @@ logo:
 
 RAW_INPUTS = $(WORK)/raw/shell.glb $(WORK)/raw/signage.glb $(PLACEHOLDER_DIR)/sign-frame.glb
 
-$(WORK)/raw/shell.glb: $(WORK)/shell.params.json scripts/blender/shell.py scripts/blender/compat.py scripts/blender/common.py
+$(WORK)/raw/shell.glb: $(WORK)/shell.params.json scripts/blender/shell.py scripts/blender/bake.py scripts/blender/compat.py scripts/blender/common.py scripts/lightmap.ts
 	$(MAKE) shell SHELL_OUT=$@
 
 $(WORK)/raw/signage.glb: params/signage.yaml scripts/signage/build.ts scripts/signage/render.ts

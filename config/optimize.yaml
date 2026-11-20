@@ -17,6 +17,9 @@
 #   Normal maps use normalMode; all other data maps (metallicRoughness, occlusion, packed ORM,
 #   ...) use dataMode; both linear. Sources (PNG/JPEG/WebP) are downscaled to fit maxSize
 #   ("keep" = no limit) and every edge is snapped to a multiple of 4 (deterministic resize).
+# keepAttributes: keep vertex attributes no texture reads (default false). The shell needs it: its
+#   TEXCOORD_0 (metre box projection) has no texture yet, and pruning it would renumber the
+#   lightmap UVs from TEXCOORD_1 to TEXCOORD_0 (scripts/blender/bake.py, scripts/lightmap.ts).
 # Validated against schema/optimize.schema.json.
 
 normalMode: uastc
@@ -26,6 +29,7 @@ classes:
   shell:
     dedup: true
     weld: true
+    keepAttributes: true
     instance:
       min: 2
       # children of SHELL-baffles in work/raw/shell.glb: SHELL-baffle-0000 ... SHELL-baffle-0792

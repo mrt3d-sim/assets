@@ -5,6 +5,8 @@ Usage: blender -b --factory-startup --python scripts/blender/shell.py -- <params
 Geometry is computed in the glTF frame (metres, +X north, +Y up, +Z east, origin = box centre on
 the B2 platform finished floor) and mapped to Blender Z-up as (x, -z, y); the exporter's +Y-up
 conversion maps it back. Every dimension comes from the params JSON (params/shell.yaml).
+Also writes lightmap-<level>.png next to <out.glb> (bake.py); `make shell` then embeds them
+(scripts/lightmap.ts).
 """
 
 import json
@@ -17,11 +19,13 @@ import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import compat  # noqa: E402
-from common import COORD_DECIMALS, MATERIALS, MeshData, Rect, add_mesh_object, box, link, make_material, make_mesh, run_main, slab, to_blender  # noqa: E402
+from bake import bake_lightmaps  # noqa: E402
+from common import COORD_DECIMALS, MATERIALS, MeshData, Rect, add_mesh_object, box, link, make_material, make_mesh, run_main, slab, srgb_to_linear, to_blender  # noqa: E402
 
 Params = dict[str, Any]
 
 SHELL_MATERIALS = tuple(t for t in MATERIALS if t != "mat.train-body")
+LED_TOKEN = "mat.led-strip"
 
 
 # ---------- pure geometry (glTF frame) ----------
@@ -195,6 +199,70 @@ def stairs(p: Params) -> MeshData:
     return out
 
 
+def clear_spans(x0: float, x1: float, z0: float, z1: float, holes: list[Rect]) -> list[tuple[float, float]]:
+    """X spans of the strip [x0, x1] x [z0, z1] that do not cross any hole."""
+    cuts = sorted((max(h[0], x0), min(h[1], x1)) for h in holes if h[2] < z1 and z0 < h[3] and h[0] < x1 and x0 < h[1])
+    spans: list[tuple[float, float]] = []
+    start = x0
+    for a, b in cuts:
+        if a > start:
+            spans.append((start, a))
+        start = max(start, b)
+    if start < x1:
+        spans.append((start, x1))
+    return spans
+
+
+def strip_row(p: Params, x0: float, x1: float, zc: float, y_top: float, holes: list[Rect]) -> MeshData:
+    led = p["lighting"]["led"]
+    z0, z1 = zc - led["width"] / 2, zc + led["width"] / 2
+    out = MeshData()
+    for a, b in clear_spans(x0, x1, z0, z1, holes):
+        out.extend(box(a, b, y_top - led["depth"], y_top, z0, z1))
+    return out
+
+
+def led_strips(p: Params) -> MeshData:
+    """DESIGN "3D look" Lighting: LED strips under the platform ceiling along both platform edges and
+    rows under the concourse baffles, interrupted over ceiling voids."""
+    led = p["lighting"]["led"]
+    out = MeshData()
+    hl = p["platform"]["length"] / 2
+    platform_y = p["levels"]["platform_ffl"] + p["levels"]["platform_height"] - p["finishes"]["ceiling_panel_thickness"]
+    for sign in (-1, 1):
+        zc = sign * (p["platform"]["edge_offset"] - led["platform_edge_inset"])
+        out.extend(strip_row(p, -hl, hl, zc, platform_y, voids(p, "platform")))
+    cl = p["concourse"]["length"] / 2 - p["finishes"]["wall_thickness"]
+    concourse_y = concourse_ceiling_y(p) - p["concourse"]["ceiling"]["baffle_depth"]
+    for zc in led["concourse_rows_z"]:
+        out.extend(strip_row(p, -cl, cl, zc, concourse_y, voids(p, "concourse")))
+    return out
+
+
+def kelvin_to_srgb(kelvin: float) -> tuple[float, float, float]:
+    """Blackbody colour temperature to sRGB (0..1), Tanner Helland's fit to Mitchell Charity's
+    blackbody table: https://tannerhelland.com/2012/09/18/convert-temperature-rgb-algorithm-code.html
+    (5000 K -> #FFE4CE)."""
+    t = kelvin / 100
+
+    def clamp(v: float) -> float:
+        return min(255.0, max(0.0, v)) / 255
+
+    if t <= 66:
+        r = 255.0
+        g = 99.4708025861 * math.log(t) - 161.1195681661
+    else:
+        r = 329.698727446 * (t - 60) ** -0.1332047592
+        g = 288.1221695283 * (t - 60) ** -0.0755148492
+    if t >= 66:
+        b = 255.0
+    elif t <= 19:
+        b = 0.0
+    else:
+        b = 138.5177312231 * math.log(t - 10) - 305.0447927307
+    return (clamp(r), clamp(g), clamp(b))
+
+
 def psd_anchors(p: Params) -> list[Params]:
     """PSD-1 on the -Z (west) track side, PSD-2 on +Z (east): centre of each platform-edge PSD line."""
     eo = p["platform"]["edge_offset"]
@@ -226,26 +294,58 @@ def add_facility_empty(p: Params, f: Params) -> None:
     obj["level"] = f["level"]
 
 
-def build(p: Params) -> None:
+def led_material(p: Params) -> bpy.types.Material:
+    led = p["lighting"]["led"]
+    rgb = tuple(srgb_to_linear(c) for c in kelvin_to_srgb(led["colour_temperature_k"]))
+    mat = bpy.data.materials.new(LED_TOKEN)
+    bsdf = compat.principled_bsdf(mat)
+    bsdf.inputs["Base Color"].default_value = (*rgb, 1.0)
+    compat.set_emission(mat, (rgb[0], rgb[1], rgb[2]), led["emissive_strength"])
+    return mat
+
+
+def level_material(token: str, level: str) -> bpy.types.Material:
+    """Lightmapped meshes get a per-level material copy (`<token>@<level>`): a glTF material holds one
+    occlusionTexture, and tokens such as mat.ceiling-panel occur on both levels."""
+    mat = make_material(token, f"{token}@{level}")
+    mat["materialToken"] = token
+    return mat
+
+
+def build(p: Params) -> dict[str, list[bpy.types.Object]]:
+    """Builds the scene; returns the lightmapped objects per level. Stairs span both levels and the
+    baffles share one mesh, so neither is lightmapped (the PSD rails and LED strips neither)."""
     mats = {token: make_material(token) for token in SHELL_MATERIALS}
-    parts: list[tuple[str, MeshData, list[str]]] = [
-        ("SHELL-trackbed-1", trackbed(p, -1), ["mat.floor-platform"]),
-        ("SHELL-trackbed-2", trackbed(p, 1), ["mat.floor-platform"]),
-        ("SHELL-platform-floor", platform_floor(p), ["mat.floor-platform", "mat.queue-line"]),
-        ("SHELL-platform-walls", platform_walls(p), ["mat.wall-panel"]),
-        ("SHELL-platform-ceiling", platform_ceiling(p), ["mat.ceiling-panel"]),
+    mats[LED_TOKEN] = led_material(p)
+    lit: list[tuple[str, str, MeshData, list[str]]] = [
+        ("platform", "SHELL-trackbed-1", trackbed(p, -1), ["mat.floor-platform"]),
+        ("platform", "SHELL-trackbed-2", trackbed(p, 1), ["mat.floor-platform"]),
+        ("platform", "SHELL-platform-floor", platform_floor(p), ["mat.floor-platform", "mat.queue-line"]),
+        ("platform", "SHELL-platform-walls", platform_walls(p), ["mat.wall-panel"]),
+        ("platform", "SHELL-platform-ceiling", platform_ceiling(p), ["mat.ceiling-panel"]),
+        ("concourse", "SHELL-concourse-floor", concourse_floor(p), ["mat.floor-concourse"]),
+        ("concourse", "SHELL-concourse-walls", concourse_walls(p), ["mat.wall-white"]),
+        ("concourse", "SHELL-concourse-ceiling", concourse_ceiling(p), ["mat.ceiling-panel"]),
+    ]
+    unlit: list[tuple[str, MeshData, list[str]]] = [
         ("SHELL-psd-rail-1", psd_rail(p, -1), ["mat.stainless"]),
         ("SHELL-psd-rail-2", psd_rail(p, 1), ["mat.stainless"]),
-        ("SHELL-concourse-floor", concourse_floor(p), ["mat.floor-concourse"]),
-        ("SHELL-concourse-walls", concourse_walls(p), ["mat.wall-white"]),
-        ("SHELL-concourse-ceiling", concourse_ceiling(p), ["mat.ceiling-panel"]),
         ("SHELL-stairs", stairs(p), ["mat.floor-concourse"]),
+        ("SHELL-led-strips", led_strips(p), [LED_TOKEN]),
     ]
-    for name, data, tokens in parts:
+    levels: dict[str, list[bpy.types.Object]] = {}
+    level_mats: dict[str, bpy.types.Material] = {}
+    for level, name, data, tokens in lit:
+        for t in tokens:
+            level_mats.setdefault(f"{t}@{level}", level_material(t, level))
+        local = {t: level_mats[f"{t}@{level}"] for t in tokens}
+        levels.setdefault(level, []).append(add_mesh_object(name, data, tokens, local))
+    for name, data, tokens in unlit:
         add_mesh_object(name, data, tokens, mats)
     add_baffles(p, mats)
     for f in sorted(p["facilities"] + psd_anchors(p), key=lambda f: f["id"]):
         add_facility_empty(p, f)
+    return levels
 
 
 def parse_args(argv: list[str]) -> tuple[Path, Path]:
@@ -259,8 +359,9 @@ def main() -> None:
     params_path, out_path = parse_args(sys.argv)
     params: Params = json.loads(params_path.read_text(encoding="utf-8"))
     compat.reset_scene()
-    build(params)
+    levels = build(params)
     out_path.parent.mkdir(parents=True, exist_ok=True)
+    bake_lightmaps(params, levels, out_path.parent)
     compat.export_glb(str(out_path.resolve()))
     print(f"shell: wrote {out_path} (Blender {compat.blender_version()})")
 
