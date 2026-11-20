@@ -118,9 +118,23 @@
         "tripo": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["taskIds", "model", "textureModel", "configHash", "creditsUsed"],
+          "required": ["taskIds", "attribution", "model", "textureModel", "configHash", "creditsUsed"],
           "properties": {
             "taskIds": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+            "attribution": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["url", "license"],
+                "properties": {
+                  "url": { "type": "string", "minLength": 1 },
+                  "page": { "$ref": "#/$defs/url" },
+                  "license": { "type": "string", "minLength": 1 },
+                  "author": { "type": "string", "minLength": 1 }
+                }
+              }
+            },
             "model": { "type": "string" },
             "textureModel": { "type": "string" },
             "configHash": { "type": "string" },

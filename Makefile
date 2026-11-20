@@ -95,8 +95,8 @@ check:
 # One prop per call; dry run unless LIVE=1. Key comes from .env via $(NODE) only.
 .PHONY: props props-estimate
 props:
-	@test -n "$(PROP)" || { echo "usage: make props PROP=<id> [LIVE=1]"; exit 2; }
-	$(NODE) scripts/tripo/runner.ts --prop $(PROP) $(if $(LIVE),--live,)
+	@test -n "$(PROP)" || { echo "usage: make props PROP=<id> [LIVE=1 [REGENERATE=1]]"; exit 2; }
+	$(NODE) scripts/tripo/runner.ts --prop $(PROP) $(if $(LIVE),--live,) $(if $(REGENERATE),--regenerate,)
 
 props-estimate:
 	node scripts/tripo/runner.ts --estimate

@@ -9,7 +9,7 @@ import { propProvenance } from "../scripts/manifest.ts";
 import { createClient } from "../scripts/tripo/client.ts";
 import { type PropConfig, PROP_IDS, estimateCredits, loadPropConfig } from "../scripts/tripo/estimate.ts";
 import { type LedgerFile, type LedgerStatus, fileLedger, runProp, spentCredits } from "../scripts/tripo/runner.ts";
-import { FAKE_KEY, MODEL_URL, type MockScript, mockTripo, ok, success, taskReply } from "./fixtures/tripo-mock.ts";
+import { FAKE_KEY, MODEL_URL, type MockScript, glbBytes as glb, mockTripo, ok, success, taskReply } from "./fixtures/tripo-mock.ts";
 
 const root = join(import.meta.dirname, "..");
 
@@ -37,6 +37,7 @@ interface Harness {
   ledgerPath: string;
   mock: ReturnType<typeof mockTripo>;
   run(live?: boolean): ReturnType<typeof runProp>;
+  runWith(opts: { live: boolean; regenerate?: boolean }): ReturnType<typeof runProp>;
   ledger(): LedgerFile;
   cleanup(): void;
 }
@@ -62,6 +63,8 @@ function harness(script: MockScript, opts: { cfg?: Partial<PropConfig>; tasks?: 
     ledgerAtPoll.push(readFileSync(ledgerPath, "utf8"));
   };
   const client = createClient({ apiKey: FAKE_KEY, fetch: mock.fetch, sleep });
+  const runWith = (o: { live: boolean; regenerate?: boolean }): ReturnType<typeof runProp> =>
+    runProp(cfg.id, { base, client, ledger: fileLedger(ledgerPath), now: () => clock, sleep, log: (l) => logs.push(l), pollTimeoutMs: opts.pollTimeoutMs }, o);
   return {
     base,
     logs,
@@ -69,12 +72,8 @@ function harness(script: MockScript, opts: { cfg?: Partial<PropConfig>; tasks?: 
     ledgerAtPoll,
     ledgerPath,
     mock,
-    run: (live = true) =>
-      runProp(
-        cfg.id,
-        { base, client, ledger: fileLedger(ledgerPath), now: () => clock, sleep, log: (l) => logs.push(l), pollTimeoutMs: opts.pollTimeoutMs },
-        { live },
-      ),
+    run: (live = true) => runWith({ live }),
+    runWith,
     ledger: () => JSON.parse(readFileSync(ledgerPath, "utf8")) as LedgerFile,
     cleanup: () => rmSync(base, { recursive: true }),
   };
@@ -160,7 +159,7 @@ test("success writes GLB and ledger (taskId, model, configHash, credits); manife
     assert.ok(h.sleeps.every((s) => s >= 2000), "poll interval >= 2 s");
     const p = propProvenance(h.base, "bench");
     assert.equal(p.generator, "tripo3d");
-    assert.deepEqual(p.tripo, { taskIds: ["task-1"], model: "v3.1-20260211", textureModel: "v3.5-20260815", configHash: t?.configHash, creditsUsed: 30 });
+    assert.deepEqual(p.tripo, { taskIds: ["task-1"], model: "v3.1-20260211", textureModel: "v3.5-20260815", configHash: t?.configHash, creditsUsed: 30, attribution: [] });
     assert.deepEqual(readdirSync(join(h.base, "raw/props")).sort(), ["bench.glb", "ledger.json"]);
   } finally {
     h.cleanup();
@@ -287,7 +286,8 @@ test("poll timeout leaves the task unresolved, counted at estimate, and stops", 
     assert.equal(r.outcome, "stopped");
     assert.match(r.reason ?? "", /timed out/);
     assert.equal(h.mock.posts().length, 1);
-    assert.equal(h.ledger().tasks[0]?.status, "running");
+    assert.equal(h.ledger().tasks[0]?.status, "unknown");
+    assert.equal(h.ledger().tasks[0]?.apiStatus, "running");
     assert.equal(spentCredits(h.ledger().tasks), 30);
   } finally {
     h.cleanup();
@@ -353,7 +353,7 @@ test("key never appears in logs, thrown messages, ledger or written files", asyn
     }
   }
   const client = createClient({ apiKey: FAKE_KEY, fetch: mockTripo({ create: [{ throws: leaky }] }).fetch, sleep: async () => {} });
-  await assert.rejects(client.createTask({ type: "text_to_model" }), (err: Error) => !err.message.includes(FAKE_KEY) && !String(err.stack).includes(FAKE_KEY));
+  await assert.rejects(client.createTask("text_to_model", {}), (err: Error) => !err.message.includes(FAKE_KEY) && !String(err.stack).includes(FAKE_KEY));
 });
 
 test("committed prop configs are valid, pinned, and within face budgets", () => {
@@ -417,4 +417,122 @@ test("--prop dry run needs no key; --live without key exits 1 naming only the va
   assert.match(String(live.stderr), /TRIPO_API_KEY is not set/);
   assert.equal(cli(["--all"]).status, 2);
   assert.ok(!existsSync(join(root, "raw/props/bench.glb")));
+});
+
+const COMMON_KEYS = ["auto_size", "face_limit", "geometry_quality", "model", "pbr", "smart_low_poly", "texture", "texture_quality", "texture_version"];
+
+async function sentBody(cfg: Partial<PropConfig>, files: Record<string, string> = {}): Promise<{ path: string; body: Record<string, unknown> }> {
+  const h = harness({}, { cfg });
+  try {
+    for (const [f, text] of Object.entries(files)) {
+      mkdirSync(join(h.base, "raw/reference"), { recursive: true });
+      writeFileSync(join(h.base, f), text);
+    }
+    const r = await h.run();
+    assert.equal(r.outcome, "success", r.reason ?? "");
+    const post = h.mock.posts().filter((c) => c.url.includes("/generation/"));
+    assert.equal(post.length, 1);
+    return { path: new URL(post[0]?.url ?? "").pathname, body: JSON.parse(post[0]?.body ?? "{}") as Record<string, unknown> };
+  } finally {
+    h.cleanup();
+  }
+}
+
+test("text_to_model body has exactly the v3 keys, no type field", async () => {
+  const { path, body } = await sentBody({});
+  assert.equal(path, "/v3/generation/text-to-model");
+  assert.deepEqual(Object.keys(body).sort(), [...COMMON_KEYS, "prompt"].sort());
+  assert.equal(body.model, "v3.1-20260211");
+  assert.equal(body.texture_version, "v3.5-20260815");
+});
+
+test("image_to_model body sends input as the reference URL", async () => {
+  const { path, body } = await sentBody({ type: "image_to_model", prompt: undefined, references: [ref("front")] });
+  assert.equal(path, "/v3/generation/image-to-model");
+  assert.deepEqual(Object.keys(body).sort(), [...COMMON_KEYS, "input"].sort());
+  assert.equal(body.input, ref("front").url);
+});
+
+test("image_to_model with an owner photo uploads it and sends the file token as input", async () => {
+  const owner = { url: "raw/reference/gate.jpg", license: "CC BY 4.0", role: "front" as const };
+  const { body } = await sentBody({ type: "image_to_model", prompt: undefined, references: [owner] }, { "raw/reference/gate.jpg": "jpeg" });
+  assert.deepEqual(Object.keys(body).sort(), [...COMMON_KEYS, "input"].sort());
+  assert.equal(body.input, "ft-1");
+});
+
+test("multiview_to_model body sends inputs as [{front}, {left}, …]", async () => {
+  const left = { ...ref("left"), url: "https://upload.wikimedia.org/wikipedia/commons/y/yy/Left.jpg" };
+  const { path, body } = await sentBody({ type: "multiview_to_model", prompt: undefined, references: [left, ref("front")] });
+  assert.equal(path, "/v3/generation/multiview-to-model");
+  assert.deepEqual(Object.keys(body).sort(), [...COMMON_KEYS, "inputs"].sort());
+  assert.deepEqual(body.inputs, [{ front: ref("front").url }, { left: left.url }]);
+});
+
+test("--live on a generated prop is refused unless regenerate; success without GLB stops", async () => {
+  const done = { ...prior("bench", "success", 30), taskId: "done-1" };
+  const h = harness({}, { tasks: [done] });
+  try {
+    writeFileSync(join(h.base, "raw/props/bench.glb"), glb());
+    const r = await h.run();
+    assert.equal(r.outcome, "refused");
+    assert.match(r.reason ?? "", /--regenerate/);
+    assert.equal(h.mock.calls.length, 0);
+    const again = await h.runWith({ live: true, regenerate: true });
+    assert.equal(again.outcome, "success");
+    assert.equal(h.mock.posts().length, 1);
+  } finally {
+    h.cleanup();
+  }
+  const g = harness({}, { tasks: [{ ...prior("bench", "success", 30), taskId: "done-1" }] });
+  try {
+    const r = await g.runWith({ live: true, regenerate: true });
+    assert.equal(r.outcome, "stopped");
+    assert.match(r.reason ?? "", /bench\.glb is missing/);
+    assert.equal(g.mock.calls.length, 0);
+  } finally {
+    g.cleanup();
+  }
+});
+
+test("success without credits_consumed records the estimate, never 0", async () => {
+  const h = harness({ task: [taskReply("success", { output: { model_url: MODEL_URL } })] });
+  try {
+    const r = await h.run();
+    assert.equal(r.outcome, "success");
+    assert.equal(h.ledger().tasks[0]?.credits, 30);
+    assert.ok(h.logs.some((l) => l.includes("credits_consumed missing")));
+  } finally {
+    h.cleanup();
+  }
+});
+
+test("Retry-After is capped at 60 s", async () => {
+  const h = harness({ task: [{ status: 429, body: { code: 2000 }, headers: { "retry-after": "3600" } }, success(30)] });
+  try {
+    await h.run();
+    assert.ok(h.sleeps.includes(60_000));
+    assert.ok(!h.sleeps.some((s) => s > 60_000));
+  } finally {
+    h.cleanup();
+  }
+});
+
+test("create errors outside 400/401/403/404/422 are unknown outcomes", async () => {
+  for (const status of [409, 429, 500]) {
+    const h = harness({ create: [{ status, body: { code: 1 }, headers: { "retry-after": "1" } }] });
+    try {
+      const r = await h.run();
+      assert.equal(r.outcome, "stopped");
+      assert.equal(h.ledger().tasks[0]?.status, "unknown", String(status));
+    } finally {
+      h.cleanup();
+    }
+  }
+  const h = harness({ create: [{ status: 422, body: { code: 2002, message: "bad face_limit" } }] });
+  try {
+    assert.equal((await h.run()).outcome, "stopped");
+    assert.deepEqual(h.ledger().tasks, []);
+  } finally {
+    h.cleanup();
+  }
 });

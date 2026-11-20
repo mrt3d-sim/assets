@@ -5,12 +5,21 @@ import { unzipSync } from "fflate";
 import { countTriangles, readGlb } from "./lib/gltf.ts";
 import { loadSourced } from "./lib/sourced.ts";
 import { splashProvenance } from "./splash/build.ts";
+import { loadPropConfig } from "./tripo/estimate.ts";
 import type { LedgerFile } from "./tripo/runner.ts";
 
 export const DISCLAIMER = "Concept/demo — not an official MRT Jakarta product; data simulated.";
 
+export interface Attribution {
+  url: string;
+  page?: string;
+  license: string;
+  author?: string;
+}
+
 export interface Tripo {
   taskIds: string[];
+  attribution: Attribution[];
   model: string;
   textureModel: string;
   configHash: string;
@@ -80,7 +89,7 @@ function urlsIn(path: string): string[] {
 
 // Ledger shape: scripts/tripo/runner.ts LedgerFile. taskIds lists every attempt for the prop (failed
 // and unknown included, for audit); creditsUsed sums successful tasks only (failures are not charged).
-export function readTripoLedger(base: string, id: string): Tripo {
+export function readTripoLedger(base: string, id: string): Omit<Tripo, "attribution"> {
   const path = join(base, "raw/props/ledger.json");
   if (!existsSync(path)) throw new Error(`raw/props/${id}.glb exists but ${path} is missing`);
   const ledger = JSON.parse(readFileSync(path, "utf8")) as LedgerFile;
@@ -99,12 +108,16 @@ export function readTripoLedger(base: string, id: string): Tripo {
 
 export function propProvenance(base: string, id: string): Provenance {
   if (existsSync(join(base, "raw/props", `${id}.glb`))) {
+    // ASSET-10: reference photos (CC BY / CC BY-SA need attribution) come from the prop's config.
+    const cfg = loadPropConfig(base, id);
+    const attribution = cfg.references.map((r): Attribution => ({ url: r.url, ...(r.page ? { page: r.page } : {}), license: r.license, ...(r.author ? { author: r.author } : {}) }));
+    const pages = attribution.map((a) => a.page ?? a.url).filter((u) => u.startsWith("https://"));
     return {
       generator: "tripo3d",
       script: "scripts/tripo/runner.ts",
-      references: ["https://developers.tripo3d.ai"],
+      references: [...new Set(["https://developers.tripo3d.ai", ...pages])],
       params: `props/${id}.yaml`,
-      tripo: readTripoLedger(base, id),
+      tripo: { ...readTripoLedger(base, id), attribution },
     };
   }
   return { generator: "placeholder", script: "scripts/blender/placeholders.py", references: [] };
