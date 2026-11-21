@@ -67,9 +67,9 @@ props:
       value: 10000
       assumption: "face budget from ../platform/docs/research/3d-tooling.md (scripted budget assumption)"
     size:
-      value: [12, 6.0, 1.6]
+      value: [12, 7.0, 1.6]
       unit: m
-      assumption: "length and width match the ESC footprints in params/shell.yaml (12 x 1.6 m); 6.0 m overall height is the concourse-to-platform rise plus truss, unpublished"
+      assumption: "length and width are the ESC footprints in params/shell.yaml (12 x 1.6 m); 7.0 m overall height = the shell's platform-to-concourse rise 6.0 m (levels.concourse_ffl - platform_ffl) + balustrade/handrail about 1.0 m above the upper landing (params/props.yaml balustrade_height). Controller ruling 2026-11-21 (option a); all three asserted by scripts/lib/scripted.ts"
   ticket-gate:
     faces:
       value: 10000

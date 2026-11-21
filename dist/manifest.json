@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 7266678,
+  "payloadBytes": 7293618,
   "assets": [
     {
       "id": "shell",
@@ -176,44 +176,47 @@
         {
           "level": 0,
           "path": "props/escalator.lod0.glb",
-          "bytes": 2116,
-          "triangles": 12,
+          "bytes": 11356,
+          "triangles": 516,
           "simplifier": {
             "mode": "none",
             "error": null,
             "target": 10000,
-            "reached": 12
+            "reached": 516
           }
         },
         {
           "level": 1,
           "path": "props/escalator.lod1.glb",
-          "bytes": 2116,
-          "triangles": 12,
+          "bytes": 11700,
+          "triangles": 468,
           "simplifier": {
-            "mode": "none",
-            "error": null,
-            "target": 6,
-            "reached": 12
+            "mode": "standard",
+            "error": 0.02,
+            "target": 258,
+            "reached": 468
           }
         },
         {
           "level": 2,
           "path": "props/escalator.lod2.glb",
-          "bytes": 2116,
-          "triangles": 12,
+          "bytes": 10232,
+          "triangles": 238,
           "simplifier": {
-            "mode": "none",
-            "error": null,
-            "target": 2,
-            "reached": 12
+            "mode": "permissive",
+            "error": 0.02,
+            "target": 103,
+            "reached": 238
           }
         }
       ],
       "provenance": {
-        "generator": "placeholder",
-        "script": "scripts/blender/placeholders.py",
-        "references": []
+        "generator": "blender-script",
+        "script": "scripts/blender/props.py",
+        "references": [
+          "https://en.wikipedia.org/wiki/Escalator"
+        ],
+        "params": "params/props.yaml"
       }
     },
     {

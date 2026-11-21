@@ -21,6 +21,7 @@ interface Facility {
 // The parts of params/shell.yaml that scripted props share with the shell (asserted, so they cannot drift).
 export interface ShellLinks {
   psd: { height: number; door_pitch: number };
+  levels: { platform_ffl: number; concourse_ffl: number };
   facilities: Facility[];
 }
 
@@ -91,11 +92,42 @@ function ticketGate(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] 
   return e;
 }
 
+// Platform-level escalator: rise = the shell's platform-to-concourse height, footprint = every ESC facility's
+// length x width; the overall budget height is rise + balustrade_height.
+function escalator(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
+  const keys = ["balustrade_height", "incline_deg", "min_landing", "truss_depth", "deck_height", "skirt_width", "step_depth", "plate_thickness", "glass_thickness", "handrail_height", "handrail_width"];
+  const e = common(p, keys, [], ["material_truss", "material_steps", "material_glass", "material_handrail"]);
+  if (keys.some((k) => !(num(p, k) > 0))) e.push(`${keys.join(", ")} must be > 0`);
+  const rise = sy - num(p, "balustrade_height");
+  const shellRise = shell.levels.concourse_ffl - shell.levels.platform_ffl;
+  if (!near(rise, shellRise)) e.push(`rise ${+rise.toFixed(6)} (budget height ${sy} - balustrade_height ${num(p, "balustrade_height")}) must equal params/shell.yaml concourse_ffl - platform_ffl ${shellRise}`);
+  const escs = shell.facilities.filter((f) => f.kind === "escalator");
+  if (escs.length === 0) e.push("params/shell.yaml has no escalator facility");
+  for (const f of escs) {
+    if (!near(sx, f.length)) e.push(`budget length ${sx} must equal ${f.id} length ${f.length}`);
+    if (!near(sz, f.width)) e.push(`budget depth ${sz} must equal ${f.id} width ${f.width}`);
+  }
+  const angle = num(p, "incline_deg");
+  if (!(angle > 0 && angle <= 35)) e.push("incline_deg must be in (0, 35] (EN 115-1)");
+  const run = rise / Math.tan((angle * Math.PI) / 180);
+  const landing = (sx - run) / 2;
+  if (!(landing >= num(p, "min_landing"))) e.push(`landing length ${landing} must be >= min_landing ${num(p, "min_landing")}`);
+  if (!(num(p, "truss_depth") / Math.tan((angle * Math.PI) / 180) < run)) e.push("truss_depth must leave an inclined truss underside");
+  if (!(num(p, "truss_depth") < rise)) e.push(`truss_depth must be < rise ${rise}`);
+  if (!(num(p, "handrail_height") < num(p, "balustrade_height") - num(p, "deck_height"))) e.push("handrail_height must be < balustrade_height - deck_height (room for the glass)");
+  if (!(2 * num(p, "skirt_width") < sz)) e.push(`2 x skirt_width must be < depth ${sz}`);
+  if (!(num(p, "glass_thickness") < num(p, "skirt_width") && num(p, "handrail_width") <= num(p, "skirt_width"))) e.push("glass_thickness and handrail_width must fit on the skirt (skirt_width)");
+  if (!(num(p, "step_depth") < run)) e.push("step_depth must be < the inclined run");
+  if (!(num(p, "plate_thickness") < num(p, "deck_height"))) e.push("plate_thickness must be < deck_height");
+  return e;
+}
+
 // One validator per builder in scripts/blender/props.py BUILDERS (kept in step by tests/scripted.test.ts).
 export const SCRIPTED_VALIDATORS: Record<string, (p: Params, size: Size, shell: ShellLinks) => string[]> = {
   "sign-frame": signFrame,
   "psd-panel": psdPanel,
   "ticket-gate": ticketGate,
+  escalator,
 };
 
 export interface ScriptedProps {
@@ -106,7 +138,7 @@ function loadShellLinks(base: string, issues: string[]): ShellLinks {
   const path = join(base, SHELL_PARAMS);
   if (!existsSync(path)) {
     issues.push(`${SHELL_PARAMS} is missing (scripted props share its PSD and facility values)`);
-    return { psd: { height: Number.NaN, door_pitch: Number.NaN }, facilities: [] };
+    return { psd: { height: Number.NaN, door_pitch: Number.NaN }, levels: { platform_ffl: Number.NaN, concourse_ffl: Number.NaN }, facilities: [] };
   }
   return loadSourced(path).plain as ShellLinks;
 }
