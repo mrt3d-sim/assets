@@ -1,0 +1,54 @@
+{
+  "_note": "Preview-only placement of each prop LOD0 in dist/shell.glb (tools/preview/station.html). glTF metres, +X north, +Y up, +Z east, origin on the B2 platform floor (params/shell.yaml). position = prop root (base centre, README 'Prop placement convention'); yaw = degrees about +Y applied to the prop's +Z front; repeat = optional extra copies along step.",
+  "props": [
+    {
+      "id": "psd-panel",
+      "anchor": "PSD-1",
+      "position": [22.5, 0, -4.875],
+      "yaw": 0,
+      "repeat": { "count": 8, "step": [5, 0, 0] },
+      "_note": "PSD-1 (shell.py psd_anchors: x 0, z -platform.edge_offset = -5, west track side). 24 bays at psd.door_pitch 5.0 m from -60 to +60 (README 'Stopping datum'); bays 17-24 (centres 22.5..57.5) cover the two cars. z = centre of SHELL-psd-rail-1 (z -5 .. -5 + finishes.psd_rail_width 0.25). yaw 0: front +Z = platform side, track behind"
+    },
+    {
+      "id": "ratangga-head",
+      "anchor": "PSD-1",
+      "position": [50, -1.15, -6.6],
+      "yaw": 0,
+      "_note": "Leading car k=0 at x = 50 - 20k (README 'Stopping datum'), nose +X (travel north). y = platform_ffl - track.bed_depth (1.15, rail top, README 'Vertical datum'); z = -track.centre_offset (west track). +Z (doors' platform side) faces PSD-1"
+    },
+    {
+      "id": "ratangga-middle",
+      "anchor": "PSD-1",
+      "position": [30, -1.15, -6.6],
+      "yaw": 0,
+      "_note": "Car k=1 coupled behind the head car at x = 50 - 20 = 30 (no coupler gap); same y and z as ratangga-head"
+    },
+    {
+      "id": "ticket-gate",
+      "anchor": "GATE-1",
+      "position": [-30, 6, -11.6],
+      "yaw": 0,
+      "repeat": { "count": 9, "step": [0, 0, 0.9] },
+      "_note": "GATE-1 (x -30, z -8, length 8 along Z after rotation_deg 90, width 3 along X, concourse_ffl 6.0). Cabinets 1.6 m long along the 3 m passage (X, passenger walks +X), 0.9 m pitch (0.3 m cabinet + 0.6 m lane, assumption) centred on z -8"
+    },
+    {
+      "id": "escalator",
+      "anchor": "ESC-P1",
+      "position": [-30, 0, -1.6],
+      "yaw": 0,
+      "_note": "ESC-P1 (x -30, z -1.6, 12 x 1.6 m, rotation_deg 0, level platform): footprint centre = prop origin; lower landing -X on the platform floor, upper landing +X at concourse_ffl 6.0"
+    },
+    {
+      "id": "bench",
+      "position": [8, 0, -2.5],
+      "yaw": 180,
+      "_note": "Platform floor (platform_ffl 0) between STR-P3 (x -4..4) and LFT-1 (x 14..16), 2.5 m inside PSD-1; yaw 180 turns the seat side to -Z, facing the west track. Position assumption (no bench facility in params)"
+    },
+    {
+      "id": "sign-frame",
+      "position": [8, 4.35, -2.5],
+      "yaw": 90,
+      "_note": "Hung from the platform ceiling above the bench: y = platform_height 5.0 - ceiling_panel_thickness 0.05 - prop height 0.6 (rods touch the ceiling underside). yaw 90 turns the blank face to +X, across the platform walk. Position assumption"
+    }
+  ]
+}

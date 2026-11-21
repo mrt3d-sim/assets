@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Station preview</title>
+<style>
+  body { margin: 0; padding: 16px; background: #fff; font: 13px system-ui, sans-serif; color: #1c252e; }
+  h1 { font-size: 16px; margin: 0 0 4px; }
+  p.sub { margin: 0 0 12px; color: #637381; }
+  .grid { display: grid; grid-template-columns: repeat(2, 960px); gap: 12px; }
+  figure { margin: 0; }
+  figcaption { font-weight: 600; padding: 4px 0; }
+  canvas { display: block; width: 960px; height: 540px; background: #222; }
+  pre { font: 12px ui-monospace, monospace; background: #f4f6f8; padding: 8px; white-space: pre-wrap; max-width: 1932px; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<h1>Bundaran HI station: props LOD0 in shell (contact sheet)</h1>
+<p class="sub">Concept/demo — not an official MRT Jakarta product; data simulated. Placements: tools/preview/placements.json.</p>
+<div class="grid" id="grid"></div>
+<pre id="log">loading…</pre>
+<script type="module">
+  import * as THREE from "three";
+  import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+  import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
+  import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+  import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+  const DIST = "../../dist/";
+  const W = 960, H = 540;
+  const PROPS = ["bench", "sign-frame", "psd-panel", "ticket-gate", "escalator", "ratangga-head", "ratangga-middle"];
+  const VIEWS = [
+    { label: "1 Platform overview: ratangga-middle + ratangga-head behind PSD-1 bays", eye: [12, 1.7, 2.5], at: [40, 1.3, -5.5], fov: 55 },
+    { label: "2 Door alignment: car doors vs PSD bays (x 33..47)", eye: [40, 1.6, -1.2], at: [40, 1.3, -6.6], fov: 75 },
+    { label: "3 Vertical datum: middle-car rear end, track bed, platform edge", eye: [16.5, 1.0, -11.5], at: [20.5, 0.3, -5.5], fov: 60 },
+    { label: "4 Concourse: GATE-1 cabinets and ESC-P1 upper landing", eye: [-14, 9, 2], at: [-30, 6.3, -6.5], fov: 55 },
+    { label: "5 ESC-P1 from the platform, through its ceiling opening", eye: [-39, 1.8, 4.4], at: [-30, 3.0, -1.6], fov: 70 },
+    { label: "6 Close-up: bench and hanging sign-frame on the platform", eye: [13.5, 2.0, 1.5], at: [8, 2.4, -2.5], fov: 65 },
+  ];
+
+  const log = document.getElementById("log");
+  const lines = [];
+  const out = (s) => { lines.push(s); log.textContent = lines.join("\n"); };
+  const f3 = (v) => v.toFixed(3);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(1);
+  renderer.setSize(W, H, false);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.NeutralToneMapping;
+
+  const ktx2 = new KTX2Loader().setTranscoderPath("https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/basis/").detectSupport(renderer);
+  const loader = new GLTFLoader().setKTX2Loader(ktx2).setMeshoptDecoder(MeshoptDecoder);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x202428);
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.6;
+  scene.add(new THREE.HemisphereLight(0xf4f6f8, 0x5a5f66, 0.6));
+
+  function applyLightmap(root) {
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      for (const m of [o.material].flat()) {
+        if (!m.userData?.lightMap || !m.aoMap) continue;
+        m.lightMap = m.aoMap;
+        m.lightMap.channel = 1;
+        m.lightMap.colorSpace = THREE.NoColorSpace;
+        m.aoMap = null;
+        m.lightMapIntensity = Math.PI;
+        m.envMapIntensity = 0;
+        m.needsUpdate = true;
+      }
+    });
+  }
+
+  function worldBox(obj) { obj.updateWorldMatrix(true, true); return new THREE.Box3().setFromObject(obj, true); }
+
+  function worldVerts(mesh) {
+    const pos = mesh.geometry.attributes.position, v = new THREE.Vector3(), res = [];
+    const idx = mesh.geometry.index;
+    const n = idx ? idx.count : pos.count;
+    for (let i = 0; i < n; i++) { v.fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(mesh.matrixWorld); res.push(v.clone()); }
+    return res;
+  }
+
+  function doorClusters(car, platformZ) {
+    car.updateWorldMatrix(true, true);
+    const pts = [];
+    car.traverse((o) => { if (o.isMesh && o.material.name === "livery.door") pts.push(...worldVerts(o)); });
+    const centreZ = worldBox(car).getCenter(new THREE.Vector3()).z;
+    const side = pts.filter((p) => Math.sign(p.z - centreZ) === Math.sign(platformZ - centreZ));
+    side.sort((a, b) => a.x - b.x);
+    const clusters = [];
+    for (const p of side) {
+      const c = clusters.at(-1);
+      if (c && p.x - c.max.x < 1.0) c.expandByPoint(p); else clusters.push(new THREE.Box3(p.clone(), p.clone()));
+    }
+    return clusters;
+  }
+
+  try {
+    const [manifest, placements] = await Promise.all([
+      fetch(DIST + "manifest.json").then((r) => r.json()),
+      fetch("./placements.json").then((r) => r.json()),
+    ]);
+    const byId = Object.fromEntries(manifest.assets.map((a) => [a.id, a]));
+    const lod0 = (id) => DIST + byId[id].lods.find((l) => l.level === 0).path;
+
+    const shell = (await loader.loadAsync(lod0("shell"))).scene;
+    applyLightmap(shell);
+    scene.add(shell);
+    shell.updateWorldMatrix(true, true);
+    const node = (n) => shell.getObjectByName(n);
+
+    const placed = {};
+    for (const p of placements.props) {
+      if (!PROPS.includes(p.id)) throw new Error(`unknown prop ${p.id}`);
+      const src = (await loader.loadAsync(lod0(p.id))).scene;
+      const count = p.repeat?.count ?? 1, step = p.repeat?.step ?? [0, 0, 0];
+      placed[p.id] = [];
+      for (let i = 0; i < count; i++) {
+        const g = i === 0 ? src : src.clone(true);
+        g.position.set(p.position[0] + step[0] * i, p.position[1] + step[1] * i, p.position[2] + step[2] * i);
+        g.rotation.y = THREE.MathUtils.degToRad(p.yaw);
+        scene.add(g);
+        placed[p.id].push(g);
+      }
+    }
+    for (const id of PROPS) if (!placed[id]) throw new Error(`no placement for ${id}`);
+    scene.updateMatrixWorld(true);
+
+    const grid = document.getElementById("grid");
+    const camera = new THREE.PerspectiveCamera(55, W / H, 0.05, 400);
+    for (const v of VIEWS) {
+      camera.fov = v.fov; camera.position.set(...v.eye); camera.lookAt(...v.at); camera.updateProjectionMatrix();
+      renderer.render(scene, camera);
+      const fig = document.createElement("figure");
+      const cap = document.createElement("figcaption"); cap.textContent = v.label;
+      const c = document.createElement("canvas"); c.width = W; c.height = H;
+      c.getContext("2d").drawImage(renderer.domElement, 0, 0);
+      fig.append(cap, c); grid.append(fig);
+    }
+
+    // Alignment measurements (world metres).
+    const platformTop = worldBox(node("SHELL-platform-floor")).max.y;
+    const bedTop = worldBox(node("SHELL-trackbed-1")).max.y;
+    const railBox = worldBox(node("SHELL-psd-rail-1"));
+    out(`shell: platform floor top y=${f3(platformTop)}, west trackbed top y=${f3(bedTop)}, PSD-1 rail z ${f3(railBox.min.z)}..${f3(railBox.max.z)} y ${f3(railBox.min.y)}..${f3(railBox.max.y)}`);
+
+    const psd = placed["psd-panel"].map(worldBox);
+    const bayCentres = psd.map((b) => (b.min.x + b.max.x) / 2);
+    out(`psd-panel x${psd.length}: z ${f3(psd[0].min.z)}..${f3(psd[0].max.z)}, y ${f3(psd[0].min.y)}..${f3(psd[0].max.y)}; bay centres ${bayCentres.map((x) => x.toFixed(2)).join(", ")}; first..last x ${f3(psd[0].min.x)}..${f3(psd.at(-1).max.x)}`);
+    out(`  psd-panel top ${f3(psd[0].max.y)} vs rail underside ${f3(railBox.min.y)} (gap ${f3(railBox.min.y - psd[0].max.y)})`);
+
+    for (const id of ["ratangga-head", "ratangga-middle"]) {
+      const car = placed[id][0], b = worldBox(car);
+      out(`${id}: box x ${f3(b.min.x)}..${f3(b.max.x)} y ${f3(b.min.y)}..${f3(b.max.y)} z ${f3(b.min.z)}..${f3(b.max.z)}; base - trackbed top = ${f3(b.min.y - bedTop)}; platform-side face to PSD back gap = ${f3(psd[0].min.z - b.max.z)}, to platform edge (z -5) ${f3(-5 - b.max.z)}`);
+      const doors = doorClusters(car, -5);
+      for (const d of doors) {
+        const cx = (d.min.x + d.max.x) / 2;
+        const bay = bayCentres.reduce((a, x) => (Math.abs(x - cx) < Math.abs(a - cx) ? x : a), Infinity);
+        out(`  door x ${f3(d.min.x)}..${f3(d.max.x)} (w ${f3(d.max.x - d.min.x)}, centre ${f3(cx)}), sill y ${f3(d.min.y)} (platform ${f3(platformTop)}, step ${f3(d.min.y - platformTop)}), top y ${f3(d.max.y)}; nearest bay ${bay.toFixed(2)} offset ${f3(cx - bay)}`);
+      }
+    }
+
+    const gates = placed["ticket-gate"].map(worldBox);
+    const gU = gates.reduce((a, b) => a.union(b), gates[0].clone());
+    out(`ticket-gate x${gates.length}: union x ${f3(gU.min.x)}..${f3(gU.max.x)} z ${f3(gU.min.z)}..${f3(gU.max.z)} base y ${f3(gU.min.y)}; GATE-1 footprint x -31.5..-28.5 z -12..-4, concourse floor top ${f3(worldBox(node("SHELL-concourse-floor")).max.y)}; lane gap ${f3(gates[1].min.z - gates[0].max.z)}`);
+
+    const esc = placed["escalator"][0], eb = worldBox(esc);
+    const land = worldBox(esc.getObjectByName("escalator-landings"));
+    const upper = []; esc.getObjectByName("escalator-landings").traverse((o) => { if (o.isMesh) upper.push(...worldVerts(o).filter((p) => p.x > -26)); });
+    const upperTop = Math.max(...upper.map((p) => p.y));
+    const lower = []; esc.getObjectByName("escalator-landings").traverse((o) => { if (o.isMesh) lower.push(...worldVerts(o).filter((p) => p.x < -34)); });
+    out(`escalator ESC-P1: box x ${f3(eb.min.x)}..${f3(eb.max.x)} y ${f3(eb.min.y)}..${f3(eb.max.y)} z ${f3(eb.min.z)}..${f3(eb.max.z)}; void x -36..-24 z -2.4..-0.8; upper landing top y ${f3(upperTop)} (concourse 6.000), lower landing top y ${f3(Math.max(...lower.map((p) => p.y)))}, landings box y ${f3(land.min.y)}..${f3(land.max.y)}`);
+
+    const bench = worldBox(placed["bench"][0]), sign = worldBox(placed["sign-frame"][0]);
+    const ceil = worldBox(node("SHELL-platform-ceiling"));
+    const benchSrc = placed["bench"][0], inv = benchSrc.matrixWorld.clone().invert(), back = [];
+    benchSrc.traverse((o) => { if (o.isMesh) back.push(...worldVerts(o).filter((p) => p.y > 0.6).map((p) => p.applyMatrix4(inv))); });
+    out(`bench backrest (y > 0.6, ${back.length} verts): mean local z ${f3(back.reduce((a, p) => a + p.z, 0) / back.length)} (front +Z expects backrest at -Z)`);
+    out(`bench: x ${f3(bench.min.x)}..${f3(bench.max.x)} y ${f3(bench.min.y)}..${f3(bench.max.y)} z ${f3(bench.min.z)}..${f3(bench.max.z)}`);
+    out(`sign-frame: y ${f3(sign.min.y)}..${f3(sign.max.y)} (platform ceiling slab y ${f3(ceil.min.y)}..${f3(ceil.max.y)})`);
+
+    for (const p of placements.props) {
+      if (!p.anchor) continue;
+      const a = node(p.anchor).getWorldPosition(new THREE.Vector3());
+      out(`anchor ${p.anchor} (${a.toArray().map((x) => x.toFixed(2)).join(", ")}) <- ${p.id} at (${p.position.join(", ")})`);
+    }
+    document.title = "ready";
+  } catch (e) {
+    out(`ERROR ${e?.stack ?? e}`);
+    document.title = "error";
+  }
+</script>
+</body>
+</html>
