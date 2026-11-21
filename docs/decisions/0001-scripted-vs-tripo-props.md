@@ -46,7 +46,9 @@ Platform ADR 0001 sends every prop to Tripo3D. The first two live props showed w
 | psd-panel | Blender script | one door bay must equal the shell's `psd.door_pitch` (5.0 m) and `psd.height` (2.4 m), asserted |
 | ticket-gate | Blender script | cabinet length must fit the shell's GATE-1/GATE-2 gate-line depth (3 m), asserted |
 | escalator | Blender script | must meet the shell's 12 x 1.6 m ESC footprint and the 6.0 m platform-to-concourse rise, asserted; fits ESC-P1..P4 only |
-| bench, ratangga-head, ratangga-middle | Tripo3D | shape-heavy; proportions matter less than form |
+| ratangga-middle | Blender script | doors must sit on the shell's PSD bays (pitch, count, opening asserted); see "Ratangga: hybrid" |
+| ratangga-head | composite: Blender body + Tripo3D nose (scripted nose fallback) | see "Ratangga: hybrid" |
+| bench | Tripo3D | shape-heavy; proportions matter less than form |
 
 psd-panel, ticket-gate and escalator replaced their Tripo3D configs (never run, 0 credits). None of them has a placeholder any more.
 
@@ -63,6 +65,40 @@ escalators typically rise at 30 or 35 deg). The rise, length and width are asser
 Open item: the prop fits only the platform-level ESC-P1..P4. The concourse-level ESC-C1..C4 share the
 12 x 1.6 m footprint but climb `concourse_height + slab` = 5.5 m to the street, so they need a second
 variant (or stay unfurnished) until the owner decides.
+
+## Ratangga: hybrid (owner decision 2026-11-21, option 2)
+
+The full-car Tripo3D task `59600f21` (ratangga-head, image_to_model, 50 credits, in the ledger) failed: after the
+one uniform scale it measured 20 x 10.8 x 11.7 m against the 20 x 3.7 x 3.0 m budget, and it copied the
+third-party "Le Minerale" ad wrap of the reference photo's car side into its texture. Its nose (the cab front)
+looked right. So:
+
+- **Both car bodies are Blender scripts** with one shared cross-section and one livery (`params/props.yaml`
+  `ratangga`, `scripts/blender/ratangga.py`). A car body is dimension-critical: its doors must stop at the platform
+  screen doors, so the door pitch, door count per train and door width are asserted against `params/shell.yaml`
+  (`psd.door_pitch`, `psd.door_count_per_side`, `track.train_cars`) and the psd-panel `door_opening`.
+  ratangga-middle is a plain scripted prop; its Tripo3D config (never run) is removed.
+- **Only the head car's nose is generated**: `props/ratangga-head-nose.yaml`, image_to_model from a new
+  front-only crop of the same Wikimedia original (cab front face, no body side, no ad), max 2 attempts, its own
+  face budget (`config/budget.yaml` `parts.ratangga-head-nose`). Not run yet (owner approval needed).
+- `scripts/compose.ts` joins the body and the nose into one prop with sub-nodes `ratangga-head-body` /
+  `ratangga-head-nose`: rotation + one uniform scale (least squares on the rear-face width and height) + translation,
+  never per axis; joint residuals (width, height, roof line) within `nose_fit_tolerance_m` (50 mm) and the
+  composed length within 0.5%, or the build fails. The Tripo3D nose texture is repainted onto the scripted livery
+  by a deterministic palette mapping (chosen over material reassignment by region, which would need a reliable
+  segmentation of an unknown AI mesh; palette mapping keeps the texture detail and leaves glazing and lights alone).
+- **Fallback**: a scripted nose (`nose: scripted`, or automatically while `raw/props/ratangga-head-nose.glb` is
+  missing), so `make all` builds the head car before and without the live run.
+- Manifest: generator `composite` with `parts.body` (blender-script) and `parts.nose` (tripo3d with its task ids,
+  model, config hash, credits and attribution, or blender-script for the fallback).
+- The ledger keeps task `59600f21` under `ratangga-head` (spent, counts toward the cap). Its config
+  `props/ratangga-head.yaml` and crop `raw/reference/ratangga-head-front.jpg` are removed (in git history); the
+  Wikimedia original `raw/reference/ratangga-head-original.jpg` stays as the nose crop's source.
+
+Why hybrid rather than all scripted: the cab front carries the shape and surface detail that a scripted box
+nose cannot (windscreen frame, lights, curved flanks); everything that has to line up with the station (length,
+cross-section, doors) stays exact and scripted. Risk: the nose may again come back at wrong proportions; the fit
+check then fails the build loudly and the scripted nose remains the fallback.
 
 ## Consequences
 

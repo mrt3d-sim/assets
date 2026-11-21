@@ -20,7 +20,7 @@ Implemented except `make props` (Tripo runner not yet written):
 
 - `make shell` — run the Blender script on `params/shell.yaml`, export raw shell glTF (ASSET-01, ASSET-02)
 - `make props` — run recorded Tripo3D generation configs (ASSET-03); not part of the rebuild
-- `make scripted-props` — Blender: dimension-critical props (sign-frame, psd-panel, ticket-gate, escalator) from `params/props.yaml`, exact budget size
+- `make scripted-props` — Blender: dimension-critical props (sign-frame, psd-panel, ticket-gate, escalator, ratangga-middle, ratangga-head body + scripted nose parts) from `params/props.yaml`, then `scripts/compose.ts` joins ratangga-head = body + nose (Tripo3D nose if `raw/props/ratangga-head-nose.glb` exists)
 - `make signage` — scripted textured sign planes from text/SVG (ASSET-09)
 - `make splash` — generate the `.lottie` splash (ASSET-08)
 - `make optimize` — gltf-transform stage: decimate, meshopt/Draco, KTX2, LOD (ASSET-04)
