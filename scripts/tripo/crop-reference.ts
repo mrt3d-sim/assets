@@ -1,12 +1,12 @@
 // Crops a prop's Wikimedia reference photo by script (props/<id>.yaml `crop`, source pixels).
-// Downloads the original once to raw/reference/<id>-original.jpg (kept untouched, sha256 verified),
+// Downloads the original once to crop.original (default raw/reference/<id>-original.jpg; kept untouched, sha256 verified),
 // writes the reference's local url (fixed JPEG quality, metadata stripped) and checks its sha256.
 // Usage: node scripts/tripo/crop-reference.ts <prop-id>
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import sharp from "sharp";
-import { loadPropConfig } from "./estimate.ts";
+import { cropOriginal, loadPropConfig } from "./estimate.ts";
 import { atomicWrite } from "./runner.ts";
 
 const USER_AGENT = "mrt3d-asset-pipeline/1.0 (concept demo; scripted reference crop)";
@@ -36,7 +36,7 @@ export async function cropReference(base: string, id: string, opts: { fetch: typ
   if (!crop || !ref?.original_url) throw new Error(`props/${id}.yaml has no crop block with an original_url reference`);
   if (!crop.source_sha256) throw new Error(`props/${id}.yaml: crop.source_sha256 is required (sha256 of the Wikimedia original)`);
 
-  const original = join(base, "raw/reference", `${id}-original.jpg`);
+  const original = join(base, cropOriginal(cfg));
   mkdirSync(dirname(original), { recursive: true });
   if (!existsSync(original)) {
     const bytes = await download(ref.original_url, opts.fetch);

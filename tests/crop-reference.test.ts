@@ -128,6 +128,57 @@ test("ratangga-head dry run plans an upload of the cropped file at 50 credits pe
   assert.equal(estimateCredits(loadPropConfig(root, "ratangga-head")), 50);
 });
 
+const NOSE_PAGE = "https://commons.wikimedia.org/wiki/File:Jakarta_MRT_front_of_the_train.jpg";
+
+test("ratangga-head-nose: front-only crop of the ratangga-head original, own budget part, 2 attempts", () => {
+  const cfg = loadPropConfig(root, "ratangga-head-nose");
+  assert.equal(cfg.type, "image_to_model");
+  assert.equal(cfg.max_attempts, 2);
+  const r = cfg.references[0];
+  assert.equal(r?.url, "raw/reference/ratangga-head-nose-front.jpg");
+  assert.equal(r?.original_url, ORIGINAL_URL);
+  assert.equal(r?.page, NOSE_PAGE);
+  assert.deepEqual([r?.license, r?.author, r?.modification], ["CC BY 4.0", "VulcanSphere", "cropped"]);
+  assert.equal(cfg.crop?.original, "raw/reference/ratangga-head-original.jpg");
+  assert.equal(cfg.crop?.source_sha256, loadPropConfig(root, "ratangga-head").crop?.source_sha256, "same Wikimedia original");
+  assert.deepEqual([cfg.crop?.left, cfg.crop?.top, cfg.crop?.width, cfg.crop?.height], [1660, 640, 1020, 1952]);
+  assert.equal(sha(readFileSync(join(root, "raw/reference/ratangga-head-nose-front.jpg"))), cfg.crop?.sha256, "committed crop matches its sha256");
+  assert.ok(cfg.face_limit <= 20000);
+  assert.deepEqual([cfg.orientation.rawFront, cfg.orientation.longAxis], ["-x", "z"]);
+});
+
+test("cropReference reads crop.original when set (shared original, no download)", async () => {
+  const src = await sourceJpeg();
+  const b = mkdtempSync(join(tmpdir(), "crop-nose-"));
+  try {
+    mkdirSync(join(b, "props"));
+    mkdirSync(join(b, "config"));
+    mkdirSync(join(b, "raw/reference"), { recursive: true });
+    writeFileSync(join(b, "config/budget.yaml"), readFileSync(join(root, "config/budget.yaml")));
+    writeFileSync(join(b, "raw/reference/ratangga-head-original.jpg"), src);
+    const cfg = loadPropConfig(root, "ratangga-head-nose") as unknown as Record<string, unknown>;
+    const crop = { ...(cfg.crop as object), left: 8, top: 4, width: 16, height: 24, source_sha256: sha(src), sha256: "" };
+    writeFileSync(join(b, "props/ratangga-head-nose.yaml"), stringify({ ...cfg, crop }));
+    const r = await cropReference(b, "ratangga-head-nose", { fetch: (async () => { throw new Error("no network"); }) as unknown as typeof fetch });
+    assert.equal(r.original, join(b, "raw/reference/ratangga-head-original.jpg"));
+    const meta = await sharp(readFileSync(join(b, "raw/reference/ratangga-head-nose-front.jpg"))).metadata();
+    assert.deepEqual([meta.width, meta.height], [16, 24]);
+    writeFileSync(join(b, "props/ratangga-head-nose.yaml"), stringify({ ...cfg, crop: { ...crop, original: "raw/reference/ratangga-head-nose-front.jpg" } }));
+    assert.throws(() => loadPropConfig(b, "ratangga-head-nose"), /crop\.original must be a raw\/reference\/<name>-original\.jpg/);
+  } finally {
+    rmSync(b, { recursive: true });
+  }
+});
+
+test("ratangga-head-nose dry run plans an upload of the nose crop, no network", () => {
+  const env = { ...process.env };
+  delete env.TRIPO_API_KEY;
+  const r = spawnSync(process.execPath, ["scripts/tripo/runner.ts", "--prop", "ratangga-head-nose"], { cwd: root, env, encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /"input":"<file_token of raw\/reference\/ratangga-head-nose-front\.jpg>"/);
+  assert.match(r.stdout, /max_attempts 2/);
+});
+
 test("crop output url equal to the untouched original is rejected", () => {
   const cfg = loadPropConfigRaw();
   const refs = cfg.references as Record<string, unknown>[];

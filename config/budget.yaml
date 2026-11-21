@@ -106,3 +106,15 @@ props:
       value: [2.0, 0.6, 0.06]
       unit: m
       assumption: "typical framed wayfinding sign 2.0 m wide, 60 mm thick; 0.6 m is the overall height including the hanger rods on top (params/props.yaml rod_length 0.1 m, so the panel is 0.5 m). Scripted prop, exact size; real sign sizes come from params/signage.yaml"
+
+# Parts of composite props (not shipped on their own; a Tripo3D part has its own props/<id>.yaml). size
+# [x, y, z] in the composed prop's frame.
+parts:
+  ratangga-head-nose:
+    faces:
+      value: 20000
+      assumption: "cab nose module face budget, inside the 50,000 of the whole head car; the Tripo3D face_limit (props/ratangga-head-nose.yaml) stays below it"
+    size:
+      value: [1.5, 3.7, 3.0]
+      unit: m
+      assumption: "cab nose module: 1.5 m from the joint to the tip (the last door edge is 1.85 m from the car end at a 5.0 m door pitch, so the nose stays clear of it); joint cross-section = the car's 3.7 x 3.0 m"

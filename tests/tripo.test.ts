@@ -360,7 +360,7 @@ test("key never appears in logs, thrown messages, ledger or written files", asyn
 });
 
 test("committed prop configs are valid, pinned, and within face budgets", () => {
-  assert.deepEqual([...PROP_IDS].sort(), ["bench", "ratangga-head", "ratangga-middle"]);
+  assert.deepEqual([...PROP_IDS].sort(), ["bench", "ratangga-head", "ratangga-head-nose", "ratangga-middle"]);
   for (const id of SCRIPTED) assert.ok(!existsSync(join(root, `props/${id}.yaml`)), `${id} is scripted: no Tripo3D config`);
   for (const id of PROP_IDS) {
     const cfg = loadPropConfig(root, id);
