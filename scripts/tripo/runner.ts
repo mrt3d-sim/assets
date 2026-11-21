@@ -2,7 +2,7 @@
 // Never part of `make all`: generation is not deterministic and costs credits.
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { scriptedPropIds } from "../lib/scripted.ts";
+import { COMPOSITES, scriptedPropIds } from "../lib/scripted.ts";
 import { type TripoClient, TripoError, createClient, makeRedactor } from "./client.ts";
 import { CAP_CREDITS, type PropConfig, configHash, estimateAll, estimateCredits, formatEstimate, loadPropConfig } from "./estimate.ts";
 
@@ -198,7 +198,10 @@ async function fetchGlb(id: string, url: string, deps: RunDeps): Promise<string>
 
 // Scripted props and ids without props/<id>.yaml are refused before anything else (no network call).
 function notTripo(base: string, id: string): string | null {
-  if (scriptedPropIds(base).includes(id)) return `${id} is a scripted Blender prop (params/props.yaml, scripts/blender/props.py), not generated with Tripo3D`;
+  if (scriptedPropIds(base).includes(id)) {
+    const nose = COMPOSITES[id]?.nose;
+    return `${id} is a scripted Blender prop (params/props.yaml, scripts/blender/props.py), not generated with Tripo3D${nose ? `; only its part ${nose} has a Tripo3D config` : ""}`;
+  }
   if (!/^[a-z0-9-]+$/.test(id) || !existsSync(join(base, "props", `${id}.yaml`))) return `${id} has no Tripo3D config props/${id}.yaml`;
   return null;
 }

@@ -8,7 +8,7 @@ import { checkBudget, checkPropConfigs, loadBudget, lodWarnings, readPropBounds,
 import { type Manifest, buildManifest, writeManifest } from "../scripts/manifest.ts";
 import { parse, stringify } from "yaml";
 import { createIO } from "../scripts/lib/gltf.ts";
-import { fixtureDist, propGlb } from "./fixture.ts";
+import { compositeGlb, fixtureDist, propGlb } from "./fixture.ts";
 
 const root = join(import.meta.dirname, "..");
 const budget = loadBudget();
@@ -126,13 +126,45 @@ test("placeholder prop LOD0 keeps the ±25% per-axis check (no scaling)", async 
   const dir = await fixtureDist();
   try {
     const m = await buildManifest(dir);
-    assert.equal(m.assets.find((a) => a.id === "ratangga-middle")?.provenance.generator, "placeholder");
-    writeFileSync(join(dir, "props/ratangga-middle.lod0.glb"), await propGlb([40, 7.4, 6]));
+    const bench = m.assets.find((a) => a.id === "bench")!;
+    bench.provenance = { generator: "placeholder", script: "scripts/blender/placeholders.py", references: [] };
+    writeFileSync(join(dir, "props/bench.lod0.glb"), await propGlb([3.6, 1.7, 1.0]));
     assert.deepEqual(checkBudget(m, budget, [], await readPropBounds(dir, m)), [
-      "prop ratangga-middle: X extent 40.000 m vs budget 20 m (±25%)",
-      "prop ratangga-middle: Y extent 7.400 m vs budget 3.7 m (±25%)",
-      "prop ratangga-middle: Z extent 6.000 m vs budget 3 m (±25%)",
+      "prop bench: X extent 3.600 m vs budget 1.8 m (±25%)",
+      "prop bench: Y extent 1.700 m vs budget 0.85 m (±25%)",
+      "prop bench: Z extent 1.000 m vs budget 0.5 m (±25%)",
     ]);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
+
+test("composite ratangga-head: length ±scale_tolerance, cross-section ±nose_fit_tolerance_m, body exact, nose face budget", async () => {
+  assert.equal(budget.nose_fit_tolerance_m, 0.05);
+  assert.deepEqual(budget.parts?.["ratangga-head-nose"], { faces: 20000, size: [1.5, 3.7, 3.0] });
+  const dir = await fixtureDist();
+  try {
+    const m = await buildManifest(dir);
+    assert.equal(m.assets.find((a) => a.id === "ratangga-head")?.provenance.generator, "composite");
+    const check = async () => checkBudget(m, budget, [], await readPropBounds(dir, m));
+    assert.deepEqual(await check(), []);
+    const lod0 = join(dir, "props/ratangga-head.lod0.glb");
+    const car = async (len: number, nose: number[], level = 0) => writeFileSync(join(dir, `props/ratangga-head.lod${level}.glb`), await compositeGlb("ratangga-head", [len, 3.7, 3.0], nose));
+    await car(20.08, [1.58, 3.74, 3.04]);
+    assert.deepEqual(await check(), [], "nose 80 mm long and 40 mm over the cross-section: within tolerance, body still 18.5 m");
+    await car(20.3, [1.8, 3.8, 3.0]);
+    assert.deepEqual(await check(), [
+      "prop ratangga-head: X extent 20.3000 m vs budget 20 m (composite, ±0.5%)",
+      "prop ratangga-head: Y extent 3.8000 m vs budget 3.7 m (composite, ±0.05 m)",
+    ]);
+    await car(20.05, [1.5, 3.7, 3.0]);
+    assert.deepEqual(await check(), ["prop ratangga-head body: X extent 18.5500 m vs 18.5 m (scripted, ±0.001 m)"]);
+    await car(20, [1.5, 3.7, 3.0]);
+    await car(19.8, [1.3, 3.7, 3.0], 2);
+    assert.deepEqual(await check(), ["prop ratangga-head LOD2: X extent 19.8000 m vs budget 20 m (composite, ±0.5%)"]);
+    await car(20, [1.5, 3.7, 3.0], 2);
+    const tight = { ...budget, parts: { "ratangga-head-nose": { faces: 1, size: [1.5, 3.7, 3.0] as [number, number, number] } } };
+    assert.deepEqual(checkBudget(m, tight, [], await readPropBounds(dir, m)), ["prop ratangga-head nose: 2 triangles > 1 (parts.ratangga-head-nose)"]);
   } finally {
     rmSync(dir, { recursive: true });
   }

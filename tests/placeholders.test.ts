@@ -13,8 +13,8 @@ const blender = process.env.BLENDER ?? "blender";
 const hasBlender = spawnSync(blender, ["--version"], { stdio: "ignore" }).status === 0;
 
 // Scripted props (params/props.yaml) have no placeholder.
-const IDS = ["ratangga-head", "ratangga-middle", "bench"];
-const SCRIPTED = ["sign-frame", "psd-panel", "ticket-gate", "escalator"];
+const IDS = ["bench"];
+const SCRIPTED = ["sign-frame", "psd-panel", "ticket-gate", "escalator", "ratangga-middle", "ratangga-head"];
 
 type Budget = { props: Record<string, { faces: number; size: [number, number, number] }> };
 
@@ -76,11 +76,8 @@ test("placeholder materials follow the DESIGN table", { skip: !hasBlender, timeo
   build(dir);
   const mats = async (id: string) => (await readGlb(join(dir, `${id}.glb`))).getRoot().listMaterials();
 
-  for (const id of ["ratangga-head", "ratangga-middle"]) {
-    const train = (await mats(id)).find((m) => m.getName() === "mat.train-body");
-    assert.ok(train, `${id}: mat.train-body`);
-    assert.ok(Math.abs(train.getMetallicFactor() - 1) < 1e-6);
-    assert.ok(Math.abs(train.getRoughnessFactor() - 0.3) < 1e-6);
-  }
+  const stainless = (await mats("bench")).find((m) => m.getName() === "mat.stainless");
+  assert.ok(stainless, "bench: mat.stainless");
+  assert.ok(Math.abs(stainless.getMetallicFactor() - 1) < 1e-6);
   assert.ok(readFileSync(join(dir, "bench.glb")).length > 0);
 });

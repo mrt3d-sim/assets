@@ -7,6 +7,10 @@ shape-heavy props come from Tripo3D. The overall size [x, y, z] comes from budge
 every other dimension from props.params.json `props.<id>` (params/props.yaml). Each prop follows the README
 "Prop placement convention": root empty named after the prop id, front +Z, long side X, base on Y = 0,
 centred on X and Z. Add a prop by writing a builder and registering it in BUILDERS.
+
+Composite props (COMPOSITES) are built as parts into <out-dir>/parts/<part>.glb; scripts/compose.ts joins
+them into <out-dir>/<id>.glb. Ratangga cars (CAR_PROPS, scripts/blender/ratangga.py) get the shared
+params/props.yaml `ratangga` block merged under their own entry.
 """
 
 import json
@@ -20,6 +24,7 @@ import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import compat  # noqa: E402
+import ratangga  # noqa: E402
 from common import MeshData, add_mesh_object, box, link, make_material, run_main  # noqa: E402
 
 Size = tuple[float, float, float]
@@ -256,12 +261,29 @@ def escalator(prop_id: str, size: Size, p: Params) -> None:
     mesh_part(f"{prop_id}-handrails", rails, p["material_handrail"], mats, root, angle)
 
 
+def ratangga_head(prop_id: str, size: Size, p: Params, parts: dict[str, Any]) -> dict[str, Callable[[], None]]:
+    """Head car parts: body (car length - nose length) and the scripted nose (budget.json parts.<id>-nose)."""
+    body_id, nose_id = f"{prop_id}-body", f"{prop_id}-nose"
+    nose_size: Size = tuple(float(v) for v in parts[nose_id]["size"])  # type: ignore[assignment]
+    return {
+        body_id: lambda: ratangga.ratangga_head_body(body_id, size, nose_size[0], p),
+        nose_id: lambda: ratangga.ratangga_nose(nose_id, nose_size, p),
+    }
+
+
 BUILDERS: dict[str, Callable[[str, Size, Params], None]] = {
     "sign-frame": sign_frame,
     "psd-panel": psd_panel,
     "ticket-gate": ticket_gate,
     "escalator": escalator,
+    "ratangga-middle": ratangga.ratangga_middle,
 }
+
+COMPOSITES: dict[str, Callable[[str, Size, Params, dict[str, Any]], dict[str, Callable[[], None]]]] = {
+    "ratangga-head": ratangga_head,
+}
+
+CAR_PROPS = ("ratangga-middle", "ratangga-head")
 
 
 def parse_args(argv: list[str]) -> tuple[Path, Path, Path]:
@@ -273,20 +295,35 @@ def parse_args(argv: list[str]) -> tuple[Path, Path, Path]:
 
 def main() -> None:
     budget_path, params_path, out_dir = parse_args(sys.argv)
-    budget: dict[str, Any] = json.loads(budget_path.read_text(encoding="utf-8"))["props"]
-    params: dict[str, Any] = json.loads(params_path.read_text(encoding="utf-8"))["props"]
-    if set(params) != set(BUILDERS):
-        raise RuntimeError(f"params/props.yaml props {sorted(params)} must match the scripted builders {sorted(BUILDERS)}")
-    missing = sorted(set(BUILDERS) - set(budget))
+    budget_doc: dict[str, Any] = json.loads(budget_path.read_text(encoding="utf-8"))
+    budget: dict[str, Any] = budget_doc["props"]
+    doc: dict[str, Any] = json.loads(params_path.read_text(encoding="utf-8"))
+    params: dict[str, Any] = doc["props"]
+    ids = [*BUILDERS, *COMPOSITES]
+    if set(params) != set(ids):
+        raise RuntimeError(f"params/props.yaml props {sorted(params)} must match the scripted builders {sorted(ids)}")
+    missing = sorted(set(ids) - set(budget))
     if missing:
         raise RuntimeError(f"budget.json has no props entry for: {', '.join(missing)}")
+
+    def prop_params(prop_id: str) -> Params:
+        return {**doc["ratangga"], **params[prop_id]} if prop_id in CAR_PROPS else params[prop_id]
+
     out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "parts").mkdir(exist_ok=True)
     for prop_id, builder in BUILDERS.items():
         size: Size = tuple(float(v) for v in budget[prop_id]["size"])  # type: ignore[assignment]
         compat.reset_scene()
-        builder(prop_id, size, params[prop_id])
+        builder(prop_id, size, prop_params(prop_id))
         compat.export_glb(str((out_dir / f"{prop_id}.glb").resolve()))
         print(f"props: wrote {prop_id}.glb")
+    for prop_id, composite in COMPOSITES.items():
+        size = tuple(float(v) for v in budget[prop_id]["size"])  # type: ignore[assignment]
+        for part_id, build in composite(prop_id, size, prop_params(prop_id), budget_doc.get("parts", {})).items():
+            compat.reset_scene()
+            build()
+            compat.export_glb(str((out_dir / "parts" / f"{part_id}.glb").resolve()))
+            print(f"props: wrote parts/{part_id}.glb")
     print(f"props: done (Blender {compat.blender_version()})")
 
 

@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 7297206,
+  "payloadBytes": 7420026,
   "assets": [
     {
       "id": "shell",
@@ -276,44 +276,76 @@
         {
           "level": 0,
           "path": "props/ratangga-head.lod0.glb",
-          "bytes": 2164,
-          "triangles": 12,
+          "bytes": 32724,
+          "triangles": 3036,
           "simplifier": {
             "mode": "none",
             "error": null,
             "target": 50000,
-            "reached": 12
+            "reached": 3036
           }
         },
         {
           "level": 1,
           "path": "props/ratangga-head.lod1.glb",
-          "bytes": 2164,
-          "triangles": 12,
+          "bytes": 27436,
+          "triangles": 1558,
           "simplifier": {
-            "mode": "none",
-            "error": null,
-            "target": 6,
-            "reached": 12
+            "mode": "standard",
+            "error": 0.02,
+            "target": 1518,
+            "reached": 1558
           }
         },
         {
           "level": 2,
           "path": "props/ratangga-head.lod2.glb",
-          "bytes": 2164,
-          "triangles": 12,
+          "bytes": 23716,
+          "triangles": 781,
           "simplifier": {
-            "mode": "none",
-            "error": null,
-            "target": 2,
-            "reached": 12
+            "mode": "standard",
+            "error": 0.02,
+            "target": 607,
+            "reached": 781
           }
         }
       ],
       "provenance": {
-        "generator": "placeholder",
-        "script": "scripts/blender/placeholders.py",
-        "references": []
+        "generator": "composite",
+        "script": "scripts/compose.ts",
+        "references": [
+          "https://commons.wikimedia.org/wiki/File:Jakarta_MRT_TS11_leaving_Haji_Nawi_Station.jpg",
+          "https://commons.wikimedia.org/wiki/File:Jakarta_MRT_train.jpg"
+        ],
+        "params": "params/props.yaml",
+        "parts": {
+          "body": {
+            "generator": "blender-script",
+            "script": "scripts/blender/props.py",
+            "references": [
+              "https://commons.wikimedia.org/wiki/File:Jakarta_MRT_TS11_leaving_Haji_Nawi_Station.jpg",
+              "https://commons.wikimedia.org/wiki/File:Jakarta_MRT_train.jpg"
+            ],
+            "params": "params/props.yaml",
+            "node": "ratangga-head-body"
+          },
+          "nose": {
+            "generator": "blender-script",
+            "script": "scripts/blender/props.py",
+            "references": [
+              "https://commons.wikimedia.org/wiki/File:Jakarta_MRT_TS11_leaving_Haji_Nawi_Station.jpg",
+              "https://commons.wikimedia.org/wiki/File:Jakarta_MRT_train.jpg"
+            ],
+            "params": "params/props.yaml",
+            "node": "ratangga-head-nose",
+            "uniformScale": 1,
+            "residualMm": {
+              "width": 0,
+              "height": 0,
+              "roof": 0
+            }
+          }
+        }
       }
     },
     {
@@ -323,44 +355,48 @@
         {
           "level": 0,
           "path": "props/ratangga-middle.lod0.glb",
-          "bytes": 2144,
-          "triangles": 12,
+          "bytes": 20600,
+          "triangles": 2408,
           "simplifier": {
             "mode": "none",
             "error": null,
             "target": 50000,
-            "reached": 12
+            "reached": 2408
           }
         },
         {
           "level": 1,
           "path": "props/ratangga-middle.lod1.glb",
-          "bytes": 2144,
-          "triangles": 12,
+          "bytes": 16884,
+          "triangles": 1248,
           "simplifier": {
-            "mode": "none",
-            "error": null,
-            "target": 6,
-            "reached": 12
+            "mode": "standard",
+            "error": 0.02,
+            "target": 1204,
+            "reached": 1248
           }
         },
         {
           "level": 2,
           "path": "props/ratangga-middle.lod2.glb",
-          "bytes": 2144,
-          "triangles": 12,
+          "bytes": 14384,
+          "triangles": 668,
           "simplifier": {
-            "mode": "none",
-            "error": null,
-            "target": 2,
-            "reached": 12
+            "mode": "standard",
+            "error": 0.02,
+            "target": 481,
+            "reached": 668
           }
         }
       ],
       "provenance": {
-        "generator": "placeholder",
-        "script": "scripts/blender/placeholders.py",
-        "references": []
+        "generator": "blender-script",
+        "script": "scripts/blender/props.py",
+        "references": [
+          "https://commons.wikimedia.org/wiki/File:Jakarta_MRT_TS11_leaving_Haji_Nawi_Station.jpg",
+          "https://commons.wikimedia.org/wiki/File:Jakarta_MRT_train.jpg"
+        ],
+        "params": "params/props.yaml"
       }
     },
     {

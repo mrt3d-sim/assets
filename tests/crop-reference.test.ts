@@ -29,27 +29,14 @@ function base(cfgPatch: Record<string, unknown> = {}): string {
   mkdirSync(join(b, "raw/reference"), { recursive: true });
   writeFileSync(join(b, "config/budget.yaml"), readFileSync(join(root, "config/budget.yaml")));
   const cfg = { ...(loadPropConfigRaw()), ...cfgPatch };
-  writeFileSync(join(b, "props/ratangga-head.yaml"), stringify(cfg));
+  writeFileSync(join(b, "props/ratangga-head-nose.yaml"), stringify(cfg));
   return b;
 }
 
 function loadPropConfigRaw(): Record<string, unknown> {
-  const c = loadPropConfig(root, "ratangga-head") as unknown as Record<string, unknown>;
+  const c = loadPropConfig(root, "ratangga-head-nose") as unknown as Record<string, unknown>;
   return { ...c, crop: { ...(c.crop as object), left: 8, top: 4, width: 32, height: 24, source_sha256: "", sha256: "" } };
 }
-
-test("committed ratangga-head config sends the local cropped file and keeps original attribution", () => {
-  const cfg = loadPropConfig(root, "ratangga-head");
-  const r = cfg.references[0];
-  assert.equal(r?.url, "raw/reference/ratangga-head-front.jpg");
-  assert.equal(r?.original_url, ORIGINAL_URL);
-  assert.equal(r?.page, "https://commons.wikimedia.org/wiki/File:Jakarta_MRT_front_of_the_train.jpg");
-  assert.equal(r?.license, "CC BY 4.0");
-  assert.equal(r?.author, "VulcanSphere");
-  assert.equal(r?.modification, "cropped");
-  assert.match(cfg.crop?.source_sha256 ?? "", /^[0-9a-f]{64}$/);
-  assert.match(cfg.crop?.sha256 ?? "", /^[0-9a-f]{64}$/);
-});
 
 test("cropReference downloads once, verifies the original, crops deterministically and strips metadata", async () => {
   const src = await sourceJpeg();
@@ -62,28 +49,28 @@ test("cropReference downloads once, verifies the original, crops deterministical
   try {
     const patch = (p: Record<string, unknown>): void => {
       const cfg = loadPropConfigRaw();
-      writeFileSync(join(b, "props/ratangga-head.yaml"), stringify({ ...cfg, crop: { ...(cfg.crop as object), ...p } }));
+      writeFileSync(join(b, "props/ratangga-head-nose.yaml"), stringify({ ...cfg, crop: { ...(cfg.crop as object), ...p } }));
     };
     patch({ source_sha256: sha(src) });
-    const first = await cropReference(b, "ratangga-head", { fetch: fetchImpl });
+    const first = await cropReference(b, "ratangga-head-nose", { fetch: fetchImpl });
     assert.deepEqual(fetches, [ORIGINAL_URL]);
     assert.equal(first.sourceSha256, sha(src));
     const original = readFileSync(join(b, "raw/reference/ratangga-head-original.jpg"));
     assert.equal(sha(original), sha(src), "original kept untouched");
-    const out = readFileSync(join(b, "raw/reference/ratangga-head-front.jpg"));
+    const out = readFileSync(join(b, "raw/reference/ratangga-head-nose-front.jpg"));
     assert.equal(sha(out), first.sha256);
     const meta = await sharp(out).metadata();
     assert.deepEqual([meta.width, meta.height], [32, 24]);
     assert.equal(meta.exif, undefined, "metadata stripped");
 
-    const second = await cropReference(b, "ratangga-head", { fetch: fetchImpl });
+    const second = await cropReference(b, "ratangga-head-nose", { fetch: fetchImpl });
     assert.equal(fetches.length, 1, "no second download");
     assert.equal(second.sha256, first.sha256, "deterministic");
 
     patch({ source_sha256: sha(src), sha256: "0".repeat(64) });
-    await assert.rejects(cropReference(b, "ratangga-head", { fetch: fetchImpl }), /sha256/);
+    await assert.rejects(cropReference(b, "ratangga-head-nose", { fetch: fetchImpl }), /sha256/);
     patch({ source_sha256: "f".repeat(64) });
-    await assert.rejects(cropReference(b, "ratangga-head", { fetch: fetchImpl }), /source_sha256/);
+    await assert.rejects(cropReference(b, "ratangga-head-nose", { fetch: fetchImpl }), /source_sha256/);
   } finally {
     rmSync(b, { recursive: true });
   }
@@ -95,8 +82,8 @@ test("crop box outside the original is rejected", async () => {
   try {
     writeFileSync(join(b, "raw/reference/ratangga-head-original.jpg"), src);
     const cfg = loadPropConfigRaw();
-    writeFileSync(join(b, "props/ratangga-head.yaml"), stringify({ ...cfg, crop: { ...(cfg.crop as object), left: 40, width: 32, source_sha256: sha(src) } }));
-    await assert.rejects(cropReference(b, "ratangga-head", { fetch: (async () => { throw new Error("no network"); }) as typeof fetch }), /outside/);
+    writeFileSync(join(b, "props/ratangga-head-nose.yaml"), stringify({ ...cfg, crop: { ...(cfg.crop as object), left: 40, width: 32, source_sha256: sha(src) } }));
+    await assert.rejects(cropReference(b, "ratangga-head-nose", { fetch: (async () => { throw new Error("no network"); }) as typeof fetch }), /outside/);
   } finally {
     rmSync(b, { recursive: true });
   }
@@ -106,10 +93,10 @@ test("manifest attribution for a cropped reference names the original file and t
   const b = base();
   try {
     mkdirSync(join(b, "raw/props"), { recursive: true });
-    writeFileSync(join(b, "raw/props/ratangga-head.glb"), "x");
-    const task = { taskId: "h1", prop: "ratangga-head", type: "image_to_model", model: "v3.1-20260211", textureModel: "v3.5-20260815", configHash: "h", status: "success", estimate: 50, credits: 50 };
+    writeFileSync(join(b, "raw/props/ratangga-head-nose.glb"), "x");
+    const task = { taskId: "h1", prop: "ratangga-head-nose", type: "image_to_model", model: "v3.1-20260211", textureModel: "v3.5-20260815", configHash: "h", status: "success", estimate: 50, credits: 50 };
     writeFileSync(join(b, "raw/props/ledger.json"), JSON.stringify({ capCredits: 1800, tasks: [task] }));
-    const p = propProvenance(b, "ratangga-head");
+    const p = propProvenance(b, "ratangga-head-nose");
     const page = "https://commons.wikimedia.org/wiki/File:Jakarta_MRT_front_of_the_train.jpg";
     assert.deepEqual(p.references, ["https://developers.tripo3d.ai", page]);
     assert.deepEqual(p.tripo?.attribution, [{ url: ORIGINAL_URL, page, license: "CC BY 4.0", author: "VulcanSphere", modification: "cropped" }]);
@@ -118,14 +105,14 @@ test("manifest attribution for a cropped reference names the original file and t
   }
 });
 
-test("ratangga-head dry run plans an upload of the cropped file at 50 credits per attempt, no network", () => {
+test("ratangga-head-nose dry run costs 50 credits per attempt", () => {
   const env = { ...process.env };
   delete env.TRIPO_API_KEY;
-  const r = spawnSync(process.execPath, ["scripts/tripo/runner.ts", "--prop", "ratangga-head"], { cwd: root, env, encoding: "utf8" });
+  const r = spawnSync(process.execPath, ["scripts/tripo/runner.ts", "--prop", "ratangga-head-nose"], { cwd: root, env, encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /estimate 50 credits\/attempt/);
-  assert.match(r.stdout, /"input":"<file_token of raw\/reference\/ratangga-head-front\.jpg>"/);
-  assert.equal(estimateCredits(loadPropConfig(root, "ratangga-head")), 50);
+  assert.match(r.stdout, /"input":"<file_token of raw\/reference\/ratangga-head-nose-front\.jpg>"/);
+  assert.equal(estimateCredits(loadPropConfig(root, "ratangga-head-nose")), 50);
 });
 
 const NOSE_PAGE = "https://commons.wikimedia.org/wiki/File:Jakarta_MRT_front_of_the_train.jpg";
@@ -140,7 +127,7 @@ test("ratangga-head-nose: front-only crop of the ratangga-head original, own bud
   assert.equal(r?.page, NOSE_PAGE);
   assert.deepEqual([r?.license, r?.author, r?.modification], ["CC BY 4.0", "VulcanSphere", "cropped"]);
   assert.equal(cfg.crop?.original, "raw/reference/ratangga-head-original.jpg");
-  assert.equal(cfg.crop?.source_sha256, loadPropConfig(root, "ratangga-head").crop?.source_sha256, "same Wikimedia original");
+  assert.equal(cfg.crop?.source_sha256, sha(readFileSync(join(root, "raw/reference/ratangga-head-original.jpg"))), "the committed Wikimedia original");
   assert.deepEqual([cfg.crop?.left, cfg.crop?.top, cfg.crop?.width, cfg.crop?.height], [1660, 640, 1020, 1952]);
   assert.equal(sha(readFileSync(join(root, "raw/reference/ratangga-head-nose-front.jpg"))), cfg.crop?.sha256, "committed crop matches its sha256");
   assert.ok(cfg.face_limit <= 20000);
@@ -184,7 +171,7 @@ test("crop output url equal to the untouched original is rejected", () => {
   const refs = cfg.references as Record<string, unknown>[];
   const b = base({ references: [{ ...refs[0], url: "raw/reference/ratangga-head-original.jpg" }] });
   try {
-    assert.throws(() => loadPropConfig(b, "ratangga-head"), /must not be the untouched original/);
+    assert.throws(() => loadPropConfig(b, "ratangga-head-nose"), /must not be the untouched original/);
   } finally {
     rmSync(b, { recursive: true });
   }

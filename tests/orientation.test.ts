@@ -15,10 +15,8 @@ const root = join(import.meta.dirname, "..");
 // Dry-run config hashes before orientation existed (gate B fixes): orientation is post-processing
 // only and must not change what is sent to Tripo3D.
 const HASHES: Record<string, string> = {
-  "ratangga-head": "73136b1b69f66725471404d030456cfd43e49a7a62962d339e898145ea276cc5",
   // New config 2026-11-21 (front-only crop, owner option 2); never run.
   "ratangga-head-nose": "0f2975b52cd3fbc1fc36e88e0c83b3f75a05411ffb8723f6e25b6d65d2c401c2",
-  "ratangga-middle": "1a33d174baaca0dabf5d36b80968397df62406a16bcef12bf981d55332a1be1a",
   bench: "305a0a787678f33354fd9d82092444db15ee9d7a31e347dcf14ab7e836671846",
 };
 

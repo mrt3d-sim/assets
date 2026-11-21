@@ -7,8 +7,8 @@ import type { GenType } from "./client.ts";
 
 // Props and parts with a Tripo3D config props/<id>.yaml (a part, e.g. ratangga-head-nose, has its face budget
 // in config/budget.yaml parts). Scripted props (params/props.yaml, e.g. sign-frame, psd-panel, ticket-gate,
-// escalator) are not listed; their past ledger tasks still count toward the cap (runner spentCredits).
-export const PROP_IDS = ["ratangga-head", "ratangga-head-nose", "ratangga-middle", "bench"] as const;
+// escalator, ratangga-middle and the composite ratangga-head) are not listed; their past ledger tasks still count toward the cap (runner spentCredits).
+export const PROP_IDS = ["ratangga-head-nose", "bench"] as const;
 export const MODEL = "v3.1-20260211";
 export const TEXTURE_MODEL = "v3.5-20260815";
 export const CAP_CREDITS = 1800;

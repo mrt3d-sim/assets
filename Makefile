@@ -69,12 +69,15 @@ splash:
 logo:
 	bash scripts/splash/fetch-logo.sh
 
+# Blender builds the scripted props and the parts of composite props (parts/); scripts/compose.ts joins
+# ratangga-head = body + nose (Tripo3D raw/props/ratangga-head-nose.glb when present, else the scripted nose).
 .PHONY: scripted-props
 scripted-props: $(WORK)/budget.json $(WORK)/props.params.json
 	mkdir -p $(SCRIPTED_DIR)
 	$(BLENDER) -b --factory-startup --python scripts/blender/props.py -- $(WORK)/budget.json $(WORK)/props.params.json $(SCRIPTED_DIR)
+	$(NODE) scripts/compose.ts $(SCRIPTED_DIR)
 
-RAW_INPUTS = $(WORK)/raw/shell.glb $(WORK)/raw/signage.glb $(PLACEHOLDER_DIR)/ratangga-head.glb $(SCRIPTED_DIR)/sign-frame.glb
+RAW_INPUTS = $(WORK)/raw/shell.glb $(WORK)/raw/signage.glb $(PLACEHOLDER_DIR)/bench.glb $(SCRIPTED_DIR)/sign-frame.glb
 
 $(WORK)/raw/shell.glb: $(WORK)/shell.params.json scripts/blender/shell.py scripts/blender/bake.py scripts/blender/compat.py scripts/blender/common.py scripts/lightmap.ts
 	$(MAKE) shell SHELL_OUT=$@
@@ -82,12 +85,12 @@ $(WORK)/raw/shell.glb: $(WORK)/shell.params.json scripts/blender/shell.py script
 $(WORK)/raw/signage.glb: params/signage.yaml scripts/signage/build.ts scripts/signage/render.ts
 	$(MAKE) signage
 
-# placeholders.py writes every placeholder in one run; ratangga-head.glb stands in for the set.
-$(PLACEHOLDER_DIR)/ratangga-head.glb: $(WORK)/budget.json scripts/blender/placeholders.py scripts/blender/compat.py scripts/blender/common.py
+# placeholders.py writes every placeholder in one run; bench.glb stands in for the set.
+$(PLACEHOLDER_DIR)/bench.glb: $(WORK)/budget.json scripts/blender/placeholders.py scripts/blender/compat.py scripts/blender/common.py
 	$(MAKE) placeholders
 
-# props.py writes every scripted prop in one run; sign-frame.glb stands in for the set.
-$(SCRIPTED_DIR)/sign-frame.glb: $(WORK)/budget.json $(WORK)/props.params.json scripts/blender/props.py scripts/blender/compat.py scripts/blender/common.py
+# props.py + compose.ts write every scripted prop in one run; sign-frame.glb stands in for the set.
+$(SCRIPTED_DIR)/sign-frame.glb: $(WORK)/budget.json $(WORK)/props.params.json scripts/blender/props.py scripts/blender/ratangga.py scripts/blender/compat.py scripts/blender/common.py scripts/compose.ts props/ratangga-head-nose.yaml $(wildcard raw/props/ratangga-head-nose.glb)
 	$(MAKE) scripted-props
 
 .PHONY: optimize

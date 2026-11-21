@@ -6,7 +6,7 @@ Usage: blender -b --factory-startup --python scripts/blender/placeholders.py -- 
 Each prop is built in the glTF frame (X along track/travel, Y up, Z depth) centred on X and Z with its
 base on Y=0, sized from budget.json `props.<id>.size`. Root node is an empty named after the prop id.
 Front faces +Z as declared by `orientation.front` in props/<id>.yaml (README "Prop placement
-convention"); the shapes are symmetric in Z except as noted there (the ratangga-head nose points to +X).
+convention").
 """
 
 import json
@@ -24,8 +24,6 @@ from common import MATERIALS, MeshData, add_mesh_object, box, link, make_materia
 Size = tuple[float, float, float]
 Part = tuple[str, MeshData, str]  # node name suffix, geometry, material token
 
-CAR_BODY_MIN_Y = 0.0
-CAR_NOSE_SCALE = 0.85
 BENCH_SEAT_THICKNESS = 0.05
 BENCH_LEG = 0.06
 
@@ -33,28 +31,6 @@ BENCH_LEG = 0.06
 def centred(size: Size, y0: float, y1: float, x0: float | None = None, x1: float | None = None) -> MeshData:
     sx, _, sz = size
     return box(-sx / 2 if x0 is None else x0, sx / 2 if x1 is None else x1, y0, y1, -sz / 2, sz / 2)
-
-
-def frustum(x0: float, x1: float, back: tuple[float, float, float, float], front: tuple[float, float, float, float]) -> MeshData:
-    """Hexahedron between a back rect at x0 and a front rect at x1; rects are (y0, y1, z0, z1)."""
-    (by0, by1, bz0, bz1), (fy0, fy1, fz0, fz1) = back, front
-    verts = [
-        (x0, by0, bz0), (x0, by0, bz1), (x0, by1, bz1), (x0, by1, bz0),
-        (x1, fy0, fz0), (x1, fy0, fz1), (x1, fy1, fz1), (x1, fy1, fz0),
-    ]  # fmt: skip
-    faces = [(0, 1, 2, 3), (7, 6, 5, 4), (0, 3, 7, 4), (1, 5, 6, 2), (0, 4, 5, 1), (3, 2, 6, 7)]
-    return MeshData(verts, faces, [0] * len(faces))
-
-
-def ratangga_middle(size: Size) -> list[Part]:
-    return [("body", centred(size, CAR_BODY_MIN_Y, size[1]), "mat.train-body")]
-
-
-def ratangga_head(size: Size) -> list[Part]:
-    sx, sy, sz = size
-    nose = sz * CAR_NOSE_SCALE / 2
-    body = frustum(-sx / 2, sx / 2, (CAR_BODY_MIN_Y, sy, -sz / 2, sz / 2), (CAR_BODY_MIN_Y, sy * CAR_NOSE_SCALE, -nose, nose))
-    return [("body", body, "mat.train-body")]
 
 
 def bench(size: Size) -> list[Part]:
@@ -67,8 +43,6 @@ def bench(size: Size) -> list[Part]:
 
 
 BUILDERS: dict[str, Callable[[Size], list[Part]]] = {
-    "ratangga-head": ratangga_head,
-    "ratangga-middle": ratangga_middle,
     "bench": bench,
 }
 
