@@ -116,9 +116,18 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
 - Values shared with the shell (asserted by `scripts/lib/scripted.ts`, so prop and shell cannot drift):
   psd-panel width/height = `params/shell.yaml` `psd.door_pitch` / `psd.height` (the shell's PSD header beam sits
   above the 2.4 m); ticket-gate length (along the passage) fits every `GATE-n` facility width; escalator length and
-  width = every ESC facility (12 x 1.6 m) and rise = `levels.concourse_ffl - platform_ffl` (6.0 m), so its overall
-  height is 7.0 m (rise + 1.0 m balustrade), at 35 deg with 1.716 m landings. The psd-panel
-  door leaves are separate nodes (`psd-panel-leaf-left` / `-right`) so the viewer can slide them along X.
+  width = the footprint shared by every ESC facility (12 x 1.6 m) and rise = `levels.concourse_ffl - platform_ffl`
+  (6.0 m), so its overall height is 7.0 m (rise + 1.0 m balustrade above the step nosings), at 35 deg with 1.716 m
+  landings.
+- **The escalator prop fits ESC-P1..P4 only** (platform to concourse, 6.0 m rise). ESC-C1..C4 (concourse to street)
+  climb `concourse_height + slab` = 5.5 m and need a second variant; open item, do not place this prop there.
+- psd-panel: the prop's own 0.3 m header (with the dark strip) sits inside the 2.4 m, so the door glass ends at
+  2.1 m and the shell's 0.3 m PSD header beam stacks on top (accepted look, review M-1). The door leaves are
+  separate nodes (`psd-panel-leaf-left` / `-right`) with node extras `slideAxis: "x"` and `slideDistance` (±1.0 m,
+  door_opening / 2): translating a leaf by it opens it. Leaves run in front of the jambs and the fixed glass, so
+  they slide without touching any part.
+- Scripted props never use Permissive simplification (`config/optimize.yaml` `scriptedPermissiveLods: []`), and
+  `make budget` checks their LOD1/LOD2 size too, within `scripted_lod_tolerance_m` (5 mm).
 
 `scripts/optimize.ts` applies this to raw Tripo3D output: it rotates about Y so `rawFront` faces +Z, applies
 **one uniform scale** so the model's longest side equals the budget's longest side (never per axis), then
