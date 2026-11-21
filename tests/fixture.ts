@@ -63,7 +63,7 @@ export async function compositeGlb(id: string, size: number[], nose: number[], e
   return (await createIO()).writeBinary(doc);
 }
 
-export const SCRIPTED_NOSE = { noseSource: "scripted", uniformScale: 1, residualMm: { width: 0, height: 0, roof: 0 } };
+export const SCRIPTED_NOSE = { noseSource: "scripted", uniformScale: 1, residualMm: { width: 0, height: 0, crown: 0, roof: 0 } };
 
 export async function propGlb(size: number[], rootExtras?: Record<string, unknown>): Promise<Uint8Array> {
   return glb(["p"], {}, 0, size, rootExtras);

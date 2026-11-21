@@ -1,4 +1,4 @@
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadSourced } from "./sourced.ts";
 
@@ -23,7 +23,7 @@ interface Facility {
 export interface ShellLinks {
   psd: { height: number; door_pitch: number; door_count_per_side: number };
   levels: { platform_ffl: number; concourse_ffl: number };
-  track: { train_cars: number };
+  track: { train_cars: number; bed_depth: number };
   facilities: Facility[];
 }
 
@@ -193,6 +193,9 @@ function car(p: Params, [sx, sy, sz]: Size, shell: ShellLinks, ctx: Context): st
   if (!(num(p, "eave_height") < sy)) e.push(`eave_height must be < budget height ${sy} (roof curve)`);
   if (!(2 * num(p, "window_inset") < num(p, "window_top") - num(p, "window_bottom"))) e.push("2 x window_inset must be < the window band height");
   if (!(num(p, "skirt_inset") < sz / 2)) e.push(`skirt_inset must be < half the width ${sz / 2}`);
+  // Vertical datum (review I-3): the shell's platform floor is floor_height above the rail top, so a car stopped
+  // with its floor at platform level stands on the rails.
+  if (!near(num(p, "floor_height"), shell.track.bed_depth)) e.push(`floor_height ${num(p, "floor_height")} must equal params/shell.yaml track.bed_depth ${shell.track.bed_depth} (platform floor to rail top)`);
   const n = num(p, "doors_per_side");
   const pitch = sx / n;
   const width = num(p, "door_width");
@@ -237,6 +240,8 @@ function ratanggaHead(p: Params, size: Size, shell: ShellLinks, ctx: Context): s
   const setback = (sy - num(p, "windscreen_bottom")) * Math.tan((rake * Math.PI) / 180) + num(p, "plan_setback");
   if (!(setback < nx)) e.push(`front setback ${+setback.toFixed(4)} (rake over the windscreen + plan_setback) must be < nose length ${nx}`);
   if (!(num(p, "joint_slab_ratio") < 0.5)) e.push("joint_slab_ratio must be < 0.5");
+  const probes = p.roof_probe_heights;
+  if (!(Array.isArray(probes) && probes.length > 0 && probes.every((y) => typeof y === "number" && y >= num(p, "eave_height") && y < sy))) e.push(`roof_probe_heights must be heights in [eave_height ${num(p, "eave_height")}, ${sy}) (the roof curve)`);
   const r = (p.repaint ?? {}) as Params;
   const unit = (k: string) => num(r, k) >= 0 && num(r, k) <= 1;
   if (!(["dark_max", "bright_min", "neutral_saturation_max", "navy_lightness_max"].every(unit) && num(r, "dark_max") < num(r, "navy_lightness_max") && num(r, "navy_lightness_max") < num(r, "bright_min"))) e.push("repaint: dark_max < navy_lightness_max < bright_min, all in 0..1; neutral_saturation_max in 0..1");
@@ -270,7 +275,7 @@ function loadShellLinks(base: string, issues: string[]): ShellLinks {
   const path = join(base, SHELL_PARAMS);
   if (!existsSync(path)) {
     issues.push(`${SHELL_PARAMS} is missing (scripted props share its PSD and facility values)`);
-    return { psd: { height: Number.NaN, door_pitch: Number.NaN, door_count_per_side: Number.NaN }, levels: { platform_ffl: Number.NaN, concourse_ffl: Number.NaN }, track: { train_cars: Number.NaN }, facilities: [] };
+    return { psd: { height: Number.NaN, door_pitch: Number.NaN, door_count_per_side: Number.NaN }, levels: { platform_ffl: Number.NaN, concourse_ffl: Number.NaN }, track: { train_cars: Number.NaN, bed_depth: Number.NaN }, facilities: [] };
   }
   return loadSourced(path).plain as ShellLinks;
 }
@@ -310,7 +315,11 @@ export function noseSource(base: string, id: string, exists: (p: string) => bool
   const parts = COMPOSITES[id];
   if (!parts) throw new Error(`${id} is not a composite prop`);
   const wanted = loadScriptedProps(base).props[id]?.nose;
-  return wanted === "tripo" && exists(join(base, "raw/props", `${parts.nose}.glb`)) ? "tripo" : "scripted";
+  const raw = join(base, "raw/props", `${parts.nose}.glb`);
+  if (wanted !== "tripo" || !exists(raw)) return "scripted";
+  // A Git LFS pointer (binary not pulled) also exists; fail clearly instead of in the glb reader (review M-5).
+  if (exists === existsSync && readFileSync(raw).subarray(0, 4).toString("latin1") !== "glTF") throw new Error(`raw/props/${parts.nose}.glb is not a GLB (Git LFS pointer? run git lfs pull)`);
+  return "tripo";
 }
 
 if (import.meta.main) {

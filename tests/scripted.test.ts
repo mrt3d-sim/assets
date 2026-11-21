@@ -17,7 +17,7 @@ const hasBlender = spawnSync(blender, ["--version"], { stdio: "ignore" }).status
 const budget = loadSourced(join(root, "config/budget.yaml")).plain as { props: Record<string, { faces: number; size: [number, number, number] }>; scripted_size_tolerance_m: number };
 const shell = loadSourced(join(root, "params/shell.yaml")).plain as {
   psd: { height: number; door_pitch: number; door_count_per_side: number };
-  track: { train_cars: number };
+  track: { train_cars: number; bed_depth: number };
   levels: { platform_ffl: number; concourse_ffl: number };
   facilities: { kind: string; length: number; width: number }[];
 };
@@ -100,6 +100,7 @@ test("ratangga cars: door pitch = shell PSD pitch, one PSD bay per car door, doo
   const opening = (props.props["psd-panel"] as Record<string, number>).door_opening!;
   assert.equal((opening - car.door_width!) / 2, 0.35, "stopping tolerance each way");
   assert.deepEqual(budget.props["ratangga-head"]?.size, size, "both cars share the size and cross-section");
+  assert.equal(car.floor_height, shell.track.bed_depth, "car floor height = platform floor to rail top (review I-3)");
 });
 
 test("scripted params fail loudly: provenance, geometry, front, shell drift, unknown prop, conflicting Tripo3D YAML", () => {
@@ -138,6 +139,8 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
     [(d) => delete d.props["ratangga-middle"]?.front, /ratangga-middle: front missing/],
     [() => {}, /ratangga-middle: door pitch 5 \(budget length 20 \/ doors_per_side 4\) must equal params\/shell\.yaml psd\.door_pitch 4\.5/, (s) => ((s.psd?.door_pitch as Record<string, unknown>).value = 4.5)],
     [() => {}, /ratangga-head: doors_per_side 4 x track\.train_cars 6 must equal params\/shell\.yaml psd\.door_count_per_side 20/, (s) => ((s.psd?.door_count_per_side as Record<string, unknown>).value = 20)],
+    [() => {}, /ratangga-middle: floor_height 1\.15 must equal params\/shell\.yaml track\.bed_depth 0\.4 \(platform floor to rail top\)/, (s) => ((s.track?.bed_depth as Record<string, unknown>).value = 0.4)],
+    [setCar("floor_height", 1.1), /ratangga-head: floor_height 1\.1 must equal params\/shell\.yaml track\.bed_depth 1\.15/],
     [setCar("door_width", 2.1), /ratangga-middle: door_width 2\.1 must be < psd-panel door_opening 2/],
     [setCar("doors_per_side", 5), /door pitch 4 .* must equal params\/shell\.yaml psd\.door_pitch 5/],
     [setCar("window_top", 3.1), /door top 3 \(floor_height \+ door_height\) must be between window_top and eave_height/],
@@ -147,6 +150,7 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
     [set("ratangga-head", "nose", "ai"), /ratangga-head: nose must be tripo or scripted, got "ai"/],
     [set("ratangga-head", "rake_deg", 40), /ratangga-head: rake_deg must be in \[0, 45\)|front setback .* must be < nose length 1\.5/],
     [set("ratangga-head", "windscreen_half_width", 1.3), /windscreen and headlights must stay inside the flanks/],
+    [set("ratangga-head", "roof_probe_heights", [3.0, 3.5]), /ratangga-head: roof_probe_heights must be heights in \[eave_height 3\.2, 3\.7\)/],
     [set("ratangga-head", "headlight_top", 3.3), /headlight_top 3\.3 must be <= eave_height 3\.2/],
     [(d) => (d.props.travelator = { front: "x" }), /travelator: no size in config\/budget\.yaml/],
     [(d) => (d.props.chair = { front: "x" }), /chair: no size in config\/budget\.yaml/],
@@ -336,7 +340,7 @@ test("scripted props: exact budget size, placement convention, within face budge
     const head = await readGlb(join(a, "ratangga-head.glb"));
     assertDoorsOnPsdBays(head, "ratangga-head-body-shell");
     const nose = head.getRoot().listNodes().find((n) => n.getName() === "ratangga-head-nose");
-    assert.deepEqual(nose?.getExtras(), { noseSource: "scripted", uniformScale: 1, residualMm: { width: 0, height: 0, roof: 0 } });
+    assert.deepEqual(nose?.getExtras(), { noseSource: "scripted", uniformScale: 1, residualMm: { width: 0, height: 0, crown: 0, roof: 0 } });
     const bodyBox = getBounds(head.getRoot().listNodes().find((n) => n.getName() === "ratangga-head-body")!);
     assert.deepEqual([...bodyBox.min, ...bodyBox.max].map((v) => +v.toFixed(4)), [-10, 0, -1.5, 8.5, 3.7, 1.5], "head body: 20 m - 1.5 m nose");
     const car = materials(head);

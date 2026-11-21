@@ -163,6 +163,9 @@ test("composite ratangga-head: length ±scale_tolerance, cross-section ±nose_fi
     await car(19.8, [1.3, 3.7, 3.0], 2);
     assert.deepEqual(await check(), ["prop ratangga-head LOD2: X extent 19.8000 m vs budget 20 m (composite, ±0.5%)"]);
     await car(20, [1.5, 3.7, 3.0], 2);
+    await writeFileSync(join(dir, "props/ratangga-head.lod1.glb"), await compositeGlb("ratangga-head", [19.99, 3.7, 3.0], [1.5, 3.7, 3.0]));
+    assert.deepEqual(await check(), ["prop ratangga-head LOD1 body: X extent 18.4900 m vs 18.5 m (scripted LOD, ±0.005 m)"], "body on LOD1/LOD2 within scripted_lod_tolerance_m (review M-4)");
+    await car(20, [1.5, 3.7, 3.0], 1);
     const tight = { ...budget, parts: { "ratangga-head-nose": { faces: 1, size: [1.5, 3.7, 3.0] as [number, number, number] } } };
     assert.deepEqual(checkBudget(m, tight, [], await readPropBounds(dir, m)), ["prop ratangga-head nose: 2 triangles > 1 (parts.ratangga-head-nose)"]);
   } finally {

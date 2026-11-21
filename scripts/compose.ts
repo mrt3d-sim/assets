@@ -64,15 +64,67 @@ export interface Section {
   zCentre: number;
 }
 
+// Loops, not Math.min(...arr): spreading a large vertex array overflows the call stack (review M-1).
+function minOf(vs: number[]): number {
+  let m = Number.POSITIVE_INFINITY;
+  for (const v of vs) if (v < m) m = v;
+  return m;
+}
+
+function maxOf(vs: number[]): number {
+  let m = Number.NEGATIVE_INFINITY;
+  for (const v of vs) if (v > m) m = v;
+  return m;
+}
+
+function slabOf(verts: V3[], end: "min" | "max", slab: number): { xEnd: number; near: V3[] } {
+  const xs = verts.map((v) => v[0]);
+  const xEnd = end === "min" ? minOf(xs) : maxOf(xs);
+  return { xEnd, near: verts.filter((v) => Math.abs(v[0] - xEnd) <= slab) };
+}
+
 // Cross-section at one X end: the bounding box (Y, Z) of the vertices within `slab` of that end.
 export function jointSection(verts: V3[], end: "min" | "max", slab: number): Section {
-  const xs = verts.map((v) => v[0]);
-  const xEnd = end === "min" ? Math.min(...xs) : Math.max(...xs);
-  const near = verts.filter((v) => Math.abs(v[0] - xEnd) <= slab);
+  const { xEnd, near } = slabOf(verts, end, slab);
   const ys = near.map((v) => v[1]);
   const zs = near.map((v) => v[2]);
-  const [yMin, yMax, zMin, zMax] = [Math.min(...ys), Math.max(...ys), Math.min(...zs), Math.max(...zs)];
+  const [yMin, yMax, zMin, zMax] = [minOf(ys), maxOf(ys), minOf(zs), maxOf(zs)];
   return { xEnd, width: zMax - zMin, height: yMax - yMin, yMin, yMax, zCentre: (zMin + zMax) / 2 };
+}
+
+type P2 = [number, number];
+
+// Convex hull (Andrew's monotone chain) of the cross-section folded about its centre line: points (|z - zc|, y),
+// plus the centre line itself. Its outer edge is the half-width profile of the joint face.
+export function foldedHull(points: V3[], zCentre: number): P2[] {
+  const pts: P2[] = points.map((v) => [Math.abs(v[2] - zCentre), v[1]]);
+  const ys = pts.map((p) => p[1]);
+  pts.push([0, minOf(ys)], [0, maxOf(ys)]);
+  pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o: P2, a: P2, b: P2): number => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const chain = (list: P2[]): P2[] => {
+    const out: P2[] = [];
+    for (const p of list) {
+      while (out.length >= 2 && cross(out[out.length - 2]!, out[out.length - 1]!, p) <= 0) out.pop();
+      out.push(p);
+    }
+    out.pop();
+    return out;
+  };
+  return [...chain(pts), ...chain([...pts].reverse())];
+}
+
+// Half-width of a folded hull at height y (0 outside its height range).
+export function halfWidthAt(hull: P2[], y: number): number {
+  let best = 0;
+  for (let i = 0; i < hull.length; i++) {
+    const [a, b] = [hull[i]!, hull[(i + 1) % hull.length]!];
+    const [lo, hi] = a[1] <= b[1] ? [a, b] : [b, a];
+    if (y < lo[1] - 1e-9 || y > hi[1] + 1e-9) continue;
+    const z = hi[1] - lo[1] < 1e-12 ? Math.max(a[0], b[0]) : lo[0] + ((y - lo[1]) / (hi[1] - lo[1])) * (hi[0] - lo[0]);
+    if (z > best) best = z;
+  }
+  return best;
 }
 
 export interface FitOptions {
@@ -82,12 +134,15 @@ export interface FitOptions {
   jointSlabRatio: number;
   tolerance: number;
   lengthTolerance: number;
+  // Heights (car frame, m) where the roof curve's half-width is compared (params roof_probe_heights).
+  roofProbes: number[];
 }
 
 export interface NoseFit {
   scale: number;
   translation: V3;
-  residualMm: { width: number; height: number; roof: number };
+  residualMm: { width: number; height: number; crown: number; roof: number };
+  roofProbesMm: { y: number; mm: number }[];
   length: number;
   issues: string[];
 }
@@ -96,26 +151,35 @@ const mm = (m: number): number => Math.round(m * 10000) / 10 + 0;
 
 // Uniform scale s minimising (s W_n - W_b)^2 + (s H_n - H_b)^2 over the rear-face width W and height H; the
 // translation puts the nose's rear face on the body's joint plane, its lowest point on y = 0 (like the body) and
-// its rear face's Z centre on the body's. Residuals: width and height of the scaled rear face minus the body's,
-// and roof = the step in the roof line at the joint (nose rear-face top minus body joint top). `nose` vertices
-// are already oriented (tip +X, right-hand side +Z).
+// its rear face's Z centre on the body's. Residuals (mm): width and height of the scaled rear face minus the
+// body's; crown = the step in the roof line at the joint (nose rear-face top minus body joint top); roof = the
+// worst half-width difference of the roof curve at the probe heights (eave, mid-roof, near the crown), both
+// joint faces folded about their centre line (review I-1). `nose` vertices are already oriented (tip +X,
+// right-hand side +Z).
 export function fitNose(body: V3[], nose: V3[], o: FitOptions): NoseFit {
+  const bodySlab = slabOf(body, "max", o.jointSlabRatio * o.noseSize[0]);
   const b = jointSection(body, "max", o.jointSlabRatio * o.noseSize[0]);
   const xs = nose.map((v) => v[0]);
-  const [nx0, nx1] = [Math.min(...xs), Math.max(...xs)];
+  const [nx0, nx1] = [minOf(xs), maxOf(xs)];
+  const noseSlab = slabOf(nose, "min", o.jointSlabRatio * (nx1 - nx0));
   const n = jointSection(nose, "min", o.jointSlabRatio * (nx1 - nx0));
   const s = (n.width * b.width + n.height * b.height) / (n.width ** 2 + n.height ** 2);
-  const ny0 = Math.min(...nose.map((v) => v[1]));
+  const ny0 = minOf(nose.map((v) => v[1]));
   const t: V3 = [b.xEnd - s * nx0, -s * ny0, b.zCentre - s * n.zCentre];
-  const residualMm = { width: mm(s * n.width - b.width), height: mm(s * n.height - b.height), roof: mm(s * n.yMax + t[1] - b.yMax) };
-  const bodyX0 = Math.min(...body.map((v) => v[0]));
+  const bodyHull = foldedHull(bodySlab.near, b.zCentre);
+  const placed = noseSlab.near.map((v): V3 => [s * v[0] + t[0], s * v[1] + t[1], s * v[2] + t[2]]);
+  const noseHull = foldedHull(placed, b.zCentre);
+  const roofProbesMm = o.roofProbes.map((y) => ({ y, mm: mm(halfWidthAt(noseHull, y) - halfWidthAt(bodyHull, y)) }));
+  const roof = roofProbesMm.reduce((w, p) => (Math.abs(p.mm) > Math.abs(w) ? p.mm : w), 0);
+  const residualMm = { width: mm(s * n.width - b.width), height: mm(s * n.height - b.height), crown: mm(s * n.yMax + t[1] - b.yMax), roof };
+  const bodyX0 = minOf(body.map((v) => v[0]));
   const length = s * nx1 + t[0] - bodyX0;
   const issues: string[] = [];
   const tol = mm(o.tolerance);
   for (const [k, r] of Object.entries(residualMm)) if (Math.abs(r) > tol) issues.push(`nose ${k} residual ${r > 0 ? "+" : ""}${r.toFixed(1)} mm exceeds ±${tol} mm (nose_fit_tolerance_m)`);
   const want = o.carSize[0];
   if (Math.abs(length - want) > o.lengthTolerance * want) issues.push(`composed length ${length.toFixed(3)} m differs from ${want} m by more than ±${o.lengthTolerance * 100}% (scale_tolerance)`);
-  return { scale: s, translation: t, residualMm, length, issues };
+  return { scale: s, translation: t, residualMm, roofProbesMm, length, issues };
 }
 
 // Repaint thresholds (params/props.yaml ratangga-head.repaint) and target colours (sRGB 0..255).
@@ -312,6 +376,7 @@ export async function composeAll(base: string, dir: string): Promise<void> {
       noseSize: part.size,
       noseFaces: part.faces,
       jointSlabRatio: p.joint_slab_ratio as number,
+      roofProbes: p.roof_probe_heights as number[],
       tolerance: budget.nose_fit_tolerance_m,
       lengthTolerance: budget.scale_tolerance,
       ...(source === "tripo" ? { repaint: { ...rp, stripe: hexRgb(livery.stripe!), navy: hexRgb(livery.cab_lower!), body: bodyColour(body, p.material_body as string) } } : {}),
@@ -320,7 +385,8 @@ export async function composeAll(base: string, dir: string): Promise<void> {
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, await io.writeBinary(out));
     const r = fit.residualMm;
-    console.log(`${id}: ${source} nose ${nosePath}, uniform scale ${fit.scale.toFixed(6)}, residual width ${r.width} / height ${r.height} / roof ${r.roof} mm, length ${fit.length.toFixed(4)} m`);
+    console.log(`${id}: ${source} nose ${nosePath}, uniform scale ${fit.scale.toFixed(6)}, residual width ${r.width} / height ${r.height} / crown ${r.crown} / roof ${r.roof} mm, length ${fit.length.toFixed(4)} m`);
+    console.log(`${id}: roof curve half-width residual ${fit.roofProbesMm.map((q) => `${q.mm} mm at y ${q.y}`).join(", ")}`);
     if (repaint) console.log(`${id}: repaint texels kept ${repaint.kept}, neutral ${repaint.neutral}, stripe ${repaint.stripe}, navy ${repaint.navy}`);
     console.log(`compose: wrote ${target}`);
   }

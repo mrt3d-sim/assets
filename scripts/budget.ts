@@ -33,7 +33,7 @@ export interface PropBounds {
   max: [number, number, number];
   // Scripted and composite props: LOD1+ bounds, size-checked within scripted_lod_tolerance_m (composite: its
   // own rule).
-  lods?: { level: number; min: [number, number, number]; max: [number, number, number] }[];
+  lods?: { level: number; min: [number, number, number]; max: [number, number, number]; body?: Box }[];
   // Composite props: LOD0 bounds of the body and nose sub-nodes, and the nose's triangles.
   parts?: { body: Box; nose: Box & { triangles: number } };
 }
@@ -83,11 +83,15 @@ function checkComposite(b: PropBounds, size: [number, number, number], budget: B
   const part = noseId ? budget.parts?.[noseId] : undefined;
   if (!part || !b.parts) return [...out, `prop ${b.id}: composite needs config/budget.yaml parts.${noseId} and body/nose nodes in LOD0`];
   const want = [size[0] - part.size[0], size[1], size[2]];
-  const tol = budget.scripted_size_tolerance_m;
-  for (let i = 0; i < 3; i++) {
-    const e = b.parts.body.max[i]! - b.parts.body.min[i]!;
-    if (Math.abs(e - want[i]!) > tol) out.push(`prop ${b.id} body: ${AXES[i]} extent ${e.toFixed(4)} m vs ${+want[i]!.toFixed(6)} m (scripted, ±${tol} m)`);
-  }
+  const body = (label: string, x: Box, tol: number, kind: string): void => {
+    for (let i = 0; i < 3; i++) {
+      const e = x.max[i]! - x.min[i]!;
+      if (Math.abs(e - want[i]!) > tol) out.push(`prop ${b.id}${label} body: ${AXES[i]} extent ${e.toFixed(4)} m vs ${+want[i]!.toFixed(6)} m (${kind}, ±${tol} m)`);
+    }
+  };
+  body("", b.parts.body, budget.scripted_size_tolerance_m, "scripted");
+  // The scripted body keeps its size on LOD1/LOD2 like a scripted prop (review M-4).
+  for (const l of b.lods ?? []) if (l.body) body(` LOD${l.level}`, l.body, budget.scripted_lod_tolerance_m, "scripted LOD");
   if (b.parts.nose.triangles > part.faces) out.push(`prop ${b.id} nose: ${b.parts.nose.triangles} triangles > ${part.faces} (parts.${noseId})`);
   return out;
 }
@@ -221,7 +225,10 @@ export async function readPropBounds(distDir: string, manifest: Manifest): Promi
     }
     if (a.provenance.generator === "blender-script" || a.provenance.generator === "composite") {
       row.lods = [];
-      for (const l of a.lods.filter((x) => x.level > 0)) row.lods.push({ level: l.level, ...(await glbBounds(distDir, l.path)) });
+      for (const l of a.lods.filter((x) => x.level > 0)) {
+        const lod = await readGlb(join(distDir, l.path));
+        row.lods.push({ level: l.level, ...docBounds(lod, l.path), ...(parts?.body ? { body: nodeBox(lod, parts.body.node, l.path).box } : {}) });
+      }
     }
     out.push(row);
   }
