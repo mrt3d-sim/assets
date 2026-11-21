@@ -57,13 +57,13 @@
     "mode": "standard",
     "error": 0.02,
     "target": 258,
-    "reached": 468
+    "reached": 464
   },
   "props/escalator.lod2.glb": {
-    "mode": "permissive",
+    "mode": "standard",
     "error": 0.02,
     "target": 103,
-    "reached": 238
+    "reached": 464
   },
   "props/ticket-gate.lod0.glb": {
     "mode": "none",

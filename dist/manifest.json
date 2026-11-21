@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 7293618,
+  "payloadBytes": 7297206,
   "assets": [
     {
       "id": "shell",
@@ -188,25 +188,25 @@
         {
           "level": 1,
           "path": "props/escalator.lod1.glb",
-          "bytes": 11700,
-          "triangles": 468,
+          "bytes": 11680,
+          "triangles": 464,
           "simplifier": {
             "mode": "standard",
             "error": 0.02,
             "target": 258,
-            "reached": 468
+            "reached": 464
           }
         },
         {
           "level": 2,
           "path": "props/escalator.lod2.glb",
-          "bytes": 10232,
-          "triangles": 238,
+          "bytes": 11680,
+          "triangles": 464,
           "simplifier": {
-            "mode": "permissive",
+            "mode": "standard",
             "error": 0.02,
             "target": 103,
-            "reached": 238
+            "reached": 464
           }
         }
       ],
@@ -226,7 +226,7 @@
         {
           "level": 0,
           "path": "props/psd-panel.lod0.glb",
-          "bytes": 9180,
+          "bytes": 9900,
           "triangles": 228,
           "simplifier": {
             "mode": "none",
@@ -238,7 +238,7 @@
         {
           "level": 1,
           "path": "props/psd-panel.lod1.glb",
-          "bytes": 9180,
+          "bytes": 9900,
           "triangles": 228,
           "simplifier": {
             "mode": "none",
@@ -250,7 +250,7 @@
         {
           "level": 2,
           "path": "props/psd-panel.lod2.glb",
-          "bytes": 9180,
+          "bytes": 9900,
           "triangles": 228,
           "simplifier": {
             "mode": "none",

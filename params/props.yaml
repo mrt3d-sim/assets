@@ -166,7 +166,8 @@ props:
       value: 35
       assumption: "smooth shading across the bevel segments, sharp at 90 deg corners"
   escalator:
-    # Platform-to-concourse escalator (ESC-P*): lower landing on y = 0 at -X, upper landing at +X on the
+    # Platform-to-concourse escalator, fits ESC-P1..P4 only (the concourse-level ESC-C1..C4 climb 5.5 m and
+    # need a variant; open item). Lower landing on y = 0 at -X, upper landing at +X on the
     # shell's concourse floor. Rise = budget height - balustrade_height, asserted equal to the shell's
     # levels.concourse_ffl - platform_ffl (6.0 m); length/width asserted equal to every ESC facility (12 x 1.6 m).
     # Landing length = (length - rise / tan(incline)) / 2 (1.716 m at 35 deg). Truss side panels, inclined
@@ -187,12 +188,22 @@ props:
     balustrade_height:
       value: 1.0
       unit: m
-      assumption: "handrail top about 1.0 m above the step line (controller ruling 2026-11-21: budget height 7.0 = rise 6.0 + 1.0)"
+      assumption: "handrail top 1.0 m above the step nosing line (controller ruling 2026-11-21: budget height 7.0 = rise 6.0 + 1.0)"
     incline_deg:
       value: 35
-      # Source: "Escalators typically rise at an angle of 30 or 35 degrees". The EN 115-1 limit of 35 deg to
-      # rises up to 6 m is not stated there (controller ruling 2026-11-21). Leaves 1.716 m landings in 12 m.
+      # Source: "Escalators typically rise at an angle of 30 or 35 degrees"; the 6 m limit for 35 deg is the
+      # max_rise_above_standard assumption. Leaves 1.716 m landings in the 12 m footprint.
       source: https://en.wikipedia.org/wiki/Escalator
+    max_incline_deg:
+      value: 35
+      assumption: "EN 115-1 maximum escalator incline (not verified against the standard; controller ruling 2026-11-21)"
+    standard_incline_deg:
+      value: 30
+      assumption: "EN 115-1 standard incline; steeper (up to max_incline_deg) only for small rises (not verified against the standard)"
+    max_rise_above_standard:
+      value: 6.0
+      unit: m
+      assumption: "EN 115-1 allows more than 30 deg only up to a 6 m rise (not verified against the standard; controller ruling 2026-11-21)"
     min_landing:
       value: 1.5
       unit: m

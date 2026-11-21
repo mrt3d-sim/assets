@@ -14,6 +14,7 @@ type Params = Record<string, unknown>;
 interface Facility {
   id: string;
   kind: string;
+  level: string;
   length: number;
   width: number;
 }
@@ -68,6 +69,12 @@ function psdPanel(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
   if (!(num(p, "header_strip_depth") < sz)) e.push(`header_strip_depth must be < depth ${sz}`);
   if (!(num(p, "leaf_offset") + num(p, "leaf_depth") / 2 <= sz / 2)) e.push(`leaf_offset + leaf_depth / 2 must stay inside half the depth ${sz / 2}`);
   if (!(num(p, "glass_thickness") < num(p, "leaf_depth"))) e.push("glass_thickness must be < leaf_depth");
+  // Sliding leaves (I-3): the leaf band must clear the fixed glass in Z, the jambs end behind it, and a fully
+  // open leaf (moved by door_opening / 2) must stay inside the posts.
+  const leafBack = num(p, "leaf_offset") - num(p, "leaf_depth") / 2;
+  if (!(leafBack > -num(p, "leaf_offset") + num(p, "glass_thickness") / 2)) e.push("leaf band (leaf_offset - leaf_depth / 2) must clear the fixed glass plane");
+  if (!(leafBack > -sz / 2)) e.push("jambs need depth behind the leaf band (leaf_offset - leaf_depth / 2 > -depth / 2)");
+  if (!(num(p, "door_opening") <= sx / 2 - num(p, "post_width"))) e.push(`an open leaf (door_opening ${num(p, "door_opening")}) must stay inside the posts (${sx / 2 - num(p, "post_width")})`);
   return e;
 }
 
@@ -92,33 +99,40 @@ function ticketGate(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] 
   return e;
 }
 
-// Platform-level escalator: rise = the shell's platform-to-concourse height, footprint = every ESC facility's
-// length x width; the overall budget height is rise + balustrade_height.
+// Platform-level escalator (ESC-P*): rise = the shell's platform-to-concourse height, the same formula as
+// scripts/blender/shell.py stair_rise("platform"). The 12 x 1.6 m footprint is shared by every ESC facility,
+// but the concourse-level ESC-C* climb concourse_height + slab (5.5 m) and need their own variant (README).
+// The overall budget height is rise + balustrade_height.
 function escalator(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
-  const keys = ["balustrade_height", "incline_deg", "min_landing", "truss_depth", "deck_height", "skirt_width", "step_depth", "plate_thickness", "glass_thickness", "handrail_height", "handrail_width"];
+  const keys = ["balustrade_height", "incline_deg", "max_incline_deg", "standard_incline_deg", "max_rise_above_standard", "min_landing", "truss_depth", "deck_height", "skirt_width", "step_depth", "plate_thickness", "glass_thickness", "handrail_height", "handrail_width"];
   const e = common(p, keys, [], ["material_truss", "material_steps", "material_glass", "material_handrail"]);
   if (keys.some((k) => !(num(p, k) > 0))) e.push(`${keys.join(", ")} must be > 0`);
   const rise = sy - num(p, "balustrade_height");
   const shellRise = shell.levels.concourse_ffl - shell.levels.platform_ffl;
-  if (!near(rise, shellRise)) e.push(`rise ${+rise.toFixed(6)} (budget height ${sy} - balustrade_height ${num(p, "balustrade_height")}) must equal params/shell.yaml concourse_ffl - platform_ffl ${shellRise}`);
+  if (!near(rise, shellRise)) e.push(`rise ${+rise.toFixed(6)} (budget height ${sy} - balustrade_height ${num(p, "balustrade_height")}) must equal params/shell.yaml concourse_ffl - platform_ffl ${shellRise} (ESC-P rise)`);
   const escs = shell.facilities.filter((f) => f.kind === "escalator");
-  if (escs.length === 0) e.push("params/shell.yaml has no escalator facility");
+  if (!escs.some((f) => f.level === "platform")) e.push("params/shell.yaml has no platform-level escalator (ESC-P) to fit");
   for (const f of escs) {
-    if (!near(sx, f.length)) e.push(`budget length ${sx} must equal ${f.id} length ${f.length}`);
-    if (!near(sz, f.width)) e.push(`budget depth ${sz} must equal ${f.id} width ${f.width}`);
+    if (!near(sx, f.length)) e.push(`budget length ${sx} must equal ${f.id} length ${f.length} (shared ESC footprint)`);
+    if (!near(sz, f.width)) e.push(`budget depth ${sz} must equal ${f.id} width ${f.width} (shared ESC footprint)`);
   }
   const angle = num(p, "incline_deg");
-  if (!(angle > 0 && angle <= 35)) e.push("incline_deg must be in (0, 35] (EN 115-1)");
-  const run = rise / Math.tan((angle * Math.PI) / 180);
+  if (!(angle > 0 && angle <= num(p, "max_incline_deg"))) e.push(`incline_deg must be in (0, max_incline_deg ${num(p, "max_incline_deg")}]`);
+  if (angle > num(p, "standard_incline_deg") && !(rise <= num(p, "max_rise_above_standard"))) e.push(`incline_deg ${angle} > ${num(p, "standard_incline_deg")} needs rise <= max_rise_above_standard ${num(p, "max_rise_above_standard")} (rise ${rise})`);
+  const slope = Math.tan((angle * Math.PI) / 180);
+  const run = rise / slope;
   const landing = (sx - run) / 2;
   if (!(landing >= num(p, "min_landing"))) e.push(`landing length ${landing} must be >= min_landing ${num(p, "min_landing")}`);
-  if (!(num(p, "truss_depth") / Math.tan((angle * Math.PI) / 180) < run)) e.push("truss_depth must leave an inclined truss underside");
+  const steps = Math.max(1, Math.round(run / num(p, "step_depth")));
+  const riser = rise / steps;
+  if (!(num(p, "truss_depth") / slope < run)) e.push("truss_depth must leave an inclined truss underside");
+  if (!(num(p, "truss_depth") > riser)) e.push(`truss_depth must exceed one step riser ${riser}`);
   if (!(num(p, "truss_depth") < rise)) e.push(`truss_depth must be < rise ${rise}`);
   if (!(num(p, "handrail_height") < num(p, "balustrade_height") - num(p, "deck_height"))) e.push("handrail_height must be < balustrade_height - deck_height (room for the glass)");
   if (!(2 * num(p, "skirt_width") < sz)) e.push(`2 x skirt_width must be < depth ${sz}`);
   if (!(num(p, "glass_thickness") < num(p, "skirt_width") && num(p, "handrail_width") <= num(p, "skirt_width"))) e.push("glass_thickness and handrail_width must fit on the skirt (skirt_width)");
   if (!(num(p, "step_depth") < run)) e.push("step_depth must be < the inclined run");
-  if (!(num(p, "plate_thickness") < num(p, "deck_height"))) e.push("plate_thickness must be < deck_height");
+  if (!(num(p, "plate_thickness") < Math.min(num(p, "deck_height"), riser))) e.push("plate_thickness must be < deck_height and < one step riser");
   return e;
 }
 

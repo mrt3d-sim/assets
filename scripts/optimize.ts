@@ -22,7 +22,7 @@ interface ClassConfig {
   weld: boolean;
   keepAttributes?: boolean;
   instance: { min: number; match: string } | false;
-  simplify: { ratios: number[]; error: number; lodErrors?: number[]; budgetErrors?: number[]; permissiveLods?: number[] };
+  simplify: { ratios: number[]; error: number; lodErrors?: number[]; budgetErrors?: number[]; permissiveLods?: number[]; scriptedPermissiveLods?: number[] };
   compress: "meshopt";
   meshoptLevel: "medium" | "high";
   textures: { format: "ktx2"; mode: TextureMode; maxSize: MaxSize | number[] };
@@ -492,7 +492,7 @@ export async function optimizeAsset(
   out: string,
   cls: AssetClass,
   lod: number,
-  opts: { orientation?: Orientation; fit?: boolean } = {},
+  opts: { orientation?: Orientation; fit?: boolean; scripted?: boolean } = {},
 ): Promise<Omit<OutputRow, "path">> {
   const config = loadOptimizeConfig(join(root, "config/optimize.yaml"));
   const c = config.classes[cls];
@@ -539,7 +539,8 @@ export async function optimizeAsset(
     const errors = [c.simplify.error, ...(c.simplify.lodErrors ?? []).filter((e) => e > c.simplify.error)];
     const before = countTriangles(doc);
     const target = Math.floor(ratio * before);
-    const step = await simplifyTo(doc, target, errors, (c.simplify.permissiveLods ?? []).includes(lod));
+    const permissiveLods = (opts.scripted ? c.simplify.scriptedPermissiveLods : c.simplify.permissiveLods) ?? [];
+    const step = await simplifyTo(doc, target, errors, permissiveLods.includes(lod));
     console.log(`${id} lod${lod}: ${before} -> ${step.triangles} (target ${target}${step.reached ? "" : ", not reached, fewest kept"}), ${describe(step)}`);
     ratioStep = { step, target };
     doc = step.doc;
@@ -559,9 +560,10 @@ export async function optimizeAsset(
 }
 
 // LOD1 may stay at LOD0 (it never uses Permissive and keeps its best standard result); from LOD2 on,
-// triangles must strictly decrease above STRICT_LOD_MIN, and never increase below it.
-export function assertLodsDecrease(id: string, tris: number[]): void {
-  const strict = (tris[0] ?? 0) > STRICT_LOD_MIN;
+// triangles must strictly decrease above STRICT_LOD_MIN, and never increase below it. Scripted props never
+// use Permissive (scriptedPermissiveLods), so like small props they only must not increase.
+export function assertLodsDecrease(id: string, tris: number[], scripted = false): void {
+  const strict = !scripted && (tris[0] ?? 0) > STRICT_LOD_MIN;
   for (let i = 1; i < tris.length; i++) {
     const a = tris[i - 1] as number;
     const b = tris[i] as number;
@@ -578,9 +580,9 @@ export async function buildAll(base: string, dist: string): Promise<OutputRow[]>
   const unknown = Object.keys(config.propOverrides ?? {}).filter((id) => !(id in budget.props));
   if (unknown.length > 0) throw new Error(`config/optimize.yaml propOverrides for unknown props: ${unknown.join(", ")}`);
   const rows: OutputRow[] = [];
-  const run = async (input: string, path: string, cls: AssetClass, lod: number, orientation?: Orientation): Promise<OutputRow> => {
+  const run = async (input: string, path: string, cls: AssetClass, lod: number, orientation?: Orientation, scripted = false): Promise<OutputRow> => {
     if (!existsSync(input)) throw new Error(`missing raw input ${input}`);
-    const row = { path, ...(await optimizeAsset(input, join(dist, path), cls, lod, { orientation, fit: orientation !== undefined })) };
+    const row = { path, ...(await optimizeAsset(input, join(dist, path), cls, lod, { orientation, fit: orientation !== undefined, scripted })) };
     rows.push(row);
     return row;
   };
@@ -597,9 +599,9 @@ export async function buildAll(base: string, dist: string): Promise<OutputRow[]>
     // uniformly scaled to its budget's longest side here.
     const orientation = src === join(base, "raw/props", `${id}.glb`) ? orientations.get(id) : undefined;
     for (let lod = 0; lod < config.classes.prop.simplify.ratios.length; lod++) {
-      tris.push((await run(src, `props/${id}.lod${lod}.glb`, "prop", lod, orientation)).triangles);
+      tris.push((await run(src, `props/${id}.lod${lod}.glb`, "prop", lod, orientation, scripted.includes(id))).triangles);
     }
-    assertLodsDecrease(id, tris);
+    assertLodsDecrease(id, tris, scripted.includes(id));
   }
   // Per-output simplifier record, read into manifest.json by scripts/manifest.ts (kept out of the glbs so
   // unsimplified outputs stay byte-identical).
