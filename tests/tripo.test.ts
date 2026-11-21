@@ -4,7 +4,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFile
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { stringify } from "yaml";
+import { parse, stringify } from "yaml";
 import { propProvenance } from "../scripts/manifest.ts";
 import { createClient } from "../scripts/tripo/client.ts";
 import { type PropConfig, PROP_IDS, estimateCredits, loadPropConfig } from "../scripts/tripo/estimate.ts";
@@ -25,7 +25,7 @@ const BENCH: PropConfig = {
   texture_quality: "standard",
   geometry_quality: "standard",
   smart_low_poly: true,
-  face_limit: 1000,
+  face_limit: 2000,
   pbr: true,
   auto_size: true,
   max_attempts: 3,
@@ -379,10 +379,13 @@ test("invalid config is rejected: face_limit over budget, prompt too long, bad l
     mkdirSync(join(base, "config"));
     writeFileSync(join(base, "config/budget.yaml"), readFileSync(join(root, "config/budget.yaml")));
     const write = (c: object): void => writeFileSync(join(base, "props/bench.yaml"), stringify(c));
-    write({ ...BENCH, face_limit: 1001 });
+    write({ ...BENCH, face_limit: 2001 });
     assert.throws(() => loadPropConfig(base, "bench"), /face_limit/);
-    write({ ...BENCH, face_limit: 1000 });
-    assert.equal(loadPropConfig(base, "bench").face_limit, 1000, "faces are quads: 1000 x 2 triangles = the 2000 budget");
+    const nose = parse(readFileSync(join(root, "props/ratangga-head-nose.yaml"), "utf8")) as Record<string, unknown>;
+    writeFileSync(join(base, "props/ratangga-head-nose.yaml"), stringify({ ...nose, face_limit: 10001 }));
+    assert.throws(() => loadPropConfig(base, "ratangga-head-nose"), /face_limit 10001 x 2 triangles per face > triangle budget 20000/);
+    writeFileSync(join(base, "props/ratangga-head-nose.yaml"), stringify({ ...nose, face_limit: 10000 }));
+    assert.equal(loadPropConfig(base, "ratangga-head-nose").face_limit, 10000, "nose part: faces are quads, 10000 x 2 = the 20000 budget");
     write({ ...BENCH, prompt: "x".repeat(1025) });
     assert.throws(() => loadPropConfig(base, "bench"), /prompt/);
     write({ ...BENCH, type: "image_to_model", prompt: undefined, references: [{ ...ref("front"), license: "All rights reserved" }] });
