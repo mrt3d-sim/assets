@@ -118,6 +118,10 @@ export function cropOriginal(cfg: PropConfig): string {
   return cfg.crop?.original ?? `raw/reference/${cfg.id}-original.jpg`;
 }
 
+// Tripo3D face_limit counts faces (quads), each up to two triangles (observed: face_limit 16000 returned 29,998
+// triangles). Budgets in config/budget.yaml are triangle budgets, so face_limit is held to half of them.
+export const TRIANGLES_PER_FACE = 2;
+
 export function validatePropConfig(cfg: PropConfig, id: string, budget: number): string[] {
   const e: string[] = [];
   if (cfg.id !== id) e.push(`id "${cfg.id}" does not match file name "${id}"`);
@@ -128,7 +132,7 @@ export function validatePropConfig(cfg: PropConfig, id: string, budget: number):
   if (cfg.geometry_quality !== "standard" && cfg.geometry_quality !== "detailed") e.push("geometry_quality invalid");
   if (cfg.smart_low_poly !== true || cfg.pbr !== true || cfg.auto_size !== true) e.push("smart_low_poly, pbr and auto_size must be true");
   if (!Number.isInteger(cfg.face_limit) || cfg.face_limit < 500 || cfg.face_limit > 20000) e.push("face_limit must be an integer in 500..20000 (smart_low_poly range)");
-  if (cfg.face_limit > budget) e.push(`face_limit ${cfg.face_limit} > face budget ${budget}`);
+  if (cfg.face_limit * TRIANGLES_PER_FACE > budget) e.push(`face_limit ${cfg.face_limit} x ${TRIANGLES_PER_FACE} triangles per face > triangle budget ${budget} (face_limit must be <= ${Math.floor(budget / TRIANGLES_PER_FACE)})`);
   if (!Number.isInteger(cfg.max_attempts) || cfg.max_attempts < 1 || cfg.max_attempts > 3) e.push("max_attempts must be 1..3");
   if (cfg.prompt !== undefined && (typeof cfg.prompt !== "string" || cfg.prompt.length === 0 || cfg.prompt.length > 1024)) e.push("prompt must be 1..1024 chars");
   if (cfg.type === "text_to_model" && !cfg.prompt) e.push("text_to_model needs a prompt");

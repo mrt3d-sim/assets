@@ -25,7 +25,7 @@ const BENCH: PropConfig = {
   texture_quality: "standard",
   geometry_quality: "standard",
   smart_low_poly: true,
-  face_limit: 2000,
+  face_limit: 1000,
   pbr: true,
   auto_size: true,
   max_attempts: 3,
@@ -379,8 +379,10 @@ test("invalid config is rejected: face_limit over budget, prompt too long, bad l
     mkdirSync(join(base, "config"));
     writeFileSync(join(base, "config/budget.yaml"), readFileSync(join(root, "config/budget.yaml")));
     const write = (c: object): void => writeFileSync(join(base, "props/bench.yaml"), stringify(c));
-    write({ ...BENCH, face_limit: 2001 });
+    write({ ...BENCH, face_limit: 1001 });
     assert.throws(() => loadPropConfig(base, "bench"), /face_limit/);
+    write({ ...BENCH, face_limit: 1000 });
+    assert.equal(loadPropConfig(base, "bench").face_limit, 1000, "faces are quads: 1000 x 2 triangles = the 2000 budget");
     write({ ...BENCH, prompt: "x".repeat(1025) });
     assert.throws(() => loadPropConfig(base, "bench"), /prompt/);
     write({ ...BENCH, type: "image_to_model", prompt: undefined, references: [{ ...ref("front"), license: "All rights reserved" }] });

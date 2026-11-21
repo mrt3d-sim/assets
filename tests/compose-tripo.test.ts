@@ -48,6 +48,10 @@ function base(): string {
   const b = mkdtempSync(join(tmpdir(), "tripo-nose-"));
   for (const d of ["config", "params", "props", "raw/props"]) mkdirSync(join(b, d), { recursive: true });
   for (const f of ["config/budget.yaml", "config/optimize.yaml", "config/toolchain.yaml", "params/props.yaml", "params/shell.yaml", "params/signage.yaml", "props/ratangga-head-nose.yaml", "props/bench.yaml"]) cpSync(join(root, f), join(b, f));
+  const params = join(b, "params/props.yaml");
+  writeFileSync(params, readFileSync(params, "utf8").replace("      value: scripted\n      assumption: \"owner rejected", "      value: tripo\n      assumption: \"owner rejected"));
+  const cfg = join(b, "props/ratangga-head-nose.yaml");
+  writeFileSync(cfg, readFileSync(cfg, "utf8").replace('rawFront: "-z"', 'rawFront: "-x"'));
   const task = { taskId: "nose-1", prop: "ratangga-head-nose", type: "image_to_model", model: "v3.1-20260211", textureModel: "v3.5-20260815", configHash: "0f2975b52cd3fbc1fc36e88e0c83b3f75a05411ffb8723f6e25b6d65d2c401c2", status: "success", estimate: 50, credits: 50, date: "2026-11-21" };
   writeFileSync(join(b, "raw/props/ledger.json"), JSON.stringify({ capCredits: 1800, tasks: [task] }));
   return b;

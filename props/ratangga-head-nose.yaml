@@ -7,7 +7,8 @@
 # Reference: the same Wikimedia original as before, cropped by scripts/tripo/crop-reference.ts to the cab front
 # face only (no body side, no ad; checked by eye 2026-11-21). The image shows the train's own destination
 # display and the MRT Jakarta emblem on the cab front, no third-party text.
-# Face budget: config/budget.yaml parts.ratangga-head-nose (20,000); face_limit leaves headroom below it.
+# Triangle budget: config/budget.yaml parts.ratangga-head-nose (20,000). Tripo3D face_limit counts faces (quads, up
+# to 2 triangles each; task 47052ad2 returned 29,998 triangles for 16000), so face_limit is capped at half the budget.
 id: ratangga-head-nose
 type: image_to_model
 references:
@@ -34,7 +35,7 @@ texture_version: v3.5-20260815
 texture_quality: detailed
 geometry_quality: standard
 smart_low_poly: true
-face_limit: 16000
+face_limit: 10000
 pbr: true
 auto_size: true
 max_attempts: 2
