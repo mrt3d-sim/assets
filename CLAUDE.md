@@ -16,7 +16,7 @@ Python is allowed here only as Blender/Lottie scripting; no Go, no web framework
 
 ## Commands
 
-Implemented except `make props` (Tripo runner not yet written):
+All implemented. Props are scripted (Blender); Tripo3D is only for the head-car nose module (rejected, unused):
 
 - `make shell` — run the Blender script on `params/shell.yaml`, export raw shell glTF (ASSET-01, ASSET-02)
 - `make props` — run recorded Tripo3D generation configs (ASSET-03); not part of the rebuild
