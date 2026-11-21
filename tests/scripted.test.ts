@@ -15,9 +15,13 @@ const root = join(import.meta.dirname, "..");
 const blender = process.env.BLENDER ?? "blender";
 const hasBlender = spawnSync(blender, ["--version"], { stdio: "ignore" }).status === 0;
 const budget = loadSourced(join(root, "config/budget.yaml")).plain as { props: Record<string, { faces: number; size: [number, number, number] }>; scripted_size_tolerance_m: number };
-const shell = loadSourced(join(root, "params/shell.yaml")).plain as { psd: { height: number; door_pitch: number } };
+const shell = loadSourced(join(root, "params/shell.yaml")).plain as {
+  psd: { height: number; door_pitch: number };
+  levels: { platform_ffl: number; concourse_ffl: number };
+  facilities: { kind: string; length: number; width: number }[];
+};
 
-const IDS = ["sign-frame", "psd-panel", "ticket-gate"];
+const IDS = ["sign-frame", "psd-panel", "ticket-gate", "escalator"];
 
 type Doc = { props: Record<string, Record<string, unknown>> };
 type ShellDoc = Record<string, Record<string, unknown>>;
@@ -57,6 +61,20 @@ test("psd-panel shares the shell's PSD door pitch and height", () => {
   assert.equal(size[1], shell.psd.height);
 });
 
+test("escalator shares the shell's ESC footprint and platform-to-concourse rise; overall height = rise + balustrade", () => {
+  const size = budget.props.escalator?.size ?? [0, 0, 0];
+  const p = loadScriptedProps(root).props.escalator as Record<string, number>;
+  const rise = shell.levels.concourse_ffl - shell.levels.platform_ffl;
+  assert.equal(rise, 6);
+  assert.equal(size[1], rise + p.balustrade_height!);
+  for (const f of shell.facilities.filter((x) => x.kind === "escalator")) {
+    assert.equal(size[0], f.length);
+    assert.equal(size[2], f.width);
+  }
+  const landing = (size[0] - rise / Math.tan((p.incline_deg! * Math.PI) / 180)) / 2;
+  assert.ok(Math.abs(landing - 1.716) < 1e-3, `landing ${landing}`);
+});
+
 test("scripted builders in props.py match the TS validators", () => {
   const py = readFileSync(join(root, "scripts/blender/props.py"), "utf8");
   const block = py.slice(py.indexOf("BUILDERS:"), py.indexOf("}", py.indexOf("BUILDERS:")));
@@ -84,7 +102,13 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
     [set("ticket-gate", "pad_inset", 0.7), /ticket-gate: reader pad \(pad_inset \+ pad_size\) must stay in the entry half/],
     [set("ticket-gate", "bevel_width", 0.2), /ticket-gate: bevel_width 0\.2 must leave flat body faces/],
     [() => {}, /ticket-gate: budget length 1\.6 must fit GATE-1 width 1\.2/, (s) => ((s.facilities as unknown as Record<string, unknown>[]).find((f) => f.id === "GATE-1")!.width = 1.2)],
-    [(d) => (d.props.escalator = { front: "x" }), /escalator: no scripted builder/],
+    [(d) => delete d.props.escalator?.front, /escalator: front missing/],
+    [set("escalator", "balustrade_height", 0.9), /escalator: rise 6\.1 \(budget height 7 - balustrade_height 0\.9\) must equal params\/shell\.yaml concourse_ffl - platform_ffl 6/],
+    [set("escalator", "incline_deg", 30), /escalator: landing length 0\.80\d* must be >= min_landing 1\.5/],
+    [set("escalator", "handrail_height", 1.0), /escalator: handrail_height must be < balustrade_height - deck_height/],
+    [() => {}, /escalator: budget length 12 must equal ESC-P1 length 13/, (s) => ((s.facilities as unknown as Record<string, unknown>[]).find((f) => f.id === "ESC-P1")!.length = 13)],
+    [() => {}, /escalator: budget depth 1\.6 must equal ESC-C1 width 1\.8/, (s) => ((s.facilities as unknown as Record<string, unknown>[]).find((f) => f.id === "ESC-C1")!.width = 1.8)],
+    [(d) => (d.props.travelator = { front: "x" }), /travelator: no size in config\/budget\.yaml/],
     [(d) => (d.props.chair = { front: "x" }), /chair: no size in config\/budget\.yaml/],
   ];
   for (const [edit, msg, editShell] of cases) {
@@ -121,6 +145,7 @@ function materials(doc: Document): Map<string, Material> {
 const CHILDREN: Record<string, string[]> = {
   "sign-frame": ["sign-frame-panel", "sign-frame-rods"],
   "ticket-gate": ["ticket-gate-body", "ticket-gate-top", "ticket-gate-flap", "ticket-gate-reader-pad"],
+  escalator: ["escalator-truss", "escalator-steps", "escalator-landings", "escalator-balustrades", "escalator-handrails"],
   "psd-panel": ["psd-panel-frame", "psd-panel-fixed-glass", "psd-panel-header-strip", "psd-panel-leaf-left", "psd-panel-leaf-right"],
 };
 
@@ -162,6 +187,9 @@ test("scripted props: exact budget size, placement convention, within face budge
     const gate = materials(await readGlb(join(a, "ticket-gate.glb")));
     assert.deepEqual([...gate.keys()].sort(), ["mat.psd-glass", "mat.queue-line", "mat.sign-panel", "mat.stainless"]);
     assert.equal(gate.get("mat.psd-glass")?.getAlphaMode(), "BLEND");
+
+    const esc = materials(await readGlb(join(a, "escalator.glb")));
+    assert.deepEqual([...esc.keys()].sort(), ["mat.ceiling-baffle", "mat.psd-glass", "mat.sign-panel", "mat.stainless"]);
   } finally {
     for (const d of dirs) rmSync(d, { recursive: true, force: true });
   }

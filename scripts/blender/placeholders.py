@@ -6,8 +6,7 @@ Usage: blender -b --factory-startup --python scripts/blender/placeholders.py -- 
 Each prop is built in the glTF frame (X along track/travel, Y up, Z depth) centred on X and Z with its
 base on Y=0, sized from budget.json `props.<id>.size`. Root node is an empty named after the prop id.
 Front faces +Z as declared by `orientation.front` in props/<id>.yaml (README "Prop placement
-convention"); the shapes are symmetric in Z except as noted there (escalator rises toward +X, the
-ratangga-head nose points to +X).
+convention"); the shapes are symmetric in Z except as noted there (the ratangga-head nose points to +X).
 """
 
 import json
@@ -27,7 +26,6 @@ Part = tuple[str, MeshData, str]  # node name suffix, geometry, material token
 
 CAR_BODY_MIN_Y = 0.0
 CAR_NOSE_SCALE = 0.85
-ESCALATOR_TRUSS = 0.8
 BENCH_SEAT_THICKNESS = 0.05
 BENCH_LEG = 0.06
 
@@ -59,16 +57,6 @@ def ratangga_head(size: Size) -> list[Part]:
     return [("body", body, "mat.train-body")]
 
 
-def escalator(size: Size) -> list[Part]:
-    sx, sy, sz = size
-    rise = sy - ESCALATOR_TRUSS
-    hz = sz / 2
-    profile = [(-sx / 2, 0.0), (sx / 2, rise), (sx / 2, sy), (-sx / 2, ESCALATOR_TRUSS)]
-    verts = [(x, y, z) for z in (-hz, hz) for x, y in profile]
-    faces = [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)]
-    return [("body", MeshData(verts, faces, [0] * len(faces)), "mat.stainless")]
-
-
 def bench(size: Size) -> list[Part]:
     sx, sy, sz = size
     out = MeshData()
@@ -81,7 +69,6 @@ def bench(size: Size) -> list[Part]:
 BUILDERS: dict[str, Callable[[Size], list[Part]]] = {
     "ratangga-head": ratangga_head,
     "ratangga-middle": ratangga_middle,
-    "escalator": escalator,
     "bench": bench,
 }
 

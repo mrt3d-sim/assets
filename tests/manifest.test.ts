@@ -98,6 +98,8 @@ test("scripted props: blender-script provenance with their own sources from para
     references: ["https://commons.wikimedia.org/wiki/File:Bundaran_HI_Bank_DKI_MRT_station_signage.jpg"],
     params: "params/props.yaml",
   });
+  assert.deepEqual(propProvenance(root, "escalator").references, ["https://en.wikipedia.org/wiki/Escalator"]);
+  assert.equal(propProvenance(root, "escalator").generator, "blender-script");
   assert.deepEqual(propProvenance(root, "psd-panel"), {
     generator: "blender-script",
     script: "scripts/blender/props.py",
@@ -215,13 +217,13 @@ test("uniformScale: from scale.json for Tripo3D props only; schema requires it t
     bench.uniformScale = 0;
     assert.ok(validateManifest(m).length > 0, "must be > 0");
     bench.uniformScale = 1;
-    (m.assets.find((a) => a.id === "escalator") as Manifest["assets"][number]).uniformScale = 1;
+    (m.assets.find((a) => a.id === "ratangga-middle") as Manifest["assets"][number]).uniformScale = 1;
     assert.ok(validateManifest(m).length > 0, "placeholders are never scaled");
 
     writeFileSync(join(dir, "scale.json"), "{}");
     await assert.rejects(buildManifest(dir), /scale\.json has no uniform scale for Tripo3D prop bench/);
-    writeFileSync(join(dir, "scale.json"), JSON.stringify({ bench: 1, escalator: 2 }));
-    await assert.rejects(buildManifest(dir), /scale\.json scales escalator, which is not a Tripo3D prop/);
+    writeFileSync(join(dir, "scale.json"), JSON.stringify({ bench: 1, "ratangga-middle": 2 }));
+    await assert.rejects(buildManifest(dir), /scale\.json scales ratangga-middle, which is not a Tripo3D prop/);
     writeFileSync(join(dir, "scale.json"), JSON.stringify({ bench: "1" }));
     await assert.rejects(buildManifest(dir), /scale\.json: bench must be a number > 0/);
     writeFileSync(join(dir, "scale.json"), JSON.stringify({ bench: 1, chair: 1 }));

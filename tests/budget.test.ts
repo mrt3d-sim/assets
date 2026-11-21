@@ -109,12 +109,12 @@ test("placeholder prop LOD0 keeps the ±25% per-axis check (no scaling)", async 
   const dir = await fixtureDist();
   try {
     const m = await buildManifest(dir);
-    assert.equal(m.assets.find((a) => a.id === "escalator")?.provenance.generator, "placeholder");
-    writeFileSync(join(dir, "props/escalator.lod0.glb"), await propGlb([24, 12, 3.2]));
+    assert.equal(m.assets.find((a) => a.id === "ratangga-middle")?.provenance.generator, "placeholder");
+    writeFileSync(join(dir, "props/ratangga-middle.lod0.glb"), await propGlb([40, 7.4, 6]));
     assert.deepEqual(checkBudget(m, budget, [], await readPropBounds(dir, m)), [
-      "prop escalator: X extent 24.000 m vs budget 12 m (±25%)",
-      "prop escalator: Y extent 12.000 m vs budget 6 m (±25%)",
-      "prop escalator: Z extent 3.200 m vs budget 1.6 m (±25%)",
+      "prop ratangga-middle: X extent 40.000 m vs budget 20 m (±25%)",
+      "prop ratangga-middle: Y extent 7.400 m vs budget 3.7 m (±25%)",
+      "prop ratangga-middle: Z extent 6.000 m vs budget 3 m (±25%)",
     ]);
   } finally {
     rmSync(dir, { recursive: true });

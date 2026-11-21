@@ -152,10 +152,102 @@ def ticket_gate(prop_id: str, size: Size, p: Params) -> None:
     mesh_part(f"{prop_id}-reader-pad", pad, p["material_pad"], mats, root, angle)
 
 
+def profile_prism(xs: list[float], bottom: Callable[[float], float], top: Callable[[float], float], z0: float, z1: float) -> MeshData:
+    """Closed solid between z0 and z1 whose XY profile is bounded by the piecewise-linear `bottom` and `top`
+    curves sampled at the breakpoints `xs`. Where top == bottom the two vertices merge (wedge end)."""
+    out = MeshData()
+    columns: list[tuple[tuple[int, int], tuple[int, int]]] = []
+    for x in xs:
+        yb, yt = bottom(x), top(x)
+        pair: list[tuple[int, int]] = []
+        for z in (z0, z1):
+            b = len(out.verts)
+            out.verts.append((x, yb, z))
+            t = b
+            if not math.isclose(yt, yb, abs_tol=1e-9):
+                t = len(out.verts)
+                out.verts.append((x, yt, z))
+            pair.append((b, t))
+        columns.append((pair[0], pair[1]))
+
+    def face(*idx: int) -> None:
+        unique = [v for i, v in enumerate(idx) if v != idx[i - 1]]
+        if len(set(unique)) >= 3:
+            out.faces.append(tuple(unique))
+
+    for (n0, n1), (m0, m1) in zip(columns, columns[1:]):
+        face(n0[0], m0[0], m0[1], n0[1])
+        face(n1[0], n1[1], m1[1], m1[0])
+        face(n0[1], m0[1], m1[1], n1[1])
+        face(n0[0], n1[0], m1[0], m0[0])
+    for (c0, c1) in (columns[0], columns[-1]):
+        face(c0[0], c0[1], c1[1], c1[0])
+    out.slots = [0] * len(out.faces)
+    return out
+
+
+def escalator(prop_id: str, size: Size, p: Params) -> None:
+    """Platform-to-concourse escalator, travel along X: lower landing on y = 0 at -X, upper landing at +X at
+    rise = size y - balustrade_height (the shell's concourse floor). Truss side panels with skirts, a centre
+    truss under the steps, whole steps on the incline, landing plates, glass balustrades and handrails on
+    both skirts. Front (+Z) = right-hand side when riding up."""
+    sx, sy, sz = size
+    hx, hz = sx / 2, sz / 2
+    angle = p["smooth_angle_deg"]
+    rise = sy - p["balustrade_height"]
+    slope = math.tan(math.radians(p["incline_deg"]))
+    run = rise / slope
+    xa = -run / 2
+    xb = run / 2
+    truss_foot = xa + p["truss_depth"] / slope
+    xs = [-hx, xa, truss_foot, xb, hx]
+    inner = hz - p["skirt_width"]
+    mats: dict[str, bpy.types.Material] = {}
+    root = link(bpy.data.objects.new(prop_id, None))
+
+    def step_line(x: float) -> float:
+        return min(max((x - xa) * slope, 0.0), rise)
+
+    def underside(x: float) -> float:
+        return min(max((x - xa) * slope - p["truss_depth"], 0.0), rise - p["truss_depth"])
+
+    def offset(dy: float) -> Callable[[float], float]:
+        return lambda x: step_line(x) + dy
+
+    truss = MeshData()
+    for z0, z1 in ((-hz, -inner), (inner, hz)):
+        truss.extend(profile_prism(xs, underside, offset(p["deck_height"]), z0, z1))
+    truss.extend(profile_prism(xs[1:], underside, step_line, -inner, inner))
+    mesh_part(f"{prop_id}-truss", truss, p["material_truss"], mats, root, angle)
+
+    n = max(1, round(run / p["step_depth"]))
+    tread, riser = run / n, rise / n
+    steps = MeshData()
+    for i in range(n):
+        x0 = xa + i * tread
+        steps.extend(box(x0, x0 + tread, i * riser, (i + 1) * riser, -inner, inner))
+    mesh_part(f"{prop_id}-steps", steps, p["material_steps"], mats, root, angle)
+
+    plates = MeshData()
+    plates.extend(box(-hx, xa, 0.0, p["plate_thickness"], -inner, inner))
+    plates.extend(box(xb, hx, rise, rise + p["plate_thickness"], -inner, inner))
+    mesh_part(f"{prop_id}-landings", plates, p["material_steps"], mats, root, angle)
+
+    glass, rails = MeshData(), MeshData()
+    rail_base = p["balustrade_height"] - p["handrail_height"]
+    for zc in (-hz + p["skirt_width"] / 2, hz - p["skirt_width"] / 2):
+        g, w = p["glass_thickness"] / 2, p["handrail_width"] / 2
+        glass.extend(profile_prism(xs, offset(p["deck_height"]), offset(rail_base), zc - g, zc + g))
+        rails.extend(profile_prism(xs, offset(rail_base), offset(p["balustrade_height"]), zc - w, zc + w))
+    mesh_part(f"{prop_id}-balustrades", glass, p["material_glass"], mats, root, angle)
+    mesh_part(f"{prop_id}-handrails", rails, p["material_handrail"], mats, root, angle)
+
+
 BUILDERS: dict[str, Callable[[str, Size, Params], None]] = {
     "sign-frame": sign_frame,
     "psd-panel": psd_panel,
     "ticket-gate": ticket_gate,
+    "escalator": escalator,
 }
 
 
