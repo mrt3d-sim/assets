@@ -4,7 +4,7 @@ WORK ?= work
 SHELL_OUT ?= $(WORK)/raw/shell.glb
 PLACEHOLDER_DIR ?= $(WORK)/raw/placeholders
 SCRIPTED_DIR ?= $(WORK)/raw/scripted
-NODE = node --env-file-if-exists=.env
+NODE = node
 
 .PHONY: help test typecheck all clean
 .DELETE_ON_ERROR:
@@ -111,11 +111,11 @@ check:
 	$(NODE) scripts/budget.ts $(DIST)
 
 # ASSET-03 Tripo3D runner. Never part of `all`: generation is not deterministic and spends credits.
-# One prop per call; dry run unless LIVE=1. Key comes from .env via $(NODE) only.
+# One prop per call; dry run unless LIVE=1. The key is loaded from .env by node --env-file only for this target.
 .PHONY: props props-estimate
 props:
 	@test -n "$(PROP)" || { echo "usage: make props PROP=<id> [LIVE=1 [REGENERATE=1]]"; exit 2; }
-	$(NODE) scripts/tripo/runner.ts --prop $(PROP) $(if $(LIVE),--live,) $(if $(REGENERATE),--regenerate,)
+	node --env-file-if-exists=.env scripts/tripo/runner.ts --prop $(PROP) $(if $(LIVE),--live,) $(if $(REGENERATE),--regenerate,)
 
 props-estimate:
 	node scripts/tripo/runner.ts --estimate
