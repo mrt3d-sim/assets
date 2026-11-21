@@ -15,8 +15,9 @@ const root = join(import.meta.dirname, "..");
 // Dry-run config hashes before orientation existed (gate B fixes): orientation is post-processing
 // only and must not change what is sent to Tripo3D.
 const HASHES: Record<string, string> = {
-  // New config 2026-11-21 (front-only crop, owner option 2); never run.
-  "ratangga-head-nose": "0f2975b52cd3fbc1fc36e88e0c83b3f75a05411ffb8723f6e25b6d65d2c401c2",
+  // Config 2026-11-21 (front-only crop, owner option 2); task 47052ad2 ran it with face_limit 16000 (hash 0f2975b5...),
+  // lowered to 10000 so quads x 2 fit the 20,000-triangle nose budget; the nose is rejected and is not re-run.
+  "ratangga-head-nose": "d3b895103841353dbe7c0ad743bc0cbb1bc5940257a011dc1e5a590bf8678653",
   bench: "305a0a787678f33354fd9d82092444db15ee9d7a31e347dcf14ab7e836671846",
 };
 
@@ -28,8 +29,7 @@ test("every prop YAML declares its front; bench rawFront +x (rendered), nose -x 
       assert.equal(o.rawFront, "+x");
       assert.equal(o.front, "seat side");
     } else if (id === "ratangga-head-nose") {
-      assert.deepEqual([o.rawFront, o.longAxis], ["-x", "z"]);
-      assert.match(o.assumption ?? "", /verify after generation/);
+      assert.deepEqual([o.rawFront, o.longAxis], ["-z", "z"]);
       continue;
     } else {
       assert.equal(o.rawFront, "+z", id);

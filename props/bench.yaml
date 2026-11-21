@@ -13,7 +13,7 @@ texture_version: v3.5-20260815
 texture_quality: standard
 geometry_quality: standard
 smart_low_poly: true
-face_limit: 1000
+face_limit: 2000
 pbr: true
 auto_size: true
 max_attempts: 2
