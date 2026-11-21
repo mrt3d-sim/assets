@@ -45,7 +45,7 @@ Platform ADR 0001 sends every prop to Tripo3D. The first two live props showed w
 | sign-frame | Blender script | carries fixed-width sign textures (ASSET-09); Tripo task `b530c350` returned wrong proportions |
 | psd-panel | Blender script | one door bay must equal the shell's `psd.door_pitch` (5.0 m) and `psd.height` (2.4 m), asserted |
 | ticket-gate | Blender script | cabinet length must fit the shell's GATE-1/GATE-2 gate-line depth (3 m), asserted |
-| escalator | Blender script | must meet the shell's 12 x 1.6 m ESC footprint and the 6.0 m platform-to-concourse rise, asserted |
+| escalator | Blender script | must meet the shell's 12 x 1.6 m ESC footprint and the 6.0 m platform-to-concourse rise, asserted; fits ESC-P1..P4 only |
 | bench, ratangga-head, ratangga-middle | Tripo3D | shape-heavy; proportions matter less than form |
 
 psd-panel, ticket-gate and escalator replaced their Tripo3D configs (never run, 0 credits). None of them has a placeholder any more.
@@ -55,8 +55,14 @@ psd-panel, ticket-gate and escalator replaced their Tripo3D configs (never run, 
 The first budget, [12, 6.0, 1.6] overall, could not hold together with the shell's rise
 (`levels.concourse_ffl` 6.0 - `platform_ffl` 0 = 6.0 m). The balustrades and handrails above the upper
 landing add about 1 m. The budget is now [12, 7.0, 1.6] = rise 6.0 + `balustrade_height` 1.0. The incline
-is 35 deg (EN 115-1 allows it for rises up to 6 m), which leaves 1.716 m landings inside the shell's 12 m
-ESC footprint. The rise, length and width are asserted against `params/shell.yaml`.
+is 35 deg, which leaves 1.716 m landings inside the shell's 12 m ESC footprint. That EN 115-1 allows 35 deg
+for rises up to 6 m is an `assumption` (not verified against the standard; the cited source only says
+escalators typically rise at 30 or 35 deg). The rise, length and width are asserted against
+`params/shell.yaml`.
+
+Open item: the prop fits only the platform-level ESC-P1..P4. The concourse-level ESC-C1..C4 share the
+12 x 1.6 m footprint but climb `concourse_height + slab` = 5.5 m to the street, so they need a second
+variant (or stay unfurnished) until the owner decides.
 
 ## Consequences
 
