@@ -178,7 +178,16 @@ test("composeHead: one root, body and nose sub-nodes, nose fitted, repainted, ex
   assert.ok(Buffer.from(await io.writeBinary(doc)).equals(Buffer.from(await io.writeBinary(again.doc))), "byte-identical");
 });
 
+test("composeHead: a Tripo3D nose of 2 x face_limit triangles fits a budget of 2 x face_limit", async () => {
+  const faceLimit = 6;
+  const nose = tripoNose(1);
+  assert.equal(countTriangles(nose), 2 * faceLimit);
+  const composed = await composeHead({ ...opts, noseFaces: 2 * faceLimit, body: body(), nose, source: "tripo", rawFront: "-x" });
+  assert.equal(countTriangles(composed.doc) - countTriangles(body()), 2 * faceLimit);
+  await assert.rejects(composeHead({ ...opts, noseFaces: faceLimit, body: body(), nose: tripoNose(1), source: "tripo", rawFront: "-x" }), /nose has 12 triangles > its triangle budget 6/);
+});
+
 test("composeHead fails loudly: residual over tolerance, nose over its face budget", async () => {
   await assert.rejects(composeHead({ ...opts, body: body(), nose: tripoNose(1, [1.2, 1, 1]), source: "tripo", rawFront: "-x" }), /ratangga-head: nose does not fit the body.*width residual/s);
-  await assert.rejects(composeHead({ ...opts, noseFaces: 10, body: body(), nose: scriptedNose(), source: "scripted", rawFront: null }), /nose has 12 triangles > its face budget 10/);
+  await assert.rejects(composeHead({ ...opts, noseFaces: 10, body: body(), nose: scriptedNose(), source: "scripted", rawFront: null }), /nose has 12 triangles > its triangle budget 10/);
 });

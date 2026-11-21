@@ -287,7 +287,7 @@ export async function composeHead(input: ComposeInput): Promise<Composed> {
   const bodyId = `${id}-body`;
   const noseId = `${id}-nose`;
   const noseTris = countTriangles(nose);
-  if (noseTris > input.noseFaces) throw new Error(`${id}: nose has ${noseTris} triangles > its face budget ${input.noseFaces} (config/budget.yaml parts.${noseId})`);
+  if (noseTris > input.noseFaces) throw new Error(`${id}: nose has ${noseTris} triangles > its triangle budget ${input.noseFaces} (config/budget.yaml parts.${noseId})`);
   const fit = fitNose(worldVertices(body), worldVertices(nose, input.rawFront), input);
   if (fit.issues.length > 0) throw new Error(`${id}: nose does not fit the body: ${fit.issues.join("; ")}`);
   const repaint = input.repaint ? await repaintDoc(nose, input.repaint) : null;

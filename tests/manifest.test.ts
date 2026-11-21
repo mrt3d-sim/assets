@@ -234,6 +234,8 @@ test("ratangga-head with a generated Tripo3D nose: nose part tripo3d with ledger
   try {
     for (const d of ["raw/props", "props", "config", "params"]) mkdirSync(join(base, d), { recursive: true });
     for (const f of ["config/budget.yaml", "params/props.yaml", "params/shell.yaml", "props/ratangga-head-nose.yaml"]) copyFileSync(join(root, f), join(base, f));
+    const propsYaml = join(base, "params/props.yaml");
+    writeFileSync(propsYaml, readFileSync(propsYaml, "utf8").replace("      value: scripted\n      assumption: \"owner rejected", "      value: tripo\n      assumption: \"owner rejected"));
     writeFileSync(join(base, "raw/props/ratangga-head-nose.glb"), "glTF (magic only; provenance does not read the mesh)");
     const task = { taskId: "n1", prop: "ratangga-head-nose", type: "image_to_model", model: "v3.1-20260211", textureModel: "v3.5-20260815", configHash: "hn", status: "success", estimate: 50, credits: 50 };
     const old = { taskId: "59600f21", prop: "ratangga-head", type: "image_to_model", model: "v3.1-20260211", textureModel: "v3.5-20260815", configHash: "h0", status: "success", estimate: 50, credits: 50 };

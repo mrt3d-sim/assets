@@ -130,8 +130,8 @@ test("ratangga-head-nose: front-only crop of the ratangga-head original, own bud
   assert.equal(cfg.crop?.source_sha256, sha(readFileSync(join(root, "raw/reference/ratangga-head-original.jpg"))), "the committed Wikimedia original");
   assert.deepEqual([cfg.crop?.left, cfg.crop?.top, cfg.crop?.width, cfg.crop?.height], [1660, 640, 1020, 1952]);
   assert.equal(sha(readFileSync(join(root, "raw/reference/ratangga-head-nose-front.jpg"))), cfg.crop?.sha256, "committed crop matches its sha256");
-  assert.ok(cfg.face_limit <= 20000);
-  assert.deepEqual([cfg.orientation.rawFront, cfg.orientation.longAxis], ["-x", "z"]);
+  assert.ok(cfg.face_limit * 2 <= 20000, "face_limit counts quads: up to 2 triangles each");
+  assert.deepEqual([cfg.orientation.rawFront, cfg.orientation.longAxis], ["-z", "z"]);
 });
 
 test("cropReference reads crop.original when set (shared original, no download)", async () => {

@@ -401,9 +401,9 @@ props:
     # +X, composed by scripts/compose.ts into one root with sub-nodes ratangga-head-body / ratangga-head-nose.
     front: right-hand side in the direction of travel (cab nose at +X)
     nose:
-      value: tripo
-      assumption: "owner decision 2026-11-21 (option 2): Tripo3D nose from a front-only crop (props/ratangga-head-nose.yaml) on the scripted body; while raw/props/ratangga-head-nose.glb is missing the scripted nose below is used. `scripted` forces the scripted nose"
-    # Scripted nose (fallback), in its module frame: joint at -X, tip at +X.
+      value: scripted
+      assumption: "owner rejected the Tripo3D nose (task 47052ad2: fit residuals width +750, height -1069, crown +1356, roof +874 mm; no retry); the scripted nose below is final. `tripo` selects raw/props/ratangga-head-nose.glb when present"
+    # Scripted nose, in its module frame: joint at -X, tip at +X.
     windscreen_bottom:
       value: 1.95
       unit: m
