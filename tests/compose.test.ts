@@ -4,6 +4,7 @@ import { Document, getBounds, type Node } from "@gltf-transform/core";
 import sharp from "sharp";
 import { type Repaint, type V3, composeHead, fitNose, jointSection, repaintTexels, worldVertices } from "../scripts/compose.ts";
 import { countTriangles, createIO } from "../scripts/lib/gltf.ts";
+import { prismNode, ring } from "./ratangga-fixture.ts";
 
 const CAR: V3 = [20, 3.7, 3.0];
 const NOSE: V3 = [1.5, 3.7, 3.0];
@@ -51,7 +52,15 @@ function tripoNose(k: number, aspect: V3 = [1, 1, 1], tex?: Uint8Array): Documen
   return partDoc("tripo_node_x", (d) => [boxNode(d, "tripo_mesh", [-w / 2 + 0.3, w / 2 + 0.3], [-0.2, -0.2 + h], [5, 5 + l], tex)]);
 }
 
-const opts = { id: "ratangga-head", carSize: CAR, noseSize: NOSE, noseFaces: 20000, jointSlabRatio: 0.05, tolerance: 0.05, lengthTolerance: 0.005 };
+const opts = { id: "ratangga-head", carSize: CAR, noseSize: NOSE, noseFaces: 20000, jointSlabRatio: 0.05, tolerance: 0.05, lengthTolerance: 0.005, roofProbes: [3.2, 3.45, 3.6] };
+
+function ringBody(): Document {
+  return partDoc("ratangga-head-body", (d) => [prismNode(d, "ratangga-head-body-shell", ring(), -10, -10 + bodyLength)]);
+}
+
+function ringNose(profile: [number, number][]): Document {
+  return partDoc("ratangga-head-nose", (d) => [prismNode(d, "ratangga-head-nose-shell", profile, -0.75, 0.75)]);
+}
 
 test("jointSection: width, height and centre of the vertex slab at one end", () => {
   const verts: V3[] = [
@@ -68,7 +77,7 @@ test("fitNose: scripted nose fits at scale 1 with zero residual; least-squares u
   const b = worldVertices(body());
   const fit = fitNose(b, worldVertices(scriptedNose()), opts);
   assert.equal(fit.scale, 1);
-  assert.deepEqual(fit.residualMm, { width: 0, height: 0, roof: 0 });
+  assert.deepEqual(fit.residualMm, { width: 0, height: 0, crown: 0, roof: 0 });
   assert.deepEqual(fit.translation.map((v) => +v.toFixed(9)), [9.25, 0, 0]);
   assert.equal(+fit.length.toFixed(9), 20);
   assert.deepEqual(fit.issues, []);
@@ -83,14 +92,35 @@ test("fitNose: scripted nose fits at scale 1 with zero residual; least-squares u
   const [w, h] = [3.3, 3.7];
   assert.ok(Math.abs(wide.scale - (w * 3 + h * 3.7) / (w * w + h * h)) < 1e-6, "float32 positions");
   assert.ok(wide.residualMm.width > 50 && wide.residualMm.height < 0, JSON.stringify(wide.residualMm));
-  assert.equal(wide.residualMm.roof, wide.residualMm.height, "base on the floor: the roof step equals the height step");
+  assert.equal(wide.residualMm.crown, wide.residualMm.height, "base on the floor: the crown step equals the height step");
   assert.match(wide.issues.join("\n"), /nose width residual \+\d+\.\d mm exceeds ±50 mm/);
 });
 
 test("fitNose: a nose of the wrong length fails the composed 20 m length (±scale_tolerance)", () => {
   const long = fitNose(worldVertices(body()), worldVertices(tripoNose(1, [1, 1, 1.2]), "-x"), opts);
-  assert.deepEqual(long.residualMm, { width: 0, height: 0, roof: 0 });
+  assert.deepEqual(long.residualMm, { width: 0, height: 0, crown: 0, roof: 0 });
   assert.match(long.issues.join("\n"), /composed length 20\.300 m differs from 20 m by more than ±0\.5%/);
+});
+
+test("fitNose roof curve (review I-1): half-width at eave, mid-roof and near the crown; flat and narrow roofs fail", () => {
+  const body = worldVertices(ringBody());
+  const same = fitNose(body, worldVertices(ringNose(ring())), opts);
+  assert.deepEqual(same.residualMm, { width: 0, height: 0, crown: 0, roof: 0 });
+  assert.deepEqual(same.issues, []);
+  assert.deepEqual(same.roofProbesMm.map((p) => p.mm), [0, 0, 0]);
+
+  const flat = fitNose(body, worldVertices(ringNose([[1.5, 0], [1.5, 3.7], [-1.5, 3.7], [-1.5, 0]])), opts);
+  assert.deepEqual([flat.residualMm.width, flat.residualMm.height, flat.residualMm.crown], [0, 0, 0], "a flat-roof box has the same bounding box");
+  assert.ok(flat.residualMm.roof > 500, `flat roof is wider near the crown: ${flat.residualMm.roof} mm`);
+  assert.match(flat.issues.join("\n"), /nose roof residual \+\d+\.\d mm exceeds ±50 mm/);
+
+  const narrow = fitNose(body, worldVertices(ringNose(ring(0.7))), opts);
+  assert.deepEqual([narrow.residualMm.width, narrow.residualMm.height], [0, 0]);
+  assert.ok(narrow.residualMm.roof < -50, `narrow roof shoulder: ${narrow.residualMm.roof} mm`);
+  assert.match(narrow.issues.join("\n"), /nose roof residual -\d+\.\d mm/);
+
+  const lowEave = fitNose(body, worldVertices(ringNose(ring(1, 2.9))), opts);
+  assert.ok(lowEave.residualMm.roof < -50, `roof curve starting 0.3 m lower: ${lowEave.residualMm.roof} mm`);
 });
 
 test("repaintTexels: blue to the livery stripe / navy, neutrals to the body colour, dark, bright and other hues kept", () => {
@@ -139,7 +169,7 @@ test("composeHead: one root, body and nose sub-nodes, nose fitted, repainted, ex
   const { min, max } = getBounds(scene!);
   assert.deepEqual([...min, ...max].map((v) => +v.toFixed(6)), [-10, 0, -1.5, 10, 3.7, 1.5]);
   const nose = root.listChildren()[1]!;
-  assert.deepEqual(nose.getExtras(), { noseSource: "tripo", uniformScale: +fit.scale.toFixed(6), residualMm: { width: 0, height: 0, roof: 0 } });
+  assert.deepEqual(nose.getExtras(), { noseSource: "tripo", uniformScale: +fit.scale.toFixed(6), residualMm: { width: 0, height: 0, crown: 0, roof: 0 } });
   const { data } = await sharp(doc.getRoot().listTextures()[0]!.getImage()!).raw().toBuffer({ resolveWithObject: true });
   assert.deepEqual([...data.subarray(0, 3)], [1, 2, 3], "nose texture repainted to the stripe colour");
   assert.equal(countTriangles(doc), 24);

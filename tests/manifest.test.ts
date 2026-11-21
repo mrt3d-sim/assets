@@ -210,7 +210,7 @@ test("ratangga cars: middle blender-script; head composite with body and scripte
       params: "params/props.yaml",
       parts: {
         body: { ...scripted, node: "ratangga-head-body" },
-        nose: { ...scripted, node: "ratangga-head-nose", uniformScale: 1, residualMm: { width: 0, height: 0, roof: 0 } },
+        nose: { ...scripted, node: "ratangga-head-nose", uniformScale: 1, residualMm: { width: 0, height: 0, crown: 0, roof: 0 } },
       },
     });
     assert.deepEqual(validateManifest(m), []);
@@ -220,7 +220,7 @@ test("ratangga cars: middle blender-script; head composite with body and scripte
     (m.assets.find((a) => a.id === "sign-frame") as Manifest["assets"][number]).provenance.parts = {};
     assert.ok(validateManifest(m).length > 0, "parts only on composites");
 
-    writeFileSync(join(dir, "props/ratangga-head.lod0.glb"), await compositeGlb("ratangga-head", [20, 3.7, 3], [1.5, 3.7, 3], { noseSource: "tripo", uniformScale: 0.9, residualMm: { width: 1, height: 2, roof: 3 } }));
+    writeFileSync(join(dir, "props/ratangga-head.lod0.glb"), await compositeGlb("ratangga-head", [20, 3.7, 3], [1.5, 3.7, 3], { noseSource: "tripo", uniformScale: 0.9, residualMm: { width: 1, height: 2, crown: 3, roof: 4 } }));
     await assert.rejects(buildManifest(dir), /built with the tripo nose, but the scripted nose is selected/);
     writeFileSync(join(dir, "props/ratangga-head.lod0.glb"), await compositeGlb("ratangga-head", [20, 3.7, 3], [1.5, 3.7, 3], {}));
     await assert.rejects(buildManifest(dir), /built with the undefined nose/);
@@ -234,7 +234,7 @@ test("ratangga-head with a generated Tripo3D nose: nose part tripo3d with ledger
   try {
     for (const d of ["raw/props", "props", "config", "params"]) mkdirSync(join(base, d), { recursive: true });
     for (const f of ["config/budget.yaml", "params/props.yaml", "params/shell.yaml", "props/ratangga-head-nose.yaml"]) copyFileSync(join(root, f), join(base, f));
-    writeFileSync(join(base, "raw/props/ratangga-head-nose.glb"), "x");
+    writeFileSync(join(base, "raw/props/ratangga-head-nose.glb"), "glTF (magic only; provenance does not read the mesh)");
     const task = { taskId: "n1", prop: "ratangga-head-nose", type: "image_to_model", model: "v3.1-20260211", textureModel: "v3.5-20260815", configHash: "hn", status: "success", estimate: 50, credits: 50 };
     const old = { taskId: "59600f21", prop: "ratangga-head", type: "image_to_model", model: "v3.1-20260211", textureModel: "v3.5-20260815", configHash: "h0", status: "success", estimate: 50, credits: 50 };
     writeFileSync(join(base, "raw/props/ledger.json"), JSON.stringify({ capCredits: 1800, tasks: [old, task] }));

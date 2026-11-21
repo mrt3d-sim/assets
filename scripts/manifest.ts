@@ -50,7 +50,7 @@ export interface PartProvenance {
   tripo?: Tripo;
   node: string;
   uniformScale?: number;
-  residualMm?: { width: number; height: number; roof: number };
+  residualMm?: { width: number; height: number; crown: number; roof: number };
 }
 
 export interface Lod {
@@ -196,7 +196,7 @@ export function propProvenance(base: string, id: string): Provenance {
 interface NoseExtras {
   noseSource?: unknown;
   uniformScale?: unknown;
-  residualMm?: { width: number; height: number; roof: number };
+  residualMm?: { width: number; height: number; crown: number; roof: number };
 }
 
 // The nose fit scripts/compose.ts stored on the `<id>-nose` node of LOD0; it must match the nose the provenance

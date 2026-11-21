@@ -71,9 +71,9 @@ track:
     unit: m
     source: https://en.wikipedia.org/wiki/Jakarta_MRT
   bed_depth:
-    value: 0.4
+    value: 1.15
     unit: m
-    assumption: "ballastless track bed below platform floor; unpublished"
+    assumption: "platform finished floor to rail top (track bed top), equal to the Ratangga car floor height above rail (params/props.yaml ratangga.floor_height, asserted by scripts/lib/scripted.ts) so a car stopped with its floor at platform level stands on the rails (controller ruling 2026-11-21, review I-3; was 0.4); unpublished"
   centre_offset:
     value: 6.6
     unit: m-coord

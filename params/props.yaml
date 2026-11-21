@@ -448,6 +448,10 @@ props:
       assumption: "uniform columns across the front for the plan curve, plus the windscreen, headlight and flank edges"
     # Composition (scripts/compose.ts): the nose rear face is the slab of its vertices within
     # joint_slab_ratio x nose length of its rear end; the body joint the same slab at the body's +X end.
+    roof_probe_heights:
+      value: [3.2, 3.45, 3.6]
+      unit: m-coord
+      assumption: "review I-1: the roof curve is compared as the half-width of both joint faces at the eave (3.2 m), mid-roof and near the 3.7 m crown; must lie in [eave_height, car height)"
     joint_slab_ratio:
       value: 0.05
       assumption: "5% of the nose length (75 mm at 1.5 m): only the joint ring of the scripted parts, enough vertices of a Tripo3D mesh"

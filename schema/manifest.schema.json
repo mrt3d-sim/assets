@@ -178,8 +178,8 @@
         "residualMm": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["width", "height", "roof"],
-          "properties": { "width": { "type": "number" }, "height": { "type": "number" }, "roof": { "type": "number" } }
+          "required": ["width", "height", "crown", "roof"],
+          "properties": { "width": { "type": "number" }, "height": { "type": "number" }, "crown": { "type": "number" }, "roof": { "type": "number" } }
         }
       },
       "allOf": [
