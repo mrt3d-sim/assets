@@ -45,19 +45,18 @@ Platform ADR 0001 sends every prop to Tripo3D. The first two live props showed w
 | sign-frame | Blender script | carries fixed-width sign textures (ASSET-09); Tripo task `b530c350` returned wrong proportions |
 | psd-panel | Blender script | one door bay must equal the shell's `psd.door_pitch` (5.0 m) and `psd.height` (2.4 m), asserted |
 | ticket-gate | Blender script | cabinet length must fit the shell's GATE-1/GATE-2 gate-line depth (3 m), asserted |
-| escalator | Blender script (decided), not yet built | must meet the shell's 12 x 1.6 m ESC footprint and the 6.0 m platform-to-concourse rise; see Open issue |
+| escalator | Blender script | must meet the shell's 12 x 1.6 m ESC footprint and the 6.0 m platform-to-concourse rise, asserted |
 | bench, ratangga-head, ratangga-middle | Tripo3D | shape-heavy; proportions matter less than form |
 
-psd-panel and ticket-gate replaced their Tripo3D configs (never run, 0 credits). Neither has a placeholder any more.
+psd-panel, ticket-gate and escalator replaced their Tripo3D configs (never run, 0 credits). None of them has a placeholder any more.
 
-## Open issue: escalator height
+## Escalator height (controller ruling 2026-11-21, option a)
 
-The budget size [12, 6.0, 1.6] (overall box) and the shell rise (`levels.concourse_ffl` 6.0 -
-`platform_ffl` 0 = 6.0 m) cannot both hold: an escalator rising 6.0 m from y = 0 needs its
-balustrades and handrails (about 1 m) above the upper landing, so its overall height is about 7.0 m.
-Either the budget height becomes rise + balustrade height, or the step band rises less than the shell
-(the top landing would miss the concourse floor). The escalator stays a placeholder with its Tripo3D
-config until the owner decides.
+The first budget, [12, 6.0, 1.6] overall, could not hold together with the shell's rise
+(`levels.concourse_ffl` 6.0 - `platform_ffl` 0 = 6.0 m). The balustrades and handrails above the upper
+landing add about 1 m. The budget is now [12, 7.0, 1.6] = rise 6.0 + `balustrade_height` 1.0. The incline
+is 35 deg (EN 115-1 allows it for rises up to 6 m), which leaves 1.716 m landings inside the shell's 12 m
+ESC footprint. The rise, length and width are asserted against `params/shell.yaml`.
 
 ## Consequences
 
