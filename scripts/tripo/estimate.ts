@@ -5,9 +5,10 @@ import { parse } from "yaml";
 import { loadSourced } from "../lib/sourced.ts";
 import type { GenType } from "./client.ts";
 
-// Props with a Tripo3D config props/<id>.yaml. Scripted props (params/props.yaml, e.g. sign-frame, psd-panel, ticket-gate, escalator) are not
-// listed; their past ledger tasks still count toward the cap (runner spentCredits).
-export const PROP_IDS = ["ratangga-head", "ratangga-middle", "bench"] as const;
+// Props and parts with a Tripo3D config props/<id>.yaml (a part, e.g. ratangga-head-nose, has its face budget
+// in config/budget.yaml parts). Scripted props (params/props.yaml, e.g. sign-frame, psd-panel, ticket-gate,
+// escalator) are not listed; their past ledger tasks still count toward the cap (runner spentCredits).
+export const PROP_IDS = ["ratangga-head", "ratangga-head-nose", "ratangga-middle", "bench"] as const;
 export const MODEL = "v3.1-20260211";
 export const TEXTURE_MODEL = "v3.5-20260815";
 export const CAP_CREDITS = 1800;
@@ -27,8 +28,10 @@ export interface Reference {
   modification?: string;
 }
 
-// Crop of the reference photo in source pixels (scripts/tripo/crop-reference.ts).
+// Crop of the reference photo in source pixels (scripts/tripo/crop-reference.ts). `original`: the untouched
+// Wikimedia file to crop from, default raw/reference/<id>-original.jpg (another config's original may be shared).
 export interface Crop {
+  original?: string;
   left: number;
   top: number;
   width: number;
@@ -105,10 +108,14 @@ export function configHash(cfg: PropConfig): string {
 }
 
 function faceBudget(base: string, id: string): number {
-  const b = loadSourced(join(base, "config/budget.yaml")).plain as { props: Record<string, { faces: number }> };
-  const faces = b.props[id]?.faces;
-  if (!faces) throw new Error(`no face budget for prop "${id}" in config/budget.yaml`);
+  const b = loadSourced(join(base, "config/budget.yaml")).plain as { props: Record<string, { faces: number }>; parts?: Record<string, { faces: number }> };
+  const faces = b.props[id]?.faces ?? b.parts?.[id]?.faces;
+  if (!faces) throw new Error(`no face budget for prop or part "${id}" in config/budget.yaml`);
   return faces;
+}
+
+export function cropOriginal(cfg: PropConfig): string {
+  return cfg.crop?.original ?? `raw/reference/${cfg.id}-original.jpg`;
 }
 
 export function validatePropConfig(cfg: PropConfig, id: string, budget: number): string[] {
@@ -167,7 +174,8 @@ function validateCrop(cfg: PropConfig): string[] {
   for (const k of ["left", "top"] as const) if (!Number.isInteger(c[k]) || c[k] < 0) e.push(`crop.${k} must be an integer >= 0`);
   for (const k of ["width", "height"] as const) if (!Number.isInteger(c[k]) || c[k] < 1) e.push(`crop.${k} must be an integer >= 1`);
   if (!Number.isInteger(c.quality) || c.quality < 1 || c.quality > 100) e.push("crop.quality must be 1..100");
-  if (r?.url === `raw/reference/${cfg.id}-original.jpg`) e.push(`reference url must not be the untouched original raw/reference/${cfg.id}-original.jpg (the crop would overwrite it)`);
+  if (c.original !== undefined && !(typeof c.original === "string" && /^raw\/reference\/[\w.-]+-original\.jpg$/.test(c.original))) e.push(`crop.original must be a raw/reference/<name>-original.jpg file, got ${JSON.stringify(c.original)}`);
+  if (r?.url === cropOriginal(cfg)) e.push(`reference url must not be the untouched original ${cropOriginal(cfg)} (the crop would overwrite it)`);
   for (const k of ["source_sha256", "sha256"] as const) if (typeof c[k] !== "string" || !/^([0-9a-f]{64})?$/.test(c[k])) e.push(`crop.${k} must be a sha256 hex or empty`);
   return e;
 }

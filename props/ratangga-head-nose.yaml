@@ -1,0 +1,47 @@
+# Tripo3D generation config (ASSET-03). Concept/demo, data simulated.
+# Cab nose of the leading car of the MRTJ 1000 series, https://en.wikipedia.org/wiki/MRTJ_1000_series. Owner
+# decision 2026-11-21 (option 2): the full-car task 59600f21 (ledger, prop ratangga-head) came back at wrong
+# proportions and copied the third-party ad wrap on the car side, but its nose looked right. So both car bodies
+# are Blender scripts (params/props.yaml) and only this nose module is generated; scripts/compose.ts fits it to
+# the body's cross-section by one uniform scale and repaints it to the scripted livery.
+# Reference: the same Wikimedia original as before, cropped by scripts/tripo/crop-reference.ts to the cab front
+# face only (no body side, no ad; checked by eye 2026-11-21). The image shows the train's own destination
+# display and the MRT Jakarta emblem on the cab front, no third-party text.
+# Face budget: config/budget.yaml parts.ratangga-head-nose (20,000); face_limit leaves headroom below it.
+id: ratangga-head-nose
+type: image_to_model
+references:
+  - url: raw/reference/ratangga-head-nose-front.jpg
+    original_url: https://upload.wikimedia.org/wikipedia/commons/e/eb/Jakarta_MRT_front_of_the_train.jpg
+    page: https://commons.wikimedia.org/wiki/File:Jakarta_MRT_front_of_the_train.jpg
+    license: CC BY 4.0
+    author: VulcanSphere
+    modification: cropped
+    role: front
+# Source pixels of the 4608 x 2592 original: the cab front face with its silver corner flanks, from the roof to
+# the image bottom; the platform screen doors (left) and the cab door and ad-wrapped body side (right) cut away.
+crop:
+  original: raw/reference/ratangga-head-original.jpg
+  left: 1660
+  top: 640
+  width: 1020
+  height: 1952
+  quality: 90
+  source_sha256: 4f185f95bc3562d4d6401bb9d6f95e40f2cac8a2f56d0befff11d32866b13413
+  sha256: 4ce874fff4b87562453fa0813b5594ec23b9f3f76470c1f3725157648daa474c
+model: v3.1-20260211
+texture_version: v3.5-20260815
+texture_quality: detailed
+geometry_quality: standard
+smart_low_poly: true
+face_limit: 16000
+pbr: true
+auto_size: true
+max_attempts: 2
+# Post-processing only (not sent to Tripo3D, not in configHash); README "Prop placement convention".
+# The nose module's front is the head car's: the right-hand side in the direction of travel, the tip at +X.
+orientation:
+  front: right-hand side of the cab in the direction of travel (nose tip at +X)
+  rawFront: "-x"
+  longAxis: z
+  assumption: "Tripo3D faces the image view to raw +Z (the rejected full-car task 59600f21 had its cab nose at raw +Z), so the nose tip is raw +Z and the right-hand side raw -X; verify after generation"

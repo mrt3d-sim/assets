@@ -16,17 +16,23 @@ const root = join(import.meta.dirname, "..");
 // only and must not change what is sent to Tripo3D.
 const HASHES: Record<string, string> = {
   "ratangga-head": "73136b1b69f66725471404d030456cfd43e49a7a62962d339e898145ea276cc5",
+  // New config 2026-11-21 (front-only crop, owner option 2); never run.
+  "ratangga-head-nose": "0f2975b52cd3fbc1fc36e88e0c83b3f75a05411ffb8723f6e25b6d65d2c401c2",
   "ratangga-middle": "1a33d174baaca0dabf5d36b80968397df62406a16bcef12bf981d55332a1be1a",
   bench: "305a0a787678f33354fd9d82092444db15ee9d7a31e347dcf14ab7e836671846",
 };
 
-test("every prop YAML declares its front; bench rawFront +x (rendered), others +z pending verification", () => {
+test("every prop YAML declares its front; bench rawFront +x (rendered), nose -x along Z, others +z pending verification", () => {
   for (const id of PROP_IDS) {
     const o = loadPropConfig(root, id).orientation;
     assert.ok(o.front.length > 0, id);
     if (id === "bench") {
       assert.equal(o.rawFront, "+x");
       assert.equal(o.front, "seat side");
+    } else if (id === "ratangga-head-nose") {
+      assert.deepEqual([o.rawFront, o.longAxis], ["-x", "z"]);
+      assert.match(o.assumption ?? "", /verify after generation/);
+      continue;
     } else {
       assert.equal(o.rawFront, "+z", id);
       assert.match(o.assumption ?? "", /verify after generation/, id);
