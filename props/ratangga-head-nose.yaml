@@ -42,6 +42,6 @@ max_attempts: 2
 # The nose module's front is the head car's: the right-hand side in the direction of travel, the tip at +X.
 orientation:
   front: right-hand side of the cab in the direction of travel (nose tip at +X)
-  rawFront: "-x"
+  rawFront: "-z"
   longAxis: z
-  assumption: "Tripo3D faces the image view to raw +Z (the rejected full-car task 59600f21 had its cab nose at raw +Z), so the nose tip is raw +Z and the right-hand side raw -X; verify after generation"
+  assumption: "verified by render of task 47052ad2 (nose tip at raw +X, right-hand side raw -Z); that output was rejected (fit residuals width +750, height -1069, crown +1356, roof +874 mm), scripted nose used"
