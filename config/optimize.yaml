@@ -8,7 +8,8 @@
 #   face budget in config/budget.yaml; the build fails if it cannot. permissiveLods (props): the
 #   LOD levels that may retry the whole error ladder with meshoptimizer's Permissive flag when the
 #   standard ladder misses the target. Permissive collapses across UV seams and smears textures, so
-#   only the farthest LOD (2) may use it (owner ruling 2026-11-21). A LOD that misses its target keeps
+#   only the farthest LOD (2) may use it (owner ruling 2026-11-21); scriptedPermissiveLods replaces it for
+#   scripted props. A LOD that misses its target keeps
 #   the candidate with the fewest triangles (LOD1 may stay close to LOD0; scripts/optimize.ts
 #   assertLodsDecrease). Every escalation step simplifies a fresh copy of the pre-simplify mesh. The
 #   simplifier mode (none | standard | permissive) and ladder error used per LOD are logged to stdout
@@ -79,6 +80,9 @@ classes:
       lodErrors: [0.001, 0.002, 0.005, 0.01, 0.02]
       budgetErrors: [0.001, 0.005, 0.01, 0.02, 0.05]
       permissiveLods: [2]
+      # Scripted Blender props (params/props.yaml) are low-poly and dimension-exact: Permissive collapses
+      # their thin parts (escalator handrails and balustrades at LOD2, review I-4), so they never use it.
+      scriptedPermissiveLods: []
     compress: meshopt
     meshoptLevel: high
     textures:

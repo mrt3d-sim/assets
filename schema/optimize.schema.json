@@ -52,6 +52,11 @@
               "type": "array",
               "uniqueItems": true,
               "items": { "type": "integer", "minimum": 2 }
+            },
+            "scriptedPermissiveLods": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": { "type": "integer", "minimum": 2 }
             }
           }
         },

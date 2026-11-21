@@ -13,6 +13,7 @@ export interface Budget {
   splash_bytes: number;
   size_tolerance: number;
   scripted_size_tolerance_m: number;
+  scripted_lod_tolerance_m: number;
   scale_tolerance: number;
   floor_tolerance_m: number;
   lod1_warn_ratio: number;
@@ -24,6 +25,8 @@ export interface PropBounds {
   generator: Provenance["generator"];
   min: [number, number, number];
   max: [number, number, number];
+  // Scripted props only: LOD1+ bounds, size-checked within scripted_lod_tolerance_m.
+  lods?: { level: number; min: [number, number, number]; max: [number, number, number] }[];
 }
 
 export interface SignPx {
@@ -37,7 +40,7 @@ export function loadBudget(base: string = root): Budget {
   const { plain, issues } = loadSourced(join(base, "config/budget.yaml"));
   if (issues.length > 0) throw new Error(`config/budget.yaml: ${issues.join("; ")}`);
   const b = plain as Record<string, unknown>;
-  for (const key of ["payload_bytes", "splash_bytes", "sign_px_per_m", "size_tolerance", "scale_tolerance", "scripted_size_tolerance_m", "floor_tolerance_m", "lod1_warn_ratio"]) {
+  for (const key of ["payload_bytes", "splash_bytes", "sign_px_per_m", "size_tolerance", "scale_tolerance", "scripted_size_tolerance_m", "scripted_lod_tolerance_m", "floor_tolerance_m", "lod1_warn_ratio"]) {
     if (typeof b[key] !== "number" || !Number.isFinite(b[key])) throw new Error(`config/budget.yaml: ${key} must be a number`);
   }
   if (typeof b.props !== "object" || b.props === null) throw new Error("config/budget.yaml: props must be a map");
@@ -69,6 +72,13 @@ function checkSize(b: PropBounds, size: [number, number, number], budget: Budget
     const tol = budget.scripted_size_tolerance_m;
     for (let i = 0; i < 3; i++) {
       if (Math.abs(extent[i]! - size[i]!) > tol) out.push(`prop ${b.id}: ${AXES[i]} extent ${extent[i]!.toFixed(4)} m vs budget ${size[i]} m (scripted, ±${tol} m)`);
+    }
+    const lodTol = budget.scripted_lod_tolerance_m;
+    for (const l of b.lods ?? []) {
+      for (let i = 0; i < 3; i++) {
+        const e = l.max[i]! - l.min[i]!;
+        if (Math.abs(e - size[i]!) > lodTol) out.push(`prop ${b.id} LOD${l.level}: ${AXES[i]} extent ${e.toFixed(4)} m vs budget ${size[i]} m (scripted LOD, ±${lodTol} m)`);
+      }
     }
     return out;
   }
@@ -126,17 +136,27 @@ export function lodWarnings(manifest: Manifest, budget: Budget): string[] {
   return out;
 }
 
+async function glbBounds(distDir: string, path: string): Promise<{ min: [number, number, number]; max: [number, number, number] }> {
+  const doc = await readGlb(join(distDir, path));
+  const scene = doc.getRoot().getDefaultScene() ?? doc.getRoot().listScenes()[0];
+  if (!scene) throw new Error(`${path}: no scene`);
+  const { min, max } = getBounds(scene);
+  return { min: [min[0], min[1], min[2]], max: [max[0], max[1], max[2]] };
+}
+
 export async function readPropBounds(distDir: string, manifest: Manifest): Promise<PropBounds[]> {
   const out: PropBounds[] = [];
   for (const a of manifest.assets) {
     if (a.kind !== "prop") continue;
     const path = a.lods.find((l) => l.level === 0)?.path;
     if (!path) throw new Error(`prop ${a.id}: no LOD0 in the manifest`);
-    const doc = await readGlb(join(distDir, path));
-    const scene = doc.getRoot().getDefaultScene() ?? doc.getRoot().listScenes()[0];
-    if (!scene) throw new Error(`${path}: no scene`);
-    const { min, max } = getBounds(scene);
-    out.push({ id: a.id, generator: a.provenance.generator, min: [min[0], min[1], min[2]], max: [max[0], max[1], max[2]] });
+    const { min, max } = await glbBounds(distDir, path);
+    const row: PropBounds = { id: a.id, generator: a.provenance.generator, min, max };
+    if (a.provenance.generator === "blender-script") {
+      row.lods = [];
+      for (const l of a.lods.filter((x) => x.level > 0)) row.lods.push({ level: l.level, ...(await glbBounds(distDir, l.path)) });
+    }
+    out.push(row);
   }
   return out;
 }

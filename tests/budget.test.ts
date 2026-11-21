@@ -105,6 +105,23 @@ test("scripted prop LOD0 must match the budget size exactly (±1 mm per axis)", 
   }
 });
 
+test("scripted prop LOD1/LOD2 must keep the budget size within scripted_lod_tolerance_m (review I-4)", async () => {
+  assert.equal(budget.scripted_lod_tolerance_m, 0.005);
+  const dir = await fixtureDist();
+  try {
+    const m = await buildManifest(dir);
+    assert.deepEqual(checkBudget(m, budget, [], await readPropBounds(dir, m)), []);
+    writeFileSync(join(dir, "props/escalator.lod1.glb"), await propGlb([12, 6.996, 1.6]));
+    assert.deepEqual(checkBudget(m, budget, [], await readPropBounds(dir, m)), [], "4 mm is within 5 mm on LOD1");
+    writeFileSync(join(dir, "props/escalator.lod2.glb"), await propGlb([12, 6.92, 1.6]));
+    assert.deepEqual(checkBudget(m, budget, [], await readPropBounds(dir, m)), ["prop escalator LOD2: Y extent 6.9200 m vs budget 7 m (scripted LOD, ±0.005 m)"]);
+    writeFileSync(join(dir, "props/bench.lod2.glb"), await propGlb([1.0, 0.85, 0.5]));
+    assert.equal(checkBudget(m, budget, [], await readPropBounds(dir, m)).length, 1, "LOD1/LOD2 of non-scripted props are not size-checked");
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
+
 test("placeholder prop LOD0 keeps the ±25% per-axis check (no scaling)", async () => {
   const dir = await fixtureDist();
   try {

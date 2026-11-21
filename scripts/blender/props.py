@@ -82,8 +82,9 @@ def mesh_part(
 
 def psd_panel(prop_id: str, size: Size, p: Params) -> None:
     """One platform-screen-door bay, front (+Z) = platform side: end posts, sill, header with a dark strip
-    set into its front, jambs, fixed side glass behind the bay centre plane and two closed sliding leaves
-    (each its own node, so the viewer can slide it along X) in front of it."""
+    set into its front, fixed side glass behind the bay centre plane and two closed sliding leaves in front
+    of it. Each leaf is its own node with extras slideAxis / slideDistance (open = translate by it); the
+    jambs stop behind the leaf plane, so a leaf slides over the jamb and the fixed glass without touching."""
     sx, sy, sz = size
     hx, hz = sx / 2, sz / 2
     angle = p["smooth_angle_deg"]
@@ -94,13 +95,16 @@ def psd_panel(prop_id: str, size: Size, p: Params) -> None:
     mats: dict[str, bpy.types.Material] = {}
     root = link(bpy.data.objects.new(prop_id, None))
 
-    frame = MeshData()
+    s, d = p["leaf_stile"], p["leaf_depth"] / 2
+    z0, z1 = p["leaf_offset"] - d, p["leaf_offset"] + d
+    frame, jambs = MeshData(), MeshData()
     for sign in (-1, 1):
         frame.extend(box(*sorted((sign * hx, sign * inner)), 0.0, sy, -hz, hz))
-        frame.extend(box(*sorted((sign * half_door, sign * jamb_out)), p["sill_height"], door_top, -hz, hz))
+        jambs.extend(box(*sorted((sign * half_door, sign * jamb_out)), p["sill_height"], door_top, -hz, z0))
     frame.extend(box(-inner, inner, 0.0, p["sill_height"], -hz, hz))
     frame.extend(box(-inner, inner, door_top, sy, -hz, hz - p["header_strip_depth"]))
     mesh_part(f"{prop_id}-frame", frame, p["material_frame"], mats, root, angle)
+    mesh_part(f"{prop_id}-jambs", jambs, p["material_frame"], mats, root, angle)
 
     strip_y0 = door_top + (p["header_height"] - p["header_strip_height"]) / 2
     strip = box(-inner, inner, strip_y0, strip_y0 + p["header_strip_height"], hz - p["header_strip_depth"], hz)
@@ -112,11 +116,11 @@ def psd_panel(prop_id: str, size: Size, p: Params) -> None:
         fixed.extend(box(*sorted((sign * jamb_out, sign * inner)), p["sill_height"], door_top, -p["leaf_offset"] - g, -p["leaf_offset"] + g))
     mesh_part(f"{prop_id}-fixed-glass", fixed, p["material_glass"], mats, root, angle)
 
-    s, d = p["leaf_stile"], p["leaf_depth"] / 2
-    z0, z1 = p["leaf_offset"] - d, p["leaf_offset"] + d
     y0, y1 = p["sill_height"], door_top
-    for side, (x0, x1) in (("left", (-half_door, 0.0)), ("right", (0.0, half_door))):
+    for side, sign, (x0, x1) in (("left", -1, (-half_door, 0.0)), ("right", 1, (0.0, half_door))):
         leaf = link(bpy.data.objects.new(f"{prop_id}-leaf-{side}", None), root)
+        leaf["slideAxis"] = "x"
+        leaf["slideDistance"] = sign * half_door
         stiles = MeshData()
         stiles.extend(box(x0, x0 + s, y0, y1, z0, z1))
         stiles.extend(box(x1 - s, x1, y0, y1, z0, z1))
@@ -189,8 +193,9 @@ def profile_prism(xs: list[float], bottom: Callable[[float], float], top: Callab
 def escalator(prop_id: str, size: Size, p: Params) -> None:
     """Platform-to-concourse escalator, travel along X: lower landing on y = 0 at -X, upper landing at +X at
     rise = size y - balustrade_height (the shell's concourse floor). Truss side panels with skirts, a centre
-    truss under the steps, whole steps on the incline, landing plates, glass balustrades and handrails on
-    both skirts. Front (+Z) = right-hand side when riding up."""
+    truss under the steps, whole steps whose nosings lie on the step line, landing plates flush with the
+    floors, glass balustrades and handrails (balustrade_height above the nosing line) on both skirts.
+    Front (+Z) = right-hand side when riding up."""
     sx, sy, sz = size
     hx, hz = sx / 2, sz / 2
     angle = p["smooth_angle_deg"]
@@ -214,23 +219,31 @@ def escalator(prop_id: str, size: Size, p: Params) -> None:
     def offset(dy: float) -> Callable[[float], float]:
         return lambda x: step_line(x) + dy
 
+    n = max(1, round(run / p["step_depth"]))
+    tread, riser = run / n, rise / n
+    first_nosing = xa + tread
+
+    def tread_underside(x: float) -> float:
+        return max(step_line(x) - riser, 0.0)
+
     truss = MeshData()
     for z0, z1 in ((-hz, -inner), (inner, hz)):
         truss.extend(profile_prism(xs, underside, offset(p["deck_height"]), z0, z1))
-    truss.extend(profile_prism(xs[1:], underside, step_line, -inner, inner))
+    truss.extend(profile_prism([first_nosing, *xs[2:]], underside, tread_underside, -inner, inner))
     mesh_part(f"{prop_id}-truss", truss, p["material_truss"], mats, root, angle)
 
-    n = max(1, round(run / p["step_depth"]))
-    tread, riser = run / n, rise / n
+    # Nosing line = step_line: tread i spans [x_i, x_i+1] with its top at step_line(x_i) = i * riser. Tread 0
+    # is the lower landing plate; the last riser rises to the upper landing at xb.
     steps = MeshData()
-    for i in range(n):
+    for i in range(1, n):
         x0 = xa + i * tread
-        steps.extend(box(x0, x0 + tread, i * riser, (i + 1) * riser, -inner, inner))
+        steps.extend(box(x0, x0 + tread, (i - 1) * riser, i * riser, -inner, inner))
+    steps.extend(box(xb, hx, rise - riser, rise - p["plate_thickness"], -inner, inner))
     mesh_part(f"{prop_id}-steps", steps, p["material_steps"], mats, root, angle)
 
     plates = MeshData()
-    plates.extend(box(-hx, xa, 0.0, p["plate_thickness"], -inner, inner))
-    plates.extend(box(xb, hx, rise, rise + p["plate_thickness"], -inner, inner))
+    plates.extend(box(-hx, first_nosing, 0.0, p["plate_thickness"], -inner, inner))
+    plates.extend(box(xb, hx, rise - p["plate_thickness"], rise, -inner, inner))
     mesh_part(f"{prop_id}-landings", plates, p["material_steps"], mats, root, angle)
 
     glass, rails = MeshData(), MeshData()

@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { Document as GltfDocument, type Document, type Texture } from "@gltf-transform/core";
 import { countTriangles, createIO, nodeNames, readGlb } from "../scripts/lib/gltf.ts";
+import { scriptedPropIds } from "../scripts/lib/scripted.ts";
 import { loadSourced } from "../scripts/lib/sourced.ts";
 import sharp from "sharp";
 import {
@@ -34,6 +35,7 @@ const hasBlender = spawnSync(blender, ["--version"], { stdio: "ignore" }).status
 type Budget = { props: Record<string, { faces: number }> };
 const budget = loadSourced(join(root, "config/budget.yaml")).plain as Budget;
 const PROP_IDS = Object.keys(budget.props);
+const SCRIPTED = scriptedPropIds(root);
 
 const RAW_SHELL = join(root, "work/raw/shell.glb");
 const RAW_SIGNAGE = join(root, "work/raw/signage.glb");
@@ -170,7 +172,7 @@ test("props: three LODs, LOD1 <= LOD0, LOD2 < LOD1 above 500, LOD0 within face b
     const tris: number[] = [];
     for (const lod of [0, 1, 2]) {
       const out = join(dir, `${id}.lod${lod}.glb`);
-      const r = await optimizeAsset(src, out, "prop", lod);
+      const r = await optimizeAsset(src, out, "prop", lod, { scripted: SCRIPTED.includes(id) });
       const doc = await readGlb(out);
       assert.ok(usedExtensions(doc).includes("EXT_meshopt_compression"), `${id} lod${lod}`);
       assertKtx2(doc, `${id} lod${lod}`);
@@ -181,7 +183,7 @@ test("props: three LODs, LOD1 <= LOD0, LOD2 < LOD1 above 500, LOD0 within face b
     const [l0, l1, l2] = tris as [number, number, number];
     const faces = budget.props[id]?.faces ?? 0;
     assert.ok(l0 > 0 && l0 <= faces, `${id}: lod0 ${l0} vs budget ${faces}`);
-    assert.doesNotThrow(() => assertLodsDecrease(id, tris), `${id}: ${tris.join(", ")}`);
+    assert.doesNotThrow(() => assertLodsDecrease(id, tris, SCRIPTED.includes(id)), `${id}: ${tris.join(", ")}`);
   }
   const first = PROP_IDS[0] as string;
   const again = join(dir, "again.glb");
@@ -457,6 +459,8 @@ test("assertLodsDecrease: LOD1 <= LOD0, LOD2 < LOD1 strictly above 500 triangles
   assert.throws(() => assertLodsDecrease("a", [2000, 1997, 1997]), /strictly/);
   assert.throws(() => assertLodsDecrease("a", [2000, 2001, 400]));
   assert.throws(() => assertLodsDecrease("a", [12, 14, 12]));
+  assert.doesNotThrow(() => assertLodsDecrease("escalator", [516, 464, 464], true), "scripted: no strict LOD2");
+  assert.throws(() => assertLodsDecrease("escalator", [516, 464, 470], true), /not increase/);
 });
 
 test("textureMaxSize: per LOD for props, per-prop override, scalar for other classes", () => {

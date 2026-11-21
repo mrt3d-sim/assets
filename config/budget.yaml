@@ -30,6 +30,10 @@ scripted_size_tolerance_m:
   value: 0.001
   unit: m
   assumption: "1 mm per axis: scripted props (params/props.yaml) are built exactly to the budget size; covers meshopt position quantization only"
+scripted_lod_tolerance_m:
+  value: 0.005
+  unit: m
+  assumption: "5 mm per axis on scripted props' LOD1/LOD2: standard simplification trims bevels by about 1-2 mm (sign-frame LOD1 2.1 mm); losing a part (escalator LOD2 handrail top, 80 mm, review I-4) is far larger"
 floor_tolerance_m:
   value: 0.001
   unit: m
