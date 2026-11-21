@@ -98,7 +98,7 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   `provenance.parts.body` and `provenance.parts.nose`, each with its own `generator` (`blender-script` or `tripo3d`
   with the `tripo` block: task ids, model, texture model, config hash, credits, attribution), `references` and
   `node` (the sub-node in the glb). The nose part also carries `uniformScale` and `residualMm` {`width`, `height`,
-  `roof`} (the fit, also in that node's extras `noseSource`, `uniformScale`, `residualMm`).
+  `crown`, `roof`} (the fit, also in that node's extras `noseSource`, `uniformScale`, `residualMm`).
 - Splash: `splash.markers` are `intro` 0-72, `loop` 72-120, `outro` 120-135 (frames); `reducedMotionFrame` is 72
   (show that static frame under `prefers-reduced-motion`).
 - Disclaimer: the Lottie does not contain it. Apps render the HTML disclaimer bar over the splash
@@ -160,9 +160,10 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   car) sits at x = ±(50 - 20 k) m in the travel direction; the leading nose tip is nominally at ±60 m (±0.1 m with a
   Tripo3D nose). Every car door centre is then a PSD bay centre. The trailing head car is a ratangga-head rotated
   180° about Y.
-- Vertical: the car floor is 1.15 m above the car base; the shell's track bed top is only 0.4 m below the
-  platform floor (`track.bed_depth`), so placing the car floor flush with the platform puts the car base 0.75 m
-  below the track bed top. Open item for the shell / viewer.
+- **Vertical datum.** The car base y = 0 is the rail top and the car floor is 1.15 m above it. The shell's
+  track bed (rail top) is `track.bed_depth` = 1.15 m below the platform floor, asserted equal to the car's
+  `floor_height`. A car placed with its base on the track bed top (y = platform_ffl - 1.15 in the shell frame)
+  has its floor level with the platform. Viewer: stop cars with the floor at platform level.
 - **ratangga-head = body + nose** (`scripts/compose.ts`): root `ratangga-head` with sub-nodes `ratangga-head-body`
   (18.5 m: car length minus the 1.5 m nose module, `config/budget.yaml` `parts.ratangga-head-nose`) and
   `ratangga-head-nose`. The nose is the Tripo3D `raw/props/ratangga-head-nose.glb` when `nose: tripo` and the file
@@ -170,8 +171,10 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   scaled by ONE uniform scale (least squares of its rear-face width and height against the body's joint
   cross-section; never per axis) and translated (rear face on the joint, lowest point on y = 0, rear face centred
   on Z). The rear face is the slab of vertices within `joint_slab_ratio` (5%) of the nose length from its rear end.
-  The residual steps at the joint (width, height, roof line) must stay within `nose_fit_tolerance_m` (50 mm) and the
-  composed length within `scale_tolerance` (0.5% of 20 m), else the build fails. A Tripo3D nose's base-colour
+  The residuals at the joint must stay within `nose_fit_tolerance_m` (50 mm) and the composed length within
+  `scale_tolerance` (0.5% of 20 m), else the build fails: width and height of the rear face, crown (step in the roof
+  line) and roof (the roof curve: the worst half-width difference of both joint faces at `roof_probe_heights`,
+  eave 3.2 m, 3.45 m and 3.6 m). A Tripo3D nose's base-colour
   textures are repainted onto the livery by palette mapping (blue texels to the stripe or navy cab colour, silver
   mid tones rescaled to the body colour, dark glazing, bright lights and other hues such as the red destination
   display untouched).
