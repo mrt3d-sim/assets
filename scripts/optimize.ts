@@ -409,7 +409,7 @@ function wrapInRootNode(doc: Document, id: string): void {
 }
 
 // Rotation about +Y that turns the raw front axis to glTF +Z.
-const FRONT_TO_POS_Z: Record<RawFront, vec4> = {
+export const FRONT_TO_POS_Z: Record<RawFront, vec4> = {
   "+z": [0, 0, 0, 1],
   "-z": [0, 1, 0, 0],
   "+x": [0, -Math.SQRT1_2, 0, Math.SQRT1_2],

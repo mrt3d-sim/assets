@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { type Manifest, buildManifest, checkFiles, propProvenance, validateManifest, writeManifest } from "../scripts/manifest.ts";
 import { loadSourced } from "../scripts/lib/sourced.ts";
-import { fixtureDist } from "./fixture.ts";
+import { compositeGlb, fixtureDist } from "./fixture.ts";
 
 const root = join(import.meta.dirname, "..");
 const PROPS = Object.keys((loadSourced(join(root, "config/budget.yaml")).plain as { props: object }).props);
@@ -147,10 +147,10 @@ function tripoBase(base: string, id: string): void {
 test("tripo prop with a CC BY reference carries page URL and attribution into the manifest", () => {
   const base = mkdtempSync(join(tmpdir(), "base-"));
   try {
-    tripoBase(base, "ratangga-head");
-    const task = { taskId: "h1", prop: "ratangga-head", type: "image_to_model", model: "v3.1-20260211", textureModel: "v3.5-20260815", configHash: "h", status: "success", estimate: 50, credits: 50 };
+    tripoBase(base, "ratangga-head-nose");
+    const task = { taskId: "h1", prop: "ratangga-head-nose", type: "image_to_model", model: "v3.1-20260211", textureModel: "v3.5-20260815", configHash: "h", status: "success", estimate: 50, credits: 50 };
     writeFileSync(join(base, "raw/props/ledger.json"), JSON.stringify({ capCredits: 1800, tasks: [task] }));
-    const p = propProvenance(base, "ratangga-head");
+    const p = propProvenance(base, "ratangga-head-nose");
     const page = "https://commons.wikimedia.org/wiki/File:Jakarta_MRT_front_of_the_train.jpg";
     assert.deepEqual(p.references, ["https://developers.tripo3d.ai", page]);
     assert.deepEqual(p.tripo?.attribution, [
@@ -181,9 +181,85 @@ test("schema rejects empty references for non-placeholder, allows for placeholde
   assert.deepEqual(validateManifest(m), []);
   (m.assets[0] as Manifest["assets"][number]).provenance.references = [];
   assert.ok(validateManifest(m).length > 0);
-  const prop = m.assets.find((a) => a.kind === "prop" && a.provenance.generator === "placeholder") as Manifest["assets"][number];
-  assert.ok(prop, "fixture has a placeholder prop");
-  assert.equal(prop.provenance.references.length, 0);
+  (m.assets[0] as Manifest["assets"][number]).provenance.references = ["https://example.org/x"];
+  const bench = m.assets.find((a) => a.id === "bench") as Manifest["assets"][number];
+  bench.provenance = { generator: "placeholder", script: "scripts/blender/placeholders.py", references: [] };
+  delete bench.uniformScale;
+  assert.deepEqual(validateManifest(m), []);
+});
+
+const RATANGGA_REFS = [
+  "https://commons.wikimedia.org/wiki/File:Jakarta_MRT_TS11_leaving_Haji_Nawi_Station.jpg",
+  "https://commons.wikimedia.org/wiki/File:Jakarta_MRT_train.jpg",
+];
+
+test("ratangga cars: middle blender-script; head composite with body and scripted nose parts and the nose fit from the glb", async () => {
+  const middle = propProvenance(root, "ratangga-middle");
+  assert.equal(middle.generator, "blender-script");
+  assert.deepEqual(middle.references, RATANGGA_REFS, "shared ratangga block sources (one livery for both cars)");
+  const dir = await fixtureDist();
+  try {
+    const m = await buildManifest(dir);
+    const head = m.assets.find((a) => a.id === "ratangga-head") as Manifest["assets"][number];
+    assert.equal(head.uniformScale, undefined);
+    const scripted = { generator: "blender-script", script: "scripts/blender/props.py", references: RATANGGA_REFS, params: "params/props.yaml" };
+    assert.deepEqual(head.provenance, {
+      generator: "composite",
+      script: "scripts/compose.ts",
+      references: RATANGGA_REFS,
+      params: "params/props.yaml",
+      parts: {
+        body: { ...scripted, node: "ratangga-head-body" },
+        nose: { ...scripted, node: "ratangga-head-nose", uniformScale: 1, residualMm: { width: 0, height: 0, roof: 0 } },
+      },
+    });
+    assert.deepEqual(validateManifest(m), []);
+    head.provenance = { ...head.provenance, parts: undefined };
+    head.provenance = JSON.parse(JSON.stringify(head.provenance)) as typeof head.provenance;
+    assert.ok(validateManifest(m).some((e) => e.includes("parts")), "composite needs parts");
+    (m.assets.find((a) => a.id === "sign-frame") as Manifest["assets"][number]).provenance.parts = {};
+    assert.ok(validateManifest(m).length > 0, "parts only on composites");
+
+    writeFileSync(join(dir, "props/ratangga-head.lod0.glb"), await compositeGlb("ratangga-head", [20, 3.7, 3], [1.5, 3.7, 3], { noseSource: "tripo", uniformScale: 0.9, residualMm: { width: 1, height: 2, roof: 3 } }));
+    await assert.rejects(buildManifest(dir), /built with the tripo nose, but the scripted nose is selected/);
+    writeFileSync(join(dir, "props/ratangga-head.lod0.glb"), await compositeGlb("ratangga-head", [20, 3.7, 3], [1.5, 3.7, 3], {}));
+    await assert.rejects(buildManifest(dir), /built with the undefined nose/);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
+
+test("ratangga-head with a generated Tripo3D nose: nose part tripo3d with ledger tasks, model, configHash, credits, attribution", () => {
+  const base = mkdtempSync(join(tmpdir(), "base-"));
+  try {
+    for (const d of ["raw/props", "props", "config", "params"]) mkdirSync(join(base, d), { recursive: true });
+    for (const f of ["config/budget.yaml", "params/props.yaml", "params/shell.yaml", "props/ratangga-head-nose.yaml"]) copyFileSync(join(root, f), join(base, f));
+    writeFileSync(join(base, "raw/props/ratangga-head-nose.glb"), "x");
+    const task = { taskId: "n1", prop: "ratangga-head-nose", type: "image_to_model", model: "v3.1-20260211", textureModel: "v3.5-20260815", configHash: "hn", status: "success", estimate: 50, credits: 50 };
+    const old = { taskId: "59600f21", prop: "ratangga-head", type: "image_to_model", model: "v3.1-20260211", textureModel: "v3.5-20260815", configHash: "h0", status: "success", estimate: 50, credits: 50 };
+    writeFileSync(join(base, "raw/props/ledger.json"), JSON.stringify({ capCredits: 1800, tasks: [old, task] }));
+    const p = propProvenance(base, "ratangga-head");
+    assert.equal(p.generator, "composite");
+    assert.equal(p.parts?.body?.generator, "blender-script");
+    const nose = p.parts?.nose;
+    assert.equal(nose?.generator, "tripo3d");
+    assert.equal(nose?.node, "ratangga-head-nose");
+    assert.equal(nose?.params, "props/ratangga-head-nose.yaml");
+    const page = "https://commons.wikimedia.org/wiki/File:Jakarta_MRT_front_of_the_train.jpg";
+    assert.deepEqual(nose?.tripo, {
+      taskIds: ["n1"],
+      model: "v3.1-20260211",
+      textureModel: "v3.5-20260815",
+      configHash: "hn",
+      creditsUsed: 50,
+      attribution: [{ url: "https://upload.wikimedia.org/wikipedia/commons/e/eb/Jakarta_MRT_front_of_the_train.jpg", page, license: "CC BY 4.0", author: "VulcanSphere", modification: "cropped" }],
+    });
+    assert.deepEqual(p.references, [...new Set([...RATANGGA_REFS, "https://developers.tripo3d.ai", page])].sort());
+    writeFileSync(join(base, "params/props.yaml"), readFileSync(join(base, "params/props.yaml"), "utf8").replace("      value: tripo\n", "      value: scripted\n"));
+    assert.equal(propProvenance(base, "ratangga-head").parts?.nose?.generator, "blender-script", "nose: scripted forces the scripted nose");
+  } finally {
+    rmSync(base, { recursive: true });
+  }
 });
 
 test("schema requires tripo block for tripo3d", async () => {

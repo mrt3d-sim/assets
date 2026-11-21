@@ -21,10 +21,34 @@ interface Facility {
 
 // The parts of params/shell.yaml that scripted props share with the shell (asserted, so they cannot drift).
 export interface ShellLinks {
-  psd: { height: number; door_pitch: number };
+  psd: { height: number; door_pitch: number; door_count_per_side: number };
   levels: { platform_ffl: number; concourse_ffl: number };
+  track: { train_cars: number };
   facilities: Facility[];
 }
+
+interface Part {
+  faces: number;
+  size: Size;
+}
+
+// What a validator may read besides its own params: every scripted prop's params (shared values such as the
+// psd-panel door opening) and config/budget.yaml parts (composite props).
+export interface Context {
+  props: Record<string, Params>;
+  parts: Record<string, Part>;
+}
+
+// Composite props: Blender builds the parts (scripts/blender/props.py COMPOSITES), scripts/compose.ts joins the
+// body with the nose into one root `<id>` with sub-nodes `<id>-body` / `<id>-nose`.
+export const COMPOSITES: Record<string, { body: string; nose: string }> = {
+  "ratangga-head": { body: "ratangga-head-body", nose: "ratangga-head-nose" },
+};
+export const COMPOSE_SCRIPT = "scripts/compose.ts";
+
+// Ratangga cars get params/props.yaml `ratangga` (shared cross-section, doors, livery) merged under their entry.
+export const CAR_PROPS = ["ratangga-middle", "ratangga-head"];
+const LIVERY = ["stripe", "window_band", "glass", "door", "skirt", "cab_upper", "cab_lower", "headlight"];
 
 const num = (p: Params, k: string): number => (typeof p[k] === "number" ? (p[k] as number) : Number.NaN);
 const near = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-9;
@@ -136,40 +160,137 @@ function escalator(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
   return e;
 }
 
-// One validator per builder in scripts/blender/props.py BUILDERS (kept in step by tests/scripted.test.ts).
-export const SCRIPTED_VALIDATORS: Record<string, (p: Params, size: Size, shell: ShellLinks) => string[]> = {
+
+const ordered = (p: Params, keys: string[]): string[] => {
+  const e: string[] = [];
+  for (let i = 1; i < keys.length; i++) {
+    const [a, b] = [keys[i - 1] as string, keys[i] as string];
+    if (!(num(p, a) <= num(p, b))) e.push(`${a} ${num(p, a)} must be <= ${b} ${num(p, b)}`);
+  }
+  return e;
+};
+
+// Shared Ratangga car (both cars): cross-section, doors aligned to the PSD bays, livery. A car of length L has
+// doors_per_side doors at pitch L / doors_per_side, centred at -L/2 + pitch (i + 0.5): the pitch must equal the
+// shell's PSD door pitch and the train (track.train_cars cars) must have exactly psd.door_count_per_side doors,
+// so with the cars coupled end to end every car door centre is a PSD bay centre (README "Ratangga cars").
+function car(p: Params, [sx, sy, sz]: Size, shell: ShellLinks, ctx: Context): string[] {
+  const keys = ["body_bottom", "floor_height", "eave_height", "skirt_inset", "door_width", "door_height", "door_seam", "stripe_bottom", "stripe_top", "window_bottom", "window_top", "window_inset", "window_margin", "gangway_depth", "gangway_width", "gangway_height", "headlight_emission"];
+  const e = common(p, keys, ["roof_segments", "doors_per_side"], ["material_body", "material_gangway"]);
+  if (keys.some((k) => !(num(p, k) > 0))) e.push(`${keys.join(", ")} must be > 0`);
+  const livery = (p.livery ?? {}) as Record<string, unknown>;
+  const finish = (p.finish ?? {}) as Record<string, unknown>;
+  for (const k of LIVERY) {
+    if (typeof livery[k] !== "string" || !/^#[0-9A-Fa-f]{6}$/.test(livery[k] as string)) e.push(`livery.${k} must be an sRGB hex colour #RRGGBB`);
+    const f = finish[k];
+    if (!(Array.isArray(f) && f.length === 2 && f.every((v) => typeof v === "number" && v >= 0 && v <= 1))) e.push(`finish.${k} must be [metallic, roughness] in 0..1`);
+  }
+  for (const k of [...Object.keys(livery), ...Object.keys(finish)]) if (!LIVERY.includes(k)) e.push(`livery/finish ${k} is not a livery colour (${LIVERY.join(", ")})`);
+  const doorTop = num(p, "floor_height") + num(p, "door_height");
+  e.push(...ordered(p, ["body_bottom", "floor_height", "stripe_bottom", "stripe_top", "window_bottom", "window_top"]));
+  if (!(num(p, "stripe_bottom") < num(p, "stripe_top") && num(p, "window_bottom") < num(p, "window_top"))) e.push("stripe and window band must have height");
+  if (!(num(p, "window_top") <= doorTop && doorTop <= num(p, "eave_height"))) e.push(`door top ${doorTop} (floor_height + door_height) must be between window_top and eave_height`);
+  if (!(num(p, "eave_height") < sy)) e.push(`eave_height must be < budget height ${sy} (roof curve)`);
+  if (!(2 * num(p, "window_inset") < num(p, "window_top") - num(p, "window_bottom"))) e.push("2 x window_inset must be < the window band height");
+  if (!(num(p, "skirt_inset") < sz / 2)) e.push(`skirt_inset must be < half the width ${sz / 2}`);
+  const n = num(p, "doors_per_side");
+  const pitch = sx / n;
+  const width = num(p, "door_width");
+  if (!near(pitch, shell.psd.door_pitch)) e.push(`door pitch ${+pitch.toFixed(6)} (budget length ${sx} / doors_per_side ${n}) must equal params/shell.yaml psd.door_pitch ${shell.psd.door_pitch}`);
+  if (!near(n * shell.track.train_cars, shell.psd.door_count_per_side)) e.push(`doors_per_side ${n} x track.train_cars ${shell.track.train_cars} must equal params/shell.yaml psd.door_count_per_side ${shell.psd.door_count_per_side} (one PSD bay per car door)`);
+  const opening = num(ctx.props["psd-panel"] ?? {}, "door_opening");
+  if (!(width < opening)) e.push(`door_width ${width} must be < psd-panel door_opening ${opening} (stopping tolerance)`);
+  if (!(width > 4 * num(p, "door_seam"))) e.push("door_width must exceed 4 x door_seam");
+  const endPier = pitch / 2 - width / 2;
+  if (!(num(p, "gangway_depth") < endPier)) e.push(`gangway_depth must be < the end pier ${endPier} (car end to first door edge)`);
+  if (!(num(p, "gangway_width") < sz && num(p, "floor_height") + num(p, "gangway_height") <= num(p, "eave_height"))) e.push("gangway must fit the cross-section (width < car width, floor_height + gangway_height <= eave_height)");
+  return e;
+}
+
+function ratanggaMiddle(p: Params, size: Size, shell: ShellLinks, ctx: Context): string[] {
+  return car(p, size, shell, ctx);
+}
+
+// Head car: the shared car checks plus the nose. The nose module (config/budget.yaml parts.<id>-nose) shares
+// the car's cross-section and must leave the last door on the body; the scripted nose's front surface must stay
+// in front of the joint.
+function ratanggaHead(p: Params, size: Size, shell: ShellLinks, ctx: Context): string[] {
+  const [sx, sy, sz] = size;
+  const e = car(p, size, shell, ctx);
+  if (p.nose !== "tripo" && p.nose !== "scripted") e.push(`nose must be tripo or scripted, got ${JSON.stringify(p.nose)}`);
+  const part = ctx.parts[COMPOSITES["ratangga-head"]!.nose];
+  if (!part) return [...e, "config/budget.yaml parts.ratangga-head-nose is missing"];
+  const [nx, ny, nz] = part.size;
+  if (!(near(ny, sy) && near(nz, sz))) e.push(`nose module size y/z ${ny} x ${nz} must equal the car cross-section ${sy} x ${sz}`);
+  if (!(nx > 0 && nx < sx)) e.push(`nose module length ${nx} must be in (0, ${sx})`);
+  const keys = ["windscreen_bottom", "windscreen_top", "windscreen_half_width", "headlight_bottom", "headlight_top", "headlight_z0", "headlight_z1", "plan_setback", "flank_width", "joint_slab_ratio"];
+  for (const k of keys) if (!(num(p, k) > 0)) e.push(`${k} must be > 0`);
+  if (!(Number.isInteger(p.front_columns) && (p.front_columns as number) >= 2)) e.push("front_columns must be an integer >= 2");
+  const pitch = sx / num(p, "doors_per_side");
+  const lastDoorEdge = sx / 2 - pitch / 2 + num(p, "door_width") / 2;
+  if (!(lastDoorEdge <= sx / 2 - nx)) e.push(`the last door (outer edge ${lastDoorEdge}) must be on the body, before the joint at ${sx / 2 - nx} (nose length ${nx})`);
+  e.push(...ordered(p, ["stripe_top", "windscreen_bottom", "windscreen_top", "headlight_bottom", "headlight_top", "eave_height"]));
+  const flankEdge = sz / 2 - num(p, "flank_width");
+  if (!(num(p, "windscreen_half_width") <= flankEdge && num(p, "headlight_z0") < num(p, "headlight_z1") && num(p, "headlight_z1") <= flankEdge)) e.push(`windscreen and headlights must stay inside the flanks (|z| <= ${flankEdge}), headlight_z0 < headlight_z1`);
+  const rake = num(p, "rake_deg");
+  if (!(rake >= 0 && rake < 45)) e.push("rake_deg must be in [0, 45)");
+  const setback = (sy - num(p, "windscreen_bottom")) * Math.tan((rake * Math.PI) / 180) + num(p, "plan_setback");
+  if (!(setback < nx)) e.push(`front setback ${+setback.toFixed(4)} (rake over the windscreen + plan_setback) must be < nose length ${nx}`);
+  if (!(num(p, "joint_slab_ratio") < 0.5)) e.push("joint_slab_ratio must be < 0.5");
+  const r = (p.repaint ?? {}) as Params;
+  const unit = (k: string) => num(r, k) >= 0 && num(r, k) <= 1;
+  if (!(["dark_max", "bright_min", "neutral_saturation_max", "navy_lightness_max"].every(unit) && num(r, "dark_max") < num(r, "navy_lightness_max") && num(r, "navy_lightness_max") < num(r, "bright_min"))) e.push("repaint: dark_max < navy_lightness_max < bright_min, all in 0..1; neutral_saturation_max in 0..1");
+  if (!(num(r, "blue_hue_min") >= 0 && num(r, "blue_hue_min") < num(r, "blue_hue_max") && num(r, "blue_hue_max") <= 360)) e.push("repaint: 0 <= blue_hue_min < blue_hue_max <= 360");
+  return e;
+}
+
+// One validator per builder in scripts/blender/props.py BUILDERS and COMPOSITES (kept in step by
+// tests/scripted.test.ts).
+export const SCRIPTED_VALIDATORS: Record<string, (p: Params, size: Size, shell: ShellLinks, ctx: Context) => string[]> = {
   "sign-frame": signFrame,
   "psd-panel": psdPanel,
   "ticket-gate": ticketGate,
   escalator,
+  "ratangga-middle": ratanggaMiddle,
+  "ratangga-head": ratanggaHead,
 };
 
 export interface ScriptedProps {
+  ratangga?: Params;
   props: Record<string, Params>;
+}
+
+// A car prop's own params with the shared `ratangga` block underneath (what scripts/blender/props.py builds from).
+export function propParams(doc: ScriptedProps, id: string): Params {
+  const own = doc.props[id] ?? {};
+  return CAR_PROPS.includes(id) ? { ...(doc.ratangga ?? {}), ...own } : own;
 }
 
 function loadShellLinks(base: string, issues: string[]): ShellLinks {
   const path = join(base, SHELL_PARAMS);
   if (!existsSync(path)) {
     issues.push(`${SHELL_PARAMS} is missing (scripted props share its PSD and facility values)`);
-    return { psd: { height: Number.NaN, door_pitch: Number.NaN }, levels: { platform_ffl: Number.NaN, concourse_ffl: Number.NaN }, facilities: [] };
+    return { psd: { height: Number.NaN, door_pitch: Number.NaN, door_count_per_side: Number.NaN }, levels: { platform_ffl: Number.NaN, concourse_ffl: Number.NaN }, track: { train_cars: Number.NaN }, facilities: [] };
   }
   return loadSourced(path).plain as ShellLinks;
 }
 
 export function loadScriptedProps(base: string): ScriptedProps {
   const { plain, issues } = loadSourced(join(base, SCRIPTED_PARAMS));
-  const budget = loadSourced(join(base, "config/budget.yaml")).plain as { props: Record<string, { size?: Size }> };
-  const props = (plain as Partial<ScriptedProps> | null)?.props;
+  const budget = loadSourced(join(base, "config/budget.yaml")).plain as { props: Record<string, { size?: Size }>; parts?: Record<string, Part> };
+  const doc = (plain ?? {}) as Partial<ScriptedProps>;
+  const props = doc.props;
   if (typeof props !== "object" || props === null) issues.push("props must be a map");
   const shell = loadShellLinks(base, issues);
+  const ctx: Context = { props: props ?? {}, parts: budget.parts ?? {} };
   for (const [id, p] of Object.entries(props ?? {})) {
     const size = budget.props[id]?.size;
     const validate = SCRIPTED_VALIDATORS[id];
     if (typeof p.front !== "string" || p.front.trim().length === 0) issues.push(`${id}: front missing: describe the side that faces +Z (README "Prop placement convention")`);
+    if (CAR_PROPS.includes(id) && (typeof doc.ratangga !== "object" || doc.ratangga === null)) issues.push(`${id}: the shared ratangga block is missing`);
     if (!size) issues.push(`${id}: no size in config/budget.yaml`);
     else if (!validate) issues.push(`${id}: no scripted builder (scripts/blender/props.py)`);
-    else issues.push(...validate(p, size, shell).map((i) => `${id}: ${i}`));
+    else issues.push(...validate(propParams(doc as ScriptedProps, id), size, shell, ctx).map((i) => `${id}: ${i}`));
     if (existsSync(join(base, "props", `${id}.yaml`))) issues.push(`${id}: scripted prop must not have a Tripo3D config props/${id}.yaml`);
   }
   if (issues.length > 0) throw new Error(`${SCRIPTED_PARAMS}: ${issues.join("; ")}`);
@@ -179,6 +300,17 @@ export function loadScriptedProps(base: string): ScriptedProps {
 export function scriptedPropIds(base: string): string[] {
   if (!existsSync(join(base, SCRIPTED_PARAMS))) return [];
   return Object.keys(loadScriptedProps(base).props);
+}
+
+export type NoseSource = "tripo" | "scripted";
+
+// Which nose a composite uses: the Tripo3D raw output when params ask for it and raw/props/<nose>.glb exists,
+// else the scripted nose (so `make all` passes before the live run).
+export function noseSource(base: string, id: string, exists: (p: string) => boolean = existsSync): NoseSource {
+  const parts = COMPOSITES[id];
+  if (!parts) throw new Error(`${id} is not a composite prop`);
+  const wanted = loadScriptedProps(base).props[id]?.nose;
+  return wanted === "tripo" && exists(join(base, "raw/props", `${parts.nose}.glb`)) ? "tripo" : "scripted";
 }
 
 if (import.meta.main) {

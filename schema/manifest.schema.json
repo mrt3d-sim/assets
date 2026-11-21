@@ -136,37 +136,16 @@
       "additionalProperties": false,
       "required": ["generator", "script", "references"],
       "properties": {
-        "generator": { "enum": ["blender-script", "tripo3d", "placeholder", "signage-script"] },
+        "generator": { "enum": ["blender-script", "tripo3d", "placeholder", "signage-script", "composite"] },
         "script": { "type": "string", "minLength": 1 },
         "references": { "type": "array", "items": { "$ref": "#/$defs/url" } },
         "params": { "type": "string" },
-        "tripo": {
+        "parts": {
           "type": "object",
-          "additionalProperties": false,
-          "required": ["taskIds", "attribution", "model", "textureModel", "configHash", "creditsUsed"],
-          "properties": {
-            "taskIds": { "type": "array", "minItems": 1, "items": { "type": "string" } },
-            "attribution": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": ["url", "license"],
-                "properties": {
-                  "url": { "type": "string", "minLength": 1 },
-                  "page": { "$ref": "#/$defs/url" },
-                  "license": { "type": "string", "minLength": 1 },
-                  "author": { "type": "string", "minLength": 1 },
-                  "modification": { "type": "string", "minLength": 1 }
-                }
-              }
-            },
-            "model": { "type": "string" },
-            "textureModel": { "type": "string" },
-            "configHash": { "type": "string" },
-            "creditsUsed": { "type": "number", "minimum": 0 }
-          }
-        }
+          "required": ["body", "nose"],
+          "additionalProperties": { "$ref": "#/$defs/part" }
+        },
+        "tripo": { "$ref": "#/$defs/tripo" }
       },
       "allOf": [
         {
@@ -176,8 +155,67 @@
         {
           "if": { "properties": { "generator": { "const": "tripo3d" } }, "required": ["generator"] },
           "then": { "required": ["tripo"] }
+        },
+        {
+          "if": { "properties": { "generator": { "const": "composite" } }, "required": ["generator"] },
+          "then": { "required": ["parts"] },
+          "else": { "not": { "required": ["parts"] } }
         }
       ]
+    },
+    "part": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["generator", "script", "references", "node"],
+      "properties": {
+        "generator": { "enum": ["blender-script", "tripo3d"] },
+        "script": { "type": "string", "minLength": 1 },
+        "references": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/url" } },
+        "params": { "type": "string" },
+        "tripo": { "$ref": "#/$defs/tripo" },
+        "node": { "type": "string", "minLength": 1 },
+        "uniformScale": { "type": "number", "exclusiveMinimum": 0 },
+        "residualMm": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["width", "height", "roof"],
+          "properties": { "width": { "type": "number" }, "height": { "type": "number" }, "roof": { "type": "number" } }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "generator": { "const": "tripo3d" } }, "required": ["generator"] },
+          "then": { "required": ["tripo"] },
+          "else": { "not": { "required": ["tripo"] } }
+        }
+      ]
+    },
+    "tripo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["taskIds", "attribution", "model", "textureModel", "configHash", "creditsUsed"],
+      "properties": {
+        "taskIds": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        "attribution": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["url", "license"],
+            "properties": {
+              "url": { "type": "string", "minLength": 1 },
+              "page": { "$ref": "#/$defs/url" },
+              "license": { "type": "string", "minLength": 1 },
+              "author": { "type": "string", "minLength": 1 },
+              "modification": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "model": { "type": "string" },
+        "textureModel": { "type": "string" },
+        "configHash": { "type": "string" },
+        "creditsUsed": { "type": "number", "minimum": 0 }
+      }
     }
   }
 }

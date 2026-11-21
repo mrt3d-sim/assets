@@ -5,10 +5,12 @@ import { PNG } from "pngjs";
 import { Document } from "@gltf-transform/core";
 import { EXTMeshGPUInstancing, EXTMeshoptCompression, KHRTextureBasisu } from "@gltf-transform/extensions";
 import { createIO } from "../scripts/lib/gltf.ts";
+import { COMPOSITES } from "../scripts/lib/scripted.ts";
 import { loadSourced } from "../scripts/lib/sourced.ts";
 
 const root = join(import.meta.dirname, "..");
-const SIZES = (loadSourced(join(root, "config/budget.yaml")).plain as { props: Record<string, { size: number[] }> }).props;
+const BUDGET = loadSourced(join(root, "config/budget.yaml")).plain as { props: Record<string, { size: number[] }>; parts: Record<string, { size: number[] }> };
+const SIZES = BUDGET.props;
 const PROPS = Object.keys(SIZES);
 
 export const SIGN_WIDTH_M = 2;
@@ -41,6 +43,28 @@ function png(w: number, h: number): Uint8Array {
   return new Uint8Array(PNG.sync.write(out));
 }
 
+// Composite prop (ratangga-head): root `id` with `<id>-body` (budget length minus the nose module) and `<id>-nose`
+// (with the extras scripts/compose.ts writes for the scripted nose), each one budget-high triangle pair.
+// The body keeps the car's -X end and cross-section; `nose` = [length, height, width] of the nose module.
+export async function compositeGlb(id: string, size: number[], nose: number[], extras: Record<string, unknown> = SCRIPTED_NOSE): Promise<Uint8Array> {
+  const doc = new Document();
+  doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
+  const buffer = doc.createBuffer();
+  const [x, y, z] = size as [number, number, number];
+  const [nl, ny, nz] = nose as [number, number, number];
+  const part = (name: string, x0: number, x1: number, y = size[1]!, z = size[2]!) => {
+    const tri = [x0, 0, -z / 2, x1, 0, z / 2, x0, y, 0, x1, y, 0, x0, 0, z / 2, x1, y, -z / 2];
+    const pos = doc.createAccessor().setType("VEC3").setArray(new Float32Array(tri)).setBuffer(buffer);
+    return doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(doc.createPrimitive().setAttribute("POSITION", pos)));
+  };
+  const joint = -x / 2 + (x - nl);
+  const root = doc.createNode(id).addChild(part(`${id}-body`, -x / 2, joint, y, z)).addChild(part(`${id}-nose`, joint, joint + nl, ny, nz).setExtras(extras));
+  doc.createScene().addChild(root);
+  return (await createIO()).writeBinary(doc);
+}
+
+export const SCRIPTED_NOSE = { noseSource: "scripted", uniformScale: 1, residualMm: { width: 0, height: 0, roof: 0 } };
+
 export async function propGlb(size: number[], rootExtras?: Record<string, unknown>): Promise<Uint8Array> {
   return glb(["p"], {}, 0, size, rootExtras);
 }
@@ -50,7 +74,13 @@ export async function fixtureDist(signTexWidth = 600): Promise<string> {
   mkdirSync(join(dir, "props"));
   writeFileSync(join(dir, "shell.glb"), await glb(["ESC-C1", "GATE-1", "SHELL-floor", "SHELL-baffle-0001"]));
   writeFileSync(join(dir, "signage.glb"), await glb(["SIGN-a"], { pxPerMetre: 300, widthM: SIGN_WIDTH_M }, signTexWidth));
-  for (const id of PROPS) for (let l = 0; l < 3; l++) writeFileSync(join(dir, `props/${id}.lod${l}.glb`), await propGlb(SIZES[id]?.size ?? [1, 1, 1]));
+  for (const id of PROPS) {
+    const nose = COMPOSITES[id]?.nose;
+    for (let l = 0; l < 3; l++) {
+      const size = SIZES[id]?.size ?? [1, 1, 1];
+      writeFileSync(join(dir, `props/${id}.lod${l}.glb`), nose ? await compositeGlb(id, size, BUDGET.parts[nose]?.size ?? [1, 1, 1]) : await propGlb(size));
+    }
+  }
   const none = { mode: "none", error: null, target: null, reached: null };
   const log = Object.fromEntries(["shell.glb", "signage.glb", ...PROPS.flatMap((id) => [0, 1, 2].map((l) => `props/${id}.lod${l}.glb`))].map((p) => [p, none]));
   writeFileSync(join(dir, "simplify.json"), `${JSON.stringify(log, null, 2)}\n`);

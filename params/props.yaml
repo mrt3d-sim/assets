@@ -13,6 +13,156 @@
 # size against them (psd-panel: psd.door_pitch and psd.height; ticket-gate: length within every
 # GATE-n facility width; escalator: length/width = every ESC facility, rise = levels.concourse_ffl -
 # platform_ffl).
+#
+# Ratangga cars (ratangga-middle, ratangga-head): the `ratangga` block is shared by both cars (one
+# cross-section, one livery; scripts/blender/ratangga.py). Heights are above the car base y = 0 (rail top).
+# Door pitch = car length / doors_per_side, asserted equal to params/shell.yaml psd.door_pitch; doors_per_side
+# x train_cars x pitch must equal psd.door_count_per_side x pitch (every car door at a PSD bay centre), and
+# door_width must fit the psd-panel door_opening. ratangga-head is a composite prop: Blender builds the body
+# and a scripted nose as parts, scripts/compose.ts joins the body with the nose selected by `nose`
+# (README "Ratangga cars").
+
+ratangga:
+  # Cross-section (width 3.0 m and height 3.7 m are config/budget.yaml ratangga-* size z / y).
+  body_bottom:
+    value: 0.8
+    unit: m
+    assumption: "underside of the car body above rail; below it the skirt block stands for bogies and underfloor equipment (not modelled separately)"
+  floor_height:
+    value: 1.15
+    unit: m
+    assumption: "car floor above rail (door sill); typical for Japanese-built standard-gauge metro cars, unpublished for the MRTJ 1000 series"
+  eave_height:
+    value: 3.2
+    unit: m
+    assumption: "top of the flat side wall where the roof curve starts; roof rise 0.5 m to the 3.7 m apex"
+  roof_segments:
+    value: 8
+    assumption: "segments of the quarter-ellipse roof curve per side; smooth at viewing distance"
+  skirt_inset:
+    value: 0.25
+    unit: m
+    assumption: "skirt block (bogies, underfloor equipment) set in from the body side on each side"
+  # Doors and windows (photo: four door pairs per side, dark window band across windows and door windows,
+  # thin blue stripe directly below it).
+  doors_per_side:
+    value: 4
+    source: https://commons.wikimedia.org/wiki/File:Jakarta_MRT_train.jpg
+  door_width:
+    value: 1.3
+    unit: m
+    assumption: "clear width of a double-leaf car door (the psd-panel door_opening assumption uses the same 1.3 m)"
+  door_height:
+    value: 1.85
+    unit: m
+    assumption: "door leaf height above the floor; door top 3.0 m above rail, below the eave"
+  door_seam:
+    value: 0.02
+    unit: m
+    assumption: "dark seam at each door edge and between the two leaves"
+  stripe_bottom:
+    value: 1.8
+    unit: m
+    source: https://commons.wikimedia.org/wiki/File:Jakarta_MRT_train.jpg
+  stripe_top:
+    value: 1.9
+    unit: m
+    source: https://commons.wikimedia.org/wiki/File:Jakarta_MRT_train.jpg
+  window_bottom:
+    value: 1.9
+    unit: m
+    source: https://commons.wikimedia.org/wiki/File:Jakarta_MRT_train.jpg
+  window_top:
+    value: 2.75
+    unit: m
+    source: https://commons.wikimedia.org/wiki/File:Jakarta_MRT_train.jpg
+  window_inset:
+    value: 0.06
+    unit: m
+    assumption: "window pane set in from the top and bottom of the dark window band"
+  window_margin:
+    value: 0.35
+    unit: m
+    assumption: "window pane set in from each door edge and car end; piers shorter than twice this get no pane"
+  gangway_depth:
+    value: 0.2
+    unit: m
+    assumption: "gangway bellows depth at a coupled end, inside the 20 m car length (no coupler gap modelled)"
+  gangway_width:
+    value: 1.1
+    unit: m
+    assumption: "gangway bellows width"
+  gangway_height:
+    value: 2.0
+    unit: m
+    assumption: "gangway bellows height from the floor"
+  smooth_angle_deg:
+    value: 20
+    assumption: "smooth across the roof curve segments (11.25 deg apart), sharp at the 90 deg body edges"
+  material_body:
+    value: mat.train-body
+    source: https://commons.wikimedia.org/wiki/File:Jakarta_MRT_train.jpg
+  material_gangway:
+    value: mat.sign-panel
+    assumption: "black rubber gangway bellows; reuses the DESIGN dark token"
+  # One livery for both cars, sRGB. Side colours sampled from the unwrapped side of
+  # File:Jakarta_MRT_train.jpg (CC BY 4.0, VulcanSphere); cab colours from the front (not the ad-wrapped
+  # sides) of File:Jakarta_MRT_TS11_leaving_Haji_Nawi_Station.jpg (CC BY-SA 4.0, Irfan Muhammad). Body:
+  # stainless, DESIGN mat.train-body.
+  livery:
+    stripe:
+      value: "#154D95"
+      source: https://commons.wikimedia.org/wiki/File:Jakarta_MRT_train.jpg
+    window_band:
+      value: "#060B16"
+      source: https://commons.wikimedia.org/wiki/File:Jakarta_MRT_train.jpg
+    glass:
+      value: "#22303F"
+      assumption: "window and windscreen glass, a little lighter than the window band so panes read as glass"
+    door:
+      value: "#A7ACB3"
+      assumption: "stainless door leaves, a little darker than the body (the photo shows darker doors)"
+    skirt:
+      value: "#34373C"
+      assumption: "dark grey bogies and underfloor equipment (photo); not measured"
+    cab_upper:
+      value: "#212327"
+      source: https://commons.wikimedia.org/wiki/File:Jakarta_MRT_TS11_leaving_Haji_Nawi_Station.jpg
+    cab_lower:
+      value: "#282C61"
+      source: https://commons.wikimedia.org/wiki/File:Jakarta_MRT_TS11_leaving_Haji_Nawi_Station.jpg
+    headlight:
+      value: "#F4F6F8"
+      assumption: "white LED headlight lens"
+  # Finish per livery colour: [metallic, roughness] (glTF PBR).
+  finish:
+    stripe:
+      value: [0.0, 0.45]
+      assumption: "painted / vinyl stripe"
+    window_band:
+      value: [0.0, 0.1]
+      assumption: "dark glazing band, glossy"
+    glass:
+      value: [0.0, 0.05]
+      assumption: "glass"
+    door:
+      value: [1.0, 0.3]
+      assumption: "brushed stainless, like DESIGN mat.train-body"
+    skirt:
+      value: [0.3, 0.7]
+      assumption: "dirty painted steel"
+    cab_upper:
+      value: [0.0, 0.15]
+      assumption: "glossy painted cab front (photo highlights)"
+    cab_lower:
+      value: [0.0, 0.3]
+      assumption: "painted cab front"
+    headlight:
+      value: [0.0, 0.2]
+      assumption: "lens"
+  headlight_emission:
+    value: 1.0
+    assumption: "emissive strength of the headlight lens (KHR_materials_emissive_strength not needed at 1.0)"
 
 props:
   sign-frame:
@@ -243,3 +393,82 @@ props:
     smooth_angle_deg:
       value: 30
       assumption: "flat-shaded boxes and prisms: every bend of 35 deg or more stays sharp"
+  ratangga-middle:
+    # Intermediate car: full 20 m body from the shared `ratangga` block, gangway at both ends.
+    front: body side with doors (right-hand side in the direction of travel; the car is symmetric)
+  ratangga-head:
+    # Leading car = body (20 m - nose module length, config/budget.yaml parts.ratangga-head-nose) + nose at
+    # +X, composed by scripts/compose.ts into one root with sub-nodes ratangga-head-body / ratangga-head-nose.
+    front: right-hand side in the direction of travel (cab nose at +X)
+    nose:
+      value: tripo
+      assumption: "owner decision 2026-11-21 (option 2): Tripo3D nose from a front-only crop (props/ratangga-head-nose.yaml) on the scripted body; while raw/props/ratangga-head-nose.glb is missing the scripted nose below is used. `scripted` forces the scripted nose"
+    # Scripted nose (fallback), in its module frame: joint at -X, tip at +X.
+    windscreen_bottom:
+      value: 1.95
+      unit: m
+      source: https://commons.wikimedia.org/wiki/File:Jakarta_MRT_TS11_leaving_Haji_Nawi_Station.jpg
+    windscreen_top:
+      value: 2.95
+      unit: m
+      source: https://commons.wikimedia.org/wiki/File:Jakarta_MRT_TS11_leaving_Haji_Nawi_Station.jpg
+    windscreen_half_width:
+      value: 1.05
+      unit: m
+      assumption: "windscreen spans the front between the silver flanks (photo proportions, not measured)"
+    headlight_bottom:
+      value: 3.02
+      unit: m
+      assumption: "headlights above the windscreen beside the destination display (photo); below the eave"
+    headlight_top:
+      value: 3.15
+      unit: m
+      assumption: "headlight lens height 0.13 m (photo proportions)"
+    headlight_z0:
+      value: 0.55
+      unit: m
+      assumption: "inner edge of each headlight from the centreline (photo proportions)"
+    headlight_z1:
+      value: 0.95
+      unit: m
+      assumption: "outer edge of each headlight from the centreline (photo proportions)"
+    rake_deg:
+      value: 12
+      assumption: "windscreen rake back from the vertical above windscreen_bottom (photo side view in the reference crop)"
+    plan_setback:
+      value: 0.45
+      unit: m
+      assumption: "the front curves back by this much at the car sides (parabolic plan; photo)"
+    flank_width:
+      value: 0.3
+      unit: m
+      assumption: "silver flank wrapping the front corners on each side (photo)"
+    front_columns:
+      value: 8
+      assumption: "uniform columns across the front for the plan curve, plus the windscreen, headlight and flank edges"
+    # Composition (scripts/compose.ts): the nose rear face is the slab of its vertices within
+    # joint_slab_ratio x nose length of its rear end; the body joint the same slab at the body's +X end.
+    joint_slab_ratio:
+      value: 0.05
+      assumption: "5% of the nose length (75 mm at 1.5 m): only the joint ring of the scripted parts, enough vertices of a Tripo3D mesh"
+    # Repaint of a Tripo3D nose base-colour texture onto the livery (scripts/compose.ts repaintTexels):
+    # lightness / saturation in 0..1 (HSL), hue in degrees.
+    repaint:
+      dark_max:
+        value: 0.12
+        assumption: "texels darker than this (black cab, windscreen, shadows) keep their colour"
+      bright_min:
+        value: 0.85
+        assumption: "texels brighter than this (headlights, specular highlights) keep their colour"
+      neutral_saturation_max:
+        value: 0.18
+        assumption: "low-saturation mid tones are the silver flanks: rescaled so their mean is the body colour"
+      blue_hue_min:
+        value: 190
+        assumption: "blue family (stripe, navy cab) hue range, degrees"
+      blue_hue_max:
+        value: 260
+        assumption: "blue family (stripe, navy cab) hue range, degrees"
+      navy_lightness_max:
+        value: 0.35
+        assumption: "blue texels up to this lightness are the navy cab (livery cab_lower), lighter ones the stripe"

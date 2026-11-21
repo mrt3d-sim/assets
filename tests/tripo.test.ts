@@ -11,7 +11,7 @@ import { type PropConfig, PROP_IDS, estimateCredits, loadPropConfig } from "../s
 import { type LedgerFile, type LedgerStatus, fileLedger, runProp, spentCredits } from "../scripts/tripo/runner.ts";
 import { FAKE_KEY, MODEL_URL, type MockScript, glbBytes as glb, mockTripo, ok, success, taskReply } from "./fixtures/tripo-mock.ts";
 
-const SCRIPTED = ["sign-frame", "psd-panel", "ticket-gate", "escalator"];
+const SCRIPTED = ["sign-frame", "psd-panel", "ticket-gate", "escalator", "ratangga-middle", "ratangga-head"];
 
 const root = join(import.meta.dirname, "..");
 
@@ -360,7 +360,7 @@ test("key never appears in logs, thrown messages, ledger or written files", asyn
 });
 
 test("committed prop configs are valid, pinned, and within face budgets", () => {
-  assert.deepEqual([...PROP_IDS].sort(), ["bench", "ratangga-head", "ratangga-head-nose", "ratangga-middle"]);
+  assert.deepEqual([...PROP_IDS].sort(), ["bench", "ratangga-head-nose"]);
   for (const id of SCRIPTED) assert.ok(!existsSync(join(root, `props/${id}.yaml`)), `${id} is scripted: no Tripo3D config`);
   for (const id of PROP_IDS) {
     const cfg = loadPropConfig(root, id);

@@ -4,7 +4,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import { unzipSync } from "fflate";
 import { parse } from "yaml";
 import { countTriangles, readGlb } from "./lib/gltf.ts";
-import { SCRIPTED_PARAMS, SCRIPTED_SCRIPT, scriptedPropIds } from "./lib/scripted.ts";
+import { CAR_PROPS, COMPOSE_SCRIPT, COMPOSITES, SCRIPTED_PARAMS, SCRIPTED_SCRIPT, noseSource, scriptedPropIds } from "./lib/scripted.ts";
 import { loadSourced } from "./lib/sourced.ts";
 import type { SimplifierRecord } from "./optimize.ts";
 import { splashProvenance } from "./splash/build.ts";
@@ -31,11 +31,26 @@ export interface Tripo {
 }
 
 export interface Provenance {
-  generator: "blender-script" | "tripo3d" | "placeholder" | "signage-script";
+  generator: "blender-script" | "tripo3d" | "placeholder" | "signage-script" | "composite";
   script: string;
   references: string[];
   params?: string;
   tripo?: Tripo;
+  // Composite props only (scripts/compose.ts): one entry per part, keyed body / nose.
+  parts?: Record<string, PartProvenance>;
+}
+
+// A part of a composite prop: its own generator and provenance, the node it sits under in the prop glb and,
+// for the nose, the fit compose.ts recorded in that node's extras (uniform scale, joint residuals in mm).
+export interface PartProvenance {
+  generator: "blender-script" | "tripo3d";
+  script: string;
+  references: string[];
+  params?: string;
+  tripo?: Tripo;
+  node: string;
+  uniformScale?: number;
+  residualMm?: { width: number; height: number; roof: number };
 }
 
 export interface Lod {
@@ -94,13 +109,18 @@ function urlsIn(path: string): string[] {
   return [...new Set(found)].sort();
 }
 
-// `source` URLs of one scripted prop's own entries in params/props.yaml (not the whole file).
+function sourcesIn(node: unknown): string[] {
+  if (typeof node !== "object" || node === null) return [];
+  const source = (node as { source?: unknown }).source;
+  const own = typeof source === "string" && source.startsWith("https://") ? [source] : [];
+  return [...own, ...Object.values(node).flatMap(sourcesIn)];
+}
+
+// `source` URLs of one scripted prop's own entries in params/props.yaml (not the whole file); Ratangga cars also
+// get the shared `ratangga` block's (cross-section, doors, livery).
 function scriptedSources(base: string, id: string): string[] {
-  const doc = parse(readFileSync(join(base, SCRIPTED_PARAMS), "utf8")) as { props?: Record<string, Record<string, unknown>> };
-  const found = Object.values(doc.props?.[id] ?? {}).flatMap((v) => {
-    const source = typeof v === "object" && v !== null ? (v as { source?: unknown }).source : undefined;
-    return typeof source === "string" && source.startsWith("https://") ? [source] : [];
-  });
+  const doc = parse(readFileSync(join(base, SCRIPTED_PARAMS), "utf8")) as { ratangga?: unknown; props?: Record<string, Record<string, unknown>> };
+  const found = [...sourcesIn(doc.props?.[id] ?? {}), ...(CAR_PROPS.includes(id) ? sourcesIn(doc.ratangga ?? {}) : [])];
   return [...new Set(found)].sort();
 }
 
@@ -123,15 +143,10 @@ export function readTripoLedger(base: string, id: string): Omit<Tripo, "attribut
   };
 }
 
-// Scripted props (params/props.yaml) take precedence: they never carry a tripo block, even when Tripo3D
-// credits were spent on the same id before (ledger).
-export function propProvenance(base: string, id: string): Provenance {
-  if (scriptedPropIds(base).includes(id)) {
-    return { generator: "blender-script", script: SCRIPTED_SCRIPT, references: scriptedSources(base, id), params: SCRIPTED_PARAMS };
-  }
-  if (existsSync(join(base, "raw/props", `${id}.glb`))) {
-    // ASSET-10: reference photos (CC BY / CC BY-SA need attribution) come from the prop's config.
-    const cfg = loadPropConfig(base, id);
+// A Tripo3D prop or part: config props/<id>.yaml, ledger tasks of `id`.
+function tripoProvenance(base: string, id: string): Provenance & { generator: "tripo3d" } {
+  // ASSET-10: reference photos (CC BY / CC BY-SA need attribution) come from the prop's config.
+  const cfg = loadPropConfig(base, id);
     const attribution = cfg.references.map(
       (r): Attribution => ({
         url: r.original_url ?? r.url,
@@ -141,16 +156,62 @@ export function propProvenance(base: string, id: string): Provenance {
         ...(r.modification ? { modification: r.modification } : {}),
       }),
     );
-    const pages = attribution.map((a) => a.page ?? a.url).filter((u) => u.startsWith("https://"));
-    return {
-      generator: "tripo3d",
-      script: "scripts/tripo/runner.ts",
-      references: [...new Set(["https://developers.tripo3d.ai", ...pages])],
-      params: `props/${id}.yaml`,
-      tripo: { ...readTripoLedger(base, id), attribution },
-    };
+  const pages = attribution.map((a) => a.page ?? a.url).filter((u) => u.startsWith("https://"));
+  return {
+    generator: "tripo3d",
+    script: "scripts/tripo/runner.ts",
+    references: [...new Set(["https://developers.tripo3d.ai", ...pages])],
+    params: `props/${id}.yaml`,
+    tripo: { ...readTripoLedger(base, id), attribution },
+  };
+}
+
+// Composite (README "Ratangga cars"): body from the Blender script; nose from Tripo3D when compose.ts used the raw
+// output (noseSource), else the scripted nose. The nose's fit is added by buildManifest from the glb.
+function compositeProvenance(base: string, id: string, parts: { body: string; nose: string }): Provenance {
+  const scripted = { generator: "blender-script" as const, script: SCRIPTED_SCRIPT, references: scriptedSources(base, id), params: SCRIPTED_PARAMS };
+  const nose: PartProvenance = noseSource(base, id) === "tripo" ? { ...tripoProvenance(base, parts.nose), node: parts.nose } : { ...scripted, node: parts.nose };
+  const body: PartProvenance = { ...scripted, node: parts.body };
+  return {
+    generator: "composite",
+    script: COMPOSE_SCRIPT,
+    references: [...new Set([...body.references, ...nose.references])].sort(),
+    params: SCRIPTED_PARAMS,
+    parts: { body, nose },
+  };
+}
+
+// Scripted props (params/props.yaml) take precedence: they never carry a tripo block, even when Tripo3D
+// credits were spent on the same id before (ledger).
+export function propProvenance(base: string, id: string): Provenance {
+  const parts = COMPOSITES[id];
+  if (parts && scriptedPropIds(base).includes(id)) return compositeProvenance(base, id, parts);
+  if (scriptedPropIds(base).includes(id)) {
+    return { generator: "blender-script", script: SCRIPTED_SCRIPT, references: scriptedSources(base, id), params: SCRIPTED_PARAMS };
   }
+  if (existsSync(join(base, "raw/props", `${id}.glb`))) return tripoProvenance(base, id);
   return { generator: "placeholder", script: "scripts/blender/placeholders.py", references: [] };
+}
+
+interface NoseExtras {
+  noseSource?: unknown;
+  uniformScale?: unknown;
+  residualMm?: { width: number; height: number; roof: number };
+}
+
+// The nose fit scripts/compose.ts stored on the `<id>-nose` node of LOD0; it must match the nose the provenance
+// names (a dist built with the other nose is stale).
+async function addNoseFit(distDir: string, path: string, id: string, p: Provenance): Promise<void> {
+  const nose = p.parts?.nose;
+  if (!nose) return;
+  const node = (await readGlb(join(distDir, path))).getRoot().listNodes().find((n) => n.getName() === nose.node);
+  if (!node) throw new Error(`${path}: composite ${id} has no node ${nose.node}; run make all`);
+  const x = node.getExtras() as NoseExtras;
+  const want = nose.generator === "tripo3d" ? "tripo" : "scripted";
+  if (x.noseSource !== want) throw new Error(`${path}: built with the ${String(x.noseSource)} nose, but the ${want} nose is selected (params/props.yaml nose, raw/props/${nose.node}.glb); run make all`);
+  if (typeof x.uniformScale !== "number" || !x.residualMm) throw new Error(`${path}: ${nose.node} has no fit extras (uniformScale, residualMm); run make all`);
+  nose.uniformScale = x.uniformScale;
+  nose.residualMm = x.residualMm;
 }
 
 function toolchain(base: string): Manifest["generatedBy"] {
@@ -255,6 +316,7 @@ export async function buildManifest(distDir: string, base: string = root): Promi
     const lods: Lod[] = [];
     for (let level = 0; level < LOD_COUNT; level++) lods.push(collect(await probe(distDir, level, `props/${id}.lod${level}.glb`, log)));
     const provenance = propProvenance(base, id);
+    await addNoseFit(distDir, `props/${id}.lod0.glb`, id, provenance);
     const scale = scales[id];
     if (provenance.generator === "tripo3d" && scale === undefined) throw new Error(`scale.json has no uniform scale for Tripo3D prop ${id}; run make optimize`);
     if (provenance.generator !== "tripo3d" && scale !== undefined) throw new Error(`scale.json scales ${id}, which is not a Tripo3D prop; run make optimize`);

@@ -16,14 +16,15 @@ const blender = process.env.BLENDER ?? "blender";
 const hasBlender = spawnSync(blender, ["--version"], { stdio: "ignore" }).status === 0;
 const budget = loadSourced(join(root, "config/budget.yaml")).plain as { props: Record<string, { faces: number; size: [number, number, number] }>; scripted_size_tolerance_m: number };
 const shell = loadSourced(join(root, "params/shell.yaml")).plain as {
-  psd: { height: number; door_pitch: number };
+  psd: { height: number; door_pitch: number; door_count_per_side: number };
+  track: { train_cars: number };
   levels: { platform_ffl: number; concourse_ffl: number };
   facilities: { kind: string; length: number; width: number }[];
 };
 
-const IDS = ["sign-frame", "psd-panel", "ticket-gate", "escalator"];
+const IDS = ["sign-frame", "psd-panel", "ticket-gate", "escalator", "ratangga-middle", "ratangga-head"];
 
-type Doc = { props: Record<string, Record<string, unknown>> };
+type Doc = { ratangga?: Record<string, unknown>; props: Record<string, Record<string, unknown>> };
 type ShellDoc = Record<string, Record<string, unknown>>;
 
 function tempBase(edit: (doc: Doc) => void, editShell: (doc: ShellDoc) => void = () => {}): string {
@@ -43,6 +44,12 @@ function tempBase(edit: (doc: Doc) => void, editShell: (doc: ShellDoc) => void =
 
 const set = (id: string, key: string, value: unknown) => (d: Doc) => {
   (d.props[id]?.[key] as Record<string, unknown>).value = value;
+};
+const setCar = (path: string, value: unknown) => (d: Doc) => {
+  const keys = path.split(".");
+  let node = d.ratangga as Record<string, unknown>;
+  for (const k of keys) node = node[k] as Record<string, unknown>;
+  node.value = value;
 };
 
 test("params/props.yaml: scripted props, sourced, valid, each declares its front, no Tripo3D config", () => {
@@ -75,11 +82,24 @@ test("escalator shares the shell's ESC footprint and platform-to-concourse rise;
   assert.ok(Math.abs(landing - 1.716) < 1e-3, `landing ${landing}`);
 });
 
-test("scripted builders in props.py match the TS validators", () => {
+test("scripted builders in props.py (BUILDERS, COMPOSITES) match the TS validators", () => {
   const py = readFileSync(join(root, "scripts/blender/props.py"), "utf8");
-  const block = py.slice(py.indexOf("BUILDERS:"), py.indexOf("}", py.indexOf("BUILDERS:")));
-  const ids = [...block.matchAll(/"([a-z0-9-]+)":/g)].map((m) => m[1]);
+  const ids = ["BUILDERS:", "COMPOSITES:"].flatMap((name) => {
+    const block = py.slice(py.indexOf(name), py.indexOf("}", py.indexOf(name)));
+    return [...block.matchAll(/"([a-z0-9-]+)":/g)].map((m) => m[1]);
+  });
   assert.deepEqual(ids, Object.keys(SCRIPTED_VALIDATORS));
+});
+
+test("ratangga cars: door pitch = shell PSD pitch, one PSD bay per car door, door narrower than the PSD opening", () => {
+  const size = budget.props["ratangga-middle"]?.size ?? [0, 0, 0];
+  const props = loadScriptedProps(root);
+  const car = props.ratangga as Record<string, number>;
+  assert.equal(size[0] / car.doors_per_side!, shell.psd.door_pitch);
+  assert.equal(car.doors_per_side! * shell.track.train_cars, shell.psd.door_count_per_side);
+  const opening = (props.props["psd-panel"] as Record<string, number>).door_opening!;
+  assert.equal((opening - car.door_width!) / 2, 0.35, "stopping tolerance each way");
+  assert.deepEqual(budget.props["ratangga-head"]?.size, size, "both cars share the size and cross-section");
 });
 
 test("scripted params fail loudly: provenance, geometry, front, shell drift, unknown prop, conflicting Tripo3D YAML", () => {
@@ -115,6 +135,19 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
       for (const f of s.facilities as unknown as Record<string, unknown>[]) if (f.kind === "escalator") f.level = "concourse";
     }],
     [() => {}, /escalator: budget depth 1\.6 must equal ESC-C1 width 1\.8/, (s) => ((s.facilities as unknown as Record<string, unknown>[]).find((f) => f.id === "ESC-C1")!.width = 1.8)],
+    [(d) => delete d.props["ratangga-middle"]?.front, /ratangga-middle: front missing/],
+    [() => {}, /ratangga-middle: door pitch 5 \(budget length 20 \/ doors_per_side 4\) must equal params\/shell\.yaml psd\.door_pitch 4\.5/, (s) => ((s.psd?.door_pitch as Record<string, unknown>).value = 4.5)],
+    [() => {}, /ratangga-head: doors_per_side 4 x track\.train_cars 6 must equal params\/shell\.yaml psd\.door_count_per_side 20/, (s) => ((s.psd?.door_count_per_side as Record<string, unknown>).value = 20)],
+    [setCar("door_width", 2.1), /ratangga-middle: door_width 2\.1 must be < psd-panel door_opening 2/],
+    [setCar("doors_per_side", 5), /door pitch 4 .* must equal params\/shell\.yaml psd\.door_pitch 5/],
+    [setCar("window_top", 3.1), /door top 3 \(floor_height \+ door_height\) must be between window_top and eave_height/],
+    [setCar("livery.stripe", "blue"), /ratangga-middle: livery\.stripe must be an sRGB hex colour/],
+    [setCar("finish.glass", [0, 2]), /finish\.glass must be \[metallic, roughness\] in 0\.\.1/],
+    [(d) => delete d.ratangga, /ratangga-middle: the shared ratangga block is missing/],
+    [set("ratangga-head", "nose", "ai"), /ratangga-head: nose must be tripo or scripted, got "ai"/],
+    [set("ratangga-head", "rake_deg", 40), /ratangga-head: rake_deg must be in \[0, 45\)|front setback .* must be < nose length 1\.5/],
+    [set("ratangga-head", "windscreen_half_width", 1.3), /windscreen and headlights must stay inside the flanks/],
+    [set("ratangga-head", "headlight_top", 3.3), /headlight_top 3\.3 must be <= eave_height 3\.2/],
     [(d) => (d.props.travelator = { front: "x" }), /travelator: no size in config\/budget\.yaml/],
     [(d) => (d.props.chair = { front: "x" }), /chair: no size in config\/budget\.yaml/],
   ];
@@ -227,7 +260,37 @@ const CHILDREN: Record<string, string[]> = {
   "ticket-gate": ["ticket-gate-body", "ticket-gate-top", "ticket-gate-flap", "ticket-gate-reader-pad"],
   escalator: ["escalator-truss", "escalator-steps", "escalator-landings", "escalator-balustrades", "escalator-handrails"],
   "psd-panel": ["psd-panel-jambs", "psd-panel-frame", "psd-panel-fixed-glass", "psd-panel-header-strip", "psd-panel-leaf-left", "psd-panel-leaf-right"],
+  "ratangga-middle": ["ratangga-middle-shell", "ratangga-middle-skirt", "ratangga-middle-gangway"],
+  "ratangga-head": ["ratangga-head-body", "ratangga-head-body-shell", "ratangga-head-body-skirt", "ratangga-head-body-gangway", "ratangga-head-nose", "ratangga-head-nose-shell", "ratangga-head-nose-skirt"],
 };
+
+// Door leaves (livery.door faces of the shell) of one car side: each door spans door_width minus its two edge
+// seams, centred on a PSD bay centre -L/2 + pitch (i + 0.5).
+function assertDoorsOnPsdBays(doc: Document, shellNode: string): void {
+  const car = loadScriptedProps(root).ratangga as Record<string, number>;
+  const length = budget.props["ratangga-middle"]?.size[0] ?? 0;
+  const node = doc.getRoot().listNodes().find((n) => n.getName() === shellNode);
+  const xs: number[] = [];
+  for (const prim of node?.getMesh()?.listPrimitives() ?? []) {
+    if (prim.getMaterial()?.getName() !== "livery.door") continue;
+    const pos = prim.getAttribute("POSITION");
+    const v = [0, 0, 0];
+    for (let i = 0; i < (pos?.getCount() ?? 0); i++) {
+      pos?.getElement(i, v);
+      if (v[2]! > 0) xs.push(v[0]!);
+    }
+  }
+  xs.sort((a, b) => a - b);
+  const doors: [number, number][] = [];
+  for (const x of xs) {
+    const last = doors[doors.length - 1];
+    if (last && x - last[1] < 1) last[1] = x;
+    else doors.push([x, x]);
+  }
+  const pitch = shell.psd.door_pitch;
+  assert.deepEqual(doors.map(([a, b]) => +((a + b) / 2).toFixed(4)), [0, 1, 2, 3].map((i) => -length / 2 + pitch * (i + 0.5)), `${shellNode}: door centres on PSD bay centres`);
+  for (const [a, b] of doors) assert.ok(Math.abs(b - a + 2 * car.door_seam! - car.door_width!) < 1e-4, `${shellNode}: door width ${b - a}`);
+}
 
 test("scripted props: exact budget size, placement convention, within face budget, deterministic", { skip: !hasBlender, timeout: 600_000 }, async () => {
   const dirs = [mkdtempSync(join(tmpdir(), "sp-a-")), mkdtempSync(join(tmpdir(), "sp-b-"))];
@@ -269,6 +332,18 @@ test("scripted props: exact budget size, placement convention, within face budge
     assert.deepEqual([...gate.keys()].sort(), ["mat.psd-glass", "mat.queue-line", "mat.sign-panel", "mat.stainless"]);
     assert.equal(gate.get("mat.psd-glass")?.getAlphaMode(), "BLEND");
 
+    assertDoorsOnPsdBays(await readGlb(join(a, "ratangga-middle.glb")), "ratangga-middle-shell");
+    const head = await readGlb(join(a, "ratangga-head.glb"));
+    assertDoorsOnPsdBays(head, "ratangga-head-body-shell");
+    const nose = head.getRoot().listNodes().find((n) => n.getName() === "ratangga-head-nose");
+    assert.deepEqual(nose?.getExtras(), { noseSource: "scripted", uniformScale: 1, residualMm: { width: 0, height: 0, roof: 0 } });
+    const bodyBox = getBounds(head.getRoot().listNodes().find((n) => n.getName() === "ratangga-head-body")!);
+    assert.deepEqual([...bodyBox.min, ...bodyBox.max].map((v) => +v.toFixed(4)), [-10, 0, -1.5, 8.5, 3.7, 1.5], "head body: 20 m - 1.5 m nose");
+    const car = materials(head);
+    for (const m of ["mat.train-body", "mat.sign-panel", "livery.stripe", "livery.window_band", "livery.glass", "livery.door", "livery.skirt", "livery.cab_upper", "livery.cab_lower", "livery.headlight"]) assert.ok(car.has(m), m);
+    const hex = (m: string) => car.get(m)!.getBaseColorFactor().slice(0, 3).map((c) => Math.round(255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055)));
+    assert.deepEqual(hex("livery.stripe"), [0x15, 0x4d, 0x95], "one livery: stripe colour from params");
+    assert.deepEqual(materials(await readGlb(join(a, "ratangga-middle.glb"))).get("livery.stripe")?.getBaseColorFactor(), car.get("livery.stripe")?.getBaseColorFactor(), "same livery on both cars");
     await assertEscalatorGeometry(await readGlb(join(a, "escalator.glb")));
     const esc = materials(await readGlb(join(a, "escalator.glb")));
     assert.deepEqual([...esc.keys()].sort(), ["mat.ceiling-baffle", "mat.psd-glass", "mat.sign-panel", "mat.stainless"]);

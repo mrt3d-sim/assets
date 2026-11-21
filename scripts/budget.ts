@@ -1,8 +1,10 @@
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { getBounds } from "@gltf-transform/core";
 import { AXES, uniformFit } from "./lib/fit.ts";
-import { readGlb } from "./lib/gltf.ts";
-import { scriptedPropIds } from "./lib/scripted.ts";
+import { type Document, type Node } from "@gltf-transform/core";
+import { countTriangles, readGlb } from "./lib/gltf.ts";
+import { COMPOSITES, scriptedPropIds } from "./lib/scripted.ts";
 import { loadSourced } from "./lib/sourced.ts";
 import { type Manifest, type Provenance, listPaths, readManifest, validateManifest } from "./manifest.ts";
 import { loadPropConfig } from "./tripo/estimate.ts";
@@ -16,17 +18,24 @@ export interface Budget {
   scripted_lod_tolerance_m: number;
   scale_tolerance: number;
   floor_tolerance_m: number;
+  nose_fit_tolerance_m: number;
   lod1_warn_ratio: number;
   props: Record<string, { faces: number; size?: [number, number, number] }>;
+  parts?: Record<string, { faces: number; size: [number, number, number] }>;
 }
+
+type Box = { min: [number, number, number]; max: [number, number, number] };
 
 export interface PropBounds {
   id: string;
   generator: Provenance["generator"];
   min: [number, number, number];
   max: [number, number, number];
-  // Scripted props only: LOD1+ bounds, size-checked within scripted_lod_tolerance_m.
+  // Scripted and composite props: LOD1+ bounds, size-checked within scripted_lod_tolerance_m (composite: its
+  // own rule).
   lods?: { level: number; min: [number, number, number]; max: [number, number, number] }[];
+  // Composite props: LOD0 bounds of the body and nose sub-nodes, and the nose's triangles.
+  parts?: { body: Box; nose: Box & { triangles: number } };
 }
 
 export interface SignPx {
@@ -40,7 +49,7 @@ export function loadBudget(base: string = root): Budget {
   const { plain, issues } = loadSourced(join(base, "config/budget.yaml"));
   if (issues.length > 0) throw new Error(`config/budget.yaml: ${issues.join("; ")}`);
   const b = plain as Record<string, unknown>;
-  for (const key of ["payload_bytes", "splash_bytes", "sign_px_per_m", "size_tolerance", "scale_tolerance", "scripted_size_tolerance_m", "scripted_lod_tolerance_m", "floor_tolerance_m", "lod1_warn_ratio"]) {
+  for (const key of ["payload_bytes", "splash_bytes", "sign_px_per_m", "size_tolerance", "scale_tolerance", "scripted_size_tolerance_m", "scripted_lod_tolerance_m", "floor_tolerance_m", "nose_fit_tolerance_m", "lod1_warn_ratio"]) {
     if (typeof b[key] !== "number" || !Number.isFinite(b[key])) throw new Error(`config/budget.yaml: ${key} must be a number`);
   }
   if (typeof b.props !== "object" || b.props === null) throw new Error("config/budget.yaml: props must be a map");
@@ -55,7 +64,36 @@ const STRICT_LOD_MIN = 500;
 // scale move a 20 m model by more than 1 mm); the other two sides must be within
 // size_tolerance after that one uniform scale. Scripted props: every axis exact within
 // scripted_size_tolerance_m. Placeholders: each axis within size_tolerance.
+// Composite (README "Ratangga cars"): length within scale_tolerance (relative; the nose's length follows from its
+// uniform scale), height and width within nose_fit_tolerance_m; the body sub-node exact (scripted_size_tolerance_m)
+// at the budget size minus the nose module length; the nose within its part face budget. LOD1/LOD2: the overall
+// rule.
+function checkComposite(b: PropBounds, size: [number, number, number], budget: Budget): string[] {
+  const out: string[] = [];
+  const box = (label: string, x: Box): void => {
+    const e = [0, 1, 2].map((i) => x.max[i]! - x.min[i]!);
+    if (Math.abs(e[0]! - size[0]) > budget.scale_tolerance * size[0]) out.push(`prop ${b.id}${label}: X extent ${e[0]!.toFixed(4)} m vs budget ${size[0]} m (composite, ±${budget.scale_tolerance * 100}%)`);
+    for (const i of [1, 2]) {
+      if (Math.abs(e[i]! - size[i]!) > budget.nose_fit_tolerance_m) out.push(`prop ${b.id}${label}: ${AXES[i]} extent ${e[i]!.toFixed(4)} m vs budget ${size[i]} m (composite, ±${budget.nose_fit_tolerance_m} m)`);
+    }
+  };
+  box("", b);
+  for (const l of b.lods ?? []) box(` LOD${l.level}`, l);
+  const noseId = COMPOSITES[b.id]?.nose;
+  const part = noseId ? budget.parts?.[noseId] : undefined;
+  if (!part || !b.parts) return [...out, `prop ${b.id}: composite needs config/budget.yaml parts.${noseId} and body/nose nodes in LOD0`];
+  const want = [size[0] - part.size[0], size[1], size[2]];
+  const tol = budget.scripted_size_tolerance_m;
+  for (let i = 0; i < 3; i++) {
+    const e = b.parts.body.max[i]! - b.parts.body.min[i]!;
+    if (Math.abs(e - want[i]!) > tol) out.push(`prop ${b.id} body: ${AXES[i]} extent ${e.toFixed(4)} m vs ${+want[i]!.toFixed(6)} m (scripted, ±${tol} m)`);
+  }
+  if (b.parts.nose.triangles > part.faces) out.push(`prop ${b.id} nose: ${b.parts.nose.triangles} triangles > ${part.faces} (parts.${noseId})`);
+  return out;
+}
+
 function checkSize(b: PropBounds, size: [number, number, number], budget: Budget): string[] {
+  if (b.generator === "composite") return checkComposite(b, size, budget);
   const extent = [0, 1, 2].map((i) => b.max[i]! - b.min[i]!);
   const tol = budget.size_tolerance;
   if (b.generator === "tripo3d") {
@@ -99,7 +137,9 @@ function checkBounds(b: PropBounds, budget: Budget): string[] {
   if (Math.abs(b.min[1]) > floor) out.push(`prop ${b.id}: min y ${b.min[1].toFixed(3)} m, base must be on the floor (y = 0 ±${floor} m)`);
   const cx = (b.min[0] + b.max[0]) / 2;
   const cz = (b.min[2] + b.max[2]) / 2;
-  if (Math.abs(cx) > floor || Math.abs(cz) > floor) out.push(`prop ${b.id}: not centred on X/Z (centre ${cx.toFixed(3)}, ${cz.toFixed(3)} m)`);
+  // A composite keeps its body fixed (doors on the PSD bays), so a nose a little long or wide shifts the centre.
+  const [tx, tz] = b.generator === "composite" ? [(budget.scale_tolerance * size[0]) / 2, budget.nose_fit_tolerance_m / 2] : [floor, floor];
+  if (Math.abs(cx) > tx || Math.abs(cz) > tz) out.push(`prop ${b.id}: not centred on X/Z (centre ${cx.toFixed(3)}, ${cz.toFixed(3)} m)`);
   return out;
 }
 
@@ -136,12 +176,33 @@ export function lodWarnings(manifest: Manifest, budget: Budget): string[] {
   return out;
 }
 
-async function glbBounds(distDir: string, path: string): Promise<{ min: [number, number, number]; max: [number, number, number] }> {
-  const doc = await readGlb(join(distDir, path));
+async function glbBounds(distDir: string, path: string): Promise<Box> {
+  return docBounds(await readGlb(join(distDir, path)), path);
+}
+
+function docBounds(doc: Document, path: string): Box {
   const scene = doc.getRoot().getDefaultScene() ?? doc.getRoot().listScenes()[0];
   if (!scene) throw new Error(`${path}: no scene`);
   const { min, max } = getBounds(scene);
   return { min: [min[0], min[1], min[2]], max: [max[0], max[1], max[2]] };
+}
+
+function nodeBox(doc: Document, name: string, path: string): { node: Node; box: Box } {
+  const node = doc.getRoot().listNodes().find((n) => n.getName() === name);
+  if (!node) throw new Error(`${path}: no node ${name}`);
+  const { min, max } = getBounds(node);
+  return { node, box: { min: [min[0], min[1], min[2]], max: [max[0], max[1], max[2]] } };
+}
+
+function subtreeTriangles(doc: Document, node: Node): number {
+  const inside = new Set<Node>();
+  node.traverse((n) => inside.add(n));
+  const keep = doc.getRoot().listNodes().filter((n) => !inside.has(n) && n.getMesh());
+  const meshes = keep.map((n) => [n, n.getMesh()] as const);
+  for (const [n] of meshes) n.setMesh(null);
+  const tris = countTriangles(doc);
+  for (const [n, m] of meshes) n.setMesh(m);
+  return tris;
 }
 
 export async function readPropBounds(distDir: string, manifest: Manifest): Promise<PropBounds[]> {
@@ -150,9 +211,15 @@ export async function readPropBounds(distDir: string, manifest: Manifest): Promi
     if (a.kind !== "prop") continue;
     const path = a.lods.find((l) => l.level === 0)?.path;
     if (!path) throw new Error(`prop ${a.id}: no LOD0 in the manifest`);
-    const { min, max } = await glbBounds(distDir, path);
+    const doc = await readGlb(join(distDir, path));
+    const { min, max } = docBounds(doc, path);
     const row: PropBounds = { id: a.id, generator: a.provenance.generator, min, max };
-    if (a.provenance.generator === "blender-script") {
+    const parts = a.provenance.parts;
+    if (parts?.body && parts.nose) {
+      const nose = nodeBox(doc, parts.nose.node, path);
+      row.parts = { body: nodeBox(doc, parts.body.node, path).box, nose: { ...nose.box, triangles: subtreeTriangles(doc, nose.node) } };
+    }
+    if (a.provenance.generator === "blender-script" || a.provenance.generator === "composite") {
       row.lods = [];
       for (const l of a.lods.filter((x) => x.level > 0)) row.lods.push({ level: l.level, ...(await glbBounds(distDir, l.path)) });
     }
@@ -172,6 +239,14 @@ export function checkPropConfigs(base: string, ids: string[]): string[] {
     issues.push(err instanceof Error ? err.message : String(err));
   }
   for (const id of ids) {
+    const nose = COMPOSITES[id]?.nose;
+    if (nose && existsSync(join(base, "props", `${nose}.yaml`))) {
+      try {
+        loadPropConfig(base, nose);
+      } catch (err) {
+        issues.push(err instanceof Error ? err.message : String(err));
+      }
+    }
     if (scripted.includes(id)) continue;
     try {
       loadPropConfig(base, id);

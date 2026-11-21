@@ -34,6 +34,10 @@ scripted_lod_tolerance_m:
   value: 0.005
   unit: m
   assumption: "5 mm per axis on scripted props' LOD1/LOD2: standard simplification trims bevels by about 1-2 mm (sign-frame LOD1 2.1 mm); losing a part (escalator LOD2 handrail top, 80 mm, review I-4) is far larger"
+nose_fit_tolerance_m:
+  value: 0.05
+  unit: m
+  assumption: "50 mm: largest step allowed between the ratangga-head body and its nose at the joint (width, height, roof line after the one uniform scale, scripts/compose.ts), and the composed car's Y/Z extent beyond the budget; a visible but small seam at viewing distance. The scripted nose fits exactly (0 mm)"
 floor_tolerance_m:
   value: 0.001
   unit: m
@@ -47,17 +51,18 @@ lod1_warn_ratio:
 
 # ASSET-03/ASSET-05: per-prop face budget and bounding size (single source: Blender scripted props,
 # placeholders and the budget check all read this). size is [x, y, z] metres in glTF axes: the
-# overall bounding box with X the long side, Y up (overall height), Z depth (front faces +Z). Ratangga budgets are for the Tripo3D prop; the
-# scripted placeholders are far below them.
+# overall bounding box with X the long side, Y up (overall height), Z depth (front faces +Z).
+# ratangga-head is a composite (scripted body + nose, scripts/compose.ts): faces is the whole car, size the
+# composed car; its body is size minus parts.ratangga-head-nose size x along X, exact.
 props:
   ratangga-head:
     faces:
       value: 50000
-      assumption: "face budget from ../platform/docs/research/3d-tooling.md (scripted budget assumption)"
+      assumption: "face budget from ../platform/docs/research/3d-tooling.md (scripted budget assumption); body + nose together"
     size:
       value: [20, 3.7, 3.0]
       unit: m
-      assumption: "MRTJ 1000 series approx. car dimensions, https://en.wikipedia.org/wiki/MRTJ_1000_series; exact values assumption"
+      assumption: "MRTJ 1000 series approx. car dimensions, https://en.wikipedia.org/wiki/MRTJ_1000_series; exact values assumption. 20 m overall = body + nose"
   ratangga-middle:
     faces:
       value: 50000
