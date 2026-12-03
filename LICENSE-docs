@@ -1,0 +1,13 @@
+Copyright (c) 2026 didapatria
+
+The documentation in this repository (the `docs/` folder and the Markdown files) and the generated
+assets (the `dist/` outputs: `.glb`, `.lottie`, `.png` and `manifest.json`) are licensed under the
+Creative Commons Attribution 4.0 International License (CC BY 4.0).
+
+Summary: https://creativecommons.org/licenses/by/4.0/
+Legal code: https://creativecommons.org/licenses/by/4.0/legalcode
+
+Third-party material keeps its own licence: cited public sources and Wikimedia Commons images are
+credited where they are referenced, and the Barlow font in `vendor/fonts/` is under the SIL Open
+Font License (`vendor/fonts/OFL.txt`). MRT Jakarta names and station names belong to their owners;
+this project is a concept/demo — not an official MRT Jakarta product; data simulated.
