@@ -316,13 +316,16 @@ props:
       value: 35
       assumption: "smooth shading across the bevel segments, sharp at 90 deg corners"
   escalator:
-    # Platform-to-concourse escalator, fits ESC-P1..P4 only (the concourse-level ESC-C1..C4 climb 5.5 m and
-    # need a variant; open item). Lower landing on y = 0 at -X, upper landing at +X on the
+    # Platform-to-concourse escalator, fits ESC-P1..P4 only (ESC-C1..C4 use escalator-concourse below).
+    # Lower landing on y = 0 at -X, upper landing at +X on the
     # shell's concourse floor. Rise = budget height - balustrade_height, asserted equal to the shell's
     # levels.concourse_ffl - platform_ffl (6.0 m); length/width asserted equal to every ESC facility (12 x 1.6 m).
     # Landing length = (length - rise / tan(incline)) / 2 (1.716 m at 35 deg). Truss side panels, inclined
     # steps between the skirts, landing plates, glass balustrades and handrails on both sides.
     front: right-hand side when riding up (passenger rides towards +X; lower landing at -X, upper at +X)
+    # Which rise the budget height must match: platform = levels.concourse_ffl - platform_ffl (ESC-P),
+    # concourse = levels.concourse_height + slab (ESC-C, street).
+    level: platform
     material_truss:
       value: mat.stainless
       assumption: "stainless side cladding and skirts; DESIGN mat.stainless lists the escalator balustrade"
@@ -393,6 +396,116 @@ props:
     smooth_angle_deg:
       value: 30
       assumption: "flat-shaded boxes and prisms: every bend of 35 deg or more stays sharp"
+  escalator-concourse:
+    # ESC-C1..C4 (concourse to street, platform decision 53): the escalator above with every value inherited
+    # (`variant_of`: same builder, style, incline and step setup); only the level and so the rise differ. Rise
+    # 5.5 m at 35 deg leaves 2.073 m landings in the 12 m footprint (at the 30 deg standard incline they would be
+    # 1.237 m, below min_landing). The upper landing is the street (slab top); the truss fits the 1.0 m roof slab.
+    variant_of: escalator
+    front: right-hand side when riding up (passenger rides towards +X; lower landing at -X on the concourse floor, upper at +X on the street)
+    level: concourse
+  lift:
+    # LFT-1: glazed shaft from the platform floor through the B2 ceiling / B1 floor void to shaft_head above
+    # the concourse floor, stainless corner posts and cap, closed stainless landing doors on the front (+Z) at
+    # both floors, and the car at the platform landing. The car is its own node `lift-car` with extras
+    # travelAxis "y" / travelDistance (platform to concourse floor): translating it by that moves it to the
+    # concourse landing. The shell turns LFT-1 by rotation_deg so the door faces -X (params/shell.yaml).
+    front: landing doors (passengers enter the car from +Z at both floors)
+    facility:
+      value: "one passenger lift between B2 platform and B1 concourse (LFT-1); form and size are assumptions below"
+      source: https://www.jakartamrt.co.id/layanan-pelanggan/stasiun/bundaran-hi-bank-jakarta
+    material_frame:
+      value: mat.stainless
+      assumption: "stainless shaft posts, cap and landing doors; DESIGN mat.stainless"
+    material_glass:
+      value: mat.psd-glass
+      assumption: "glazed shaft; reuses the DESIGN glass token (alpha blend), so the car shows through"
+    material_car:
+      value: mat.wall-panel
+      assumption: "car body panels; reuses the DESIGN platform wall-panel token (brushed metal)"
+    shaft_head:
+      value: 3.0
+      unit: m
+      assumption: "shaft top above the upper landing (car 2.4 m + overrun); keeps the 9.0 m top below the concourse baffles"
+    post_width:
+      value: 0.1
+      unit: m
+      assumption: "stainless corner post of the glazed shaft"
+    roof_thickness:
+      value: 0.1
+      unit: m
+      assumption: "shaft cap"
+    glass_thickness:
+      value: 0.012
+      unit: m
+      assumption: "tempered shaft glass, like the escalator balustrade"
+    door_width:
+      value: 0.9
+      unit: m
+      assumption: "clear landing and car door width of an accessible passenger lift; not an MRT figure"
+    door_height:
+      value: 2.1
+      unit: m
+      assumption: "landing and car door height; not an MRT figure"
+    door_depth:
+      value: 0.05
+      unit: m
+      assumption: "landing door leaf depth, inside the front post band"
+    car_clearance:
+      value: 0.1
+      unit: m
+      assumption: "gap between the car and the shaft posts on every side"
+    car_height:
+      value: 2.4
+      unit: m
+      assumption: "car height above its floor"
+    car_door_depth:
+      value: 0.02
+      unit: m
+      assumption: "car door panel standing proud of the car front"
+    smooth_angle_deg:
+      value: 30
+      assumption: "flat-shaded boxes: every 90 deg edge stays sharp"
+  entrance-stub:
+    # Street entrance over one ESC-C pair, placed at the shell's ENT-n anchor (centre of the pair on the street,
+    # y = 0 = street level, the slab top around the pair's voids). Posts along both sides, glass walls on the
+    # sides and the -X end (where the escalators dive under the street), open +X end (the escalators' upper
+    # landings; passengers step out onto the street) and a flat canopy over the whole stub. No signs, no logos.
+    front: +Z side wall (right-hand side when riding the ESC-C pair up towards +X; the street opening is the +X end)
+    facility:
+      value: "street entrance to the B1 concourse (PRD VIEW-02 entrance stub); form and size are assumptions below"
+      source: https://www.jakartamrt.co.id/layanan-pelanggan/stasiun/bundaran-hi-bank-jakarta
+    material_frame:
+      value: mat.stainless
+      assumption: "stainless posts; DESIGN mat.stainless"
+    material_glass:
+      value: mat.psd-glass
+      assumption: "glass walls; reuses the DESIGN glass token (alpha blend)"
+    material_canopy:
+      value: mat.wall-panel
+      assumption: "metal canopy panels; reuses the DESIGN wall-panel token"
+    post_width:
+      value: 0.2
+      unit: m
+      assumption: "square steel post"
+    post_bays:
+      value: 4
+      assumption: "bays per side wall (five posts per side)"
+    canopy_thickness:
+      value: 0.3
+      unit: m
+      assumption: "canopy slab with fascia"
+    min_headroom:
+      value: 2.3
+      unit: m
+      assumption: "clear height above the escalator upper landing (EN 115-1 style clearance; not verified against the standard)"
+    glass_thickness:
+      value: 0.012
+      unit: m
+      assumption: "tempered glass wall"
+    smooth_angle_deg:
+      value: 30
+      assumption: "flat-shaded boxes: every 90 deg edge stays sharp"
   ratangga-middle:
     # Intermediate car: full 20 m body from the shared `ratangga` block, gangway at both ends.
     front: body side with doors (right-hand side in the direction of travel; the car is symmetric)

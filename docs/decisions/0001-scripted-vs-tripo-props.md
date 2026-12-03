@@ -62,9 +62,13 @@ for rises up to 6 m is an `assumption` (not verified against the standard; the c
 escalators typically rise at 30 or 35 deg). The rise, length and width are asserted against
 `params/shell.yaml`.
 
-Open item: the prop fits only the platform-level ESC-P1..P4. The concourse-level ESC-C1..C4 share the
-12 x 1.6 m footprint but climb `concourse_height + slab` = 5.5 m to the street, so they need a second
-variant (or stay unfurnished) until the owner decides.
+The prop fits only the platform-level ESC-P1..P4. The concourse-level ESC-C1..C4 share the 12 x 1.6 m
+footprint but climb `concourse_height + slab` = 5.5 m to the street. Resolved by platform decision 53
+(2026-12-03): a scripted variant `escalator-concourse` (`variant_of: escalator`, budget [12, 6.5, 1.6]). At
+the same 35 deg incline the run is 7.855 m, which leaves 2.073 m landings (min_landing 1.5). At the 30 deg
+standard they would be 1.237 m, too short. 5.5 m is within the 6 m limit for 35 deg (same `assumption`). The
+footprint is unchanged. The lift (LFT-1) and the street entrance stub are scripted too (dimension-critical:
+shell void and ESC-C pair); 0 Tripo3D credits.
 
 ## Ratangga: hybrid (owner decision 2026-11-21, option 2)
 

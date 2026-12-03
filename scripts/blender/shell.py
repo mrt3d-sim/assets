@@ -272,6 +272,19 @@ def psd_anchors(p: Params) -> list[Params]:
     ]
 
 
+def entrance_anchors(p: Params) -> list[Params]:
+    """ENT-n street anchors (params/shell.yaml entrances): x and rotation of the ESC-C pair, z = mean of its z,
+    y = street level (top of the concourse ceiling slab)."""
+    by_id = {f["id"]: f for f in p["facilities"]}
+    lv = p["levels"]
+    street = lv["concourse_ffl"] + lv["concourse_height"] + lv["slab"]
+    out: list[Params] = []
+    for e in p["entrances"]:
+        a, b = (by_id[i] for i in e["escalators"])
+        out.append({"id": e["id"], "kind": "entrance", "level": "street", "x": a["x"], "y": street, "z": (a["z"] + b["z"]) / 2, "rotation_deg": a["rotation_deg"]})
+    return out
+
+
 # ---------- Blender side ----------
 
 
@@ -288,7 +301,7 @@ def add_baffles(p: Params, mats: dict[str, bpy.types.Material]) -> None:
 
 def add_facility_empty(p: Params, f: Params) -> None:
     obj = link(bpy.data.objects.new(f["id"], None))
-    obj.location = to_blender((f["x"], level_ffl(p, f["level"]), f["z"]))
+    obj.location = to_blender((f["x"], f["y"] if "y" in f else level_ffl(p, f["level"]), f["z"]))
     obj.rotation_euler = (0.0, 0.0, math.radians(f["rotation_deg"]))
     obj["facilityKind"] = f["kind"]
     obj["level"] = f["level"]
@@ -343,7 +356,7 @@ def build(p: Params) -> dict[str, list[bpy.types.Object]]:
     for name, data, tokens in unlit:
         add_mesh_object(name, data, tokens, mats)
     add_baffles(p, mats)
-    for f in sorted(p["facilities"] + psd_anchors(p), key=lambda f: f["id"]):
+    for f in sorted(p["facilities"] + psd_anchors(p) + entrance_anchors(p), key=lambda f: f["id"]):
         add_facility_empty(p, f)
     return levels
 

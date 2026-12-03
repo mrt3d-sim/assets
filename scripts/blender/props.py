@@ -6,7 +6,8 @@ Rule (docs/decisions/0001-scripted-vs-tripo-props.md): dimension-critical props 
 shape-heavy props come from Tripo3D. The overall size [x, y, z] comes from budget.json `props.<id>.size`;
 every other dimension from props.params.json `props.<id>` (params/props.yaml). Each prop follows the README
 "Prop placement convention": root empty named after the prop id, front +Z, long side X, base on Y = 0,
-centred on X and Z. Add a prop by writing a builder and registering it in BUILDERS.
+centred on X and Z. Add a prop by writing a builder and registering it in BUILDERS. A variant (params
+`variant_of: <id>`, such as escalator-concourse) is built from that prop's params under its own.
 
 Composite props (COMPOSITES) are built as parts into <out-dir>/parts/<part>.glb; scripts/compose.ts joins
 them into <out-dir>/<id>.glb. Ratangga cars (CAR_PROPS, scripts/blender/ratangga.py) get the shared
@@ -261,6 +262,85 @@ def escalator(prop_id: str, size: Size, p: Params) -> None:
     mesh_part(f"{prop_id}-handrails", rails, p["material_handrail"], mats, root, angle)
 
 
+def lift(prop_id: str, size: Size, p: Params) -> None:
+    """LFT-1 glazed shaft, front (+Z) = landing doors. Upper landing = size y - shaft_head (the concourse floor).
+    Corner posts and cap, glass on every side between the posts (the front glass leaves the two door openings),
+    closed landing doors in the front post band at both floors, and the car at the platform landing as node
+    `<id>-car` (extras travelAxis / travelDistance: translate it by that to reach the concourse landing)."""
+    sx, sy, sz = size
+    hx, hz = sx / 2, sz / 2
+    angle = p["smooth_angle_deg"]
+    pw, g = p["post_width"], p["glass_thickness"] / 2
+    upper = sy - p["shaft_head"]
+    top = sy - p["roof_thickness"]
+    dw, dh = p["door_width"] / 2, p["door_height"]
+    mats: dict[str, bpy.types.Material] = {}
+    root = link(bpy.data.objects.new(prop_id, None))
+
+    frame = MeshData()
+    for cx in (-hx + pw / 2, hx - pw / 2):
+        for cz in (-hz + pw / 2, hz - pw / 2):
+            frame.extend(box(cx - pw / 2, cx + pw / 2, 0.0, top, cz - pw / 2, cz + pw / 2))
+    frame.extend(box(-hx, hx, top, sy, -hz, hz))
+    mesh_part(f"{prop_id}-frame", frame, p["material_frame"], mats, root, angle)
+
+    ix, iz = hx - pw, hz - pw
+    fx, fz = hx - pw / 2, hz - pw / 2
+    glass = MeshData()
+    glass.extend(box(-fx - g, -fx + g, 0.0, top, -iz, iz))
+    glass.extend(box(fx - g, fx + g, 0.0, top, -iz, iz))
+    glass.extend(box(-ix, ix, 0.0, top, -fz - g, -fz + g))
+    for x0, x1 in ((-ix, -dw), (dw, ix)):
+        glass.extend(box(x0, x1, 0.0, top, fz - g, fz + g))
+    for y0, y1 in ((dh, upper), (upper + dh, top)):
+        glass.extend(box(-dw, dw, y0, y1, fz - g, fz + g))
+    mesh_part(f"{prop_id}-glass", glass, p["material_glass"], mats, root, angle)
+
+    dd = p["door_depth"] / 2
+    doors = MeshData()
+    for y0 in (0.0, upper):
+        doors.extend(box(-dw, dw, y0, y0 + dh, fz - dd, fz + dd))
+    mesh_part(f"{prop_id}-doors", doors, p["material_frame"], mats, root, angle)
+
+    car = link(bpy.data.objects.new(f"{prop_id}-car", None), root)
+    car["travelAxis"] = "y"
+    car["travelDistance"] = upper
+    cx, cz = ix - p["car_clearance"], iz - p["car_clearance"]
+    mesh_part(f"{prop_id}-car-body", box(-cx, cx, 0.0, p["car_height"], -cz, cz), p["material_car"], mats, car, angle)
+    car_door = box(-dw, dw, 0.0, dh, cz, cz + p["car_door_depth"])
+    mesh_part(f"{prop_id}-car-door", car_door, p["material_frame"], mats, car, angle)
+
+
+def entrance_stub(prop_id: str, size: Size, p: Params) -> None:
+    """Street entrance over one ESC-C pair, y = 0 = street. Posts along both sides (post_bays bays), glass walls on
+    both sides and the -X end, open +X end (the escalators' upper landings), canopy over the whole stub. Front
+    (+Z) = the +Z side wall."""
+    sx, sy, sz = size
+    hx, hz = sx / 2, sz / 2
+    angle = p["smooth_angle_deg"]
+    pw, g = p["post_width"], p["glass_thickness"] / 2
+    underside = sy - p["canopy_thickness"]
+    bays = p["post_bays"]
+    mats: dict[str, bpy.types.Material] = {}
+    root = link(bpy.data.objects.new(prop_id, None))
+
+    posts = MeshData()
+    for i in range(bays + 1):
+        x0 = -hx + i * (sx - pw) / bays
+        for z0 in (-hz, hz - pw):
+            posts.extend(box(x0, x0 + pw, 0.0, underside, z0, z0 + pw))
+    mesh_part(f"{prop_id}-posts", posts, p["material_frame"], mats, root, angle)
+
+    fx, fz = hx - pw / 2, hz - pw / 2
+    glass = MeshData()
+    for zc in (-fz, fz):
+        glass.extend(box(-hx + pw, hx - pw, 0.0, underside, zc - g, zc + g))
+    glass.extend(box(-fx - g, -fx + g, 0.0, underside, -hz + pw, hz - pw))
+    mesh_part(f"{prop_id}-glass", glass, p["material_glass"], mats, root, angle)
+
+    mesh_part(f"{prop_id}-canopy", box(-hx, hx, underside, sy, -hz, hz), p["material_canopy"], mats, root, angle)
+
+
 def ratangga_head(prop_id: str, size: Size, p: Params, parts: dict[str, Any]) -> dict[str, Callable[[], None]]:
     """Head car parts: body (car length - nose length) and the scripted nose (budget.json parts.<id>-nose)."""
     body_id, nose_id = f"{prop_id}-body", f"{prop_id}-nose"
@@ -276,6 +356,9 @@ BUILDERS: dict[str, Callable[[str, Size, Params], None]] = {
     "psd-panel": psd_panel,
     "ticket-gate": ticket_gate,
     "escalator": escalator,
+    "escalator-concourse": escalator,
+    "lift": lift,
+    "entrance-stub": entrance_stub,
     "ratangga-middle": ratangga.ratangga_middle,
 }
 
@@ -307,7 +390,10 @@ def main() -> None:
         raise RuntimeError(f"budget.json has no props entry for: {', '.join(missing)}")
 
     def prop_params(prop_id: str) -> Params:
-        return {**doc["ratangga"], **params[prop_id]} if prop_id in CAR_PROPS else params[prop_id]
+        own = {k: v for k, v in params[prop_id].items() if k != "variant_of"}
+        if "variant_of" in params[prop_id]:
+            return {**params[params[prop_id]["variant_of"]], **own}
+        return {**doc["ratangga"], **own} if prop_id in CAR_PROPS else own
 
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "parts").mkdir(exist_ok=True)
