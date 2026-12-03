@@ -32,7 +32,7 @@ cp .env.example .env     # optional: only for make props, after owner approves c
 ```bash
 git lfs install && git lfs pull   # fetch binaries (dist/, raw/, vendor/)
 pnpm install --frozen-lockfile
-make all        # params, shell, placeholders, signage, splash, optimize, manifest, budget
+make all        # params, shell, placeholders, signage, splash, logo, optimize, manifest, budget
 make check      # validate dist/manifest.json and the budget (no Blender needed)
 ```
 
