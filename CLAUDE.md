@@ -5,6 +5,8 @@ Concept/demo — not an official MRT Jakarta product; data simulated.
 
 ## Purpose
 
+Public repo; no deploy, no hosting.
+
 Produce the Bundaran HI station shell, props, signage and Lottie splash as optimized glTF plus a JSON
 manifest, rebuilt entirely by script (NFR-21). `viewer` consumes the output; nothing runs at demo time.
 
@@ -55,7 +57,7 @@ All implemented. Props are scripted (Blender); Tripo3D is only for the head-car 
 
 ## Requirements
 
-Docs: `../platform/docs/PRD.md`, `../platform/docs/ARCHITECTURE.md`,
+Docs (private companion repo `platform`, members only): `../platform/docs/PRD.md`, `../platform/docs/ARCHITECTURE.md`,
 `../platform/docs/decisions/0001-ai-3d-tool.md`, `../platform/docs/decisions/0008-headless-blender-shell.md`,
 `../platform/docs/DESIGN.md` (splash spec).
 
@@ -74,5 +76,5 @@ Docs: `../platform/docs/PRD.md`, `../platform/docs/ARCHITECTURE.md`,
 
 NFRs: NFR-02 (payload ≤ 40 MB), NFR-01 (60 fps budget, with viewer), NFR-10 (disclaimer on splash),
 NFR-11 (splash ≤ 300 KB, reduced-motion frame), NFR-12 (data provenance), NFR-13 (no credentials),
-NFR-14 (private only), NFR-16 (one framework), NFR-17 (README + SETUP, standalone), NFR-18 (CI gates),
+NFR-14 (public, no hosting), NFR-16 (one framework), NFR-17 (README + SETUP, standalone), NFR-18 (CI gates),
 NFR-21 (reproducible assets).
