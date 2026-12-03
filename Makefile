@@ -11,13 +11,13 @@ NODE = node
 
 # Rebuild from committed raw inputs (NFR-21). Scripted props (params/props.yaml) are built by Blender;
 # Tripo3D props stay placeholders unless raw/props/*.glb exist.
-all: params shell placeholders scripted-props signage splash optimize manifest budget
+all: params shell placeholders scripted-props signage splash logo optimize manifest budget
 
 clean:
 	rm -rf $(WORK) $(DIST)
 
 help:
-	@echo "targets: all clean manifest budget check params shell placeholders scripted-props signage splash optimize props props-estimate test typecheck help"
+	@echo "targets: all clean manifest budget check params shell placeholders scripted-props signage splash logo optimize props props-estimate test typecheck help"
 
 typecheck:
 	pnpm typecheck
@@ -64,6 +64,11 @@ signage:
 splash:
 	mkdir -p $(DIST)
 	$(NODE) scripts/splash/build.ts $(DIST)/splash.lottie
+
+# Reversed project mark for the apps' sign bands (web, dashboard, viewer copy it as logo-white.png).
+.PHONY: logo
+logo:
+	$(NODE) scripts/splash/brand.ts $(DIST)/brand
 
 # Blender builds the scripted props and the parts of composite props (parts/); scripts/compose.ts joins
 # ratangga-head = body + nose (Tripo3D raw/props/ratangga-head-nose.glb when present, else the scripted nose).
