@@ -26,6 +26,8 @@
         }
       ],
       "nodes": [
+        "ENT-1",
+        "ENT-2",
         "ESC-C1",
         "ESC-C2",
         "ESC-C3",
