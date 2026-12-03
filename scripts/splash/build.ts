@@ -1,9 +1,11 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { createHash } from "node:crypto";
 import { DotLottie } from "@dotlottie/dotlottie-js";
 import { unzipSync, zipSync } from "fflate";
-import { DOT_RADIUS, TRACK, circle, trackLine, trainFront } from "./logo.ts";
-import { logoRecord, splitLogo, trace, type Bezier, type Shape, type Traced } from "./trace.ts";
+import { DOT_RADIUS, MARK, TRACK, circle, roundedRect, trackLine, trainFront } from "./logo.ts";
+import { FONT_URL, MARK_TEXT, wordmark } from "./mark.ts";
+import type { Bezier, Shape } from "./shapes.ts";
 
 export interface Lottie {
   v: string;
@@ -28,12 +30,12 @@ const HEADLIGHT = "#F5C662";
 
 // Timeline in frames (DESIGN "Splash" segments and composition).
 const T = {
-  monogram: [0, 24],
-  j: [24, 36],
+  mrt3d: [0, 24],
+  accent: [24, 36],
   track: [36, 60],
   train: [36, 60],
   trainVisible: 42,
-  wordmark: [60, 72],
+  sim: [60, 72],
   loop: [72, 120],
   dotFadeIn: 78,
   dotFadeOut: 110,
@@ -152,18 +154,46 @@ function dotLayer(ind: number): Json {
   return shapeLayer(ind, "dot", [group("dot", [circle(0, 0, DOT_RADIUS)], GREEN)], transform({ o, p }));
 }
 
-function wordmarkLayer(ind: number, shapes: Shape[]): Json {
-  const o = anim([[T.wordmark[0], [0]], [T.wordmark[1], [100]]]);
-  return shapeLayer(ind, "wordmark", shapes.map((s, k) => group(`wordmark-${k}`, s.paths, BLUE)), transform({ o }));
+function fadeLayer(ind: number, nm: string, shapes: Shape[], hex: string, [t0, t1]: readonly [number, number]): Json {
+  const o = anim([[t0, [0]], [t1, [100]]]);
+  return shapeLayer(ind, nm, shapes.map((s, k) => group(`${nm}-${k}`, s.paths, hex)), transform({ o }));
 }
 
-export function buildSplash(traced: Traced): Lottie {
-  const parts = splitLogo(traced);
+export interface SplashMark {
+  mrt3d: Shape[];
+  sim: Shape[];
+  accent: Shape[];
+}
+
+/** "MRT3D Sim" centred on the artboard above the train, with a brand-green accent bar under it (`proposed`). */
+export function splashMark(): SplashMark {
+  const probe = wordmark(MARK_TEXT, { left: 0, baseline: 0, size: 100 });
+  const [x0, , x1] = boundsOf(probe);
+  const size = Math.round((MARK.width / (x1 - x0)) * 100 * 100) / 100;
+  const left = MARK.centerX - (MARK.width / 2) - (x0 * size) / 100;
+  const shapes = wordmark(MARK_TEXT, { left, baseline: MARK.baseline, size });
+  const split = wordmark("MRT3D", { left: 0, baseline: 0, size: 100 }).length;
+  const [ax0, , ax1] = boundsOf(shapes);
+  const bar = roundedRect(ax0, MARK.baseline + MARK.accentGap, ax1 - ax0, MARK.accentHeight, MARK.accentHeight / 2);
+  return { mrt3d: shapes.slice(0, split), sim: shapes.slice(split), accent: [{ paths: [bar], bbox: [ax0, MARK.baseline + MARK.accentGap, ax1, MARK.baseline + MARK.accentGap + MARK.accentHeight] }] };
+}
+
+function boundsOf(shapes: Shape[]): [number, number, number, number] {
+  return [
+    Math.min(...shapes.map((s) => s.bbox[0])),
+    Math.min(...shapes.map((s) => s.bbox[1])),
+    Math.max(...shapes.map((s) => s.bbox[2])),
+    Math.max(...shapes.map((s) => s.bbox[3])),
+  ];
+}
+
+export function buildSplash(): Lottie {
+  const mark = splashMark();
   const layers = [
     dotLayer(1),
-    wordmarkLayer(2, parts.wordmark),
-    revealLayer(3, "logo-j", parts.j, GREEN, T.j),
-    revealLayer(4, "logo-monogram", parts.monogram, BLUE, T.monogram),
+    fadeLayer(2, "mark-sim", mark.sim, BLUE, T.sim),
+    revealLayer(3, "mark-accent", mark.accent, GREEN, T.accent),
+    revealLayer(4, "mark-mrt3d", mark.mrt3d, BLUE, T.mrt3d),
     trainLayer(5),
     trackLayer(6),
   ];
@@ -204,9 +234,17 @@ export async function packageSplash(lottie: Lottie): Promise<Uint8Array> {
   return zipSync(Object.fromEntries(names.map((n) => [n, [entries[n], { mtime: ZIP_MTIME, level: 9 }]])));
 }
 
+/** Geometry fingerprint of the mark (wordmark, accent, train front): changes whenever the drawn mark changes. */
+export function markSha256(): string {
+  return createHash("sha256").update(JSON.stringify({ mark: splashMark(), train: trainFront() })).digest("hex");
+}
+
 export function splashProvenance(): Json {
-  const rec = logoRecord();
-  return { generator: "splash-script", references: [rec.url], logo: { url: rec.url, downloadedAt: rec.downloadedAt, sha256: rec.sha256 } };
+  return {
+    generator: "splash-script",
+    references: [FONT_URL],
+    logo: { mark: "original project mark", script: "scripts/splash/mark.ts", sha256: markSha256() },
+  };
 }
 
 if (import.meta.main) {
@@ -215,7 +253,7 @@ if (import.meta.main) {
     console.error("usage: build.ts <out.lottie>");
     process.exit(2);
   }
-  const bytes = await packageSplash(buildSplash(await trace()));
+  const bytes = await packageSplash(buildSplash());
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, bytes);
   console.log(`OK: ${out} ${bytes.byteLength} bytes`);
