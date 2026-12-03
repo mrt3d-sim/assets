@@ -72,7 +72,7 @@ export async function propGlb(size: number[], rootExtras?: Record<string, unknow
 export async function fixtureDist(signTexWidth = 600): Promise<string> {
   const dir = mkdtempSync(join(tmpdir(), "manifest-"));
   mkdirSync(join(dir, "props"));
-  writeFileSync(join(dir, "shell.glb"), await glb(["ESC-C1", "GATE-1", "SHELL-floor", "SHELL-baffle-0001"]));
+  writeFileSync(join(dir, "shell.glb"), await glb(["ENT-1", "ESC-C1", "GATE-1", "SHELL-floor", "SHELL-baffle-0001"]));
   writeFileSync(join(dir, "signage.glb"), await glb(["SIGN-a"], { pxPerMetre: 300, widthM: SIGN_WIDTH_M }, signTexWidth));
   for (const id of PROPS) {
     const nose = COMPOSITES[id]?.nose;

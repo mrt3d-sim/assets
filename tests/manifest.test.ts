@@ -16,7 +16,7 @@ test("fixture manifest validates, paths exist, bytes match", async () => {
     const m = await writeManifest(dir);
     assert.deepEqual(validateManifest(JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"))), []);
     assert.deepEqual(checkFiles(dir, m), []);
-    assert.deepEqual(m.assets[0]?.nodes, ["ESC-C1", "GATE-1", "SHELL-floor"]);
+    assert.deepEqual(m.assets[0]?.nodes, ["ENT-1", "ESC-C1", "GATE-1", "SHELL-floor"]);
     const signs = m.assets.find((a) => a.kind === "signage")?.nodes ?? [];
     assert.ok(signs.length > 0 && signs.every((n) => n.startsWith("SIGN-")));
     assert.deepEqual(signs, [...signs].sort());
