@@ -1,4 +1,4 @@
-import type { Bezier, Vec } from "./trace.ts";
+import type { Bezier, Vec } from "./shapes.ts";
 
 // Layout on the 480 artboard (`proposed`, DESIGN "Splash" composition): logo above, train front on the track.
 export const TRACK = { x0: 40, x1: 440, y: 398, width: 4 } as const;
