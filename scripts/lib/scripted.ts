@@ -15,16 +15,22 @@ interface Facility {
   id: string;
   kind: string;
   level: string;
+  x: number;
+  z: number;
   length: number;
   width: number;
+  rotation_deg: number;
 }
 
 // The parts of params/shell.yaml that scripted props share with the shell (asserted, so they cannot drift).
 export interface ShellLinks {
   psd: { height: number; door_pitch: number; door_count_per_side: number };
-  levels: { platform_ffl: number; concourse_ffl: number };
+  levels: { platform_ffl: number; concourse_ffl: number; concourse_height: number; slab: number };
   track: { train_cars: number; bed_depth: number };
+  concourse: { ceiling: { baffle_depth: number } };
+  lighting: { led: { depth: number } };
   facilities: Facility[];
+  entrances?: { id: string; escalators: string[] }[];
 }
 
 interface Part {
@@ -123,19 +129,20 @@ function ticketGate(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] 
   return e;
 }
 
-// Platform-level escalator (ESC-P*): rise = the shell's platform-to-concourse height, the same formula as
-// scripts/blender/shell.py stair_rise("platform"). The 12 x 1.6 m footprint is shared by every ESC facility,
-// but the concourse-level ESC-C* climb concourse_height + slab (5.5 m) and need their own variant (README).
-// The overall budget height is rise + balustrade_height.
+// Escalator at `level`: rise = the shell's rise there, the same formula as scripts/blender/shell.py stair_rise
+// (platform: concourse_ffl - platform_ffl, ESC-P; concourse: concourse_height + slab, ESC-C to the street). The
+// 12 x 1.6 m footprint is shared by every ESC facility. The overall budget height is rise + balustrade_height.
 function escalator(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
+  if (p.level !== "platform" && p.level !== "concourse") return [`level must be platform or concourse, got ${JSON.stringify(p.level)}`];
+  const level = p.level;
   const keys = ["balustrade_height", "incline_deg", "max_incline_deg", "standard_incline_deg", "max_rise_above_standard", "min_landing", "truss_depth", "deck_height", "skirt_width", "step_depth", "plate_thickness", "glass_thickness", "handrail_height", "handrail_width"];
   const e = common(p, keys, [], ["material_truss", "material_steps", "material_glass", "material_handrail"]);
   if (keys.some((k) => !(num(p, k) > 0))) e.push(`${keys.join(", ")} must be > 0`);
   const rise = sy - num(p, "balustrade_height");
-  const shellRise = shell.levels.concourse_ffl - shell.levels.platform_ffl;
-  if (!near(rise, shellRise)) e.push(`rise ${+rise.toFixed(6)} (budget height ${sy} - balustrade_height ${num(p, "balustrade_height")}) must equal params/shell.yaml concourse_ffl - platform_ffl ${shellRise} (ESC-P rise)`);
+  const [shellRise, formula, tag] = level === "platform" ? [shell.levels.concourse_ffl - shell.levels.platform_ffl, "concourse_ffl - platform_ffl", "ESC-P"] : [shell.levels.concourse_height + shell.levels.slab, "concourse_height + slab", "ESC-C"];
+  if (!near(rise, shellRise)) e.push(`rise ${+rise.toFixed(6)} (budget height ${sy} - balustrade_height ${num(p, "balustrade_height")}) must equal params/shell.yaml ${formula} ${+shellRise.toFixed(6)} (${tag} rise)`);
   const escs = shell.facilities.filter((f) => f.kind === "escalator");
-  if (!escs.some((f) => f.level === "platform")) e.push("params/shell.yaml has no platform-level escalator (ESC-P) to fit");
+  if (!escs.some((f) => f.level === level)) e.push(`params/shell.yaml has no ${level}-level escalator (${tag}) to fit`);
   for (const f of escs) {
     if (!near(sx, f.length)) e.push(`budget length ${sx} must equal ${f.id} length ${f.length} (shared ESC footprint)`);
     if (!near(sz, f.width)) e.push(`budget depth ${sz} must equal ${f.id} width ${f.width} (shared ESC footprint)`);
@@ -160,6 +167,58 @@ function escalator(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
   return e;
 }
 
+// LFT-1: shaft = the facility footprint (its void through the B2 ceiling / B1 floor); upper landing = size y -
+// shaft_head = the concourse floor; the shaft top stays below the concourse baffles and LED strips.
+function lift(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
+  const keys = ["shaft_head", "post_width", "roof_thickness", "glass_thickness", "door_width", "door_height", "door_depth", "car_clearance", "car_height", "car_door_depth"];
+  const e = common(p, keys, [], ["material_frame", "material_glass", "material_car"]);
+  if (keys.some((k) => !(num(p, k) > 0))) e.push(`${keys.join(", ")} must be > 0`);
+  const f = shell.facilities.find((x) => x.id === "LFT-1");
+  if (!f) e.push("params/shell.yaml has no LFT-1 to fit");
+  else {
+    if (!near(sx, f.length)) e.push(`budget length ${sx} must equal LFT-1 length ${f.length} (shell void)`);
+    if (!near(sz, f.width)) e.push(`budget depth ${sz} must equal LFT-1 width ${f.width} (shell void)`);
+  }
+  const upper = sy - num(p, "shaft_head");
+  const shellUpper = shell.levels.concourse_ffl - shell.levels.platform_ffl;
+  if (!near(upper, shellUpper)) e.push(`upper landing ${+upper.toFixed(6)} (budget height ${sy} - shaft_head ${num(p, "shaft_head")}) must equal params/shell.yaml concourse_ffl - platform_ffl ${shellUpper}`);
+  const ceiling = shell.levels.concourse_ffl + shell.levels.concourse_height - shell.concourse.ceiling.baffle_depth - shell.lighting.led.depth;
+  if (!(sy < ceiling)) e.push(`shaft top ${sy} must stay below the concourse baffles and LED strips (${+ceiling.toFixed(6)})`);
+  const carFront = Math.min(sx, sz) - 2 * (num(p, "post_width") + num(p, "car_clearance"));
+  if (!(num(p, "door_width") < carFront)) e.push(`door_width ${num(p, "door_width")} must fit the car front (${+carFront.toFixed(6)})`);
+  if (!(num(p, "car_height") < num(p, "shaft_head"))) e.push(`car_height ${num(p, "car_height")} must be < shaft_head ${num(p, "shaft_head")}`);
+  if (!(num(p, "door_height") < num(p, "car_height"))) e.push("door_height must be < car_height");
+  if (!(num(p, "door_depth") < num(p, "post_width") && num(p, "glass_thickness") < num(p, "door_depth"))) e.push("glass_thickness < door_depth < post_width (door leaves sit in the front post band)");
+  if (!(num(p, "roof_thickness") < num(p, "shaft_head") - num(p, "door_height"))) e.push("roof_thickness must leave glass above the upper landing door");
+  return e;
+}
+
+// Street entrance over one ESC-C pair (params/shell.yaml entrances, anchor = pair centre on the street): the pair's
+// footprint must fit inside the side walls and the -X end wall, and the canopy must clear min_headroom.
+function entranceStub(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
+  const keys = ["post_width", "canopy_thickness", "min_headroom", "glass_thickness"];
+  const e = common(p, keys, ["post_bays"], ["material_frame", "material_glass", "material_canopy"]);
+  if (keys.some((k) => !(num(p, k) > 0))) e.push(`${keys.join(", ")} must be > 0`);
+  const pw = num(p, "post_width");
+  const underside = sy - num(p, "canopy_thickness");
+  if (!(underside >= num(p, "min_headroom"))) e.push(`canopy underside ${+underside.toFixed(6)} must be >= min_headroom ${num(p, "min_headroom")}`);
+  if (!(num(p, "glass_thickness") < pw)) e.push("glass_thickness must be < post_width");
+  const entrances = shell.entrances ?? [];
+  if (entrances.length === 0) e.push("params/shell.yaml has no entrances (ENT-n over the ESC-C pairs)");
+  for (const ent of entrances) {
+    const pair = (ent.escalators ?? []).map((id) => shell.facilities.find((f) => f.id === id));
+    const [a, b] = pair;
+    if (pair.length !== 2 || !a || !b || pair.some((f) => f!.kind !== "escalator" || f!.level !== "concourse") || !near(a.x, b.x) || a.rotation_deg !== b.rotation_deg) {
+      e.push(`${ent.id} escalators must be two concourse-level escalators with the same x and rotation`);
+      continue;
+    }
+    const zc = (a.z + b.z) / 2;
+    const reach = Math.max(...[a, b].map((f) => Math.abs(f.z - zc) + f.width / 2));
+    if (!(reach <= sz / 2 - pw)) e.push(`${ent.id} pair (${a.id}, ${b.id}) must fit inside the side walls (|z| ${+reach.toFixed(6)} <= ${+(sz / 2 - pw).toFixed(6)})`);
+    if (!(Math.max(a.length, b.length) / 2 <= sx / 2 - pw)) e.push(`${ent.id} pair (${a.id}, ${b.id}) must fit inside the end wall and under the canopy (length / 2 <= ${+(sx / 2 - pw).toFixed(6)})`);
+  }
+  return e;
+}
 
 const ordered = (p: Params, keys: string[]): string[] => {
   const e: string[] = [];
@@ -256,6 +315,9 @@ export const SCRIPTED_VALIDATORS: Record<string, (p: Params, size: Size, shell: 
   "psd-panel": psdPanel,
   "ticket-gate": ticketGate,
   escalator,
+  "escalator-concourse": escalator,
+  lift,
+  "entrance-stub": entranceStub,
   "ratangga-middle": ratanggaMiddle,
   "ratangga-head": ratanggaHead,
 };
@@ -265,9 +327,11 @@ export interface ScriptedProps {
   props: Record<string, Params>;
 }
 
-// A car prop's own params with the shared `ratangga` block underneath (what scripts/blender/props.py builds from).
+// A prop's own params over its base: the shared `ratangga` block for cars, the `variant_of` prop's params for a
+// variant (what scripts/blender/props.py builds from; `variant_of` itself is dropped).
 export function propParams(doc: ScriptedProps, id: string): Params {
-  const own = doc.props[id] ?? {};
+  const { variant_of: base, ...own } = doc.props[id] ?? {};
+  if (typeof base === "string") return { ...(doc.props[base] ?? {}), ...own };
   return CAR_PROPS.includes(id) ? { ...(doc.ratangga ?? {}), ...own } : own;
 }
 
@@ -275,7 +339,7 @@ function loadShellLinks(base: string, issues: string[]): ShellLinks {
   const path = join(base, SHELL_PARAMS);
   if (!existsSync(path)) {
     issues.push(`${SHELL_PARAMS} is missing (scripted props share its PSD and facility values)`);
-    return { psd: { height: Number.NaN, door_pitch: Number.NaN, door_count_per_side: Number.NaN }, levels: { platform_ffl: Number.NaN, concourse_ffl: Number.NaN }, track: { train_cars: Number.NaN, bed_depth: Number.NaN }, facilities: [] };
+    return { psd: { height: Number.NaN, door_pitch: Number.NaN, door_count_per_side: Number.NaN }, levels: { platform_ffl: Number.NaN, concourse_ffl: Number.NaN, concourse_height: Number.NaN, slab: Number.NaN }, track: { train_cars: Number.NaN, bed_depth: Number.NaN }, concourse: { ceiling: { baffle_depth: Number.NaN } }, lighting: { led: { depth: Number.NaN } }, facilities: [] };
   }
   return loadSourced(path).plain as ShellLinks;
 }
@@ -292,6 +356,11 @@ export function loadScriptedProps(base: string): ScriptedProps {
     const size = budget.props[id]?.size;
     const validate = SCRIPTED_VALIDATORS[id];
     if (typeof p.front !== "string" || p.front.trim().length === 0) issues.push(`${id}: front missing: describe the side that faces +Z (README "Prop placement convention")`);
+    const variantOf = p.variant_of;
+    if (variantOf !== undefined && (typeof variantOf !== "string" || !props?.[variantOf] || props[variantOf]?.variant_of !== undefined || CAR_PROPS.includes(variantOf) || COMPOSITES[variantOf])) {
+      issues.push(`${id}: variant_of ${JSON.stringify(variantOf)} must name a scripted prop that is not itself a variant`);
+      continue;
+    }
     if (CAR_PROPS.includes(id) && (typeof doc.ratangga !== "object" || doc.ratangga === null)) issues.push(`${id}: the shared ratangga block is missing`);
     if (!size) issues.push(`${id}: no size in config/budget.yaml`);
     else if (!validate) issues.push(`${id}: no scripted builder (scripts/blender/props.py)`);

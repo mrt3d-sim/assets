@@ -245,9 +245,18 @@ facilities:
      assumption: "position from reference photos; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: STR-P5, kind: stair, level: platform, x: 55, z: 0, length: 8, width: 2.4, rotation_deg: 0,
      assumption: "position from reference photos; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: LFT-1, kind: lift, level: platform, x: 15, z: 0, length: 2.0, width: 2.0, rotation_deg: 0,
-     assumption: "position from reference photos; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: LFT-1, kind: lift, level: platform, x: 15, z: 0, length: 2.0, width: 2.0, rotation_deg: -90,
+     assumption: "position from reference photos; rotation -90 turns the lift prop's door side (+Z) to face -X, along the station axis towards the gates and the ESC-C1/C2 entrance (not towards a track); all pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: GATE-1, kind: gate, level: concourse, x: -30, z: -8, length: 8, width: 3, rotation_deg: 90,
      assumption: "reference photo; count pending owner site check (PRD Open question 4)"}
   - {id: GATE-2, kind: gate, level: concourse, x: -30, z: 8, length: 8, width: 3, rotation_deg: 90,
      assumption: "reference photo; count pending owner site check (PRD Open question 4)"}
+
+# Street entrances: one ENT-n anchor (empty node in shell.glb) per ESC-C pair, where the viewer places the
+# entrance-stub prop. Not a facility (no simulator state). The anchor is derived in scripts/blender/shell.py:
+# x and rotation of the pair, z = mean of the pair's z, y = street level (concourse_ffl + concourse_height + slab).
+entrances:
+  - {id: ENT-1, escalators: [ESC-C1, ESC-C2],
+     assumption: "street entrance over the ESC-C1/ESC-C2 pair; follows the ESC-C positions, pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: ENT-2, escalators: [ESC-C3, ESC-C4],
+     assumption: "street entrance over the ESC-C3/ESC-C4 pair; follows the ESC-C positions, pending owner site check (PRD Conventions, dossier Open question 7)"}

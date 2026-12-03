@@ -14,7 +14,7 @@ const hasBlender = spawnSync(blender, ["--version"], { stdio: "ignore" }).status
 
 // Scripted props (params/props.yaml) have no placeholder.
 const IDS = ["bench"];
-const SCRIPTED = ["sign-frame", "psd-panel", "ticket-gate", "escalator", "ratangga-middle", "ratangga-head"];
+const SCRIPTED = ["sign-frame", "psd-panel", "ticket-gate", "escalator", "escalator-concourse", "lift", "entrance-stub", "ratangga-middle", "ratangga-head"];
 
 type Budget = { props: Record<string, { faces: number; size: [number, number, number] }> };
 

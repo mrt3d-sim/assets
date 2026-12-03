@@ -31,7 +31,13 @@ const SHELL_NODES = [
   "SHELL-baffles",
 ];
 
-type Params = { box: { length: number; width: number }; facilities: { id: string }[]; lightmap: { exposure: number } };
+type Params = {
+  box: { length: number; width: number };
+  levels: { concourse_ffl: number; concourse_height: number; slab: number };
+  facilities: { id: string; x: number; z: number; rotation_deg: number }[];
+  entrances: { id: string; escalators: string[] }[];
+  lightmap: { exposure: number };
+};
 const params = loadSourced(join(root, "params/shell.yaml")).plain as Params;
 const budget = parse(readFileSync(join(root, "config/budget.yaml"), "utf8")) as { shell_triangles: number };
 
@@ -57,6 +63,15 @@ test("headless Blender builds the station shell", { skip: !hasBlender, timeout: 
   for (const n of SHELL_NODES) assert.ok(names.has(n), `missing node ${n}`);
   for (const id of [...params.facilities.map((f) => f.id), "PSD-1", "PSD-2"]) {
     assert.ok(names.has(id), `missing facility empty ${id}`);
+  }
+  // Street entrance anchors: centre of their ESC-C pair at street level (concourse_ffl + concourse_height + slab).
+  const street = params.levels.concourse_ffl + params.levels.concourse_height + params.levels.slab;
+  for (const e of params.entrances) {
+    const node = doc.getRoot().listNodes().find((n) => n.getName() === e.id);
+    assert.ok(node, `missing entrance anchor ${e.id}`);
+    const pair = e.escalators.map((id) => params.facilities.find((f) => f.id === id)!);
+    const want = [pair[0]!.x, street, (pair[0]!.z + pair[1]!.z) / 2];
+    assert.deepEqual(node.getTranslation().map((v) => +v.toFixed(4)), want, e.id);
   }
 
   const scene = doc.getRoot().getDefaultScene() ?? doc.getRoot().listScenes()[0];

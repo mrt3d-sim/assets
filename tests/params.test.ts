@@ -17,6 +17,7 @@ type Params = {
   platform: { length: number; width: number; edge_offset: number };
   concourse: { length: number };
   facilities: Facility[];
+  entrances: { id: string; escalators: string[]; assumption?: string }[];
 };
 
 function fixture(yaml: string): { plain: unknown; issues: string[] } {
@@ -54,6 +55,16 @@ test("facility IDs match the PRD set exactly and carry an assumption", () => {
   assert.equal(ids.length, 4 + 4 + 2 + 5 + 1 + count(/^GATE-\d+$/));
   for (const f of params.facilities) {
     assert.ok(typeof f.assumption === "string" && f.assumption.length > 0, `${f.id} lacks assumption`);
+  }
+});
+
+test("street entrances ENT-n each cover one ESC-C pair and carry an assumption", () => {
+  const ids = new Set(params.facilities.map((f) => f.id));
+  for (const e of params.entrances) {
+    assert.match(e.id, /^ENT-\d+$/);
+    assert.equal(e.escalators.length, 2, e.id);
+    for (const id of e.escalators) assert.ok(ids.has(id) && /^ESC-C/.test(id), `${e.id}: ${id}`);
+    assert.ok(typeof e.assumption === "string" && e.assumption.length > 0, `${e.id} lacks assumption`);
   }
 });
 

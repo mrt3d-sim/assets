@@ -120,7 +120,9 @@ function sourcesIn(node: unknown): string[] {
 // get the shared `ratangga` block's (cross-section, doors, livery).
 function scriptedSources(base: string, id: string): string[] {
   const doc = parse(readFileSync(join(base, SCRIPTED_PARAMS), "utf8")) as { ratangga?: unknown; props?: Record<string, Record<string, unknown>> };
-  const found = [...sourcesIn(doc.props?.[id] ?? {}), ...(CAR_PROPS.includes(id) ? sourcesIn(doc.ratangga ?? {}) : [])];
+  const own = doc.props?.[id] ?? {};
+  const variantOf = typeof own.variant_of === "string" ? (doc.props?.[own.variant_of] ?? {}) : {};
+  const found = [...sourcesIn(own), ...sourcesIn(variantOf), ...(CAR_PROPS.includes(id) ? sourcesIn(doc.ratangga ?? {}) : [])];
   return [...new Set(found)].sort();
 }
 
