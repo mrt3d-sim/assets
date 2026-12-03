@@ -2,3 +2,5 @@ allowBuilds:
   # sharp loads prebuilt @img/sharp-* binaries (darwin-arm64, linux-x64); its install script only
   # builds from source as a fallback, which this repo never wants.
   sharp: false
+overrides:
+  cross-spawn: 7.1.0
