@@ -1,9 +1,10 @@
 import type { Bezier, Vec } from "./shapes.ts";
 
-// Layout on the 480 artboard (`proposed`, DESIGN "Splash" composition): logo above, train front on the track.
+// Layout on the 480 artboard (`proposed`, DESIGN "Splash" composition): project mark above, train front on the track.
 export const TRACK = { x0: 40, x1: 440, y: 398, width: 4 } as const;
 export const TRAIN = { cx: 240, bottom: 392, width: 120, height: 122, topRadius: 30, bottomRadius: 6 } as const;
 export const DOT_RADIUS = 5;
+export const MARK = { width: 400, centerX: 240, baseline: 196, accentGap: 16, accentHeight: 8 } as const;
 
 const KAPPA = 0.5523;
 

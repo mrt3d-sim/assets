@@ -17,7 +17,7 @@ clean:
 	rm -rf $(WORK) $(DIST)
 
 help:
-	@echo "targets: all clean manifest budget check params shell placeholders scripted-props signage splash logo optimize props props-estimate test typecheck help"
+	@echo "targets: all clean manifest budget check params shell placeholders scripted-props signage splash optimize props props-estimate test typecheck help"
 
 typecheck:
 	pnpm typecheck
@@ -64,10 +64,6 @@ signage:
 splash:
 	mkdir -p $(DIST)
 	$(NODE) scripts/splash/build.ts $(DIST)/splash.lottie
-
-.PHONY: logo
-logo:
-	bash scripts/splash/fetch-logo.sh
 
 # Blender builds the scripted props and the parts of composite props (parts/); scripts/compose.ts joins
 # ratangga-head = body + nose (Tripo3D raw/props/ratangga-head-nose.glb when present, else the scripted nose).

@@ -86,7 +86,7 @@ export interface Manifest {
       generator: "splash-script";
       script: string;
       references: string[];
-      logo: { url: string; downloadedAt: string; sha256: string };
+      logo: { mark: "original project mark"; script: string; sha256: string };
     };
   };
   requiredExtensions: string[];

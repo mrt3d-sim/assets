@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 7485902,
+  "payloadBytes": 7485077,
   "assets": [
     {
       "id": "shell",
@@ -503,7 +503,7 @@
   ],
   "splash": {
     "path": "splash.lottie",
-    "bytes": 5426,
+    "bytes": 4601,
     "markers": [
       {
         "name": "intro",
@@ -525,12 +525,12 @@
     "provenance": {
       "generator": "splash-script",
       "references": [
-        "https://www.jakartamrt.co.id/assets/logo-Dyhr3-Ve.png"
+        "https://raw.githubusercontent.com/google/fonts/869789e84da92782c144d83d69b64cec54905b5f/ofl/barlow/Barlow-SemiBold.ttf"
       ],
       "logo": {
-        "url": "https://www.jakartamrt.co.id/assets/logo-Dyhr3-Ve.png",
-        "downloadedAt": "2026-11-20",
-        "sha256": "40c8319ca320c3ae8d4d7e5abbdb5c4445355eb60f5e85f6a881eac11782447b"
+        "mark": "original project mark",
+        "script": "scripts/splash/mark.ts",
+        "sha256": "4b5acd69eb4a901a6f721927fc0201873bb084ad69c7e68f5dce462ddaa80782"
       },
       "script": "scripts/splash/build.ts"
     }

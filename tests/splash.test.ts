@@ -1,19 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { strFromU8, unzipSync } from "fflate";
-import { LOGO_JSON, LOGO_PNG, splitLogo, trace, type Traced } from "../scripts/splash/trace.ts";
+import { FONT_URL } from "../scripts/splash/mark.ts";
 import { buildSplash, packageSplash, splashProvenance, type Lottie } from "../scripts/splash/build.ts";
 import { layerPose } from "../scripts/splash/sample.ts";
 
 const root = join(import.meta.dirname, "..");
-const LOGO_URL = "https://www.jakartamrt.co.id/assets/logo-Dyhr3-Ve.png";
 const ALLOWED = ["#24478C", "#4AAB48", "#F5C662"];
 
-const traced: Traced = await trace();
-const lottie: Lottie = buildSplash(traced);
+const lottie: Lottie = buildSplash();
 const packed = await packageSplash(lottie);
 
 function walk(node: unknown, visit: (o: Record<string, unknown>) => void): void {
@@ -28,45 +25,24 @@ function hexToRgb(hex: string): number[] {
   return [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255);
 }
 
-test("logo PNG matches its recorded sha256, bytes and public URL", () => {
-  const rec = JSON.parse(readFileSync(LOGO_JSON, "utf8")) as { url: string; downloadedAt: string; sha256: string; bytes: number };
-  const png = readFileSync(LOGO_PNG);
-  assert.equal(rec.url, LOGO_URL);
-  assert.equal(rec.downloadedAt, "2026-11-20");
-  assert.equal(createHash("sha256").update(png).digest("hex"), rec.sha256);
-  assert.equal(png.length, rec.bytes);
+function layerNames(): string[] {
+  return (lottie.assets ?? []).flatMap((a) => ((a.layers ?? []) as { nm: string }[]).map((l) => l.nm));
+}
+
+test("splash shapes come from the original project mark", () => {
+  const names = layerNames();
+  for (const nm of ["mark-mrt3d", "mark-accent", "mark-sim", "train", "track", "dot"]) assert.ok(names.includes(nm), `layer ${nm}`);
+  assert.ok(names.every((nm) => !nm.startsWith("logo")), `old logo layer in ${names.join(", ")}`);
 });
 
-test("trace: >= 2 blue and >= 1 green closed shapes inside the 480 artboard", () => {
-  const parts = splitLogo(traced);
-  assert.ok(traced.blue.length >= 2, `blue shapes: ${traced.blue.length}`);
-  assert.ok(parts.monogram.length >= 1, `monogram shapes: ${parts.monogram.length}`);
-  assert.ok(parts.j.length >= 1, `green shapes: ${parts.j.length}`);
-  assert.ok(parts.wordmark.length >= 10, `wordmark shapes: ${parts.wordmark.length}`);
-  assert.deepEqual(
-    { monogram: parts.monogram.length, j: parts.j.length, wordmark: parts.wordmark.length },
-    { monogram: 1, j: 1, wordmark: 11 },
-    "official logo: joined monogram, one J, 10 letters + j dot",
-  );
-  for (const s of [...traced.blue, ...traced.green]) {
-    for (const p of s.paths) {
-      assert.equal(p.c, true);
-      assert.equal(p.v.length, p.i.length);
-      assert.equal(p.v.length, p.o.length);
-      for (const [x, y] of p.v) assert.ok(x >= 0 && x <= 480 && y >= 0 && y <= 480, `vertex ${x},${y} outside`);
-    }
-  }
-  const xs = traced.blue.map((s) => s.bbox[0]);
-  assert.deepEqual(xs, [...xs].sort((a, b) => a - b), "blue shapes sorted by bbox x");
-});
-
-test("trace: letters with counters keep their holes in the same shape", () => {
-  const withHoles = splitLogo(traced).wordmark.filter((s) => s.paths.length > 1);
-  assert.ok(withHoles.length >= 3, `wordmark shapes with holes: ${withHoles.length} (expect the three "a")`);
-});
-
-test("trace is deterministic", async () => {
-  assert.deepEqual(await trace(), traced);
+test("mark shapes sit inside the 480 artboard", () => {
+  const layers = (lottie.assets ?? []).flatMap((a) => (a.layers ?? []) as { nm: string }[]).filter((l) => l.nm.startsWith("mark-"));
+  assert.equal(layers.length, 3);
+  walk(layers, (o) => {
+    if (o.ty !== "sh") return;
+    const k = (o.ks as { k: { v: number[][] } }).k;
+    for (const [x, y] of k.v) assert.ok(x >= 0 && x <= 480 && y >= 0 && y <= 480, `vertex ${x},${y} outside`);
+  });
 });
 
 test("lottie: artboard, frame rate, range and markers", () => {
@@ -145,7 +121,7 @@ test("splash meets 60 KB target", () => {
 
 test("dotLottie packaging is byte-identical across builds", async () => {
   await new Promise((r) => setTimeout(r, 1100));
-  assert.deepEqual(Buffer.from(await packageSplash(buildSplash(await trace()))), Buffer.from(packed));
+  assert.deepEqual(Buffer.from(await packageSplash(buildSplash())), Buffer.from(packed));
 });
 
 test("loop is seamless: dot layer pose at frame 120 equals frame 72", () => {
@@ -155,13 +131,14 @@ test("loop is seamless: dot layer pose at frame 120 equals frame 72", () => {
   assert.notDeepEqual(layerPose(dot, 96), layerPose(dot, 72), "dot moves during the loop");
 });
 
-test("provenance names the generator and the logo record", () => {
-  const rec = JSON.parse(readFileSync(LOGO_JSON, "utf8")) as { sha256: string };
-  assert.deepEqual(splashProvenance(), {
-    generator: "splash-script",
-    references: [LOGO_URL],
-    logo: { url: LOGO_URL, downloadedAt: "2026-11-20", sha256: rec.sha256 },
-  });
+test("provenance names the generator, the font and the original mark", () => {
+  const p = splashProvenance() as { generator: string; references: string[]; logo: { mark: string; script: string; sha256: string } };
+  assert.equal(p.generator, "splash-script");
+  assert.deepEqual(p.references, [FONT_URL]);
+  assert.equal(p.logo.mark, "original project mark");
+  assert.equal(p.logo.script, "scripts/splash/mark.ts");
+  assert.match(p.logo.sha256, /^[0-9a-f]{64}$/);
+  assert.deepEqual(splashProvenance(), p, "deterministic");
 });
 
 test("committed dist/splash.lottie matches a fresh build", () => {
