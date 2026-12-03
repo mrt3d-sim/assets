@@ -29,8 +29,7 @@ web, dashboard and viewer copy in their own sessions.
 - Splash: ≤ 300,000 bytes, target ≤ 60 KB, vector only, no text layer, no disclaimer text, byte-identical rebuilds.
 - Mark: "MRT3D Sim" wordmark + simple train icon; no MRT Jakarta logo shapes, no traced raster.
 - Do not rewrite git history. `.claude/` is owner-edited: F6 goes out as a patch file.
-- Scan must return nothing in this repo:
-  `git grep -n -I -i -E "beweb|10\.1\.[0-9]|pentest|backend host|dev server|Tenaga|permanent staff|Department Head|Division Head|Team Lead|gapeka|operator reference|mrt-jakarta-logo|fetch-logo"`
+- The public-release scan (command in `../platform/prompts/03-public-cleanup.md`) must return nothing in this repo.
 
 ## Review Focus
 
@@ -69,7 +68,7 @@ web, dashboard and viewer copy in their own sessions.
 
 **Files:**
 - Modify: `scripts/splash/build.ts`, `tests/splash.test.ts`, `Makefile`, `package.json` (drop `potrace`), `pnpm-lock.yaml`
-- Delete: `scripts/splash/trace.ts`, `scripts/splash/fetch-logo.sh`, `scripts/types/potrace.d.ts`, `raw/brand/mrt-jakarta-logo.{png,json}`
+- Delete: `scripts/splash/trace.ts`, the logo download script, `scripts/types/potrace.d.ts`, the raw logo PNG + JSON under `raw/brand/`
 - Modify: `schema/manifest.schema.json`, `scripts/manifest.ts` (splash `provenance.logo` sub-shape), `dist/splash.lottie`, `dist/manifest.json`
 
 **Interfaces:**

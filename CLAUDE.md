@@ -22,11 +22,12 @@ All implemented. Props are scripted (Blender); Tripo3D is only for the head-car 
 - `make props` — run recorded Tripo3D generation configs (ASSET-03); not part of the rebuild
 - `make scripted-props` — Blender: dimension-critical props (sign-frame, psd-panel, ticket-gate, escalator, ratangga-middle, ratangga-head body + scripted nose parts) from `params/props.yaml`, then `scripts/compose.ts` joins ratangga-head = body + nose (Tripo3D nose if `raw/props/ratangga-head-nose.glb` exists)
 - `make signage` — scripted textured sign planes from text/SVG (ASSET-09)
-- `make splash` — generate the `.lottie` splash (ASSET-08)
+- `make splash` — generate the `.lottie` splash from the original project mark (ASSET-08)
+- `make logo` — render the reversed project mark `dist/brand/logo-white.png` for the apps' sign bands
 - `make optimize` — gltf-transform stage: decimate, meshopt/Draco, KTX2, LOD (ASSET-04)
 - `make budget` — fail if initial payload > 40 MB or a prop exceeds its face budget (ASSET-05)
 - `make manifest` — write and validate the output manifest (ASSET-07)
-- `make all` — params, shell, placeholders, scripted-props, signage, splash, optimize, manifest, budget from committed inputs (`DIST=` overrides `dist`)
+- `make all` — params, shell, placeholders, scripted-props, signage, splash, logo, optimize, manifest, budget from committed inputs (`DIST=` overrides `dist`)
 - `make check` — validate committed manifest and budget, no Blender
 - `bash ../platform/scripts/check-secrets.sh .` — run before every commit
 
@@ -40,7 +41,8 @@ All implemented. Props are scripted (Blender); Tripo3D is only for the head-car 
 ## Rules
 
 - No credentials in any file, commit or prompt. Tripo3D key comes from the environment (`.env.example` lists names only).
-- No internal MRT hosts or dev servers; reference data only from public https://www.jakartamrt.co.id or cited public sources, or the owner's own photos.
+- Public sources only; no internal systems, no credentials. Reference data only from public https://www.jakartamrt.co.id or cited public sources, or the owner's own photos.
+- No MRT Jakarta logo: the splash and sign-band mark are the original "MRT3D Sim" project mark.
 - Never use the defective Bundaran HI "Tentang Stasiun" or Metromini content.
 - Every parameter has a source URL or an `assumption` note (ASSET-02).
 - No manual Blender or After Effects step, ever. If a step cannot be scripted, stop and ask.

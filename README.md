@@ -23,7 +23,7 @@ The `viewer` (React Three Fiber) needs a station shell, props and a loading spla
 ## Commands
 
 ```bash
-make all      # params, shell, placeholders, scripted-props, signage, splash, optimize, manifest, budget (from committed inputs)
+make all      # params, shell, placeholders, scripted-props, signage, splash, logo, optimize, manifest, budget (from committed inputs)
 make scripted-props          # Blender: scripted props and composite parts from params/props.yaml into work/raw/scripted/, then scripts/compose.ts (ratangga-head = body + nose)
 make check    # no Blender: validate dist/manifest.json (schema, files, bytes) and the budget
 make clean    # remove work/ and dist/
@@ -50,7 +50,10 @@ is unknown, two consecutive failures, or code 2010 stop the runner for the owner
 - `signage.glb`: textured `SIGN-*` planes (KTX2 textures).
 - `props/<id>.lod0.glb`, `.lod1.glb`, `.lod2.glb`: per-prop LODs (bench, escalator, psd-panel, ratangga-head
   (composite: scripted body + nose), ratangga-middle, sign-frame, ticket-gate).
-- `splash.lottie`: dotLottie splash, 480x480, 30 fps.
+- `splash.lottie`: dotLottie splash, 480x480, 30 fps, drawn from the original "MRT3D Sim" project mark
+  (wordmark from Barlow SemiBold outlines plus a simplified train front; no MRT Jakarta logo).
+- `brand/logo-white.png` (+ `.svg`, `.provenance.json`): the reversed project mark for the apps' sign bands, built by
+  `make logo`; web, dashboard and viewer copy it as `src/assets/brand/logo-white.png` (not listed in the manifest).
 - `simplify.json`, `scale.json`: per-output simplifier records and per-Tripo3D-prop uniform scale (whole Tripo3D props only;
   a composite's nose scale is in its manifest `parts.nose.uniformScale`), written by
   `make optimize` and read into the manifest (not listed in it).
