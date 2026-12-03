@@ -208,6 +208,11 @@ manifest from the sibling `../assets` folder. Blender is needed to rebuild asset
 
 ASSET-01 to ASSET-12 (see `CLAUDE.md` for the list), plus NFR-21 and the asset side of NFR-02, NFR-10, NFR-11.
 
+## Licence
+
+Code and scripts: MIT (`LICENSE`). Docs, Markdown and generated assets (`dist/`): CC BY 4.0
+(`LICENSE-docs`). Third-party sources keep their own licence (Barlow: SIL OFL, `vendor/fonts/OFL.txt`).
+
 ## Links
 
 - Setup from zero: `SETUP.md`
