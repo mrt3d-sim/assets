@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 7485077,
+  "payloadBytes": 7563849,
   "assets": [
     {
       "id": "shell",
@@ -15,7 +15,7 @@
         {
           "level": 0,
           "path": "shell.glb",
-          "bytes": 4460604,
+          "bytes": 4460864,
           "triangles": 15024,
           "simplifier": {
             "mode": "none",
@@ -170,6 +170,56 @@
       }
     },
     {
+      "id": "entrance-stub",
+      "kind": "prop",
+      "lods": [
+        {
+          "level": 0,
+          "path": "props/entrance-stub.lod0.glb",
+          "bytes": 6472,
+          "triangles": 168,
+          "simplifier": {
+            "mode": "none",
+            "error": null,
+            "target": 5000,
+            "reached": 168
+          }
+        },
+        {
+          "level": 1,
+          "path": "props/entrance-stub.lod1.glb",
+          "bytes": 6472,
+          "triangles": 168,
+          "simplifier": {
+            "mode": "none",
+            "error": null,
+            "target": 84,
+            "reached": 168
+          }
+        },
+        {
+          "level": 2,
+          "path": "props/entrance-stub.lod2.glb",
+          "bytes": 6472,
+          "triangles": 168,
+          "simplifier": {
+            "mode": "none",
+            "error": null,
+            "target": 33,
+            "reached": 168
+          }
+        }
+      ],
+      "provenance": {
+        "generator": "blender-script",
+        "script": "scripts/blender/props.py",
+        "references": [
+          "https://www.jakartamrt.co.id/layanan-pelanggan/stasiun/bundaran-hi-bank-jakarta"
+        ],
+        "params": "params/props.yaml"
+      }
+    },
+    {
       "id": "escalator",
       "kind": "prop",
       "lods": [
@@ -215,6 +265,106 @@
         "script": "scripts/blender/props.py",
         "references": [
           "https://en.wikipedia.org/wiki/Escalator"
+        ],
+        "params": "params/props.yaml"
+      }
+    },
+    {
+      "id": "escalator-concourse",
+      "kind": "prop",
+      "lods": [
+        {
+          "level": 0,
+          "path": "props/escalator-concourse.lod0.glb",
+          "bytes": 11396,
+          "triangles": 504,
+          "simplifier": {
+            "mode": "none",
+            "error": null,
+            "target": 10000,
+            "reached": 504
+          }
+        },
+        {
+          "level": 1,
+          "path": "props/escalator-concourse.lod1.glb",
+          "bytes": 11124,
+          "triangles": 452,
+          "simplifier": {
+            "mode": "standard",
+            "error": 0.02,
+            "target": 252,
+            "reached": 452
+          }
+        },
+        {
+          "level": 2,
+          "path": "props/escalator-concourse.lod2.glb",
+          "bytes": 11124,
+          "triangles": 452,
+          "simplifier": {
+            "mode": "standard",
+            "error": 0.02,
+            "target": 100,
+            "reached": 452
+          }
+        }
+      ],
+      "provenance": {
+        "generator": "blender-script",
+        "script": "scripts/blender/props.py",
+        "references": [
+          "https://en.wikipedia.org/wiki/Escalator"
+        ],
+        "params": "params/props.yaml"
+      }
+    },
+    {
+      "id": "lift",
+      "kind": "prop",
+      "lods": [
+        {
+          "level": 0,
+          "path": "props/lift.lod0.glb",
+          "bytes": 8484,
+          "triangles": 192,
+          "simplifier": {
+            "mode": "none",
+            "error": null,
+            "target": 5000,
+            "reached": 192
+          }
+        },
+        {
+          "level": 1,
+          "path": "props/lift.lod1.glb",
+          "bytes": 8484,
+          "triangles": 192,
+          "simplifier": {
+            "mode": "none",
+            "error": null,
+            "target": 96,
+            "reached": 192
+          }
+        },
+        {
+          "level": 2,
+          "path": "props/lift.lod2.glb",
+          "bytes": 8484,
+          "triangles": 192,
+          "simplifier": {
+            "mode": "none",
+            "error": null,
+            "target": 38,
+            "reached": 192
+          }
+        }
+      ],
+      "provenance": {
+        "generator": "blender-script",
+        "script": "scripts/blender/props.py",
+        "references": [
+          "https://www.jakartamrt.co.id/layanan-pelanggan/stasiun/bundaran-hi-bank-jakarta"
         ],
         "params": "params/props.yaml"
       }
