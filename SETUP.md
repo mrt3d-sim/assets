@@ -2,7 +2,7 @@
 
 > Concept/demo — not an official MRT Jakarta product; data simulated.
 
-Whole-system setup lives in `../platform/docs/SETUP-MACBOOK.md`. This page covers `assets` alone.
+Whole-system setup lives in `../platform/docs/SETUP-MACBOOK.md` (private companion repo `platform`, members only). This page covers `assets` alone.
 Clone location: `~/code/mrt3d-sim/assets` is the recommended default, but any sibling folder of `platform` works.
 
 Assets are build-time only. You do not need any of this just to run the demo; the `viewer` reads

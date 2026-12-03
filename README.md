@@ -216,7 +216,7 @@ Code and scripts: MIT (`LICENSE`). Docs, Markdown and generated assets (`dist/`)
 ## Links
 
 - Setup from zero: `SETUP.md`
-- Platform docs (sibling clone): `../platform/docs/PRD.md`, `../platform/docs/ARCHITECTURE.md`,
+- Platform docs (sibling clone of the private companion repo `platform`, members only): `../platform/docs/PRD.md`, `../platform/docs/ARCHITECTURE.md`,
   `../platform/docs/decisions/0001-ai-3d-tool.md`, `../platform/docs/decisions/0008-headless-blender-shell.md`
-- Whole-system MacBook setup: `../platform/docs/SETUP-MACBOOK.md`
+- Whole-system MacBook setup (private companion repo `platform`, members only): `../platform/docs/SETUP-MACBOOK.md`
 
