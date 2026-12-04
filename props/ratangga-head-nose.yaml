@@ -38,7 +38,8 @@ smart_low_poly: true
 face_limit: 10000
 pbr: true
 auto_size: true
-max_attempts: 2
+# 3 = rejected task 47052ad2 (2026-11-21) + 2 new attempts under platform decision 54 (<= 100 new credits).
+max_attempts: 3
 # Post-processing only (not sent to Tripo3D, not in configHash); README "Prop placement convention".
 # The nose module's front is the head car's: the right-hand side in the direction of travel, the tip at +X.
 orientation:

@@ -117,10 +117,10 @@ test("ratangga-head-nose dry run costs 50 credits per attempt", () => {
 
 const NOSE_PAGE = "https://commons.wikimedia.org/wiki/File:Jakarta_MRT_front_of_the_train.jpg";
 
-test("ratangga-head-nose: front-only crop of the ratangga-head original, own budget part, 2 attempts", () => {
+test("ratangga-head-nose: front-only crop of the ratangga-head original, own budget part, 3 attempts (1 rejected + 2 under decision 54)", () => {
   const cfg = loadPropConfig(root, "ratangga-head-nose");
   assert.equal(cfg.type, "image_to_model");
-  assert.equal(cfg.max_attempts, 2);
+  assert.equal(cfg.max_attempts, 3);
   const r = cfg.references[0];
   assert.equal(r?.url, "raw/reference/ratangga-head-nose-front.jpg");
   assert.equal(r?.original_url, ORIGINAL_URL);
@@ -163,7 +163,7 @@ test("ratangga-head-nose dry run plans an upload of the nose crop, no network", 
   const r = spawnSync(process.execPath, ["scripts/tripo/runner.ts", "--prop", "ratangga-head-nose"], { cwd: root, env, encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /"input":"<file_token of raw\/reference\/ratangga-head-nose-front\.jpg>"/);
-  assert.match(r.stdout, /max_attempts 2/);
+  assert.match(r.stdout, /max_attempts 3/);
 });
 
 test("crop output url equal to the untouched original is rejected", () => {

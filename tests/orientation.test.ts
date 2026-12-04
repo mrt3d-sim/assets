@@ -16,8 +16,9 @@ const root = join(import.meta.dirname, "..");
 // only and must not change what is sent to Tripo3D.
 const HASHES: Record<string, string> = {
   // Config 2026-11-21 (front-only crop, owner option 2); task 47052ad2 ran it with face_limit 16000 (hash 0f2975b5...),
-  // lowered to 10000 so quads x 2 fit the 20,000-triangle nose budget; the nose is rejected and is not re-run.
-  "ratangga-head-nose": "d3b895103841353dbe7c0ad743bc0cbb1bc5940257a011dc1e5a590bf8678653",
+  // lowered to 10000 so quads x 2 fit the 20,000-triangle nose budget (d3b89510...); max_attempts 2 -> 3 for the
+  // decision-54 re-run (max_attempts is part of the hash, the request body is unchanged).
+  "ratangga-head-nose": "f3923fd74e5c0cbad59500e52c2a879fb7c76ff66a8c5d9238b8763962493a2e",
   bench: "305a0a787678f33354fd9d82092444db15ee9d7a31e347dcf14ab7e836671846",
 };
 
