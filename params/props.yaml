@@ -515,7 +515,7 @@ props:
     front: right-hand side in the direction of travel (cab nose at +X)
     nose:
       value: scripted
-      assumption: "owner rejected the Tripo3D nose (task 47052ad2: fit residuals width +750, height -1069, crown +1356, roof +874 mm; no retry); the scripted nose below is final. `tripo` selects raw/props/ratangga-head-nose.glb when present"
+      assumption: "owner rejected the Tripo3D nose (task 47052ad2: fit residuals width +750, height -1069, crown +1356, roof +874 mm; retry e095638d 2026-12-04 under platform decision 54: crown +354, roof +636 mm, length 23.16 m); the scripted nose below is final. `tripo` selects raw/props/ratangga-head-nose.glb when present"
     # Scripted nose, in its module frame: joint at -X, tip at +X.
     windscreen_bottom:
       value: 1.95
