@@ -134,7 +134,7 @@ test("signage: KTX2 UASTC textures, meshopt, names and pxPerMetre extras survive
     assert.equal(ex.kind, s.kind);
   }
   assert.equal(ra.triangles, countTriangles(doc));
-  assert.equal(ra.triangles, signs.length * 2);
+  assert.equal(ra.triangles, signs.length * 4, "front + back quad per sign");
 });
 
 test("shell: instanced baffles, meshopt, triangle count and node names preserved", { skip: !rawReady, timeout: 600_000 }, async () => {
