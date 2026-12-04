@@ -127,7 +127,7 @@ function scriptedSources(base: string, id: string): string[] {
 }
 
 // Ledger shape: scripts/tripo/runner.ts LedgerFile. taskIds lists every attempt for the prop (failed
-// and unknown included, for audit); creditsUsed sums successful tasks only (failures are not charged).
+// unknown and rejected included, for audit); creditsUsed sums charged tasks (success and rejected; failures are free).
 export function readTripoLedger(base: string, id: string): Omit<Tripo, "attribution"> {
   const path = join(base, "raw/props/ledger.json");
   if (!existsSync(path)) throw new Error(`raw/props/${id}.glb exists but ${path} is missing`);
@@ -141,7 +141,7 @@ export function readTripoLedger(base: string, id: string): Omit<Tripo, "attribut
     model: last.model,
     textureModel: last.textureModel,
     configHash: last.configHash,
-    creditsUsed: done.reduce((s, t) => s + t.credits, 0),
+    creditsUsed: mine.filter((t) => t.status === "success" || t.status === "rejected").reduce((s, t) => s + t.credits, 0),
   };
 }
 

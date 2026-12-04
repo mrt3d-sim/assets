@@ -600,3 +600,54 @@ test("create errors outside 400/401/403/404/422 are unknown outcomes", async () 
     h.cleanup();
   }
 });
+
+test("rejected task: counts its credits toward the cap, skips the missing-file stop and the already-generated refusal", async () => {
+  const rejected = { ...prior("bench", "rejected", 30), reason: "failed fit check" };
+  const h = harness({ task: [success(30)] }, { tasks: [rejected] });
+  try {
+    assert.equal(spentCredits([rejected]), 30);
+    const r = await h.run();
+    assert.equal(r.outcome, "success");
+    assert.equal(h.mock.posts().length, 1);
+    assert.deepEqual(h.ledger().tasks.map((t) => t.status), ["rejected", "success"]);
+    assert.equal(spentCredits(h.ledger().tasks), 60);
+  } finally {
+    h.cleanup();
+  }
+});
+
+test("rejected tasks count toward max_attempts", async () => {
+  const rej = (n: number) => ({ ...prior("bench", "rejected", 30), taskId: `rej-${n}`, reason: "failed fit check" });
+  const h = harness({}, { cfg: { max_attempts: 2 }, tasks: [rej(1), rej(2)] });
+  try {
+    const r = await h.run();
+    assert.equal(r.outcome, "refused");
+    assert.match(r.reason ?? "", /max_attempts 2/);
+    assert.equal(h.mock.posts().length, 0);
+  } finally {
+    h.cleanup();
+  }
+});
+
+test("a rejected ledger task without a reason is an error", () => {
+  const h = harness({}, { tasks: [prior("bench", "rejected", 30)] });
+  try {
+    assert.throws(() => fileLedger(h.ledgerPath), /rejected.*reason/);
+  } finally {
+    h.cleanup();
+  }
+});
+
+test("manifest: rejected tasks are listed and charged, model and hash come from the last success", async () => {
+  const rejected = { ...prior("bench", "rejected", 30), reason: "failed fit check" };
+  const h = harness({ task: [success(30)] }, { tasks: [rejected] });
+  try {
+    await h.run();
+    const t = propProvenance(h.base, "bench").tripo;
+    assert.deepEqual(t?.taskIds, ["old-bench-rejected", "task-1"]);
+    assert.equal(t?.creditsUsed, 60);
+    assert.match(t?.configHash ?? "", /^[0-9a-f]{64}$/);
+  } finally {
+    h.cleanup();
+  }
+});

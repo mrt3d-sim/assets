@@ -6,7 +6,8 @@ import { COMPOSITES, scriptedPropIds } from "../lib/scripted.ts";
 import { type TripoClient, TripoError, createClient, makeRedactor } from "./client.ts";
 import { CAP_CREDITS, type PropConfig, configHash, estimateAll, estimateCredits, formatEstimate, loadPropConfig } from "./estimate.ts";
 
-export type LedgerStatus = "queued" | "running" | "success" | "failed" | "unknown";
+// rejected: the API succeeded and credits were charged, but the owner rejected the output (reason says why).
+export type LedgerStatus = "queued" | "running" | "success" | "failed" | "unknown" | "rejected";
 
 export interface LedgerTask {
   taskId: string | null;
@@ -20,6 +21,7 @@ export interface LedgerTask {
   estimate: number;
   credits: number;
   date?: string;
+  reason?: string;
 }
 
 export interface LedgerFile {
@@ -72,13 +74,15 @@ export function atomicWrite(path: string, data: string | Uint8Array): void {
 export function fileLedger(path: string): Ledger {
   const data = JSON.parse(readFileSync(path, "utf8")) as LedgerFile;
   data.tasks ??= [];
+  const bad = data.tasks.find((t) => t.status === "rejected" && !t.reason?.trim());
+  if (bad) throw new Error(`${path}: rejected task ${bad.taskId} needs a reason`);
   return { data, save: () => atomicWrite(path, `${JSON.stringify(data, null, 2)}\n`) };
 }
 
 // Credits that count toward the cap: consumed by successful tasks, plus every unresolved task
-// (create outcome unknown, or still queued/running) at its estimate. Failed tasks are not charged.
+// (create outcome unknown, or still queued/running) at its estimate. Failed tasks are not charged; rejected ones were.
 export function spentCredits(tasks: LedgerTask[]): number {
-  return tasks.reduce((s, t) => s + (t.status === "success" ? t.credits : UNRESOLVED.includes(t.status) ? t.estimate : 0), 0);
+  return tasks.reduce((s, t) => s + (t.status === "success" || t.status === "rejected" ? t.credits : UNRESOLVED.includes(t.status) ? t.estimate : 0), 0);
 }
 
 function trailingFailures(tasks: LedgerTask[], hash: string): number {
