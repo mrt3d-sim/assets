@@ -44,10 +44,11 @@
       "model": "v3.1-20260211",
       "textureModel": "v3.5-20260815",
       "configHash": "0f2975b52cd3fbc1fc36e88e0c83b3f75a05411ffb8723f6e25b6d65d2c401c2",
-      "status": "success",
+      "status": "rejected",
       "estimate": 50,
       "credits": 50,
-      "date": "2026-11-21"
+      "date": "2026-11-21",
+      "reason": "failed fit check (width +750, height -1069, crown +1356, roof +874 mm); owner 2026-11-21, scripted nose used"
     }
   ]
 }
