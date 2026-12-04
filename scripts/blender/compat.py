@@ -132,6 +132,38 @@ def bake_diffuse_light(objects: list[bpy.types.Object], uv_layer: str, margin_px
         raise RuntimeError(f"bake failed: {result}")
 
 
+def denoise(image: bpy.types.Image, tmp_exr: str) -> bpy.types.Image:
+    """OIDN (compositor Denoise node, HDR, CPU) on a linear float image; returns a new float image read back
+    from a linear EXR. Runs in its own scene so the bake scene's render settings stay untouched."""
+    scene = bpy.data.scenes.new("denoise")
+    scene.render.engine = "BLENDER_WORKBENCH"
+    scene.render.resolution_x, scene.render.resolution_y = image.size
+    scene.render.resolution_percentage = 100
+    scene.render.use_compositing = True
+    tree = bpy.data.node_groups.new("denoise", "CompositorNodeTree")
+    tree.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+    scene.compositing_node_group = tree
+    src = tree.nodes.new("CompositorNodeImage")
+    src.image = image
+    node = tree.nodes.new("CompositorNodeDenoise")
+    node.inputs["HDR"].default_value = True
+    out = tree.nodes.new("NodeGroupOutput")
+    tree.links.new(src.outputs["Image"], node.inputs["Image"])
+    tree.links.new(node.outputs["Image"], out.inputs[0])
+    settings = scene.render.image_settings
+    settings.file_format = "OPEN_EXR"
+    settings.color_depth = "32"
+    settings.exr_codec = "ZIP"
+    scene.render.filepath = tmp_exr
+    bpy.ops.render.render(write_still=True, scene=scene.name)
+    result = bpy.data.images.load(tmp_exr)
+    result.colorspace_settings.name = "Non-Color"
+    result.pixels[0]  # force load before the file goes
+    bpy.data.scenes.remove(scene)
+    bpy.data.node_groups.remove(tree)
+    return result
+
+
 def save_png(image: bpy.types.Image, path: str) -> None:
     image.filepath_raw = path
     image.file_format = "PNG"

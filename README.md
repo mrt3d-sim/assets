@@ -75,8 +75,8 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
 - Shell lighting (DESIGN "3D look"): `SHELL-led-strips` uses the emissive `mat.led-strip` (6500 K, strength 2.0
   via `KHR_materials_emissive_strength`). 6500 K converts to sRGB `#FFFEFA`, the DESIGN "cool-white" (owner
   decision 2026-11-20, `params/shell.yaml`); the lightmap bake uses the same colour. Floors, walls, ceilings and trackbeds carry a baked lightmap per level (`lightmap-platform`,
-  `lightmap-concourse`): Cycles diffuse irradiance without albedo, linear, multiplied by `lightmap.exposure`
-  (16) and clamped to 1. glTF has no lightmap slot, so it is stored as `occlusionTexture` on `TEXCOORD_1`, with
+  `lightmap-concourse`): Cycles diffuse irradiance without albedo (64 spp, fixed seed), denoised with OIDN on
+  the float bake (`lightmap.denoise`), linear, multiplied by `lightmap.exposure` (16) and clamped to 1. glTF has no lightmap slot, so it is stored as `occlusionTexture` on `TEXCOORD_1`, with
   material extras `{ "lightMap": "<image>", "lightMapTexCoord": 1, "lightMapExposure": 16 }`. Lightmapped
   materials are per-level copies named `<token>@<level>` with the token in extras `materialToken`. Stairs,
   baffles, PSD rails and LED strips are not lightmapped.
@@ -86,7 +86,9 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   conversion), set `material.aoMap = null` so it is not applied twice, tune `lightMapIntensity` (the map is
   exposure-scaled, not physical), and reduce or skip the runtime hemisphere ambient on these meshes because the
   lightmap already contains that light.
-- Signage nodes are `SIGN-*` (for example `SIGN-exit-1`, `SIGN-station-name-west`) with a `widthM` extra.
+- Signage nodes are `SIGN-*` (for example `SIGN-exit-1`, `SIGN-station-name-west`) with a `widthM` extra. Each
+  sign mesh has two primitives: the textured front (`mat.sign-<id>`, facing +Z) and a plain back
+  (`mat.sign-panel`, facing -Z), so it stays visible from behind with back-face culling on.
 - LOD naming: `props/<id>.lod<N>.glb`, level 0 is the most detailed. Prop textures are at most 1024 / 512 /
   256 px for LOD 0 / 1 / 2 (ratangga-head LOD 0: 2048; `config/optimize.yaml`). `lods[].simplifier` is
   `{ "mode": "none" | "standard" | "permissive", "error": number | null, "target": number | null, "reached": number | null }`:
