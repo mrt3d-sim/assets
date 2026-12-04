@@ -47,7 +47,7 @@ Platform ADR 0001 sends every prop to Tripo3D. The first two live props showed w
 | ticket-gate | Blender script | cabinet length must fit the shell's GATE-1/GATE-2 gate-line depth (3 m), asserted |
 | escalator | Blender script | must meet the shell's 12 x 1.6 m ESC footprint and the 6.0 m platform-to-concourse rise, asserted; fits ESC-P1..P4 only |
 | ratangga-middle | Blender script | doors must sit on the shell's PSD bays (pitch, count, opening asserted); see "Ratangga: hybrid" |
-| ratangga-head | composite: Blender body + Tripo3D nose (scripted nose fallback) | see "Ratangga: hybrid" |
+| ratangga-head | Blender script (composite: scripted body + scripted nose) | nose confirmed scripted 2026-12-04; see "Ratangga nose: scripted (confirmed)" |
 | bench | Tripo3D | shape-heavy; proportions matter less than form |
 
 psd-panel, ticket-gate and escalator replaced their Tripo3D configs (never run, 0 credits). None of them has a placeholder any more.
@@ -103,6 +103,24 @@ Why hybrid rather than all scripted: the cab front carries the shape and surface
 nose cannot (windscreen frame, lights, curved flanks); everything that has to line up with the station (length,
 cross-section, doors) stays exact and scripted. Risk: the nose may again come back at wrong proportions; the fit
 check then fails the build loudly and the scripted nose remains the fallback.
+
+## Ratangga nose: scripted (confirmed, owner 2026-12-04)
+
+Status: supersedes the generated-nose part of "Ratangga: hybrid". The head car's nose is a confirmed
+**Blender script** part (`params/props.yaml` `ratangga-head.nose: scripted`); **Tripo3D is not used for train
+parts**. Three Tripo3D tasks for the train failed, 150 credits in total:
+
+| Task | Prop | Credits | Why rejected |
+|---|---|---|---|
+| `59600f21` | ratangga-head (full car) | 50 | 20 x 10.8 x 11.7 m after the uniform scale; copied the third-party ad wrap |
+| `47052ad2` | ratangga-head-nose | 50 | fit residuals width +750, height -1069, crown +1356, roof +874 mm |
+| `e095638d` | ratangga-head-nose (platform decision 54 retry) | 50 | crown +354 mm, roof +636 mm, composed length 23.16 m; cab face on a tall block taken from the photo's silver flank; MRT emblem and destination display carried into texture and mesh |
+
+Both nose tasks are `rejected` in `raw/props/ledger.json` (reason recorded; credits count toward the cap); neither
+raw model is committed. The single front-only crop invites the flank block: the photo is three-quarter, so the
+generator reads the flank as volume. `props/ratangga-head-nose.yaml` (max_attempts 3, used up) and the `tripo`
+path in `scripts/compose.ts` stay as the record and as tested code; no further nose run without a new owner
+decision. Cab detail (windscreen, headlights, roof curve) is refined in the Blender script instead, 0 credits.
 
 ## Consequences
 
