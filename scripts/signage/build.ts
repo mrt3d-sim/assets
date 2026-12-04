@@ -10,6 +10,17 @@ function quat(rotationDeg: number): [number, number, number, number] {
   return [0, Math.sin(h), 0, Math.cos(h)];
 }
 
+// DESIGN 3D look: mat.sign-panel, the plain wayfinding sign backing.
+const BACK = { name: "mat.sign-panel", colour: "#111721", metallic: 0, roughness: 0.4 };
+
+export function srgbToLinear(hex: string): [number, number, number] {
+  const c = (i: number): number => {
+    const v = parseInt(hex.slice(1 + 2 * i, 3 + 2 * i), 16) / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  return [c(0), c(1), c(2)];
+}
+
 export async function buildSignage(signs: Sign[], glbPath: string, pngDir: string): Promise<void> {
   mkdirSync(dirname(glbPath), { recursive: true });
   mkdirSync(pngDir, { recursive: true });
@@ -19,6 +30,11 @@ export async function buildSignage(signs: Sign[], glbPath: string, pngDir: strin
   const scene = doc.createScene("signage");
   const top = doc.createNode("SIGNAGE");
   scene.addChild(top);
+  const backMaterial = doc
+    .createMaterial(BACK.name)
+    .setBaseColorFactor([...srgbToLinear(BACK.colour), 1])
+    .setMetallicFactor(BACK.metallic)
+    .setRoughnessFactor(BACK.roughness);
 
   for (const sign of signs) {
     const r = renderSign(sign);
@@ -56,7 +72,14 @@ export async function buildSignage(signs: Sign[], glbPath: string, pngDir: strin
       .setAttribute("TEXCOORD_0", uv)
       .setIndices(indices)
       .setMaterial(material);
-    const mesh = doc.createMesh(sign.id).addPrimitive(prim);
+    // Single-sided front plus a reversed quad facing -Z, so the sign does not vanish from behind.
+    const back = doc
+      .createPrimitive()
+      .setAttribute("POSITION", position)
+      .setAttribute("NORMAL", doc.createAccessor(`${sign.id}-nrm-back`, buffer).setType("VEC3").setArray(new Float32Array([0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1])))
+      .setIndices(doc.createAccessor(`${sign.id}-idx-back`, buffer).setType("SCALAR").setArray(new Uint16Array([0, 2, 1, 0, 3, 2])))
+      .setMaterial(backMaterial);
+    const mesh = doc.createMesh(sign.id).addPrimitive(prim).addPrimitive(back);
     const node = doc
       .createNode(sign.id)
       .setMesh(mesh)

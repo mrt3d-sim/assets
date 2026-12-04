@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { srgbToLinear } from "../scripts/signage/build.ts";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -76,8 +77,12 @@ test("glb has SIGNAGE root and one textured quad node per sign; build is determi
     assert.equal(names.filter((n) => n === s.id).length, 1, s.id);
     const node = doc.getRoot().listNodes().find((n) => n.getName() === s.id);
     assert.ok(node);
-    assert.equal(node.getMesh()?.listPrimitives().length, 1);
-    const mat = node.getMesh()?.listPrimitives()[0]?.getMaterial();
+    const [front, back] = node.getMesh()?.listPrimitives() ?? [];
+    assert.equal(node.getMesh()?.listPrimitives().length, 2, `${s.id}: front + back`);
+    assert.equal(back?.getMaterial()?.getName(), "mat.sign-panel", `${s.id}: back is the plain sign-panel backing`);
+    assert.deepEqual(back?.getMaterial()?.getBaseColorFactor(), [...srgbToLinear("#111721"), 1]);
+    assert.deepEqual(Array.from(back?.getAttribute("NORMAL")?.getElement(0, []) ?? []), [0, 0, -1], `${s.id}: back faces -Z`);
+    const mat = front?.getMaterial();
     assert.equal(mat?.getName(), `mat.sign-${s.id}`);
     assert.ok(mat?.getBaseColorTexture()?.getImage());
     assert.equal(mat?.getMetallicFactor(), 0);
@@ -88,5 +93,5 @@ test("glb has SIGNAGE root and one textured quad node per sign; build is determi
     assert.equal(ex.kind, s.kind);
     node.getTranslation().forEach((v, i) => assert.ok(Math.abs(v - (s.position[i] as number)) < 1e-4));
   }
-  assert.equal(countTriangles(doc), signs.length * 2);
+  assert.equal(countTriangles(doc), signs.length * 4);
 });
