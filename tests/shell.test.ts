@@ -5,6 +5,7 @@ import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Document, getBounds, type Material, type Node } from "@gltf-transform/core";
+import { PNG } from "pngjs";
 import { parse } from "yaml";
 import { countTriangles, nodeNames, readGlb } from "../scripts/lib/gltf.ts";
 import type { EmissiveStrength } from "@gltf-transform/extensions";
@@ -137,6 +138,33 @@ function lightmappedMaterials(doc: Document): Map<Material, string> {
   return owner;
 }
 
+// Bake grain: RMS (8-bit) of texel minus its 3x3 mean over lit texels whose 5x5 neighbourhood is lit and
+// whose 3x3 mean is within 3 of the 9x9 mean (flat, no edges). 64 spp undenoised measured 16.9 / 7.2.
+const GRAIN_MAX = 3;
+function grainRms(pngPath: string): number {
+  const png = PNG.sync.read(readFileSync(pngPath));
+  const { width: w, height: h } = png;
+  const g = (x: number, y: number): number => png.data[(Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x))) * 4] ?? 0;
+  const mean = (x: number, y: number, r: number, f: (v: number) => number = (v) => v): number => {
+    let sum = 0;
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) sum += f(g(x + dx, y + dy));
+    return sum / (2 * r + 1) ** 2;
+  };
+  let sq = 0;
+  let n = 0;
+  for (let y = 0; y < h; y += 2) {
+    for (let x = 0; x < w; x += 2) {
+      if (mean(x, y, 2, (v) => (v > 8 ? 1 : 0)) < 1) continue;
+      const m3 = mean(x, y, 1);
+      if (Math.abs(m3 - mean(x, y, 4)) >= 3) continue;
+      sq += (g(x, y) - m3) ** 2;
+      n++;
+    }
+  }
+  assert.ok(n > 10_000, `${pngPath}: too few flat lit texels (${n})`);
+  return Math.sqrt(sq / n);
+}
+
 function lightmapTextures(doc: Document): string[] {
   return doc
     .getRoot()
@@ -155,7 +183,12 @@ test("shell bakes one lightmap per level, wired as occlusion on TEXCOORD_1", { s
     assert.equal(t.getMimeType(), "image/png");
     assert.deepEqual(t.getSize(), [2048, 2048], t.getName());
   }
-  for (const level of ["platform", "concourse"]) assert.ok(existsSync(join(out, "..", `lightmap-${level}.png`)), `lightmap-${level}.png`);
+  for (const level of ["platform", "concourse"]) {
+    const png = join(out, "..", `lightmap-${level}.png`);
+    assert.ok(existsSync(png), `lightmap-${level}.png`);
+    const grain = grainRms(png);
+    assert.ok(grain <= GRAIN_MAX, `lightmap-${level}: grain RMS ${grain.toFixed(2)} > ${GRAIN_MAX}`);
+  }
 
   const baffle = node(doc, "SHELL-baffle-0000").getMesh()?.listPrimitives()[0];
   assert.equal(baffle?.getAttribute("TEXCOORD_1") ?? null, null, "baffles carry no lightmap UVs");
