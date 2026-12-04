@@ -33,7 +33,8 @@
   import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
   import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
-  const DIST = "../../dist/";
+  const query = new URLSearchParams(location.search);
+  const DIST = query.get("dist") ?? "../../dist/";
   const W = 960, H = 540;
   const PROPS = ["bench", "sign-frame", "psd-panel", "ticket-gate", "escalator", "escalator-concourse", "lift", "entrance-stub", "ratangga-head", "ratangga-middle"];
   const VIEWS = [
@@ -47,7 +48,11 @@
     { label: "8 Street: entrance stub ENT-1 over ESC-C1/C2 (fly-in direction)", eye: [-82, 20, 12], at: [-60, 12, 0], fov: 50 },
     { label: "9 Platform: LFT-1 glazed shaft, door facing -X", eye: [8.5, 1.7, 2.5], at: [15, 2.6, 0], fov: 65 },
     { label: "10 Concourse: LFT-1 upper landing door, car below", eye: [9, 8, 3], at: [15, 6.8, 0], fov: 70 },
+    { label: "11 Concourse close-up: lightmap on floor, wall and ceiling", eye: [-4, 7.4, 2], at: [-10, 6.6, -9], fov: 60 },
+    { label: "12 Platform close-up: lightmap, SIGN-platform-1/2 seen from behind", eye: [6, 2.0, -1.2], at: [10, 3.7, 0.5], fov: 75 },
+    { label: "13 Platform overview from the east end", eye: [56, 3.5, 3], at: [0, 1.5, -2], fov: 70 },
   ];
+  const only = query.get("views")?.split(",").map(Number);
 
   const log = document.getElementById("log");
   const lines = [];
@@ -121,6 +126,7 @@
     const shell = (await loader.loadAsync(lod0("shell"))).scene;
     applyLightmap(shell);
     scene.add(shell);
+    scene.add((await loader.loadAsync(lod0("signage"))).scene);
     shell.updateWorldMatrix(true, true);
     const node = (n) => shell.getObjectByName(n);
 
@@ -153,7 +159,7 @@
 
     const grid = document.getElementById("grid");
     const camera = new THREE.PerspectiveCamera(55, W / H, 0.05, 400);
-    for (const v of VIEWS) {
+    for (const v of only ? only.map((n) => VIEWS[n - 1]) : VIEWS) {
       camera.fov = v.fov; camera.position.set(...v.eye); camera.lookAt(...v.at); camera.updateProjectionMatrix();
       renderer.render(scene, camera);
       const fig = document.createElement("figure");
