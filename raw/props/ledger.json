@@ -49,6 +49,19 @@
       "credits": 50,
       "date": "2026-11-21",
       "reason": "failed fit check (width +750, height -1069, crown +1356, roof +874 mm); owner 2026-11-21, scripted nose used"
+    },
+    {
+      "taskId": "e095638d-ae30-4682-8839-093c09f59bb9",
+      "prop": "ratangga-head-nose",
+      "type": "image_to_model",
+      "model": "v3.1-20260211",
+      "textureModel": "v3.5-20260815",
+      "configHash": "f3923fd74e5c0cbad59500e52c2a879fb7c76ff66a8c5d9238b8763962493a2e",
+      "status": "rejected",
+      "estimate": 50,
+      "credits": 50,
+      "date": "2026-12-04",
+      "reason": "failed fit check (crown +354 mm, roof +636 mm, composed length 23.16 m); MRT emblem and destination display carried into texture and mesh; owner 2026-12-04, scripted nose kept"
     }
   ]
 }
