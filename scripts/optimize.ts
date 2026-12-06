@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { type Document, getBounds, Logger, type Mesh, type Node, type Scene, type Texture, type Transform, type mat4, type vec4 } from "@gltf-transform/core";
+import { type Document, getBounds, type vec3, Logger, type Mesh, type Node, type Scene, type Texture, type Transform, type mat4, type vec4 } from "@gltf-transform/core";
 import { EXTMeshGPUInstancing, KHRTextureBasisu } from "@gltf-transform/extensions";
 import { cloneDocument, dedup, meshopt, prune, simplify, weld } from "@gltf-transform/functions";
 import { Ajv } from "ajv";
@@ -462,6 +462,17 @@ export interface Oriented {
 // longest side onto the budget's longest side after the rotation and before the floor/centre offset
 // (scripts/lib/fit.ts). The root node `id` keeps an identity transform; rotation, scale and offset are
 // pushed into its children.
+// Base on y = 0, box centred on X/Z, pushed into the root node's children (README placement convention).
+export function centreOnFloor(doc: Document, id: string): { min: vec3; max: vec3 } {
+  const scene = doc.getRoot().listScenes()[0];
+  const rootNode = scene?.listChildren()[0];
+  if (!scene || !rootNode) throw new Error(`${id}: no root node to centre`);
+  const { min, max } = getBounds(scene);
+  rootNode.setTranslation([-(min[0] + max[0]) / 2, -min[1], -(min[2] + max[2]) / 2]);
+  pushTransformDown(rootNode);
+  return { min, max };
+}
+
 export function orientProp(doc: Document, id: string, o: Orientation, fitSize?: readonly number[]): Oriented {
   const scene = doc.getRoot().listScenes()[0];
   const rootNode = scene?.listChildren()[0];
@@ -476,9 +487,7 @@ export function orientProp(doc: Document, id: string, o: Orientation, fitSize?: 
     rootNode.setScale([scale, scale, scale]);
     pushTransformDown(rootNode);
   }
-  const { min, max } = getBounds(scene);
-  rootNode.setTranslation([-(min[0] + max[0]) / 2, -min[1], -(min[2] + max[2]) / 2]);
-  pushTransformDown(rootNode);
+  const { min, max } = centreOnFloor(doc, id);
   const size: [number, number, number] = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
   const long = o.longAxis ?? "x";
   const other = long === "x" ? "z" : "x";
@@ -544,6 +553,9 @@ export async function optimizeAsset(
     if (lod === 0) console.log(`${id} lod0: ${before} -> ${fitted.triangles} <= ${faces} faces (budget), ${describe(fitted)}`);
     fit = { step: fitted, target: faces };
     doc = fitted.doc;
+    // The budget fit can trim an extremity (crowd-student's backpack: 2 mm), so re-centre on the fitted LOD0; every LOD
+    // runs the same fit first, so all LODs share this offset.
+    if (opts.orientation) centreOnFloor(doc, id);
   }
   if (ratio < 1) {
     const errors = [c.simplify.error, ...(c.simplify.lodErrors ?? []).filter((e) => e > c.simplify.error)];
