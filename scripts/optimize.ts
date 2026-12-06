@@ -11,7 +11,8 @@ import { countTriangles, createIO } from "./lib/gltf.ts";
 import { uniformFit } from "./lib/fit.ts";
 import { scriptedPropIds } from "./lib/scripted.ts";
 import { loadSourced } from "./lib/sourced.ts";
-import { loadPropConfig, type Orientation, type RawFront } from "./tripo/estimate.ts";
+import type { Orientation, RawFront } from "./tripo/estimate.ts";
+import { loadPropSource } from "./tripo/studio.ts";
 
 export type AssetClass = "shell" | "signage" | "prop";
 type TextureMode = "uastc" | "etc1s";
@@ -591,13 +592,14 @@ export async function buildAll(base: string, dist: string): Promise<OutputRow[]>
   // Every Tripo3D prop YAML must declare its orientation, even while the prop is still a placeholder.
   // Scripted props have no YAML.
   const scripted = scriptedPropIds(base);
-  const orientations = new Map(Object.keys(budget.props).filter((id) => !scripted.includes(id)).map((id) => [id, loadPropConfig(base, id).orientation]));
+  const orientations = new Map(Object.keys(budget.props).filter((id) => !scripted.includes(id)).map((id) => [id, loadPropSource(base, id).orientation]));
   for (const id of Object.keys(budget.props)) {
     const tris: number[] = [];
     const src = propSource(base, id, existsSync, scripted);
     // Scripted props and placeholders are built in the convention already; raw Tripo3D output is oriented and
     // uniformly scaled to its budget's longest side here.
     const orientation = src === join(base, "raw/props", `${id}.glb`) ? orientations.get(id) : undefined;
+    if (src === join(base, "raw/props", `${id}.glb`) && !orientation) throw new Error(`props/${id}.yaml needs orientation (front, rawFront) to optimize raw/props/${id}.glb`);
     for (let lod = 0; lod < config.classes.prop.simplify.ratios.length; lod++) {
       tris.push((await run(src, `props/${id}.lod${lod}.glb`, "prop", lod, orientation, scripted.includes(id))).triangles);
     }

@@ -7,7 +7,7 @@ import { countTriangles, readGlb } from "./lib/gltf.ts";
 import { COMPOSITES, scriptedPropIds } from "./lib/scripted.ts";
 import { loadSourced } from "./lib/sourced.ts";
 import { type Manifest, type Provenance, listPaths, readManifest, validateManifest } from "./manifest.ts";
-import { loadPropConfig } from "./tripo/estimate.ts";
+import { loadPropSource } from "./tripo/studio.ts";
 
 export interface Budget {
   payload_bytes: number;
@@ -249,14 +249,14 @@ export function checkPropConfigs(base: string, ids: string[]): string[] {
     const nose = COMPOSITES[id]?.nose;
     if (nose && existsSync(join(base, "props", `${nose}.yaml`))) {
       try {
-        loadPropConfig(base, nose);
+        loadPropSource(base, nose);
       } catch (err) {
         issues.push(err instanceof Error ? err.message : String(err));
       }
     }
     if (scripted.includes(id)) continue;
     try {
-      loadPropConfig(base, id);
+      loadPropSource(base, id);
     } catch (err) {
       issues.push(err instanceof Error ? err.message : String(err));
     }

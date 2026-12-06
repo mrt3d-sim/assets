@@ -4,7 +4,7 @@ import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "nod
 import { basename, join } from "node:path";
 import { COMPOSITES, scriptedPropIds } from "../lib/scripted.ts";
 import { type TripoClient, TripoError, createClient, makeRedactor } from "./client.ts";
-import { CAP_CREDITS, type PropConfig, configHash, estimateAll, estimateCredits, formatEstimate, loadPropConfig } from "./estimate.ts";
+import { CAP_CREDITS, type PropConfig, configHash, estimateAll, estimateCredits, formatEstimate, isStudioConfig, loadPropConfig } from "./estimate.ts";
 
 // rejected: the API succeeded and credits were charged, but the owner rejected the output (reason says why).
 export type LedgerStatus = "queued" | "running" | "success" | "failed" | "unknown" | "rejected";
@@ -12,6 +12,8 @@ export type LedgerStatus = "queued" | "running" | "success" | "failed" | "unknow
 export interface LedgerTask {
   taskId: string | null;
   prop: string;
+  // Absent = API runner. studio = Tripo Studio MCP (scripts/tripo/studio.ts intake), a separate credit balance.
+  channel?: "studio";
   type: PropConfig["type"];
   model: string;
   textureModel: string;
@@ -22,10 +24,13 @@ export interface LedgerTask {
   credits: number;
   date?: string;
   reason?: string;
+  settings?: Record<string, unknown>;
+  idempotencyKey?: string;
 }
 
 export interface LedgerFile {
   capCredits: number;
+  studioCapCredits?: number;
   tasks: LedgerTask[];
 }
 
@@ -79,10 +84,11 @@ export function fileLedger(path: string): Ledger {
   return { data, save: () => atomicWrite(path, `${JSON.stringify(data, null, 2)}\n`) };
 }
 
-// Credits that count toward the cap: consumed by successful tasks, plus every unresolved task
+// API credits that count toward the cap: consumed by successful tasks, plus every unresolved task
 // (create outcome unknown, or still queued/running) at its estimate. Failed tasks are not charged; rejected ones were.
+// Studio tasks use a separate balance (studio.ts studioSpent).
 export function spentCredits(tasks: LedgerTask[]): number {
-  return tasks.reduce((s, t) => s + (t.status === "success" || t.status === "rejected" ? t.credits : UNRESOLVED.includes(t.status) ? t.estimate : 0), 0);
+  return tasks.filter((t) => t.channel !== "studio").reduce((s, t) => s + (t.status === "success" || t.status === "rejected" ? t.credits : UNRESOLVED.includes(t.status) ? t.estimate : 0), 0);
 }
 
 function trailingFailures(tasks: LedgerTask[], hash: string): number {
@@ -207,6 +213,7 @@ function notTripo(base: string, id: string): string | null {
     return `${id} is a scripted Blender prop (params/props.yaml, scripts/blender/props.py), not generated with Tripo3D${nose ? `; only its part ${nose} has a Tripo3D config` : ""}`;
   }
   if (!/^[a-z0-9-]+$/.test(id) || !existsSync(join(base, "props", `${id}.yaml`))) return `${id} has no Tripo3D config props/${id}.yaml`;
+  if (isStudioConfig(base, id)) return `${id} is a Tripo Studio config (channel: studio): generated through the Studio MCP, recorded with scripts/tripo/studio.ts intake`;
   return null;
 }
 
