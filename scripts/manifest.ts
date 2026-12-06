@@ -8,8 +8,8 @@ import { CAR_PROPS, COMPOSE_SCRIPT, COMPOSITES, SCRIPTED_PARAMS, SCRIPTED_SCRIPT
 import { loadSourced } from "./lib/sourced.ts";
 import type { SimplifierRecord } from "./optimize.ts";
 import { splashProvenance } from "./splash/build.ts";
-import { loadPropConfig } from "./tripo/estimate.ts";
 import type { LedgerFile } from "./tripo/runner.ts";
+import { STUDIO_URL, loadPropSource } from "./tripo/studio.ts";
 
 export const DISCLAIMER = "Concept/demo — not an official MRT Jakarta product; data simulated.";
 
@@ -148,7 +148,7 @@ export function readTripoLedger(base: string, id: string): Omit<Tripo, "attribut
 // A Tripo3D prop or part: config props/<id>.yaml, ledger tasks of `id`.
 function tripoProvenance(base: string, id: string): Provenance & { generator: "tripo3d" } {
   // ASSET-10: reference photos (CC BY / CC BY-SA need attribution) come from the prop's config.
-  const cfg = loadPropConfig(base, id);
+  const cfg = loadPropSource(base, id);
     const attribution = cfg.references.map(
       (r): Attribution => ({
         url: r.original_url ?? r.url,
@@ -161,8 +161,8 @@ function tripoProvenance(base: string, id: string): Provenance & { generator: "t
   const pages = attribution.map((a) => a.page ?? a.url).filter((u) => u.startsWith("https://"));
   return {
     generator: "tripo3d",
-    script: "scripts/tripo/runner.ts",
-    references: [...new Set(["https://developers.tripo3d.ai", ...pages])],
+    script: cfg.channel === "studio" ? "scripts/tripo/studio.ts" : "scripts/tripo/runner.ts",
+    references: [...new Set([cfg.channel === "studio" ? STUDIO_URL : "https://developers.tripo3d.ai", ...pages])],
     params: `props/${id}.yaml`,
     tripo: { ...readTripoLedger(base, id), attribution },
   };

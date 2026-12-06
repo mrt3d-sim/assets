@@ -89,7 +89,7 @@ export function estimateCredits(cfg: PropConfig): number {
   return BASE[cfg.type][tier] + (cfg.smart_low_poly ? 10 : 0) + (cfg.geometry_quality === "detailed" ? 20 : 0) + (cfg.quad ? 5 : 0);
 }
 
-function canonical(v: unknown): unknown {
+export function canonical(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(canonical);
   if (v && typeof v === "object") {
     return Object.fromEntries(
@@ -113,7 +113,7 @@ export function configHash(cfg: PropConfig): string {
 // triangles). Budgets in config/budget.yaml are triangle budgets.
 export const TRIANGLES_PER_FACE = 2;
 
-function faceBudget(base: string, id: string): { budget: number; trisPerFace: number } {
+export function faceBudget(base: string, id: string): { budget: number; trisPerFace: number } {
   const b = loadSourced(join(base, "config/budget.yaml")).plain as { props: Record<string, { faces: number }>; parts?: Record<string, { faces: number }> };
   const faces = b.props[id]?.faces ?? b.parts?.[id]?.faces;
   if (!faces) throw new Error(`no face budget for prop or part "${id}" in config/budget.yaml`);
@@ -160,7 +160,7 @@ export function validatePropConfig(cfg: PropConfig, id: string, budget: number, 
 
 const ORIENTATION_KEYS = new Set(["front", "rawFront", "longAxis", "assumption"]);
 
-function validateOrientation(o: unknown): string[] {
+export function validateOrientation(o: unknown): string[] {
   if (typeof o !== "object" || o === null || Array.isArray(o)) return [`orientation missing: needs front (description) and rawFront (one of ${RAW_FRONTS.join(", ")})`];
   const r = o as Record<string, unknown>;
   const e: string[] = [];
@@ -186,10 +186,16 @@ function validateCrop(cfg: PropConfig): string[] {
   return e;
 }
 
+// A props/<id>.yaml with `channel: studio` is a Tripo Studio MCP config (scripts/tripo/studio.ts), not an API one.
+export function isStudioConfig(base: string, id: string): boolean {
+  return (parse(readFileSync(join(base, "props", `${id}.yaml`), "utf8")) as { channel?: unknown }).channel === "studio";
+}
+
 export function loadPropConfig(base: string, id: string): PropConfig {
   if (!/^[a-z0-9-]+$/.test(id)) throw new Error(`invalid prop id "${id}"`);
   const path = join(base, "props", `${id}.yaml`);
-  const cfg = parse(readFileSync(path, "utf8")) as PropConfig;
+  const cfg = parse(readFileSync(path, "utf8")) as PropConfig & { channel?: unknown };
+  if (cfg.channel === "studio") throw new Error(`props/${id}.yaml is a Tripo Studio config (channel: studio); load it with scripts/tripo/studio.ts`);
   cfg.references ??= [];
   const { budget, trisPerFace } = faceBudget(base, id);
   const issues = validatePropConfig(cfg, id, budget, trisPerFace);
