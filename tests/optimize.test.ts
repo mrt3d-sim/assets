@@ -20,6 +20,7 @@ import {
   optimizeAsset,
   propSource,
   resizeRgba,
+  simplifyRatio,
   simplifyTo,
   targetSize,
   textureMaxSize,
@@ -89,7 +90,7 @@ test("optimize config: per-class settings from the brief", () => {
   assert.equal(cfg.classes.signage.textures.maxSize, "keep");
   assert.equal(cfg.classes.shell.textures.maxSize, 2048);
   assert.deepEqual(cfg.classes.prop.textures.maxSize, [1024, 512, 256]);
-  assert.deepEqual(cfg.propOverrides?.["ratangga-head"]?.textures.maxSize, [2048, 512, 256]);
+  assert.deepEqual(cfg.propOverrides?.["ratangga-head"]?.textures?.maxSize, [2048, 512, 256]);
   assert.deepEqual(cfg.classes.prop.simplify.permissiveLods, [2]);
   assert.equal(cfg.classes.prop.textures.mode, "etc1s");
   assert.equal(cfg.normalMode, "uastc");
@@ -471,6 +472,24 @@ test("textureMaxSize: per LOD for props, per-prop override, scalar for other cla
   assert.equal(textureMaxSize(cfg, "shell", "shell", 0), 2048);
   assert.equal(textureMaxSize(cfg, "signage", "signage", 0), "keep");
   assert.throws(() => textureMaxSize(cfg, "prop", "bench", 3), /LOD 3/);
+});
+
+test("simplifyRatio: class ratios, per-prop override, validated to one ratio per LOD", () => {
+  const cfg = loadOptimizeConfig(join(root, "config/optimize.yaml"));
+  assert.deepEqual([0, 1, 2].map((l) => simplifyRatio(cfg, "prop", "bench", l)), [1.0, 0.5, 0.2]);
+  const over = { ...cfg, propOverrides: { "fig-x": { simplify: { ratios: [1.0, 0.4, 0.133] } } } };
+  assert.deepEqual([0, 1, 2].map((l) => simplifyRatio(over, "prop", "fig-x", l)), [1.0, 0.4, 0.133]);
+  assert.equal(textureMaxSize(over, "prop", "fig-x", 1), 512, "a ratios-only override keeps the class texture sizes");
+  assert.equal(simplifyRatio(over, "shell", "fig-x", 0), 1.0, "overrides apply to props only");
+  assert.throws(() => simplifyRatio(cfg, "prop", "bench", 3), /LOD 3/);
+  const dir = mkdtempSync(join(tmpdir(), "opt-ratios-"));
+  const yaml = readFileSync(join(root, "config/optimize.yaml"), "utf8");
+  const bad = join(dir, "bad.yaml");
+  writeFileSync(bad, `${yaml}\n  fig-x:\n    simplify:\n      ratios: [1.0, 0.4]\n`);
+  assert.throws(() => loadOptimizeConfig(bad), /propOverrides.fig-x.simplify.ratios needs one ratio per LOD/);
+  const good = join(dir, "good.yaml");
+  writeFileSync(good, `${yaml}\n  fig-x:\n    simplify:\n      ratios: [1.0, 0.4, 0.133]\n`);
+  assert.deepEqual(loadOptimizeConfig(good).propOverrides?.["fig-x"]?.simplify?.ratios, [1.0, 0.4, 0.133]);
 });
 
 test("per-LOD texture size: 4096 baseColor → 1024 / 512 / 256 for LOD0/1/2; no simplifier record without removed triangles", { timeout: 300_000 }, async () => {

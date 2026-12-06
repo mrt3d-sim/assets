@@ -34,7 +34,7 @@ export interface OptimizeConfig {
   normalMode: TextureMode;
   dataMode: TextureMode;
   classes: Record<AssetClass, ClassConfig>;
-  propOverrides?: Record<string, { textures: { maxSize: number[] } }>;
+  propOverrides?: Record<string, { textures?: { maxSize: number[] }; simplify?: { ratios: number[] } }>;
 }
 
 export type SimplifierMode = "none" | "standard" | "permissive";
@@ -89,17 +89,25 @@ export function loadOptimizeConfig(path: string): OptimizeConfig {
   }
   for (const [id, o] of Object.entries(config.propOverrides ?? {})) {
     const lods = config.classes.prop.simplify.ratios.length;
-    if (o.textures.maxSize.length !== lods) throw new Error(`${path}: propOverrides.${id}.textures.maxSize needs one size per LOD (${lods})`);
+    if (o.textures && o.textures.maxSize.length !== lods) throw new Error(`${path}: propOverrides.${id}.textures.maxSize needs one size per LOD (${lods})`);
+    if (o.simplify && o.simplify.ratios.length !== lods) throw new Error(`${path}: propOverrides.${id}.simplify.ratios needs one ratio per LOD (${lods})`);
   }
   return config;
 }
 
 export function textureMaxSize(config: OptimizeConfig, cls: AssetClass, id: string, lod: number): MaxSize {
-  const sizes = (cls === "prop" ? config.propOverrides?.[id]?.textures.maxSize : undefined) ?? config.classes[cls].textures.maxSize;
+  const sizes = (cls === "prop" ? config.propOverrides?.[id]?.textures?.maxSize : undefined) ?? config.classes[cls].textures.maxSize;
   if (!Array.isArray(sizes)) return sizes;
   const size = sizes[lod];
   if (size === undefined) throw new Error(`${cls} ${id}: no texture maxSize for LOD ${lod}`);
   return size;
+}
+
+export function simplifyRatio(config: OptimizeConfig, cls: AssetClass, id: string, lod: number): number {
+  const ratios = (cls === "prop" ? config.propOverrides?.[id]?.simplify?.ratios : undefined) ?? config.classes[cls].simplify.ratios;
+  const ratio = ratios[lod];
+  if (ratio === undefined) throw new Error(`${cls} ${id}: no simplify ratio for LOD ${lod}`);
+  return ratio;
 }
 
 function propBudget(id: string): { faces: number; size: [number, number, number] } {
@@ -498,8 +506,6 @@ export async function optimizeAsset(
 ): Promise<Omit<OutputRow, "path">> {
   const config = loadOptimizeConfig(join(root, "config/optimize.yaml"));
   const c = config.classes[cls];
-  const ratio = c.simplify.ratios[lod];
-  if (ratio === undefined) throw new Error(`${cls}: no simplify ratio for LOD ${lod}`);
   if (c.compress !== "meshopt") throw new Error(`${cls}: unsupported compress ${String(c.compress)}`);
   await Promise.all([MeshoptSimplifier.ready, MeshoptEncoder.ready]);
 
@@ -515,6 +521,7 @@ export async function optimizeAsset(
   if (c.instance && match) await doc.transform(instanceMatching(c.instance.min, match));
 
   const id = cls === "prop" ? basename(input, ".glb") : cls;
+  const ratio = simplifyRatio(config, cls, id, lod);
   let fit: Step | null = null;
   let ratioStep: Step | null = null;
   let scale: number | null = null;
