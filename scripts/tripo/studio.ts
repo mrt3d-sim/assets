@@ -10,6 +10,7 @@ import { Primitive } from "@gltf-transform/core";
 import { parse } from "yaml";
 import { readGlb } from "../lib/gltf.ts";
 import { type Orientation, type PropConfig, canonical, faceBudget, isStudioConfig, loadPropConfig, validateOrientation } from "./estimate.ts";
+import { type TextureEdits, validateTextureEdits } from "../texture-edit.ts";
 import { type LedgerTask, atomicWrite, fileLedger } from "./runner.ts";
 
 // Decision 84: Studio credit cap 1,500 in total (a session cap is set by the owner on top of it).
@@ -33,6 +34,8 @@ export interface StudioConfig {
   max_attempts: number;
   // Post-processing only (scripts/optimize.ts), set after the raw model is inspected; required for intake.
   orientation?: Orientation;
+  // Post-processing only (scripts/texture-edit.ts, applied by optimize; not in the config hash).
+  texture_edits?: TextureEdits;
 }
 
 export function validateStudioConfig(cfg: StudioConfig, id: string): string[] {
@@ -54,6 +57,7 @@ export function validateStudioConfig(cfg: StudioConfig, id: string): string[] {
   if (!Number.isInteger(cfg.credits_estimate) || cfg.credits_estimate < 1) e.push("credits_estimate must be a positive integer");
   if (!Number.isInteger(cfg.max_attempts) || cfg.max_attempts < 1 || cfg.max_attempts > 2) e.push("max_attempts must be 1..2 (platform decision 84)");
   if (cfg.orientation !== undefined) e.push(...validateOrientation(cfg.orientation));
+  if (cfg.texture_edits !== undefined) e.push(...validateTextureEdits(cfg.texture_edits));
   return e;
 }
 
@@ -77,10 +81,14 @@ export interface PropSource {
   channel: "api" | "studio";
   orientation: Orientation | undefined;
   references: PropConfig["references"];
+  textureEdits?: TextureEdits;
 }
 
 export function loadPropSource(base: string, id: string): PropSource {
-  if (isStudioConfig(base, id)) return { channel: "studio", orientation: loadStudioConfig(base, id).orientation, references: [] };
+  if (isStudioConfig(base, id)) {
+    const cfg = loadStudioConfig(base, id);
+    return { channel: "studio", orientation: cfg.orientation, references: [], ...(cfg.texture_edits ? { textureEdits: cfg.texture_edits } : {}) };
+  }
   return { channel: "api", orientation: loadPropConfig(base, id).orientation, references: loadPropConfig(base, id).references };
 }
 

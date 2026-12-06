@@ -28,6 +28,9 @@ export interface Tripo {
   textureModel: string;
   configHash: string;
   creditsUsed: number;
+  // Studio channel only (ADR 0001 amendment): Studio outputs ship under CC BY 4.0 (platform decision 82).
+  channel?: "studio";
+  license?: string;
 }
 
 export interface Provenance {
@@ -36,6 +39,8 @@ export interface Provenance {
   references: string[];
   params?: string;
   tripo?: Tripo;
+  // Deterministic edits to a generated prop (props/<id>.yaml texture_edits.note).
+  modifications?: string[];
   // Composite props only (scripts/compose.ts): one entry per part, keyed body / nose.
   parts?: Record<string, PartProvenance>;
 }
@@ -164,7 +169,8 @@ function tripoProvenance(base: string, id: string): Provenance & { generator: "t
     script: cfg.channel === "studio" ? "scripts/tripo/studio.ts" : "scripts/tripo/runner.ts",
     references: [...new Set([cfg.channel === "studio" ? STUDIO_URL : "https://developers.tripo3d.ai", ...pages])],
     params: `props/${id}.yaml`,
-    tripo: { ...readTripoLedger(base, id), attribution },
+    tripo: { ...readTripoLedger(base, id), attribution, ...(cfg.channel === "studio" ? { channel: "studio" as const, license: "CC BY 4.0" } : {}) },
+    ...(cfg.textureEdits ? { modifications: [cfg.textureEdits.note] } : {}),
   };
 }
 
