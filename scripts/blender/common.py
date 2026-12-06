@@ -58,11 +58,14 @@ def clip_rect(r: Rect, bounds: Rect) -> Rect | None:
     return (x0, x1, z0, z1) if x0 < x1 and z0 < z1 else None
 
 
-def slab(rect: Rect, y0: float, y1: float, holes: list[Rect] | None = None) -> MeshData:
-    """Closed slab over `rect` between y0 and y1 with rectangular through-voids, on a conforming grid."""
+def slab(rect: Rect, y0: float, y1: float, holes: list[Rect] | None = None, inlays: list[Rect] | None = None) -> MeshData:
+    """Closed slab over `rect` between y0 and y1 with rectangular through-voids, on a conforming grid.
+    Top cells inside an `inlays` rect take slot 1 (flush floor markings that share the slab's vertices, so the
+    lightmap unwrap keeps them in the slab's UV island)."""
     clipped = [c for c in (clip_rect(h, rect) for h in holes or []) if c]
-    xs = sorted({rect[0], rect[1], *(v for h in clipped for v in h[:2])})
-    zs = sorted({rect[2], rect[3], *(v for h in clipped for v in h[2:])})
+    marks = [c for c in (clip_rect(h, rect) for h in inlays or []) if c]
+    xs = sorted({rect[0], rect[1], *(v for h in clipped + marks for v in h[:2])})
+    zs = sorted({rect[2], rect[3], *(v for h in clipped + marks for v in h[2:])})
 
     def solid(i: int, j: int) -> bool:
         if not (0 <= i < len(xs) - 1 and 0 <= j < len(zs) - 1):
@@ -80,11 +83,15 @@ def slab(rect: Rect, y0: float, y1: float, holes: list[Rect] | None = None) -> M
             out.verts.append((xs[i], y1 if top else y0, zs[j]))
         return index[key]
 
+    slots: list[int] = []
     for i in range(len(xs) - 1):
         for j in range(len(zs) - 1):
             if not solid(i, j):
                 continue
+            cx, cz = (xs[i] + xs[i + 1]) / 2, (zs[j] + zs[j + 1]) / 2
+            inlay = any(m[0] < cx < m[1] and m[2] < cz < m[3] for m in marks)
             out.faces.append((v(i, j, 1), v(i, j + 1, 1), v(i + 1, j + 1, 1), v(i + 1, j, 1)))
+            slots.append(int(inlay))
             out.faces.append((v(i, j, 0), v(i + 1, j, 0), v(i + 1, j + 1, 0), v(i, j + 1, 0)))
             if not solid(i - 1, j):
                 out.faces.append((v(i, j, 0), v(i, j + 1, 0), v(i, j + 1, 1), v(i, j, 1)))
@@ -94,7 +101,8 @@ def slab(rect: Rect, y0: float, y1: float, holes: list[Rect] | None = None) -> M
                 out.faces.append((v(i, j, 0), v(i, j, 1), v(i + 1, j, 1), v(i + 1, j, 0)))
             if not solid(i, j + 1):
                 out.faces.append((v(i, j + 1, 0), v(i + 1, j + 1, 0), v(i + 1, j + 1, 1), v(i, j + 1, 1)))
-    out.slots = [0] * len(out.faces)
+            slots.extend([0] * (len(out.faces) - len(slots)))
+    out.slots = slots
     return out
 
 

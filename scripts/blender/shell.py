@@ -79,13 +79,9 @@ def trackbed(p: Params, side: int) -> MeshData:
 def platform_floor(p: Params) -> MeshData:
     f, pf = p["finishes"], p["levels"]["platform_ffl"]
     hl, eo = p["platform"]["length"] / 2, p["platform"]["edge_offset"]
-    out = MeshData()
-    out.extend(box(-hl, hl, pf - p["track"]["bed_depth"], pf, -eo, eo), 0)
-    inset, w, lift = f["queue_line_inset"], f["queue_line_width"], f["decal_lift"]
-    for sign in (-1, 1):
-        zc = sign * (eo - inset)
-        out.extend(box(-hl, hl, pf, pf + lift, zc - w / 2, zc + w / 2), 1)
-    return out
+    inset, w = f["queue_line_inset"], f["queue_line_width"]
+    lines = [(-hl, hl, zc - w / 2, zc + w / 2) for zc in (sign * (eo - inset) for sign in (-1, 1))]
+    return slab((-hl, hl, -eo, eo), pf - p["track"]["bed_depth"], pf, inlays=lines)
 
 
 def platform_walls(p: Params) -> MeshData:
