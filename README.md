@@ -167,8 +167,8 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   (`params/props.yaml` `ratangga`, `scripts/blender/ratangga.py`): 20 m long, 3.0 m wide, 3.7 m high above the
   base y = 0 (rail top), flat sides up to the eave (3.2 m), quarter-ellipse roof curve, dark skirt block (bogies and
   underfloor equipment, not modelled separately) below the body underside (0.8 m), car floor / door sill at 1.15 m.
-  Doors, windows, window band and the blue stripe are flush cells of the side surface (the width stays 3.0 m
-  exactly). Livery colours are sampled from public Commons photos (unwrapped side of `File:Jakarta_MRT_train.jpg`,
+  Windows, window band and the blue stripe are flush cells of the side surface (the width stays 3.0 m
+  exactly); the doors are separate leaves (below). Livery colours are sampled from public Commons photos (unwrapped side of `File:Jakarta_MRT_train.jpg`,
   cab front of `File:Jakarta_MRT_TS11_leaving_Haji_Nawi_Station.jpg`); never from an ad-wrapped side.
 - Front +Z = right-hand side in the direction of travel; the head car's cab nose points to +X; gangways at the
   coupled ends (both ends of ratangga-middle, -X of ratangga-head).
@@ -177,6 +177,19 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   `psd.door_pitch`; doors per side x `track.train_cars` = `psd.door_count_per_side` (4 x 6 = 24); door width <
   psd-panel `door_opening` (2.0 m), leaving 0.35 m stopping tolerance each way; the last head-car door
   (outer edge 8.15 m) is on the body, before the nose joint (8.5 m).
+- **Door leaves** (for the viewer). Each doorway is a hole in the side wall (the 20 mm outer seams stay on the wall)
+  closed by two pocket leaves 20 mm inside the wall (`door_leaf_inset`, 30 mm thick), in front of a dark vestibule
+  box 80 mm in (part of the shell mesh). Nodes, per car (`<car>` = `ratangga-middle` or `ratangga-head-body`):
+  `<car>-doors-right` (+Z) and `<car>-doors-left` (-Z), each with eight leaf children `<car>-door-<side>-<n><a|b>`:
+  n = 1..4 from -X (door centres -7.5, -2.5, 2.5, 7.5 m, the PSD bays), a = the -X leaf, b = the +X leaf. Leaf
+  extras `{ "slideAxis": "x", "slideDistance": -0.63 | 0.63 }` (the psd-panel convention, leaf width = door_width /
+  2 - door_seam): translating a leaf by it opens it into the wall pocket, a 1.26 m clear doorway; leaf transforms
+  are identity at rest. Each leaf has one child mesh `<leaf>-panel` with ONE opaque primitive: material
+  `livery.door-leaf` (door finish, metallic 1, roughness 0.3) with the door, dark window, seam and stripe colours
+  as vertex colours (`COLOR_0`, linear); three.js `GLTFLoader` sets `vertexColors` from it. Draw calls: 16 more
+  per car (one per leaf). The leading car's platform side is right or left depending on the travel direction (the
+  trailing head car is rotated 180° about Y). The head car's last +X leaf slides 0.28 m past the nose joint,
+  hidden inside the nose.
 - **Stopping datum.** Cars are coupled end to end at their 20 m length (no coupler gap). A stopped six-car train
   has its car origins (prop root, x = 0 of each car) at PSD bay boundaries: with the 24 bays of one platform side
   centred on the PSD anchor (`PSD-1` / `PSD-2`, x = 0) and running from -60 to +60 m, car k (k = 0 the leading head

@@ -104,7 +104,7 @@
   function doorClusters(car, platformZ) {
     car.updateWorldMatrix(true, true);
     const pts = [];
-    car.traverse((o) => { if (o.isMesh && o.material.name === "livery.door") pts.push(...worldVerts(o)); });
+    car.traverse((o) => { if (o.isMesh && /-door-(left|right)-\d[ab]-panel$/.test(o.name)) pts.push(...worldVerts(o)); });
     const centreZ = worldBox(car).getCenter(new THREE.Vector3()).z;
     const side = pts.filter((p) => Math.sign(p.z - centreZ) === Math.sign(platformZ - centreZ));
     side.sort((a, b) => a.x - b.x);

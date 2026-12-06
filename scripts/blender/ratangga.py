@@ -7,8 +7,14 @@ from config/budget.yaml. Door pitch = car length / doors_per_side (scripts/lib/s
 params/shell.yaml psd.door_pitch, so a stopped train lines up with the platform screen doors).
 
 The body is one extrusion of the cross-section ring along X; its side faces are split on a grid of door,
-window and stripe lines and each cell takes its livery material, so doors, windows, window band and stripe
-sit flush in the 3.0 m width.
+window and stripe lines and each cell takes its livery material, so windows, window band and stripe sit flush
+in the 3.0 m width. Each doorway is a hole in the side wall (the outer door seams stay on the wall as a dark
+frame) closed by two leaves, pocket doors just inside the wall, in front of a dark vestibule box (part of the
+shell mesh). Each leaf is its own node `<car>-door-<side>-<n><a|b>` under `<car>-doors-<side>` (side right =
++Z, left = -Z; n = 1..doors_per_side from -X; a = the -X leaf, b = the +X leaf) with extras slideAxis "x" /
+slideDistance (open = translate by it, into the wall pocket), the psd-panel leaf convention. A leaf is one
+primitive: material `livery.door-leaf` (the door finish) with the livery as vertex colours (COLOR_0), so a car
+costs one draw call per leaf.
 """
 
 import math
@@ -19,6 +25,8 @@ import bpy
 
 import compat
 from common import MeshData, add_mesh_object, box, hex_to_linear, link, make_material
+
+LEAF_MATERIAL = "livery.door-leaf"
 
 Params = dict[str, object]
 Ring = list[tuple[float, float]]  # (z, y)
@@ -55,6 +63,8 @@ def livery_materials(car: Params) -> dict[str, bpy.types.Material]:
         if name == "headlight":
             compat.set_emission(mat, hex_to_linear(hex_colour), num(car, "headlight_emission"))
         mats[f"livery.{name}"] = mat
+    metallic, roughness = finish["door"]
+    mats[LEAF_MATERIAL] = compat.vertex_colour_material(LEAF_MATERIAL, metallic, roughness)
     return mats  # type: ignore[return-value]
 
 
@@ -113,6 +123,15 @@ class Doors:
         d = x - c
         return abs(d) <= self.seam / 2 or abs(d) >= self.width / 2 - self.seam
 
+    @property
+    def leaf(self) -> float:
+        """Leaf width: door centre to the outer seam (each leaf carries half the centre seam)."""
+        return self.width / 2 - self.seam
+
+    def in_leaf(self, x: float) -> bool:
+        c = self.at(x)
+        return c is not None and abs(x - c) < self.leaf
+
 
 def car_doors(car: Params, length: float) -> Doors:
     n = int(car["doors_per_side"])  # type: ignore[arg-type]
@@ -148,9 +167,8 @@ def side_material(car: Params, doors: Doors, window_panes: list[tuple[float, flo
     stripe = num(car, "stripe_bottom") <= y <= num(car, "stripe_top")
     band = num(car, "window_bottom") <= y <= num(car, "window_top")
     pane_row = num(car, "window_bottom") + num(car, "window_inset") <= y <= num(car, "window_top") - num(car, "window_inset")
-    door_row = num(car, "floor_height") <= y <= num(car, "floor_height") + num(car, "door_height")
     c = doors.at(x)
-    if c is not None and door_row:
+    if c is not None and door_row(car, y):
         if doors.seam_at(x, c):
             return "livery.window_band"
         if pane_row:
@@ -165,9 +183,9 @@ def side_material(car: Params, doors: Doors, window_panes: list[tuple[float, flo
     return str(car["material_body"])
 
 
-def extrude(ring: Ring, xs: list[float], cell: Callable[[float, int], str], palette: Palette, caps: tuple[bool, bool]) -> MeshData:
-    """Prism of `ring` along X through the breakpoints `xs`; face (interval i, ring edge k) takes cell(x_mid, k).
-    `caps` closes the -X / +X end with the ring polygon."""
+def extrude(ring: Ring, xs: list[float], cell: Callable[[float, int], str | None], palette: Palette, caps: tuple[bool, bool]) -> MeshData:
+    """Prism of `ring` along X through the breakpoints `xs`; face (interval i, ring edge k) takes cell(x_mid, k),
+    or is left open where that is None. `caps` closes the -X / +X end with the ring polygon."""
     out = MeshData()
     n = len(ring)
     for x in xs:
@@ -175,27 +193,35 @@ def extrude(ring: Ring, xs: list[float], cell: Callable[[float, int], str], pale
     for i in range(len(xs) - 1):
         xm = (xs[i] + xs[i + 1]) / 2
         for k in range(n):
+            token = cell(xm, k)
+            if token is None:
+                continue
             a, b = i * n + k, i * n + (k + 1) % n
             out.faces.append((a, b, b + n, a + n))
-            out.slots.append(palette.slot(cell(xm, k)))
+            out.slots.append(palette.slot(token))
     for at, closed in ((0, caps[0]), (len(xs) - 1, caps[1])):
         if closed:
             out.faces.append(tuple(at * n + k for k in range(n)))
-            out.slots.append(palette.slot(cell(xs[at], -1)))
+            out.slots.append(palette.slot(str(cell(xs[at], -1))))
     return out
 
 
-def body_cell(car: Params, ring: Ring, doors: Doors, window_panes: list[tuple[float, float]], hw: float) -> Callable[[float, int], str]:
+def door_row(car: Params, y: float) -> bool:
+    return num(car, "floor_height") <= y <= num(car, "floor_height") + num(car, "door_height")
+
+
+def body_cell(car: Params, ring: Ring, doors: Doors, window_panes: list[tuple[float, float]], hw: float) -> Callable[[float, int], str | None]:
     n = len(ring)
 
-    def cell(x: float, k: int) -> str:
+    def cell(x: float, k: int) -> str | None:
         if k < 0:
             return str(car["material_body"])
         (z0, y0), (z1, y1) = ring[k], ring[(k + 1) % n]
         if abs(y0 - y1) < 1e-9 and y0 <= num(car, "body_bottom") + 1e-9:
             return "livery.skirt"
         if abs(abs(z0) - hw) < 1e-9 and abs(abs(z1) - hw) < 1e-9:
-            return side_material(car, doors, window_panes, x, (y0 + y1) / 2)
+            y = (y0 + y1) / 2
+            return None if door_row(car, y) and doors.in_leaf(x) else side_material(car, doors, window_panes, x, y)
         return str(car["material_body"])
 
     return cell
@@ -204,6 +230,54 @@ def body_cell(car: Params, ring: Ring, doors: Doors, window_panes: list[tuple[fl
 def add(name: str, data: MeshData, palette: Palette, mats: dict[str, bpy.types.Material], parent: bpy.types.Object, angle: float) -> None:
     obj = add_mesh_object(name, data, palette.tokens, mats, parent)
     compat.shade_smooth_by_angle(obj.data, angle)
+
+
+def leaf_ring(car: Params, z_out: float, z_in: float) -> Ring:
+    """Leaf cross-section: the outer face split on the side-wall rows between floor and door top, flat back."""
+    rows = [y for y in wall_rows(car, []) if door_row(car, y)]
+    return [*((z_out, y) for y in rows), (z_in, rows[-1]), (z_in, rows[0])]
+
+
+def vestibules(car: Params, doors: Doors, hw: float, body: tuple[float, float]) -> MeshData:
+    """One dark box per door across the car behind the leaves, wide enough to back both open leaves (clamped to
+    the body, so the head car's stays clear of the nose)."""
+    back, lw = hw - num(car, "vestibule_inset"), doors.leaf
+    y0 = num(car, "floor_height")
+    out = MeshData()
+    for c in doors.centres:
+        out.extend(box(max(body[0], c - 2 * lw), min(body[1], c + 2 * lw), y0, y0 + num(car, "door_height"), -back, back))
+    return out
+
+
+def door_leaves(part_id: str, car: Params, doors: Doors, hw: float, mats: dict[str, bpy.types.Material], root: bpy.types.Object, angle: float) -> None:
+    """Two pocket leaves per door on each side, each one primitive coloured per cell by the side livery."""
+    livery: dict[str, str] = car["livery"]  # type: ignore[assignment]
+    z_out = hw - num(car, "door_leaf_inset")
+    z_in = z_out - num(car, "door_leaf_depth")
+    lw, s = doors.leaf, doors.seam
+    for side, sign in (("right", 1), ("left", -1)):
+        group = link(bpy.data.objects.new(f"{part_id}-doors-{side}", None), root)
+        ring = [(sign * z, y) for z, y in leaf_ring(car, z_out, z_in)]
+        outer = len(ring) - 3
+
+        def cell(x: float, k: int) -> str:
+            if 0 <= k < outer:
+                return side_material(car, doors, [], x, (ring[k][1] + ring[k + 1][1]) / 2)
+            return "livery.door"
+
+        for n, c in enumerate(doors.centres, start=1):
+            for leaf, direction in (("a", -1), ("b", 1)):
+                name = f"{part_id}-door-{side}-{n}{leaf}"
+                node = link(bpy.data.objects.new(name, None), group)
+                node["slideAxis"] = "x"
+                node["slideDistance"] = direction * lw
+                xs = sorted(round(c + direction * d, 6) for d in (0.0, s / 2, lw))
+                palette = Palette()
+                data = extrude(ring, xs, cell, palette, (True, True))
+                colours = [hex_to_linear(livery[palette.tokens[i].removeprefix("livery.")]) for i in data.slots]
+                obj = add_mesh_object(f"{name}-panel", MeshData(data.verts, data.faces, [0] * len(data.faces)), [LEAF_MATERIAL], mats, node)
+                compat.set_face_colours(obj.data, colours)
+                compat.shade_smooth_by_angle(obj.data, angle)
 
 
 def car_body(part_id: str, car: Params, car_length: float, size: tuple[float, float, float], gangways: tuple[bool, bool]) -> None:
@@ -226,12 +300,15 @@ def car_body(part_id: str, car: Params, car_length: float, size: tuple[float, fl
     ring = full_ring(half_ring(car, sz, sy, []))
     palette = Palette()
     shell = extrude(ring, body_xs(car, doors, s0, s1, window_panes), body_cell(car, ring, doors, window_panes, hw), palette, (True, True))
+    shell.extend(vestibules(car, doors, hw, (s0, s1)), palette.slot("livery.window_band"))
     add(f"{part_id}-shell", shell, palette, mats, root, angle)
 
     inset = hw - num(car, "skirt_inset")
     skirt = Palette()
     skirt.slot("livery.skirt")
     add(f"{part_id}-skirt", box(s0, s1, 0.0, num(car, "body_bottom"), -inset, inset), skirt, mats, root, angle)
+
+    door_leaves(part_id, car, doors, hw, mats, root, angle)
 
     gw, gy0 = num(car, "gangway_width") / 2, num(car, "floor_height")
     gangway = MeshData()
