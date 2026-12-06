@@ -1,6 +1,6 @@
 # ADR 0001 (assets) — Scripted Blender props vs Tripo3D props
 
-Status: accepted (owner decision 2026-11-21)
+Status: accepted (owner decision 2026-11-21); amended 2026-12-06 (Tripo Studio MCP channel)
 
 Date: 2026-11-21. Builds on [platform ADR 0001](../../../platform/docs/decisions/0001-ai-3d-tool.md)
 (Tripo3D for props) and [platform ADR 0008](../../../platform/docs/decisions/0008-headless-blender-shell.md)
@@ -121,6 +121,33 @@ raw model is committed. The single front-only crop invites the flank block: the 
 generator reads the flank as volume. `props/ratangga-head-nose.yaml` (max_attempts 3, used up) and the `tripo`
 path in `scripts/compose.ts` stay as the record and as tested code; no further nose run without a new owner
 decision. Cab detail (windscreen, headlights, roof curve) is refined in the Blender script instead, 0 credits.
+
+## Amendment: Tripo Studio MCP channel (owner 2026-12-06)
+
+Status: accepted (platform decisions 55, 82, 83, 84). Adds a second Tripo channel next to the API runner;
+the classification above is unchanged and narrowed below.
+
+- **Channel.** Tripo Studio, driven from a Claude Code session in this repo through the Tripo Studio
+  MCP server (OAuth to the owner's Studio account; no key in any file). Studio credits are a separate
+  balance from the API credits: Studio tasks are recorded in the same ledger with `channel: studio`
+  and do **not** count toward the API cap (`capCredits`); they count toward `studioCapCredits`
+  instead, and the owner sets a cap per session before the first generate.
+- **Classification.** Tripo (either channel) only for **free-standing, shape-heavy props** (bench,
+  TVM, waste bin, planter, service booth, extinguisher cabinet) and the **crowd figures** (generic
+  commuters, no faces or logos). **Never train parts** (see "Ratangga nose: scripted") and **never
+  dimension-critical props** (anything that meets the shell's geometry: PSD, gates, escalators, lift,
+  entrance, sign frames). Those stay Blender scripts.
+- **Inputs** (platform decision 82): text prompts or the owner's own images only; no third-party photos.
+  The Studio channel currently takes text prompts only.
+- **Config and intake.** `props/<id>.yaml` with `channel: studio` records the prompt verbatim, the Studio
+  model label, the MCP request settings, the face budget, a reference credit estimate and
+  `max_attempts` (≤ 2, decision 84). After a generate the model is exported as a triangle GLB and
+  `scripts/tripo/studio.ts intake` saves it as `raw/props/<id>.glb` (Git LFS) and appends a ledger
+  entry: channel, task id, idempotency key, model, settings, credits, date, config hash (sha256 of
+  tool, model, prompt and settings). `make all` reads only committed files; generation is never part
+  of it. The size check is the existing one (one uniform scale, other sides within ±25%).
+- **Licence** (decision 82): Studio outputs on a paid plan are owned by the user and ship under
+  CC BY 4.0 (`LICENSE-docs`) like the other assets.
 
 ## Consequences
 
