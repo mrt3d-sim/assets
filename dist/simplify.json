@@ -190,5 +190,23 @@
     "error": 0.005,
     "target": 55,
     "reached": 52
+  },
+  "props/tvm.lod0.glb": {
+    "mode": "standard",
+    "error": 0.005,
+    "target": 10000,
+    "reached": 9999
+  },
+  "props/tvm.lod1.glb": {
+    "mode": "standard",
+    "error": 0.02,
+    "target": 4999,
+    "reached": 8884
+  },
+  "props/tvm.lod2.glb": {
+    "mode": "permissive",
+    "error": 0.002,
+    "target": 1999,
+    "reached": 1994
   }
 }

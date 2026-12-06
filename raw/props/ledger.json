@@ -82,14 +82,15 @@
       },
       "idempotencyKey": "tvm-a-1",
       "configHash": "b1522733ae0534ffb999effb186fc47ef39fe173ad096b650970552830dc3d8d",
-      "status": "success",
+      "status": "rejected",
       "estimate": 70,
       "credits": 70,
-      "date": "2026-12-06"
+      "date": "2026-12-06",
+      "reason": "owner 2026-12-06: lost the TVM A/B to tvm-b (shipped as tvm); crumpled shading after 98.7% decimation to the 6,000-triangle budget; raw model not kept"
     },
     {
       "taskId": "01a24b96-4370-7630-b860-4b44deece783",
-      "prop": "tvm-b",
+      "prop": "tvm",
       "channel": "studio",
       "type": "text_to_model",
       "model": "P2.0",

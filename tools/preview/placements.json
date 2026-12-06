@@ -116,6 +116,42 @@
         "ENT-2"
       ],
       "_note": "ENT-n: centre of each ESC-C pair at street level (11.5)"
+    },
+    {
+      "id": "tvm",
+      "position": [
+        -36.0,
+        6,
+        -16.1
+      ],
+      "yaw": 0,
+      "repeat": {
+        "count": 2,
+        "step": [
+          1.2,
+          0,
+          0
+        ]
+      },
+      "_note": "TVM-1/TVM-2 on the south wall, front +Z. assumption (owner 2026-12-06 asked for 2-4 spots; not from a site survey): unpaid concourse side (x < -31.5, west of GATE-1/GATE-2 at x -30, passengers walk +X), back against the concourse wall (inner face z -16.6 / +16.6, SHELL-concourse-walls) with a 0.05 m gap: root z = wall -/+ (0.9/2 + 0.05). Two pairs at 1.2 m pitch (1.0 m wide cabinets), screens facing into the concourse. Clear of STR-C1 (x -49..-41) and ESC-C1/C2 (x -66..-54)"
+    },
+    {
+      "id": "tvm",
+      "position": [
+        -36.0,
+        6,
+        16.1
+      ],
+      "yaw": 180,
+      "repeat": {
+        "count": 2,
+        "step": [
+          1.2,
+          0,
+          0
+        ]
+      },
+      "_note": "TVM-3/TVM-4 on the north wall, front -Z. Same assumption as TVM-1/2"
     }
   ]
 }

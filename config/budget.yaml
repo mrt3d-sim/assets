@@ -135,6 +135,14 @@ props:
       value: [2.0, 0.6, 0.06]
       unit: m
       assumption: "typical framed wayfinding sign 2.0 m wide, 60 mm thick; 0.6 m is the overall height including the hanger rods on top (params/props.yaml rod_length 0.1 m, so the panel is 0.5 m). Scripted prop, exact size; real sign sizes come from params/signage.yaml"
+  tvm:
+    faces:
+      value: 10000
+      assumption: "owner 2026-12-06: the Tripo Studio P2.0 Smart Mesh output (23,320 triangles) cannot be simplified below about 9,300 within the error ladder; props/tvm.yaml"
+    size:
+      value: [1.0, 1.9, 0.9]
+      unit: m
+      assumption: "generic free-standing ticket vending machine 1.0 m wide, 1.9 m tall; 0.9 m deep (owner 2026-12-06): wall-standing cabinet, both Studio A/B outputs came back about 0.95 m deep. Not an MRT figure"
 
 # Parts of composite props (not shipped on their own; a Tripo3D part has its own props/<id>.yaml). size
 # [x, y, z] in the composed prop's frame.
