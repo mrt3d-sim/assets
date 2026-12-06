@@ -2,8 +2,8 @@
 # Generic ticket vending machine (platform decision 58: no MRT logos or branding). Text prompt only (decision 82).
 # Studio settings "P2.0, Smart Mesh, triangle topology, 50k polycount" (owner 2026-12-06): family smart_mesh +
 # Nexus-v2.0 = P2.0; quad false = triangles. face_limit 25000: the MCP's maximum for P2 triangles (500-25000),
-# so the asked 50k cannot be sent. Texture settings as variant A (4K, Remove Lighting, PBR; assumption: the
-# owner gave none for B) so both reach optimize at the same source texture size.
+# so the asked 50k cannot be sent. Texture settings as variant A (4K, Remove Lighting, PBR; confirmed by the
+# owner 2026-12-06) so both reach optimize at the same source texture size.
 # face_budget, max_attempts: as tvm-a. credits_estimate: platform decision 84 (100), a reference figure.
 id: tvm-b
 channel: studio
