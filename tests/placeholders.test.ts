@@ -15,6 +15,8 @@ const hasBlender = spawnSync(blender, ["--version"], { stdio: "ignore" }).status
 // Scripted props (params/props.yaml) have no placeholder.
 const IDS = ["bench"];
 const SCRIPTED = ["sign-frame", "psd-panel", "ticket-gate", "escalator", "escalator-concourse", "lift", "entrance-stub", "ratangga-middle", "ratangga-head"];
+// Tripo Studio props ship their committed raw model and have no placeholder either.
+const STUDIO = ["tvm"];
 
 type Budget = { props: Record<string, { faces: number; size: [number, number, number] }> };
 
@@ -31,7 +33,7 @@ function build(dir: string): void {
 
 test("budget.yaml props are sourced and complete", () => {
   assert.deepEqual(loaded.issues, []);
-  assert.deepEqual(Object.keys(budget.props).sort(), [...IDS, ...SCRIPTED].sort());
+  assert.deepEqual(Object.keys(budget.props).sort(), [...IDS, ...SCRIPTED, ...STUDIO].sort());
 });
 
 test("placeholder props build, fit budgets and are deterministic", { skip: !hasBlender, timeout: 900_000 }, async () => {
