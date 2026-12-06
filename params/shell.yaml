@@ -153,10 +153,6 @@ finishes:
     value: 0.6
     unit: m
     assumption: "queue line distance from the platform edge (platform photo); unpublished"
-  decal_lift:
-    value: 0.002
-    unit: m
-    assumption: "height of floor decals above the floor to avoid z-fighting; rendering choice"
 
 # DESIGN "3D look" Lighting: cool-white emissive LED strips plus baked lightmaps (scripts/blender/bake.py).
 lighting:
