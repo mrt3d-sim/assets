@@ -39,17 +39,27 @@ node --env-file-if-exists=.env scripts/tripo/inspect.ts <task-id>  # read-only: 
 `make all` honours `DIST=<dir>` (default `dist`). A scripted prop (listed in `params/props.yaml`) is always built by
 `scripts/blender/props.py` and has no `props/<id>.yaml`; the runner refuses it without a network call. Any other
 prop uses `raw/props/<id>.glb` when it exists, else the scripted placeholder from `scripts/blender/placeholders.py`
-(only the bench has a Tripo3D config and placeholder now; the ratangga-head-nose part has a Tripo3D config but no placeholder: the scripted nose stands in). The runner refuses a task when the ledger
+(only the bench has a placeholder; `tvm` is a Tripo Studio prop with its raw model committed; the ratangga-head-nose part has a Tripo3D config but no placeholder: the scripted nose stands in). The runner refuses a task when the ledger
 (`raw/props/ledger.json`: successful credits plus unresolved tasks at estimate) plus the estimate would pass
 1,800 credits (tasks of scripted props, such as the spent sign-frame task, still count), or when the account balance minus frozen credits is below the estimate. A create whose outcome
 is unknown, two consecutive failures, or code 2010 stop the runner for the owner.
+
+Tripo Studio channel (ADR 0001 amendment): a prop with `channel: studio` in `props/<id>.yaml` is generated in a
+Claude Code session through the Tripo Studio MCP server, never by `make`. `node scripts/tripo/studio.ts plan <id>`
+prints the exact request (prompt verbatim, settings, idempotency key); after the generate,
+`node scripts/tripo/studio.ts intake <id> --task <uuid> --glb <triangle.glb> --credits <n>` saves
+`raw/props/<id>.glb` and appends a ledger entry (`channel: studio`, task id, key, model, settings, real credits,
+date, config hash). Studio credits are a separate balance (`studioCapCredits`, 1,500) and do not count toward the
+API cap. A config's `texture_edits` (`scripts/texture-edit.ts`) are applied by `make optimize` to the raw textures:
+`fill` paints out marks from the surrounding texels, `panels` clamps metalness and raises roughness in texel
+rects; the raw model is never changed and the manifest records the edit under `provenance.modifications`.
 
 ## Outputs (`dist/`, Git LFS except the manifest)
 
 - `shell.glb`: Bundaran HI station shell (one file, LOD 0).
 - `signage.glb`: textured `SIGN-*` planes (KTX2 textures).
 - `props/<id>.lod0.glb`, `.lod1.glb`, `.lod2.glb`: per-prop LODs (bench, entrance-stub, escalator, escalator-concourse, lift,
-  psd-panel, ratangga-head (composite: scripted body + nose), ratangga-middle, sign-frame, ticket-gate).
+  psd-panel, ratangga-head (composite: scripted body + nose), ratangga-middle, sign-frame, ticket-gate, tvm (Tripo Studio)).
 - `splash.lottie`: dotLottie splash, 480x480, 30 fps, drawn from the original "MRT3D Sim" project mark
   (wordmark from Barlow SemiBold outlines plus a simplified train front; no MRT Jakarta logo).
 - `brand/logo-white.png` (+ `.svg`, `.provenance.json`): the reversed project mark for the apps' sign bands, built by

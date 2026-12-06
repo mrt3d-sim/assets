@@ -65,14 +65,14 @@ const studioTask = (over: Partial<LedgerTask> = {}): LedgerTask => ({
   ...over,
 });
 
-test("committed studio configs (TVM A/B) load and validate", () => {
-  for (const id of ["tvm-a", "tvm-b"]) {
+test("committed studio configs (TVM A/B: tvm-a rejected, tvm shipped) load and validate", () => {
+  for (const id of ["tvm-a", "tvm"]) {
     const cfg = loadStudioConfig(root, id);
     assert.equal(cfg.channel, "studio");
     assert.ok(cfg.max_attempts <= 2, "decision 84: max 2 attempts per prop");
     assert.doesNotMatch(cfg.prompt, /\b(MRT|Jakarta)\b/i, "generic prompt, no brand");
   }
-  assert.equal(loadStudioConfig(root, "tvm-a").prompt, loadStudioConfig(root, "tvm-b").prompt, "A/B uses one prompt");
+  assert.equal(loadStudioConfig(root, "tvm-a").prompt, loadStudioConfig(root, "tvm").prompt, "A/B uses one prompt");
 });
 
 test("studio config validation refuses bad fields", () => {

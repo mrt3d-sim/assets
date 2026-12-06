@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 7279609,
+  "payloadBytes": 9417185,
   "assets": [
     {
       "id": "shell",
@@ -650,6 +650,72 @@
           "https://commons.wikimedia.org/wiki/File:Ticket_barriers_at_Bundaran_HI_MRT_Station.jpg"
         ],
         "params": "params/props.yaml"
+      }
+    },
+    {
+      "id": "tvm",
+      "kind": "prop",
+      "lods": [
+        {
+          "level": 0,
+          "path": "props/tvm.lod0.glb",
+          "bytes": 1474588,
+          "triangles": 9999,
+          "simplifier": {
+            "mode": "standard",
+            "error": 0.005,
+            "target": 10000,
+            "reached": 9999
+          }
+        },
+        {
+          "level": 1,
+          "path": "props/tvm.lod1.glb",
+          "bytes": 522468,
+          "triangles": 8884,
+          "simplifier": {
+            "mode": "standard",
+            "error": 0.02,
+            "target": 4999,
+            "reached": 8884
+          }
+        },
+        {
+          "level": 2,
+          "path": "props/tvm.lod2.glb",
+          "bytes": 140520,
+          "triangles": 1994,
+          "simplifier": {
+            "mode": "permissive",
+            "error": 0.002,
+            "target": 1999,
+            "reached": 1994
+          }
+        }
+      ],
+      "uniformScale": 1.9009281875915973,
+      "provenance": {
+        "generator": "tripo3d",
+        "script": "scripts/tripo/studio.ts",
+        "references": [
+          "https://studio.tripo3d.ai"
+        ],
+        "params": "props/tvm.yaml",
+        "tripo": {
+          "taskIds": [
+            "01a24b96-4370-7630-b860-4b44deece783"
+          ],
+          "model": "P2.0",
+          "textureModel": "P2.0",
+          "configHash": "e5d1e96f428defa8c220c78935eb0f3c5494aaee3200d98175ee0bf7ad2b5e2b",
+          "creditsUsed": 115,
+          "attribution": [],
+          "channel": "studio",
+          "license": "CC BY 4.0"
+        },
+        "modifications": [
+          "texture edited: pseudo-text removed (screen bezel, tray, card-reader label); flat panels repainted as non-metal painted steel"
+        ]
       }
     }
   ],

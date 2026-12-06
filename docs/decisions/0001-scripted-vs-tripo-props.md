@@ -156,7 +156,7 @@ Same prompt, two Studio models, both optimised by `make optimize` with 1024/512/
 | Variant | Studio model | Raw | After optimize | Credits | Result |
 |---|---|---|---|---|---|
 | `tvm-a` | H3.5 Preview HD (detailed, face_limit 500k, 4K) | 472,744 tris | 5,998 / 2,998 / 1,198 | 70 | **rejected**: crumpled, foil-like shading at every LOD after 98.7% decimation (also without the normal map, so it is the geometry) |
-| `tvm-b` → `tvm` | P2.0 Smart Mesh (triangles, face_limit 25k, 4K) | 23,320 tris | about 10,000 at LOD0 | 115 | **picked**: clean shape at every LOD; three illegible pseudo-text marks painted out by script |
+| `tvm-b` → `tvm` | P2.0 Smart Mesh (triangles, face_limit 25k, 4K) | 23,320 tris | about 10,000 at LOD0 | 115 | **picked**: clean shape at every LOD; by script (`texture_edits`, `make optimize`): three illegible pseudo-text marks painted out, mirror-metal flat panels repainted as satin painted steel |
 
 Rule for Studio props: **use P2.0 Smart Mesh with `face_limit` close to the final face budget**. H3.5
 HD output does not survive decimation to browser budgets (thousands of triangles). Both models
