@@ -2,8 +2,9 @@
 # Generic ticket vending machine (platform decision 58: no MRT logos or branding). Text prompt only (decision 82).
 # Studio settings "H3.5 Preview, HD Model, Ultra Mesh, texture 4K, Remove Lighting, PBR" (owner 2026-12-06):
 # family hd + v3.5 = H3.5 Preview HD; geometry_quality detailed = Ultra Mesh (assumption: the MCP has no
-# "Ultra Mesh" name); texture_quality detailed = 4K; delight = Remove Lighting. "Part completion" has no
-# tripo_text_to_model argument and is not sent.
+# "Ultra Mesh" name); texture_quality detailed = 4K; delight = Remove Lighting. "Part completion" skipped
+# (owner 2026-12-06; no tripo_text_to_model argument). face_limit 500000 (owner 2026-12-06): caps the raw LFS
+# file instead of the 5,000,000 default for detailed; optimize decimates to face_budget either way.
 # face_budget: assumption, 6,000 triangles after make optimize (3 x the bench's 2,000: screen bezel, tray,
 # canopy); same budget for both variants. credits_estimate: platform decision 84 (70, discounted), a reference
 # figure, not a verified charge. max_attempts 1: the A/B uses the TVM's 2 attempts (decision 84).
@@ -22,6 +23,7 @@ request:
   family: hd
   model_version: v3.5-20261108
   geometry_quality: detailed
+  face_limit: 500000
   texture: true
   texture_quality: detailed
   delight: true
