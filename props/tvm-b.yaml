@@ -1,0 +1,30 @@
+# Tripo Studio MCP config (ADR 0001 amendment 2026-12-06), TVM A/B variant B. Concept/demo, data simulated.
+# Generic ticket vending machine (platform decision 58: no MRT logos or branding). Text prompt only (decision 82).
+# Studio settings "P2.0, Smart Mesh, triangle topology, 50k polycount" (owner 2026-12-06): family smart_mesh +
+# Nexus-v2.0 = P2.0; quad false = triangles. face_limit 25000: the MCP's maximum for P2 triangles (500-25000),
+# so the asked 50k cannot be sent. Texture settings as variant A (4K, Remove Lighting, PBR; assumption: the
+# owner gave none for B) so both reach optimize at the same source texture size.
+# face_budget, max_attempts: as tvm-a. credits_estimate: platform decision 84 (100), a reference figure.
+id: tvm-b
+channel: studio
+tool: tripo_text_to_model
+model: P2.0
+prompt: >-
+  A generic self-service ticket vending machine for a metro station concourse: one free-standing
+  upright cabinet about 1.0 m wide, 1.9 m tall and 0.6 m deep, brushed stainless steel and light grey
+  painted panels, a slightly recessed touchscreen with a plain blank dark screen, a card reader, a
+  coin slot, a ticket and change tray at waist height and a small canopy above the screen. Clean,
+  modern industrial design. No text, no numbers, no logos, no brand names, no icons on the screen or
+  the body, no people. Isolated object on a plain background.
+request:
+  family: smart_mesh
+  model_version: Nexus-v2.0-20260801
+  quad: false
+  face_limit: 25000
+  texture: true
+  texture_quality: detailed
+  delight: true
+  pbr: true
+face_budget: 6000
+credits_estimate: 100
+max_attempts: 1
