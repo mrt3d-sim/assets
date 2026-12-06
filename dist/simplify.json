@@ -208,5 +208,149 @@
     "error": 0.002,
     "target": 1999,
     "reached": 1994
+  },
+  "props/crowd-office.lod0.glb": {
+    "mode": "standard",
+    "error": 0.005,
+    "target": 1500,
+    "reached": 1499
+  },
+  "props/crowd-office.lod1.glb": {
+    "mode": "standard",
+    "error": 0.01,
+    "target": 599,
+    "reached": 598
+  },
+  "props/crowd-office.lod2.glb": {
+    "mode": "permissive",
+    "error": 0.02,
+    "target": 199,
+    "reached": 199
+  },
+  "props/crowd-hijab.lod0.glb": {
+    "mode": "standard",
+    "error": 0.005,
+    "target": 1500,
+    "reached": 1499
+  },
+  "props/crowd-hijab.lod1.glb": {
+    "mode": "standard",
+    "error": 0.01,
+    "target": 599,
+    "reached": 599
+  },
+  "props/crowd-hijab.lod2.glb": {
+    "mode": "permissive",
+    "error": 0.02,
+    "target": 199,
+    "reached": 198
+  },
+  "props/crowd-student.lod0.glb": {
+    "mode": "standard",
+    "error": 0.01,
+    "target": 1500,
+    "reached": 1499
+  },
+  "props/crowd-student.lod1.glb": {
+    "mode": "standard",
+    "error": 0.02,
+    "target": 599,
+    "reached": 1027
+  },
+  "props/crowd-student.lod2.glb": {
+    "mode": "permissive",
+    "error": 0.02,
+    "target": 199,
+    "reached": 196
+  },
+  "props/crowd-elder.lod0.glb": {
+    "mode": "standard",
+    "error": 0.005,
+    "target": 1500,
+    "reached": 1500
+  },
+  "props/crowd-elder.lod1.glb": {
+    "mode": "standard",
+    "error": 0.02,
+    "target": 600,
+    "reached": 600
+  },
+  "props/crowd-elder.lod2.glb": {
+    "mode": "permissive",
+    "error": 0.02,
+    "target": 199,
+    "reached": 198
+  },
+  "props/planter.lod0.glb": {
+    "mode": "standard",
+    "error": 0.005,
+    "target": 3000,
+    "reached": 3000
+  },
+  "props/planter.lod1.glb": {
+    "mode": "standard",
+    "error": 0.01,
+    "target": 1500,
+    "reached": 1500
+  },
+  "props/planter.lod2.glb": {
+    "mode": "permissive",
+    "error": 0.02,
+    "target": 600,
+    "reached": 600
+  },
+  "props/service-booth.lod0.glb": {
+    "mode": "standard",
+    "error": 0.001,
+    "target": 6000,
+    "reached": 6000
+  },
+  "props/service-booth.lod1.glb": {
+    "mode": "standard",
+    "error": 0.02,
+    "target": 3000,
+    "reached": 3869
+  },
+  "props/service-booth.lod2.glb": {
+    "mode": "permissive",
+    "error": 0.005,
+    "target": 1200,
+    "reached": 1200
+  },
+  "props/waste-bin.lod0.glb": {
+    "mode": "standard",
+    "error": 0.005,
+    "target": 2000,
+    "reached": 1999
+  },
+  "props/waste-bin.lod1.glb": {
+    "mode": "standard",
+    "error": 0.01,
+    "target": 999,
+    "reached": 999
+  },
+  "props/waste-bin.lod2.glb": {
+    "mode": "permissive",
+    "error": 0.01,
+    "target": 399,
+    "reached": 399
+  },
+  "props/extinguisher-cabinet.lod0.glb": {
+    "mode": "standard",
+    "error": 0.01,
+    "target": 1500,
+    "reached": 1499
+  },
+  "props/extinguisher-cabinet.lod1.glb": {
+    "mode": "standard",
+    "error": 0.02,
+    "target": 749,
+    "reached": 1219
+  },
+  "props/extinguisher-cabinet.lod2.glb": {
+    "mode": "permissive",
+    "error": 0.02,
+    "target": 299,
+    "reached": 299
   }
 }

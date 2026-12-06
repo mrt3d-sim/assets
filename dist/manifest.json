@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 9417185,
+  "payloadBytes": 19809925,
   "assets": [
     {
       "id": "shell",
@@ -172,6 +172,258 @@
       }
     },
     {
+      "id": "crowd-elder",
+      "kind": "prop",
+      "lods": [
+        {
+          "level": 0,
+          "path": "props/crowd-elder.lod0.glb",
+          "bytes": 477052,
+          "triangles": 1500,
+          "simplifier": {
+            "mode": "standard",
+            "error": 0.005,
+            "target": 1500,
+            "reached": 1500
+          }
+        },
+        {
+          "level": 1,
+          "path": "props/crowd-elder.lod1.glb",
+          "bytes": 141796,
+          "triangles": 600,
+          "simplifier": {
+            "mode": "standard",
+            "error": 0.02,
+            "target": 600,
+            "reached": 600
+          }
+        },
+        {
+          "level": 2,
+          "path": "props/crowd-elder.lod2.glb",
+          "bytes": 44232,
+          "triangles": 198,
+          "simplifier": {
+            "mode": "permissive",
+            "error": 0.02,
+            "target": 199,
+            "reached": 198
+          }
+        }
+      ],
+      "uniformScale": 1.6207914020517833,
+      "provenance": {
+        "generator": "tripo3d",
+        "script": "scripts/tripo/studio.ts",
+        "references": [
+          "https://studio.tripo3d.ai"
+        ],
+        "params": "props/crowd-elder.yaml",
+        "tripo": {
+          "taskIds": [
+            "01a24c4e-873a-7df4-bca1-9efa23b9dbb5"
+          ],
+          "model": "P2.0",
+          "textureModel": "P2.0",
+          "configHash": "8598affea6bda4e2061190da4cb6fd1bd75ee88440f86d04ef0437ade419de67",
+          "creditsUsed": 115,
+          "attribution": [],
+          "channel": "studio",
+          "license": "CC BY 4.0"
+        }
+      }
+    },
+    {
+      "id": "crowd-hijab",
+      "kind": "prop",
+      "lods": [
+        {
+          "level": 0,
+          "path": "props/crowd-hijab.lod0.glb",
+          "bytes": 481548,
+          "triangles": 1499,
+          "simplifier": {
+            "mode": "standard",
+            "error": 0.005,
+            "target": 1500,
+            "reached": 1499
+          }
+        },
+        {
+          "level": 1,
+          "path": "props/crowd-hijab.lod1.glb",
+          "bytes": 142696,
+          "triangles": 599,
+          "simplifier": {
+            "mode": "standard",
+            "error": 0.01,
+            "target": 599,
+            "reached": 599
+          }
+        },
+        {
+          "level": 2,
+          "path": "props/crowd-hijab.lod2.glb",
+          "bytes": 44420,
+          "triangles": 198,
+          "simplifier": {
+            "mode": "permissive",
+            "error": 0.02,
+            "target": 199,
+            "reached": 198
+          }
+        }
+      ],
+      "uniformScale": 1.6007816316560821,
+      "provenance": {
+        "generator": "tripo3d",
+        "script": "scripts/tripo/studio.ts",
+        "references": [
+          "https://studio.tripo3d.ai"
+        ],
+        "params": "props/crowd-hijab.yaml",
+        "tripo": {
+          "taskIds": [
+            "01a24c4c-23f6-7efd-982c-1f68c565944f"
+          ],
+          "model": "P2.0",
+          "textureModel": "P2.0",
+          "configHash": "5c1b20828a21d7f170c5a1ee6ac55c12c3c7ce4d0b7694ba4d5e8b81f0febaf7",
+          "creditsUsed": 115,
+          "attribution": [],
+          "channel": "studio",
+          "license": "CC BY 4.0"
+        }
+      }
+    },
+    {
+      "id": "crowd-office",
+      "kind": "prop",
+      "lods": [
+        {
+          "level": 0,
+          "path": "props/crowd-office.lod0.glb",
+          "bytes": 438516,
+          "triangles": 1499,
+          "simplifier": {
+            "mode": "standard",
+            "error": 0.005,
+            "target": 1500,
+            "reached": 1499
+          }
+        },
+        {
+          "level": 1,
+          "path": "props/crowd-office.lod1.glb",
+          "bytes": 135060,
+          "triangles": 598,
+          "simplifier": {
+            "mode": "standard",
+            "error": 0.01,
+            "target": 599,
+            "reached": 598
+          }
+        },
+        {
+          "level": 2,
+          "path": "props/crowd-office.lod2.glb",
+          "bytes": 43256,
+          "triangles": 199,
+          "simplifier": {
+            "mode": "permissive",
+            "error": 0.02,
+            "target": 199,
+            "reached": 199
+          }
+        }
+      ],
+      "uniformScale": 1.7208402540302883,
+      "provenance": {
+        "generator": "tripo3d",
+        "script": "scripts/tripo/studio.ts",
+        "references": [
+          "https://studio.tripo3d.ai"
+        ],
+        "params": "props/crowd-office.yaml",
+        "tripo": {
+          "taskIds": [
+            "01a24c4c-1cc8-7058-8a7a-86d2abed5c70"
+          ],
+          "model": "P2.0",
+          "textureModel": "P2.0",
+          "configHash": "cecb79dec924713e9cce71b1f94e312d568adb794bb2c0a8962dcd9447f5dc41",
+          "creditsUsed": 115,
+          "attribution": [],
+          "channel": "studio",
+          "license": "CC BY 4.0"
+        }
+      }
+    },
+    {
+      "id": "crowd-student",
+      "kind": "prop",
+      "lods": [
+        {
+          "level": 0,
+          "path": "props/crowd-student.lod0.glb",
+          "bytes": 533016,
+          "triangles": 1499,
+          "simplifier": {
+            "mode": "standard",
+            "error": 0.01,
+            "target": 1500,
+            "reached": 1499
+          }
+        },
+        {
+          "level": 1,
+          "path": "props/crowd-student.lod1.glb",
+          "bytes": 167456,
+          "triangles": 1027,
+          "simplifier": {
+            "mode": "standard",
+            "error": 0.02,
+            "target": 599,
+            "reached": 1027
+          }
+        },
+        {
+          "level": 2,
+          "path": "props/crowd-student.lod2.glb",
+          "bytes": 48556,
+          "triangles": 196,
+          "simplifier": {
+            "mode": "permissive",
+            "error": 0.02,
+            "target": 199,
+            "reached": 196
+          }
+        }
+      ],
+      "uniformScale": 1.660810942843185,
+      "provenance": {
+        "generator": "tripo3d",
+        "script": "scripts/tripo/studio.ts",
+        "references": [
+          "https://studio.tripo3d.ai"
+        ],
+        "params": "props/crowd-student.yaml",
+        "tripo": {
+          "taskIds": [
+            "01a24c4e-7bda-7e23-925b-622a24af4039"
+          ],
+          "model": "P2.0",
+          "textureModel": "P2.0",
+          "configHash": "aa2a48e3e373b692d3d89eee1ec152b4518d1795e1b0ed9741a5084b6312238f",
+          "creditsUsed": 115,
+          "attribution": [],
+          "channel": "studio",
+          "license": "CC BY 4.0"
+        }
+      }
+    },
+    {
       "id": "entrance-stub",
       "kind": "prop",
       "lods": [
@@ -322,6 +574,72 @@
       }
     },
     {
+      "id": "extinguisher-cabinet",
+      "kind": "prop",
+      "lods": [
+        {
+          "level": 0,
+          "path": "props/extinguisher-cabinet.lod0.glb",
+          "bytes": 1047808,
+          "triangles": 1499,
+          "simplifier": {
+            "mode": "standard",
+            "error": 0.01,
+            "target": 1500,
+            "reached": 1499
+          }
+        },
+        {
+          "level": 1,
+          "path": "props/extinguisher-cabinet.lod1.glb",
+          "bytes": 322328,
+          "triangles": 1219,
+          "simplifier": {
+            "mode": "standard",
+            "error": 0.02,
+            "target": 749,
+            "reached": 1219
+          }
+        },
+        {
+          "level": 2,
+          "path": "props/extinguisher-cabinet.lod2.glb",
+          "bytes": 96792,
+          "triangles": 299,
+          "simplifier": {
+            "mode": "permissive",
+            "error": 0.02,
+            "target": 299,
+            "reached": 299
+          }
+        }
+      ],
+      "uniformScale": 0.9004396678065462,
+      "provenance": {
+        "generator": "tripo3d",
+        "script": "scripts/tripo/studio.ts",
+        "references": [
+          "https://studio.tripo3d.ai"
+        ],
+        "params": "props/extinguisher-cabinet.yaml",
+        "tripo": {
+          "taskIds": [
+            "01a24c52-61eb-725b-8cb2-ee742ab52dad"
+          ],
+          "model": "P2.0",
+          "textureModel": "P2.0",
+          "configHash": "9be7be948ce6e1a95994238c2a5443b34a656db9596ac8a03fbb0ca92bb66342",
+          "creditsUsed": 115,
+          "attribution": [],
+          "channel": "studio",
+          "license": "CC BY 4.0"
+        },
+        "modifications": [
+          "texture edited: pseudo-text row on the extinguisher label painted out"
+        ]
+      }
+    },
+    {
       "id": "lift",
       "kind": "prop",
       "lods": [
@@ -369,6 +687,69 @@
           "https://www.jakartamrt.co.id/layanan-pelanggan/stasiun/bundaran-hi-bank-jakarta"
         ],
         "params": "params/props.yaml"
+      }
+    },
+    {
+      "id": "planter",
+      "kind": "prop",
+      "lods": [
+        {
+          "level": 0,
+          "path": "props/planter.lod0.glb",
+          "bytes": 1490324,
+          "triangles": 3000,
+          "simplifier": {
+            "mode": "standard",
+            "error": 0.005,
+            "target": 3000,
+            "reached": 3000
+          }
+        },
+        {
+          "level": 1,
+          "path": "props/planter.lod1.glb",
+          "bytes": 442104,
+          "triangles": 1500,
+          "simplifier": {
+            "mode": "standard",
+            "error": 0.01,
+            "target": 1500,
+            "reached": 1500
+          }
+        },
+        {
+          "level": 2,
+          "path": "props/planter.lod2.glb",
+          "bytes": 126296,
+          "triangles": 600,
+          "simplifier": {
+            "mode": "permissive",
+            "error": 0.02,
+            "target": 600,
+            "reached": 600
+          }
+        }
+      ],
+      "uniformScale": 1.4006839276990717,
+      "provenance": {
+        "generator": "tripo3d",
+        "script": "scripts/tripo/studio.ts",
+        "references": [
+          "https://studio.tripo3d.ai"
+        ],
+        "params": "props/planter.yaml",
+        "tripo": {
+          "taskIds": [
+            "01a24c50-1758-7638-b7f5-896ee073c0eb"
+          ],
+          "model": "P2.0",
+          "textureModel": "P2.0",
+          "configHash": "9ffd3faa2c7760461290fa3ce5f7cb0aec5d9d1a7e37fb2a14a6923d240b94bd",
+          "creditsUsed": 115,
+          "attribution": [],
+          "channel": "studio",
+          "license": "CC BY 4.0"
+        }
       }
     },
     {
@@ -553,6 +934,72 @@
       }
     },
     {
+      "id": "service-booth",
+      "kind": "prop",
+      "lods": [
+        {
+          "level": 0,
+          "path": "props/service-booth.lod0.glb",
+          "bytes": 1521624,
+          "triangles": 6000,
+          "simplifier": {
+            "mode": "standard",
+            "error": 0.001,
+            "target": 6000,
+            "reached": 6000
+          }
+        },
+        {
+          "level": 1,
+          "path": "props/service-booth.lod1.glb",
+          "bytes": 473536,
+          "triangles": 3869,
+          "simplifier": {
+            "mode": "standard",
+            "error": 0.02,
+            "target": 3000,
+            "reached": 3869
+          }
+        },
+        {
+          "level": 2,
+          "path": "props/service-booth.lod2.glb",
+          "bytes": 138264,
+          "triangles": 1200,
+          "simplifier": {
+            "mode": "permissive",
+            "error": 0.005,
+            "target": 1200,
+            "reached": 1200
+          }
+        }
+      ],
+      "uniformScale": 2.501221299462628,
+      "provenance": {
+        "generator": "tripo3d",
+        "script": "scripts/tripo/studio.ts",
+        "references": [
+          "https://studio.tripo3d.ai"
+        ],
+        "params": "props/service-booth.yaml",
+        "tripo": {
+          "taskIds": [
+            "01a24c51-0ce9-7033-bec2-cc0e56d67e2e"
+          ],
+          "model": "P2.0",
+          "textureModel": "P2.0",
+          "configHash": "47ed3f806ee120a81759bcd140e8b68241c318821d7ee55c8d26fe78dc4e2a6d",
+          "creditsUsed": 115,
+          "attribution": [],
+          "channel": "studio",
+          "license": "CC BY 4.0"
+        },
+        "modifications": [
+          "texture edited: legible pseudo-text \"2.5 m\" on the front lower panel painted out"
+        ]
+      }
+    },
+    {
       "id": "sign-frame",
       "kind": "prop",
       "lods": [
@@ -716,6 +1163,70 @@
         "modifications": [
           "texture edited: pseudo-text removed (screen bezel, tray, card-reader label); flat panels repainted as non-metal painted steel"
         ]
+      }
+    },
+    {
+      "id": "waste-bin",
+      "kind": "prop",
+      "lods": [
+        {
+          "level": 0,
+          "path": "props/waste-bin.lod0.glb",
+          "bytes": 1485644,
+          "triangles": 1999,
+          "simplifier": {
+            "mode": "standard",
+            "error": 0.005,
+            "target": 2000,
+            "reached": 1999
+          }
+        },
+        {
+          "level": 1,
+          "path": "props/waste-bin.lod1.glb",
+          "bytes": 427960,
+          "triangles": 999,
+          "simplifier": {
+            "mode": "standard",
+            "error": 0.01,
+            "target": 999,
+            "reached": 999
+          }
+        },
+        {
+          "level": 2,
+          "path": "props/waste-bin.lod2.glb",
+          "bytes": 122456,
+          "triangles": 399,
+          "simplifier": {
+            "mode": "permissive",
+            "error": 0.01,
+            "target": 399,
+            "reached": 399
+          }
+        }
+      ],
+      "uniformScale": 0.9504640937957987,
+      "provenance": {
+        "generator": "tripo3d",
+        "script": "scripts/tripo/studio.ts",
+        "references": [
+          "https://studio.tripo3d.ai"
+        ],
+        "params": "props/waste-bin.yaml",
+        "tripo": {
+          "taskIds": [
+            "01a24c50-0ce9-79da-96ee-0e8971b95a0e",
+            "01a24c52-4ce0-7bc4-ae0d-b14220b989e9"
+          ],
+          "model": "P2.0",
+          "textureModel": "P2.0",
+          "configHash": "58829d63eaf4cbd54a88284ac2d642e531489944887da5a226408818a8a51a6b",
+          "creditsUsed": 230,
+          "attribution": [],
+          "channel": "studio",
+          "license": "CC BY 4.0"
+        }
       }
     }
   ],

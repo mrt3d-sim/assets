@@ -1,0 +1,36 @@
+# Tripo Studio MCP config (ADR 0001 amendment 2026-12-06). Concept/demo, data simulated.
+# passenger service booth: platform decision 84 Studio batch (owner 2026-12-06). Generic, no MRT logos or branding (decision 58);
+# text prompt only (decision 82). P2.0 Smart Mesh, triangles, face_limit 12000 near the 6000-triangle face budget
+# (ADR 0001 "Lesson from the TVM A/B": budget >= about 40% of face_limit). texture_quality standard (2K): the
+# final textures are 1024 px or smaller, so 4K buys nothing. Remove Lighting (delight) + PBR.
+# credits_estimate 115: owner's Studio usage history (text_to_model 100 + texture 10 + PBR 5); the ledger
+# records the real charge once the owner confirms it.
+id: service-booth
+channel: studio
+tool: tripo_text_to_model
+model: P2.0
+prompt: "A small free-standing passenger service booth for a metro station concourse, about 2.4 m wide, 2.5 m tall and 1.6 m deep: a light grey and brushed stainless steel enclosure with a waist-height counter at the front, a clear glass window above the counter with a small speaking slot, a solid side door and a flat roof. Plain surfaces, no signage. Clean, modern design. No text, no letters, no numbers, no logos, no brand names, no icons, no signs anywhere. Isolated object on a plain background."
+request:
+  family: smart_mesh
+  model_version: Nexus-v2.0-20260801
+  quad: false
+  face_limit: 12000
+  texture: true
+  texture_quality: standard
+  delight: true
+  pbr: true
+# Size for the budget check: config/budget.yaml props.service-booth (assumption, revised after the output).
+face_budget: 6000
+credits_estimate: 115
+max_attempts: 2
+# Post-processing only (not in the config hash): rawFront from rendering the raw model (2026-12-06): counter shelf, speaking-slot window and main window face raw +X.
+orientation:
+  front: counter and window side
+  rawFront: "+x"
+# Post-processing only (scripts/texture-edit.ts, applied by make optimize; not in the config hash). Rect in texels of the
+# raw 2048 x 2048 textures (u right, v down), found by reading the base colour map (2026-12-06).
+texture_edits:
+  note: "texture edited: legible pseudo-text \"2.5 m\" on the front lower panel painted out"
+  size: [2048, 2048]
+  fill:
+    - {name: front panel dimension mark, rect: [1610, 2008, 80, 34], axis: v}
