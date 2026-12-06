@@ -62,6 +62,30 @@
       "credits": 50,
       "date": "2026-12-04",
       "reason": "failed fit check (crown +354 mm, roof +636 mm, composed length 23.16 m); MRT emblem and destination display carried into texture and mesh; owner 2026-12-04, scripted nose kept"
+    },
+    {
+      "taskId": "01a24b5f-88be-7451-b0fc-945ec79ba356",
+      "prop": "tvm-a",
+      "channel": "studio",
+      "type": "text_to_model",
+      "model": "H3.5 Preview",
+      "textureModel": "H3.5 Preview",
+      "settings": {
+        "family": "hd",
+        "model_version": "v3.5-20261108",
+        "geometry_quality": "detailed",
+        "face_limit": 500000,
+        "texture": true,
+        "texture_quality": "detailed",
+        "delight": true,
+        "pbr": true
+      },
+      "idempotencyKey": "tvm-a-1",
+      "configHash": "b1522733ae0534ffb999effb186fc47ef39fe173ad096b650970552830dc3d8d",
+      "status": "success",
+      "estimate": 70,
+      "credits": 70,
+      "date": "2026-12-06"
     }
   ]
 }
