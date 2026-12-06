@@ -213,3 +213,27 @@ test("committed dist/shell.glb carries KTX2 UASTC linear lightmaps on TEXCOORD_1
     assert.ok(info.width <= 2048 && info.height <= 2048, `${info.width}x${info.height}`);
   }
 });
+
+// The queue line is cells of the platform floor's top surface (scripts/blender/common.py slab inlays), so the
+// lightmap unwrap keeps it inside the floor top's UV island and it gets the floor's irradiance. A separate decal
+// mesh got its own sub-texel island and baked dark brown next to the PSD.
+test("committed dist/shell.glb: queue line lies inside the platform floor's lightmap patch", { skip: !existsSync(join(root, "dist/shell.glb")) }, async () => {
+  const floor = node(await readGlb(join(root, "dist/shell.glb")), "SHELL-platform-floor").getMesh()?.listPrimitives() ?? [];
+  const topUv = (material: string): { min: number[]; max: number[] } => {
+    const prim = floor.find((p) => p.getMaterial()?.getName().startsWith(material));
+    const uv = prim?.getAttribute("TEXCOORD_1");
+    const nor = prim?.getAttribute("NORMAL");
+    assert.ok(uv && nor, `${material}: TEXCOORD_1 and NORMAL`);
+    const min = [Infinity, Infinity];
+    const max = [-Infinity, -Infinity];
+    for (let i = 0; i < uv.getCount(); i++) {
+      if (nor.getElement(i, [0, 0, 0])[1]! < 0.9) continue;
+      const [u, v] = uv.getElement(i, [0, 0]) as [number, number];
+      [min[0], min[1], max[0], max[1]] = [Math.min(min[0]!, u), Math.min(min[1]!, v), Math.max(max[0]!, u), Math.max(max[1]!, v)];
+    }
+    return { min, max };
+  };
+  const line = topUv("mat.queue-line");
+  const top = topUv("mat.floor-platform");
+  for (const i of [0, 1]) assert.ok(line.min[i]! >= top.min[i]! - 1e-4 && line.max[i]! <= top.max[i]! + 1e-4, `axis ${i}: queue line [${line.min[i]}, ${line.max[i]}] outside floor top [${top.min[i]}, ${top.max[i]}]`);
+});
