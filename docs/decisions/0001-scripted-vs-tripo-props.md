@@ -163,6 +163,24 @@ HD output does not survive decimation to browser budgets (thousands of triangles
 ignored the 0.6 m depth in the prompt (about 0.95 m), so the size check stays the gate. A Smart Mesh
 output is already near its simplification floor: budget at or above about 40% of `face_limit`.
 
+### Studio batch (platform decision 84, 2026-12-06)
+
+Eight text prompts, P2.0 Smart Mesh, triangles, `face_limit` 2x the face budget, `texture_quality` standard (2K),
+Remove Lighting + PBR; 9 tasks, 1,035 Studio credits recorded at 115 each (owner to confirm the real charges).
+
+| Prop | Task | Result |
+|---|---|---|
+| crowd-office / -hijab / -student / -elder | `01a24c4c-1cc8`, `01a24c4c-23f6`, `01a24c4e-7bda`, `01a24c4e-873a` | shipped; 1,500 / 600 / 200 LOD targets (`propOverrides` `simplify.ratios`), 512 / 256 / 128 px |
+| waste-bin attempt 1 | `01a24c50-0ce9` | **rejected**: lidded crate with handles, 0.78 x 0.95 x 0.52 m (1.30 x on X and Z) |
+| waste-bin attempt 2 | `01a24c52-4ce0` | shipped (prompt: slim, no lid, no handles) |
+| planter, service-booth, extinguisher-cabinet | `01a24c50-1758`, `01a24c51-0ce9`, `01a24c52-61eb` | shipped; booth "2.5 m" pseudo-text and the extinguisher label's glyph row painted out (`texture_edits`) |
+
+Lessons: Studio again ignored stated widths and depths (bins and cabinets deeper, figures wider with arms off the
+body, the planter's canopy wider than its pot), so the planned budget sizes were revised to the generated
+proportions where the shape was right (each revision is an `assumption` in `config/budget.yaml`; owner to confirm).
+Plan the budget size as the overall box including canopies, arms and bags. The figures' LOD2 (Permissive, 200
+triangles) smears the texture across UV seams; LOD0/LOD1 are clean.
+
 ## Consequences
 
 - Positive: dimension-critical props fit the shell and signage exactly, rebuild for free, and are
