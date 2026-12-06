@@ -25,6 +25,14 @@ request:
   texture_quality: detailed
   delight: true
   pbr: true
+# Size for the budget check (config/budget.yaml once the owner picks the variant): [1.0, 1.9, 0.9] m.
+# Depth 0.9 m (owner 2026-12-06; assumption: wall-standing cabinet): both A/B outputs came back about
+# 0.95 m deep after the uniform scale, against the 0.6 m asked in the prompt.
 face_budget: 6000
 credits_estimate: 100
 max_attempts: 1
+# Post-processing only (not in the config hash): rawFront from rendering the raw model
+# (.superpowers/preview/tvm-b-rawfront.png, 2026-12-06): screen, card reader and ticket slot face raw +X.
+orientation:
+  front: screen side
+  rawFront: "+x"

@@ -86,6 +86,30 @@
       "estimate": 70,
       "credits": 70,
       "date": "2026-12-06"
+    },
+    {
+      "taskId": "01a24b96-4370-7630-b860-4b44deece783",
+      "prop": "tvm-b",
+      "channel": "studio",
+      "type": "text_to_model",
+      "model": "P2.0",
+      "textureModel": "P2.0",
+      "settings": {
+        "family": "smart_mesh",
+        "model_version": "Nexus-v2.0-20260801",
+        "quad": false,
+        "face_limit": 25000,
+        "texture": true,
+        "texture_quality": "detailed",
+        "delight": true,
+        "pbr": true
+      },
+      "idempotencyKey": "tvm-b-1",
+      "configHash": "e5d1e96f428defa8c220c78935eb0f3c5494aaee3200d98175ee0bf7ad2b5e2b",
+      "status": "success",
+      "estimate": 100,
+      "credits": 115,
+      "date": "2026-12-06"
     }
   ]
 }
