@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
-import { Document as GltfDocument, type Document, type Texture } from "@gltf-transform/core";
+import { Document as GltfDocument, type Document, getBounds, type Texture } from "@gltf-transform/core";
 import { countTriangles, createIO, nodeNames, readGlb } from "../scripts/lib/gltf.ts";
 import { scriptedPropIds } from "../scripts/lib/scripted.ts";
 import { loadSourced } from "../scripts/lib/sourced.ts";
@@ -12,6 +12,7 @@ import sharp from "sharp";
 import {
   assertLodsDecrease,
   buildAll,
+  centreOnFloor,
   KTX2_MODEL,
   KTX2_TRANSFER,
   ktx2Info,
@@ -472,6 +473,20 @@ test("textureMaxSize: per LOD for props, per-prop override, scalar for other cla
   assert.equal(textureMaxSize(cfg, "shell", "shell", 0), 2048);
   assert.equal(textureMaxSize(cfg, "signage", "signage", 0), "keep");
   assert.throws(() => textureMaxSize(cfg, "prop", "bench", 3), /LOD 3/);
+});
+
+test("centreOnFloor: puts the base on y = 0 and centres X/Z in the root node's children", () => {
+  const { doc, node } = quadDoc("off");
+  const root = doc.createNode("root").addChild(node);
+  const scene = doc.getRoot().listScenes()[0]!;
+  scene.removeChild(node);
+  scene.addChild(root);
+  node.setTranslation([3, 2, -1]);
+  const { min } = centreOnFloor(doc, "off");
+  assert.deepEqual([...min], [3, 2, -1]);
+  const b = getBounds(scene);
+  assert.deepEqual([b.min[0], b.min[1], b.max[0], b.max[1], b.min[2], b.max[2]], [-0.5, 0, 0.5, 1, 0, 0]);
+  assert.deepEqual(root.getTranslation(), [0, 0, 0], "root keeps an identity transform");
 });
 
 test("simplifyRatio: class ratios, per-prop override, validated to one ratio per LOD", () => {
