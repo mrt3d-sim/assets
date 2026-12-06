@@ -60,6 +60,18 @@ ratangga:
     value: 0.02
     unit: m
     assumption: "dark seam at each door edge and between the two leaves"
+  door_leaf_inset:
+    value: 0.02
+    unit: m
+    assumption: "door leaf outer face set in from the side wall (pocket doors slide inside the wall when open); unpublished"
+  door_leaf_depth:
+    value: 0.03
+    unit: m
+    assumption: "door leaf thickness; unpublished"
+  vestibule_inset:
+    value: 0.08
+    unit: m
+    assumption: "dark vestibule face behind the leaves, seen through an open door (no car interior is modelled); rendering choice"
   stripe_bottom:
     value: 1.8
     unit: m

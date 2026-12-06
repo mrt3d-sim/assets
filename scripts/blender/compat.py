@@ -37,6 +37,7 @@ def export_glb(path: str) -> None:
         export_morph=False,
         export_texcoords=True,
         export_normals=True,
+        export_vertex_color="MATERIAL",
         export_draco_mesh_compression_enable=False,
         export_gpu_instances=False,
         use_selection=False,
@@ -53,6 +54,27 @@ def principled_bsdf(material: bpy.types.Material) -> bpy.types.Node:
         if node.type == "BSDF_PRINCIPLED":
             return node
     raise RuntimeError(f"{material.name}: no Principled BSDF node")
+
+
+def vertex_colour_material(name: str, metallic: float, roughness: float) -> bpy.types.Material:
+    """Opaque material whose base colour is the mesh's `Color` attribute (exported as COLOR_0)."""
+    mat = bpy.data.materials.new(name)
+    bsdf = principled_bsdf(mat)
+    attr = mat.node_tree.nodes.new("ShaderNodeVertexColor")
+    attr.layer_name = "Color"
+    mat.node_tree.links.new(attr.outputs["Color"], bsdf.inputs["Base Color"])
+    bsdf.inputs["Metallic"].default_value = metallic
+    bsdf.inputs["Roughness"].default_value = roughness
+    return mat
+
+
+def set_face_colours(mesh: bpy.types.Mesh, colours: list[tuple[float, float, float]]) -> None:
+    """Linear RGB per polygon, written to every corner of it (attribute `Color`, float, corner domain)."""
+    layer = mesh.color_attributes.new(name="Color", type="FLOAT_COLOR", domain="CORNER")
+    for poly in mesh.polygons:
+        rgba = (*colours[poly.index], 1.0)
+        for li in poly.loop_indices:
+            layer.data[li].color = rgba
 
 
 def set_emission(material: bpy.types.Material, rgb: tuple[float, float, float], strength: float) -> None:

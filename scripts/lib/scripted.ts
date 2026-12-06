@@ -234,7 +234,7 @@ const ordered = (p: Params, keys: string[]): string[] => {
 // shell's PSD door pitch and the train (track.train_cars cars) must have exactly psd.door_count_per_side doors,
 // so with the cars coupled end to end every car door centre is a PSD bay centre (README "Ratangga cars").
 function car(p: Params, [sx, sy, sz]: Size, shell: ShellLinks, ctx: Context): string[] {
-  const keys = ["body_bottom", "floor_height", "eave_height", "skirt_inset", "door_width", "door_height", "door_seam", "stripe_bottom", "stripe_top", "window_bottom", "window_top", "window_inset", "window_margin", "gangway_depth", "gangway_width", "gangway_height", "headlight_emission"];
+  const keys = ["body_bottom", "floor_height", "eave_height", "skirt_inset", "door_width", "door_height", "door_seam", "door_leaf_inset", "door_leaf_depth", "vestibule_inset", "stripe_bottom", "stripe_top", "window_bottom", "window_top", "window_inset", "window_margin", "gangway_depth", "gangway_width", "gangway_height", "headlight_emission"];
   const e = common(p, keys, ["roof_segments", "doors_per_side"], ["material_body", "material_gangway"]);
   if (keys.some((k) => !(num(p, k) > 0))) e.push(`${keys.join(", ")} must be > 0`);
   const livery = (p.livery ?? {}) as Record<string, unknown>;
@@ -263,6 +263,7 @@ function car(p: Params, [sx, sy, sz]: Size, shell: ShellLinks, ctx: Context): st
   const opening = num(ctx.props["psd-panel"] ?? {}, "door_opening");
   if (!(width < opening)) e.push(`door_width ${width} must be < psd-panel door_opening ${opening} (stopping tolerance)`);
   if (!(width > 4 * num(p, "door_seam"))) e.push("door_width must exceed 4 x door_seam");
+  if (!(num(p, "door_leaf_inset") + num(p, "door_leaf_depth") < num(p, "vestibule_inset"))) e.push("door_leaf_inset + door_leaf_depth must be < vestibule_inset (leaves slide in front of the vestibule)");
   const endPier = pitch / 2 - width / 2;
   if (!(num(p, "gangway_depth") < endPier)) e.push(`gangway_depth must be < the end pier ${endPier} (car end to first door edge)`);
   if (!(num(p, "gangway_width") < sz && num(p, "floor_height") + num(p, "gangway_height") <= num(p, "eave_height"))) e.push("gangway must fit the cross-section (width < car width, floor_height + gangway_height <= eave_height)");

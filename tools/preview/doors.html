@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ratangga doors preview</title>
+<style>
+  body { margin: 0; padding: 16px; background: #fff; font: 13px system-ui, sans-serif; color: #1c252e; }
+  h1 { font-size: 16px; margin: 0 0 4px; }
+  p.sub { margin: 0 0 12px; color: #637381; }
+  .grid { display: grid; grid-template-columns: repeat(2, 800px); gap: 12px; }
+  figure { margin: 0; }
+  figcaption { font-weight: 600; padding: 4px 0; }
+  canvas { display: block; width: 800px; height: 400px; }
+  pre { font: 12px ui-monospace, monospace; background: #f4f6f8; padding: 8px; white-space: pre-wrap; max-width: 1612px; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<h1>Ratangga cars: door leaves closed and open (LOD0, contact sheet)</h1>
+<p class="sub">Concept/demo — not an official MRT Jakarta product; data simulated. Open = each leaf translated by its extras slideDistance along slideAxis.</p>
+<div class="grid" id="grid"></div>
+<pre id="log">loading…</pre>
+<script type="module">
+  import * as THREE from "three";
+  import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+  import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+  import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+  const DIST = new URLSearchParams(location.search).get("dist") ?? "../../dist/";
+  const W = 800, H = 400;
+  const VIEWS = [
+    { car: "ratangga-middle", label: "right side (+Z)", eye: [0, 1.9, 17], at: [0, 1.9, 0], fov: 60 },
+    { car: "ratangga-head", label: "left side (-Z), nose +X", eye: [1, 1.9, -18], at: [1, 1.9, 0], fov: 60 },
+    { car: "ratangga-middle", label: "close-up, door right-3", eye: [5.2, 2.0, 4.2], at: [2.5, 2.0, 1.5], fov: 50 },
+    { car: "ratangga-head", label: "close-up, door right-4 by the nose", eye: [10.5, 2.1, 4.4], at: [7.5, 2.0, 1.5], fov: 50 },
+  ];
+  const log = document.getElementById("log");
+  const lines = [];
+  const out = (s) => { lines.push(s); log.textContent = lines.join("\n"); };
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(1);
+  renderer.setSize(W, H, false);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x8a9099);
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.add(new THREE.HemisphereLight(0xf4f6f8, 0x5a5f66, 0.6));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.2);
+  sun.position.set(4, 8, 6);
+  scene.add(sun);
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+
+  function setDoors(car, open) {
+    const leaves = [];
+    car.traverse((o) => { if (o.userData.slideAxis === "x") leaves.push(o); });
+    for (const l of leaves) l.position.x = open ? l.userData.slideDistance : 0;
+    return leaves;
+  }
+
+  try {
+    const manifest = await fetch(DIST + "manifest.json").then((r) => r.json());
+    const lod0 = (id) => DIST + manifest.assets.find((a) => a.id === id).lods.find((l) => l.level === 0).path;
+    const cars = {};
+    for (const id of ["ratangga-middle", "ratangga-head"]) scene.add(cars[id] = (await loader.loadAsync(lod0(id))).scene);
+    for (const [id, car] of Object.entries(cars)) {
+      const leaves = setDoors(car, false);
+      let draws = 0;
+      car.traverse((o) => { if (o.isMesh) draws++; });
+      out(`${id}: ${leaves.length} leaves, ${draws} meshes (draw calls); ${leaves.slice(0, 2).map((l) => `${l.name} ${l.userData.slideDistance}`).join(", ")} …`);
+    }
+    const grid = document.getElementById("grid");
+    const camera = new THREE.PerspectiveCamera(60, W / H, 0.05, 200);
+    for (const v of VIEWS) {
+      for (const [id, car] of Object.entries(cars)) car.visible = id === v.car;
+      for (const open of [false, true]) {
+        setDoors(cars[v.car], open);
+        camera.fov = v.fov; camera.position.set(...v.eye); camera.lookAt(...v.at); camera.updateProjectionMatrix();
+        renderer.render(scene, camera);
+        const fig = document.createElement("figure");
+        const cap = document.createElement("figcaption"); cap.textContent = `${v.car}: ${v.label}, doors ${open ? "open" : "closed"}`;
+        const c = document.createElement("canvas"); c.width = W; c.height = H;
+        c.getContext("2d").drawImage(renderer.domElement, 0, 0);
+        fig.append(cap, c); grid.append(fig);
+      }
+    }
+    document.title = "ready";
+  } catch (e) {
+    out(`ERROR ${e?.stack ?? e}`);
+    document.title = "error";
+  }
+</script>
+</body>
+</html>

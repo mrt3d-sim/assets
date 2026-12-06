@@ -366,30 +366,45 @@ const CHILDREN: Record<string, string[]> = {
 
 // Door leaves (livery.door faces of the shell) of one car side: each door spans door_width minus its two edge
 // seams, centred on a PSD bay centre -L/2 + pitch (i + 0.5).
-function assertDoorsOnPsdBays(doc: Document, shellNode: string): void {
-  const car = loadScriptedProps(root).ratangga as Record<string, number>;
-  const length = budget.props["ratangga-middle"]?.size[0] ?? 0;
-  const node = doc.getRoot().listNodes().find((n) => n.getName() === shellNode);
-  const xs: number[] = [];
-  for (const prim of node?.getMesh()?.listPrimitives() ?? []) {
-    if (prim.getMaterial()?.getName() !== "livery.door") continue;
-    const pos = prim.getAttribute("POSITION");
-    const v = [0, 0, 0];
-    for (let i = 0; i < (pos?.getCount() ?? 0); i++) {
-      pos?.getElement(i, v);
-      if (v[2]! > 0) xs.push(v[0]!);
+// Door leaves (scripts/blender/ratangga.py): `<car>-door-<right|left>-<n><a|b>` under `<car>-doors-<side>`,
+// a pair per door on each side, extras slideAxis x / slideDistance -leaf (a) / +leaf (b), each one primitive
+// (livery.door-leaf + COLOR_0); each pair's closed extent is centred on a PSD bay, its open sweep stays inside
+// the bay pitch, and the shell's side wall has a hole where the leaves are.
+function assertDoorsOnPsdBays(doc: Document, car: string): void {
+  const p = loadScriptedProps(root).ratangga as Record<string, number>;
+  const [length, , width] = budget.props["ratangga-middle"]?.size ?? [0, 0, 0];
+  const pitch = shell.psd.door_pitch;
+  const leaf = p.door_width! / 2 - p.door_seam!;
+  const doorTop = p.floor_height! + p.door_height!;
+  const wall = nodeVerts(doc, `${car}-shell`).filter(([, , z]) => Math.abs(Math.abs(z) - width / 2) < 1e-4);
+  for (const [side, sign] of [["right", 1], ["left", -1]] as const) {
+    const group = doc.getRoot().listNodes().find((n) => n.getName() === `${car}-doors-${side}`);
+    assert.equal(group?.listChildren().length, 2 * p.doors_per_side!, `${car}-doors-${side}: two leaves per door`);
+    for (let n = 1; n <= p.doors_per_side!; n++) {
+      const centre = -length / 2 + pitch * (n - 0.5);
+      const boxes: Box[] = (["a", "b"] as const).map((l, i): Box => {
+        const name = `${car}-door-${side}-${n}${l}`;
+        const node = doc.getRoot().listNodes().find((x) => x.getName() === name);
+        assert.equal(node?.getParentNode(), group, `${name}: under ${car}-doors-${side}`);
+        assert.deepEqual(node?.getExtras(), { slideAxis: "x", slideDistance: (i === 0 ? -1 : 1) * leaf }, `${name}: extras`);
+        const prims = node?.listChildren()[0]?.getMesh()?.listPrimitives() ?? [];
+        assert.equal(prims.length, 1, `${name}: one primitive (one draw call)`);
+        assert.equal(prims[0]?.getMaterial()?.getName(), "livery.door-leaf", `${name}: material`);
+        assert.ok(prims[0]?.getAttribute("COLOR_0"), `${name}: livery as COLOR_0`);
+        return boxOf(nodeVerts(doc, `${name}-panel`));
+      });
+      const [a, b] = boxes as [Box, Box];
+      assert.ok(Math.abs((a.min[0]! + b.max[0]!) / 2 - centre) < 1e-4, `${car} ${side} ${n}: door centre on PSD bay ${centre}`);
+      assert.ok(Math.abs(b.max[0]! - a.min[0]! - 2 * leaf) < 1e-4 && Math.abs(a.max[0]! - b.min[0]!) < 1e-4, `${car} ${side} ${n}: two leaves meeting at the centre`);
+      assert.ok(a.min[0]! - leaf > centre - pitch / 2 && b.max[0]! + leaf < centre + pitch / 2, `${car} ${side} ${n}: open leaves stay within the bay pitch`);
+      for (const bx of boxes) {
+        assert.ok(sign * bx.min[2]! > 0 && sign * bx.max[2]! < width / 2, `${car} ${side} ${n}: leaf on the ${side} side, inside the wall`);
+        assert.ok(Math.abs(bx.min[1]! - p.floor_height!) < 1e-4 && Math.abs(bx.max[1]! - doorTop) < 1e-4, `${car} ${side} ${n}: floor to door top`);
+      }
+      const inHole = wall.filter(([x, y, z]) => sign * z > 0 && Math.abs(x - centre) < leaf - 1e-4 && y > p.floor_height! + 1e-4 && y < doorTop - 1e-4);
+      assert.deepEqual(inHole, [], `${car} ${side} ${n}: doorway is a hole in the side wall`);
     }
   }
-  xs.sort((a, b) => a - b);
-  const doors: [number, number][] = [];
-  for (const x of xs) {
-    const last = doors[doors.length - 1];
-    if (last && x - last[1] < 1) last[1] = x;
-    else doors.push([x, x]);
-  }
-  const pitch = shell.psd.door_pitch;
-  assert.deepEqual(doors.map(([a, b]) => +((a + b) / 2).toFixed(4)), [0, 1, 2, 3].map((i) => -length / 2 + pitch * (i + 0.5)), `${shellNode}: door centres on PSD bay centres`);
-  for (const [a, b] of doors) assert.ok(Math.abs(b - a + 2 * car.door_seam! - car.door_width!) < 1e-4, `${shellNode}: door width ${b - a}`);
 }
 
 test("scripted props: exact budget size, placement convention, within face budget, deterministic", { skip: !hasBlender, timeout: 600_000 }, async () => {
@@ -432,15 +447,17 @@ test("scripted props: exact budget size, placement convention, within face budge
     assert.deepEqual([...gate.keys()].sort(), ["mat.psd-glass", "mat.queue-line", "mat.sign-panel", "mat.stainless"]);
     assert.equal(gate.get("mat.psd-glass")?.getAlphaMode(), "BLEND");
 
-    assertDoorsOnPsdBays(await readGlb(join(a, "ratangga-middle.glb")), "ratangga-middle-shell");
+    assertDoorsOnPsdBays(await readGlb(join(a, "ratangga-middle.glb")), "ratangga-middle");
     const head = await readGlb(join(a, "ratangga-head.glb"));
-    assertDoorsOnPsdBays(head, "ratangga-head-body-shell");
+    assertDoorsOnPsdBays(head, "ratangga-head-body");
     const nose = head.getRoot().listNodes().find((n) => n.getName() === "ratangga-head-nose");
     assert.deepEqual(nose?.getExtras(), { noseSource: "scripted", uniformScale: 1, residualMm: { width: 0, height: 0, crown: 0, roof: 0 } });
     const bodyBox = getBounds(head.getRoot().listNodes().find((n) => n.getName() === "ratangga-head-body")!);
     assert.deepEqual([...bodyBox.min, ...bodyBox.max].map((v) => +v.toFixed(4)), [-10, 0, -1.5, 8.5, 3.7, 1.5], "head body: 20 m - 1.5 m nose");
     const car = materials(head);
-    for (const m of ["mat.train-body", "mat.sign-panel", "livery.stripe", "livery.window_band", "livery.glass", "livery.door", "livery.skirt", "livery.cab_upper", "livery.cab_lower", "livery.headlight"]) assert.ok(car.has(m), m);
+    for (const m of ["mat.train-body", "mat.sign-panel", "livery.stripe", "livery.window_band", "livery.glass", "livery.door-leaf", "livery.skirt", "livery.cab_upper", "livery.cab_lower", "livery.headlight"]) assert.ok(car.has(m), m);
+    const leafMat = car.get("livery.door-leaf")!;
+    assert.deepEqual([leafMat.getMetallicFactor(), +leafMat.getRoughnessFactor().toFixed(4), leafMat.getAlphaMode()], [1, 0.3, "OPAQUE"], "door leaf: door finish, opaque");
     const hex = (m: string) => car.get(m)!.getBaseColorFactor().slice(0, 3).map((c) => Math.round(255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055)));
     assert.deepEqual(hex("livery.stripe"), [0x15, 0x4d, 0x95], "one livery: stripe colour from params");
     assert.deepEqual(materials(await readGlb(join(a, "ratangga-middle.glb"))).get("livery.stripe")?.getBaseColorFactor(), car.get("livery.stripe")?.getBaseColorFactor(), "same livery on both cars");
