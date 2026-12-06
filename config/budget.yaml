@@ -144,6 +144,72 @@ props:
       unit: m
       assumption: "generic free-standing ticket vending machine 1.0 m wide, 1.9 m tall; 0.9 m deep (owner 2026-12-06): wall-standing cabinet, both Studio A/B outputs came back about 0.95 m deep. Not an MRT figure"
 
+  crowd-office:
+    faces:
+      value: 1500
+      assumption: "crowd figure (office worker), instanced by the viewer: LOD0/1/2 1,500 / 600 / 200 triangles (config/optimize.yaml propOverrides simplify.ratios); platform decision 84, owner 2026-12-06"
+    size:
+      value: [0.60, 1.72, 0.30]
+      unit: m
+      assumption: "generic Jakarta commuter, 1.72 m tall (owner range 1.6-1.75 m); 0.60 m wide = shoulders with arms hanging slightly away from the body (Studio figures came back 0.54-0.71 m wide after the uniform scale, 0.50 m planned); 0.30 m deep. Not a measured figure"
+  crowd-hijab:
+    faces:
+      value: 1500
+      assumption: "crowd figure (woman in hijab), instanced by the viewer: LOD0/1/2 1,500 / 600 / 200 triangles (config/optimize.yaml propOverrides simplify.ratios); platform decision 84, owner 2026-12-06"
+    size:
+      value: [0.60, 1.60, 0.30]
+      unit: m
+      assumption: "generic Jakarta commuter, 1.60 m tall (owner range 1.6-1.75 m); 0.60 m wide = shoulders with arms hanging slightly away from the body (Studio figures came back 0.54-0.71 m wide after the uniform scale, 0.50 m planned); 0.30 m deep. Not a measured figure"
+  crowd-student:
+    faces:
+      value: 1500
+      assumption: "crowd figure (university student with backpack), instanced by the viewer: LOD0/1/2 1,500 / 600 / 200 triangles (config/optimize.yaml propOverrides simplify.ratios); platform decision 84, owner 2026-12-06"
+    size:
+      value: [0.60, 1.66, 0.50]
+      unit: m
+      assumption: "generic Jakarta commuter, 1.66 m tall (owner range 1.6-1.75 m); 0.60 m wide = shoulders with arms hanging slightly away from the body (Studio figures came back 0.54-0.71 m wide after the uniform scale, 0.50 m planned); 0.50 m deep with the backpack (Studio output about 0.55 m after the uniform scale, against 0.42 m planned). Not a measured figure"
+  crowd-elder:
+    faces:
+      value: 1500
+      assumption: "crowd figure (older person), instanced by the viewer: LOD0/1/2 1,500 / 600 / 200 triangles (config/optimize.yaml propOverrides simplify.ratios); platform decision 84, owner 2026-12-06"
+    size:
+      value: [0.60, 1.62, 0.30]
+      unit: m
+      assumption: "generic Jakarta commuter, 1.62 m tall (owner range 1.6-1.75 m); 0.60 m wide = shoulders with arms hanging slightly away from the body (Studio figures came back 0.54-0.71 m wide after the uniform scale, 0.50 m planned); 0.30 m deep. Not a measured figure"
+  planter:
+    faces:
+      value: 3000
+      assumption: "concourse planter (pot + palm leaves); Studio P2.0 face_limit 6,000 (ADR 0001: budget >= about 40% of face_limit); platform decision 84, owner 2026-12-06"
+    size:
+      value: [1.0, 1.4, 1.0]
+      unit: m
+      assumption: "overall box including the leaf canopy: 1.4 m tall; the canopy spreads about 1.0 m (Studio output 0.98 x 1.40 x 1.03 m after the uniform scale; 0.8 m planned was the pot width). Not an MRT figure"
+  service-booth:
+    faces:
+      value: 6000
+      assumption: "passenger service booth; Studio P2.0 face_limit 12,000 (ADR 0001: budget >= about 40% of face_limit); platform decision 84, owner 2026-12-06"
+    size:
+      value: [1.95, 2.5, 1.6]
+      unit: m
+      assumption: "small booth 2.5 m tall, 1.6 m deep; width 1.95 m keeps the height the unambiguous longest side (tests/budget.test.ts); the Studio output is 2.35 m wide (1.20 x, within size_tolerance), 2.4 m was asked in the prompt. Not an MRT figure"
+
+  waste-bin:
+    faces:
+      value: 2000
+      assumption: "station waste bin; Studio P2.0 face_limit 4,000 (ADR 0001: budget >= about 40% of face_limit); platform decision 84, owner 2026-12-06"
+    size:
+      value: [0.60, 0.95, 0.50]
+      unit: m
+      assumption: "slim upright bin 0.95 m tall; depth 0.50 m: both Studio attempts came back with a deeper footprint than the 0.40 m asked (attempt 2: 0.52 x 0.95 x 0.53 m after the uniform scale, a square footprint). Not an MRT figure"
+  extinguisher-cabinet:
+    faces:
+      value: 1500
+      assumption: "wall-mounted fire extinguisher cabinet; Studio P2.0 face_limit 3,000 (ADR 0001: budget >= about 40% of face_limit); platform decision 84, owner 2026-12-06"
+    size:
+      value: [0.60, 0.90, 0.35]
+      unit: m
+      assumption: "cabinet 0.60 m wide, 0.90 m tall; 0.35 m deep: the Studio output is 0.37 m deep after the uniform scale (0.25 m asked; ADR 0001: Studio ignores prompt depths). Wall-mounted: the prop's base is y = 0 like every prop; the mounting height is a placement value. Not an MRT figure"
+
 # Parts of composite props (not shipped on their own; a Tripo3D part has its own props/<id>.yaml). size
 # [x, y, z] in the composed prop's frame.
 parts:

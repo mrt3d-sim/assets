@@ -98,3 +98,39 @@ propOverrides:
       maxSize:
         value: [2048, 512, 256]
         assumption: "owner ruling 2026-11-21: hero prop LOD0 at 2048 px (close-up of the cab); LOD1/LOD2 keep the prop class 512/256 because they are only shown at a distance and every LOD carries its own maps (payload, NFR-02)"
+  crowd-office:
+    simplify:
+      ratios:
+        value: [1.0, 0.4, 0.133]
+        assumption: "crowd figure instanced many times: LOD1 600 and LOD2 200 of the 1,500-triangle LOD0 (owner 2026-12-06, platform decision 84)"
+    textures:
+      maxSize:
+        value: [512, 256, 128]
+        assumption: "crowd figure: 512 px max (owner 2026-12-06); every LOD carries its own maps (NFR-02)"
+  crowd-hijab:
+    simplify:
+      ratios:
+        value: [1.0, 0.4, 0.133]
+        assumption: "crowd figure instanced many times: LOD1 600 and LOD2 200 of the 1,500-triangle LOD0 (owner 2026-12-06, platform decision 84)"
+    textures:
+      maxSize:
+        value: [512, 256, 128]
+        assumption: "crowd figure: 512 px max (owner 2026-12-06); every LOD carries its own maps (NFR-02)"
+  crowd-student:
+    simplify:
+      ratios:
+        value: [1.0, 0.4, 0.133]
+        assumption: "crowd figure instanced many times: LOD1 600 and LOD2 200 of the 1,500-triangle LOD0 (owner 2026-12-06, platform decision 84)"
+    textures:
+      maxSize:
+        value: [512, 256, 128]
+        assumption: "crowd figure: 512 px max (owner 2026-12-06); every LOD carries its own maps (NFR-02)"
+  crowd-elder:
+    simplify:
+      ratios:
+        value: [1.0, 0.4, 0.133]
+        assumption: "crowd figure instanced many times: LOD1 600 and LOD2 200 of the 1,500-triangle LOD0 (owner 2026-12-06, platform decision 84)"
+    textures:
+      maxSize:
+        value: [512, 256, 128]
+        assumption: "crowd figure: 512 px max (owner 2026-12-06); every LOD carries its own maps (NFR-02)"

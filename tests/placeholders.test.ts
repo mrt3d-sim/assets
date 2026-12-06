@@ -16,7 +16,7 @@ const hasBlender = spawnSync(blender, ["--version"], { stdio: "ignore" }).status
 const IDS = ["bench"];
 const SCRIPTED = ["sign-frame", "psd-panel", "ticket-gate", "escalator", "escalator-concourse", "lift", "entrance-stub", "ratangga-middle", "ratangga-head"];
 // Tripo Studio props ship their committed raw model and have no placeholder either.
-const STUDIO = ["tvm"];
+const STUDIO = ["tvm", "crowd-office", "crowd-hijab", "crowd-student", "crowd-elder", "waste-bin", "planter", "service-booth", "extinguisher-cabinet"];
 
 type Budget = { props: Record<string, { faces: number; size: [number, number, number] }> };
 

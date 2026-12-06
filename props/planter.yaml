@@ -1,0 +1,29 @@
+# Tripo Studio MCP config (ADR 0001 amendment 2026-12-06). Concept/demo, data simulated.
+# concourse planter: platform decision 84 Studio batch (owner 2026-12-06). Generic, no MRT logos or branding (decision 58);
+# text prompt only (decision 82). P2.0 Smart Mesh, triangles, face_limit 6000 near the 3000-triangle face budget
+# (ADR 0001 "Lesson from the TVM A/B": budget >= about 40% of face_limit). texture_quality standard (2K): the
+# final textures are 1024 px or smaller, so 4K buys nothing. Remove Lighting (delight) + PBR.
+# credits_estimate 115: owner's Studio usage history (text_to_model 100 + texture 10 + PBR 5); the ledger
+# records the real charge once the owner confirms it.
+id: planter
+channel: studio
+tool: tripo_text_to_model
+model: P2.0
+prompt: "A free-standing indoor planter for a metro station concourse: a square matte grey fibre-cement planter box about 0.8 m wide and 0.6 m tall with a simple green leafy plant growing from it, about 1.4 m tall overall. Clean, modern design. No text, no letters, no numbers, no logos, no brand names, no icons, no signs anywhere. Isolated object on a plain background."
+request:
+  family: smart_mesh
+  model_version: Nexus-v2.0-20260801
+  quad: false
+  face_limit: 6000
+  texture: true
+  texture_quality: standard
+  delight: true
+  pbr: true
+# Size for the budget check: config/budget.yaml props.planter (assumption, revised after the output).
+face_budget: 3000
+credits_estimate: 115
+max_attempts: 2
+# Post-processing only (not in the config hash): rawFront from rendering the raw model (2026-12-06): pot and palm are symmetric; raw +X chosen.
+orientation:
+  front: any side (round palm, square pot)
+  rawFront: "+x"
