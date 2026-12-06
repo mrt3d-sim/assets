@@ -31,3 +31,8 @@ request:
 face_budget: 6000
 credits_estimate: 70
 max_attempts: 1
+# Post-processing only (not in the config hash): rawFront from rendering the raw model
+# (.superpowers/preview/tvm-a-rawfront.png, 2026-12-06): screen, card reader and ticket tray face raw +X.
+orientation:
+  front: screen side
+  rawFront: "+x"
