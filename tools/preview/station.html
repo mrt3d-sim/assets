@@ -84,6 +84,7 @@
         m.lightMap.colorSpace = THREE.NoColorSpace;
         m.aoMap = null;
         m.lightMapIntensity = Math.PI;
+        m.envMap = scene.environment; // three ignores envMapIntensity on materials without their own envMap
         m.envMapIntensity = 0;
         m.needsUpdate = true;
       }
