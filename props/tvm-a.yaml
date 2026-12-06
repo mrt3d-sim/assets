@@ -39,3 +39,5 @@ max_attempts: 1
 orientation:
   front: screen side
   rawFront: "+x"
+  longAxis: z
+  assumption: "longAxis z: the generated cabinet is deeper than wide (about 0.95 m deep vs 0.89 m (A) / 0.80 m (B) wide after the uniform scale); budget size keeps X = 1.0 m width, checked within size_tolerance"
