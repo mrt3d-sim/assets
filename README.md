@@ -85,7 +85,10 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   `material.lightMap = material.aoMap`, `lightMap.channel = 1`, keep it linear (`NoColorSpace`, no sRGB
   conversion), set `material.aoMap = null` so it is not applied twice, tune `lightMapIntensity` (the map is
   exposure-scaled, not physical), and reduce or skip the runtime hemisphere ambient on these meshes because the
-  lightmap already contains that light.
+  lightmap already contains that light. `material.envMapIntensity = 0` alone does nothing while
+  `scene.environment` is set: three uses `scene.environmentIntensity` for every material without its own
+  `envMap`. To hold the environment off a lightmapped material, also set `material.envMap = scene.environment`
+  (then its own `envMapIntensity` applies), as `viewer` does; or lower `scene.environmentIntensity` for all.
 - Signage nodes are `SIGN-*` (for example `SIGN-exit-1`, `SIGN-station-name-west`) with a `widthM` extra. Each
   sign mesh has two primitives: the textured front (`mat.sign-<id>`, facing +Z) and a plain back
   (`mat.sign-panel`, facing -Z), so it stays visible from behind with back-face culling on.
