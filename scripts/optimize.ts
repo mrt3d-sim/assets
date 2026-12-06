@@ -12,6 +12,7 @@ import { uniformFit } from "./lib/fit.ts";
 import { scriptedPropIds } from "./lib/scripted.ts";
 import { loadSourced } from "./lib/sourced.ts";
 import type { Orientation, RawFront } from "./tripo/estimate.ts";
+import { type TextureEdits, applyTextureEdits } from "./texture-edit.ts";
 import { loadPropSource } from "./tripo/studio.ts";
 
 export type AssetClass = "shell" | "signage" | "prop";
@@ -493,7 +494,7 @@ export async function optimizeAsset(
   out: string,
   cls: AssetClass,
   lod: number,
-  opts: { orientation?: Orientation; fit?: boolean; scripted?: boolean } = {},
+  opts: { orientation?: Orientation; fit?: boolean; scripted?: boolean; textureEdits?: TextureEdits } = {},
 ): Promise<Omit<OutputRow, "path">> {
   const config = loadOptimizeConfig(join(root, "config/optimize.yaml"));
   const c = config.classes[cls];
@@ -507,6 +508,7 @@ export async function optimizeAsset(
   doc.setLogger(new Logger(Logger.Verbosity.WARN));
   const match = c.instance ? new RegExp(c.instance.match) : null;
   const names = doc.getRoot().listNodes().map((n) => n.getName());
+  if (opts.textureEdits) await doc.transform(applyTextureEdits(opts.textureEdits));
 
   if (c.dedup) await doc.transform(dedup({ keepUniqueNames: true }));
   if (c.weld) await doc.transform(weld());
@@ -581,9 +583,9 @@ export async function buildAll(base: string, dist: string): Promise<OutputRow[]>
   const unknown = Object.keys(config.propOverrides ?? {}).filter((id) => !(id in budget.props));
   if (unknown.length > 0) throw new Error(`config/optimize.yaml propOverrides for unknown props: ${unknown.join(", ")}`);
   const rows: OutputRow[] = [];
-  const run = async (input: string, path: string, cls: AssetClass, lod: number, orientation?: Orientation, scripted = false): Promise<OutputRow> => {
+  const run = async (input: string, path: string, cls: AssetClass, lod: number, orientation?: Orientation, scripted = false, textureEdits?: TextureEdits): Promise<OutputRow> => {
     if (!existsSync(input)) throw new Error(`missing raw input ${input}`);
-    const row = { path, ...(await optimizeAsset(input, join(dist, path), cls, lod, { orientation, fit: orientation !== undefined, scripted })) };
+    const row = { path, ...(await optimizeAsset(input, join(dist, path), cls, lod, { orientation, fit: orientation !== undefined, scripted, textureEdits })) };
     rows.push(row);
     return row;
   };
@@ -592,16 +594,17 @@ export async function buildAll(base: string, dist: string): Promise<OutputRow[]>
   // Every Tripo3D prop YAML must declare its orientation, even while the prop is still a placeholder.
   // Scripted props have no YAML.
   const scripted = scriptedPropIds(base);
-  const orientations = new Map(Object.keys(budget.props).filter((id) => !scripted.includes(id)).map((id) => [id, loadPropSource(base, id).orientation]));
+  const sources = new Map(Object.keys(budget.props).filter((id) => !scripted.includes(id)).map((id) => [id, loadPropSource(base, id)]));
   for (const id of Object.keys(budget.props)) {
     const tris: number[] = [];
     const src = propSource(base, id, existsSync, scripted);
     // Scripted props and placeholders are built in the convention already; raw Tripo3D output is oriented and
     // uniformly scaled to its budget's longest side here.
-    const orientation = src === join(base, "raw/props", `${id}.glb`) ? orientations.get(id) : undefined;
-    if (src === join(base, "raw/props", `${id}.glb`) && !orientation) throw new Error(`props/${id}.yaml needs orientation (front, rawFront) to optimize raw/props/${id}.glb`);
+    const raw = src === join(base, "raw/props", `${id}.glb`);
+    const orientation = raw ? sources.get(id)?.orientation : undefined;
+    if (raw && !orientation) throw new Error(`props/${id}.yaml needs orientation (front, rawFront) to optimize raw/props/${id}.glb`);
     for (let lod = 0; lod < config.classes.prop.simplify.ratios.length; lod++) {
-      tris.push((await run(src, `props/${id}.lod${lod}.glb`, "prop", lod, orientation, scripted.includes(id))).triangles);
+      tris.push((await run(src, `props/${id}.lod${lod}.glb`, "prop", lod, orientation, scripted.includes(id), raw ? sources.get(id)?.textureEdits : undefined)).triangles);
     }
     assertLodsDecrease(id, tris, scripted.includes(id));
   }

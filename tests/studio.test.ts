@@ -197,7 +197,27 @@ test("manifest provenance of a studio prop names the Studio channel", async () =
     assert.equal(p.generator, "tripo3d");
     assert.equal(p.script, "scripts/tripo/studio.ts");
     assert.deepEqual(p.references, ["https://studio.tripo3d.ai"]);
-    assert.deepEqual(p.tripo, { taskIds: [TASK], attribution: [], model: "H3.5 Preview", textureModel: "H3.5 Preview", configHash: studioHash(CFG), creditsUsed: 70 });
+    assert.deepEqual(p.tripo, { taskIds: [TASK], attribution: [], model: "H3.5 Preview", textureModel: "H3.5 Preview", configHash: studioHash(CFG), creditsUsed: 70, channel: "studio", license: "CC BY 4.0" });
+    assert.equal(p.modifications, undefined);
+  } finally {
+    rmSync(b, { recursive: true });
+  }
+});
+
+test("texture_edits are validated, kept out of the hash and recorded as a manifest modification", async () => {
+  const edits = { note: "texture edited: pseudo-text removed", size: [64, 64] as [number, number], fill: [{ name: "a", rect: [1, 1, 2, 2] as [number, number, number, number], axis: "v" as const }] };
+  assert.equal(studioHash({ ...CFG, texture_edits: edits }), studioHash(CFG));
+  const bad = base({ texture_edits: { ...edits, note: "" } });
+  try {
+    assert.throws(() => loadStudioConfig(bad, CFG.id), /texture_edits.note/);
+  } finally {
+    rmSync(bad, { recursive: true });
+  }
+  const b = base({ texture_edits: edits }, [studioTask({ prop: "tvm-x", taskId: TASK })]);
+  try {
+    writeFileSync(join(b, "raw/props/tvm-x.glb"), await glb());
+    assert.deepEqual(loadPropSource(b, CFG.id).textureEdits, edits);
+    assert.deepEqual(propProvenance(b, "tvm-x").modifications, ["texture edited: pseudo-text removed"]);
   } finally {
     rmSync(b, { recursive: true });
   }
