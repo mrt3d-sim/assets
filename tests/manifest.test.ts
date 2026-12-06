@@ -283,12 +283,12 @@ test("schema requires tripo block for tripo3d", async () => {
 test("uniformScale: from scale.json for Tripo3D props only; schema requires it there and forbids it elsewhere", async () => {
   const dir = await fixtureDist();
   try {
-    writeFileSync(join(dir, "scale.json"), JSON.stringify({ bench: 0.998734 }));
+    writeFileSync(join(dir, "scale.json"), JSON.stringify({ bench: 0.998734, tvm: 1 }));
     const m = await buildManifest(dir);
     const bench = m.assets.find((a) => a.id === "bench") as Manifest["assets"][number];
     assert.equal(bench.provenance.generator, "tripo3d");
     assert.equal(bench.uniformScale, 0.998734);
-    assert.ok(m.assets.filter((a) => a.id !== "bench").every((a) => a.uniformScale === undefined));
+    assert.ok(m.assets.filter((a) => a.id !== "bench" && a.id !== "tvm").every((a) => a.uniformScale === undefined));
     assert.deepEqual(validateManifest(m), []);
     delete bench.uniformScale;
     assert.ok(validateManifest(m).some((e) => e.includes("uniformScale")), "required for tripo3d");
@@ -300,11 +300,11 @@ test("uniformScale: from scale.json for Tripo3D props only; schema requires it t
 
     writeFileSync(join(dir, "scale.json"), "{}");
     await assert.rejects(buildManifest(dir), /scale\.json has no uniform scale for Tripo3D prop bench/);
-    writeFileSync(join(dir, "scale.json"), JSON.stringify({ bench: 1, "ratangga-middle": 2 }));
+    writeFileSync(join(dir, "scale.json"), JSON.stringify({ bench: 1, tvm: 1, "ratangga-middle": 2 }));
     await assert.rejects(buildManifest(dir), /scale\.json scales ratangga-middle, which is not a Tripo3D prop/);
-    writeFileSync(join(dir, "scale.json"), JSON.stringify({ bench: "1" }));
+    writeFileSync(join(dir, "scale.json"), JSON.stringify({ bench: "1", tvm: 1 }));
     await assert.rejects(buildManifest(dir), /scale\.json: bench must be a number > 0/);
-    writeFileSync(join(dir, "scale.json"), JSON.stringify({ bench: 1, chair: 1 }));
+    writeFileSync(join(dir, "scale.json"), JSON.stringify({ bench: 1, tvm: 1, chair: 1 }));
     await assert.rejects(buildManifest(dir), /scale\.json: chair is not a prop in config\/budget\.yaml/);
     rmSync(join(dir, "scale.json"));
     await assert.rejects(buildManifest(dir), /scale\.json is missing; run make optimize/);
