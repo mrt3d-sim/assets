@@ -111,6 +111,14 @@ props:
       value: [1.6, 1.0, 0.3]
       unit: m
       assumption: "typical flap-gate cabinet: 1.6 m along the passage, 1.0 m high, 0.3 m wide; not an MRT figure"
+  ticket-gate-wide:
+    faces:
+      value: 10000
+      assumption: "same face budget as the ticket-gate (two cabinets of the same boxes plus two glass leaves)"
+    size:
+      value: [2.0, 1.0, 1.5]
+      unit: m
+      assumption: "two 0.3 m ticket-gate cabinets across a 0.9 m accessible lane (params/props.yaml ticket-gate-wide), 2.0 m long (the longer leaf housing of a wide gate; also keeps X the unambiguous longest side); not an MRT figure"
   psd-panel:
     faces:
       value: 10000

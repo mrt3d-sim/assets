@@ -43,6 +43,7 @@ interface Part {
 export interface Context {
   props: Record<string, Params>;
   parts: Record<string, Part>;
+  sizes: Record<string, Size | undefined>;
 }
 
 // Composite props: Blender builds the parts (scripts/blender/props.py COMPOSITES), scripts/compose.ts joins the
@@ -111,7 +112,7 @@ function psdPanel(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
 // One flap-gate cabinet; long side along the passage. It must fit the shell's gate-line footprint depth
 // (GATE-n width, measured along the passage).
 function ticketGate(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
-  const keys = ["top_thickness", "top_overhang", "flap_length", "flap_height", "flap_thickness", "pad_size", "pad_inset", "pad_thickness", "bevel_width"];
+  const keys = ["top_thickness", "top_overhang", "flap_reach", "lane_pitch", "flap_height", "flap_thickness", "pad_size", "pad_inset", "pad_thickness", "bevel_width"];
   const e = common(p, keys, ["bevel_segments"], ["material_body", "material_top", "material_flap", "material_pad"]);
   const gates = shell.facilities.filter((f) => f.kind === "gate");
   if (gates.length === 0) e.push("params/shell.yaml has no gate facility to fit");
@@ -120,12 +121,32 @@ function ticketGate(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] 
   const bodyTop = sy - num(p, "pad_thickness") - num(p, "top_thickness");
   const bodyDepth = sz - num(p, "top_overhang");
   const bevel = num(p, "bevel_width");
-  if (!(num(p, "flap_thickness") <= num(p, "top_overhang"))) e.push("flap_thickness must fit under top_overhang");
-  if (!(num(p, "flap_length") < sx - 2 * bevel)) e.push(`flap_length must be < budget length ${sx} minus the bevels`);
+  if (!(num(p, "flap_reach") <= bodyDepth)) e.push(`flap_reach must retract into the body depth ${bodyDepth}`);
+  if (!(2 * num(p, "flap_reach") < num(p, "lane_pitch") - sz)) e.push(`two closed flaps (2 x flap_reach) must leave a gap in the ${+(num(p, "lane_pitch") - sz).toFixed(4)} m lane (lane_pitch - depth)`);
+  if (!(num(p, "flap_thickness") < sx - 2 * bevel)) e.push(`flap_thickness must be < budget length ${sx} minus the bevels`);
   if (!(num(p, "flap_height") < bodyTop)) e.push(`flap_height must be < body height ${bodyTop}`);
   if (!(2 * bevel < Math.min(bodyDepth, bodyTop))) e.push(`bevel_width ${bevel} must leave flat body faces`);
   if (!(num(p, "pad_inset") + num(p, "pad_size") < sx / 2)) e.push("reader pad (pad_inset + pad_size) must stay in the entry half of the top");
   if (!(num(p, "pad_size") < sz)) e.push(`pad_size must be < depth ${sz}`);
+  return e;
+}
+
+// Two ticket-gate cabinets across a wide lane, glass swing leaves; the cabinets share every ticket-gate value.
+function ticketGateWide(p: Params, size: Size, shell: ShellLinks, ctx: Context): string[] {
+  const [sx, sy, sz] = size;
+  const depth = num(p, "cabinet_depth");
+  const e = ticketGate(p, [sx, sy, depth], shell);
+  const keys = ["cabinet_depth", "wide_lane", "leaf_gap", "leaf_thickness", "leaf_bottom", "leaf_open_angle_deg"];
+  for (const k of keys) if (!(num(p, k) > 0)) e.push(`${k} must be > 0`);
+  if (typeof p.material_leaf !== "string" || !p.material_leaf.startsWith("mat.")) e.push("material_leaf must be a mat.* token");
+  const cabinet = ctx.sizes["ticket-gate"]?.[2];
+  if (cabinet !== undefined && !near(depth, cabinet)) e.push(`cabinet_depth ${depth} must equal the ticket-gate budget depth ${cabinet}`);
+  if (!near(sz, 2 * depth + num(p, "wide_lane"))) e.push(`budget depth ${sz} must equal 2 x cabinet_depth + wide_lane (${2 * depth + num(p, "wide_lane")})`);
+  if (!(num(p, "leaf_gap") < num(p, "wide_lane"))) e.push("leaf_gap must be < wide_lane");
+  const bodyTop = sy - num(p, "pad_thickness") - num(p, "top_thickness");
+  if (!(num(p, "leaf_bottom") < bodyTop)) e.push(`leaf_bottom must be below the body top ${bodyTop}`);
+  const reach = (sz - 2 * (depth - num(p, "top_overhang")) - num(p, "leaf_gap")) / 2;
+  if (!(reach < sx / 2)) e.push(`an open leaf (reach ${+reach.toFixed(4)}) must lie along the cabinet half length ${sx / 2}`);
   return e;
 }
 
@@ -315,6 +336,7 @@ export const SCRIPTED_VALIDATORS: Record<string, (p: Params, size: Size, shell: 
   "sign-frame": signFrame,
   "psd-panel": psdPanel,
   "ticket-gate": ticketGate,
+  "ticket-gate-wide": ticketGateWide,
   escalator,
   "escalator-concourse": escalator,
   lift,
@@ -352,7 +374,7 @@ export function loadScriptedProps(base: string): ScriptedProps {
   const props = doc.props;
   if (typeof props !== "object" || props === null) issues.push("props must be a map");
   const shell = loadShellLinks(base, issues);
-  const ctx: Context = { props: props ?? {}, parts: budget.parts ?? {} };
+  const ctx: Context = { props: props ?? {}, parts: budget.parts ?? {}, sizes: Object.fromEntries(Object.entries(budget.props).map(([k, v]) => [k, v.size])) };
   for (const [id, p] of Object.entries(props ?? {})) {
     const size = budget.props[id]?.size;
     const validate = SCRIPTED_VALIDATORS[id];

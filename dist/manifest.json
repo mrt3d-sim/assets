@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 19859809,
+  "payloadBytes": 19900337,
   "assets": [
     {
       "id": "shell",
@@ -15,8 +15,8 @@
         {
           "level": 0,
           "path": "shell.glb",
-          "bytes": 4147500,
-          "triangles": 15800,
+          "bytes": 4158136,
+          "triangles": 15988,
           "simplifier": {
             "mode": "none",
             "error": null,
@@ -45,16 +45,18 @@
         "SHELL-concourse-ceiling",
         "SHELL-concourse-floor",
         "SHELL-concourse-walls",
+        "SHELL-glass",
         "SHELL-led-strips",
         "SHELL-platform-ceiling",
         "SHELL-platform-floor",
         "SHELL-platform-walls",
         "SHELL-psd-rail-1",
         "SHELL-psd-rail-2",
-        "SHELL-railings-glass",
-        "SHELL-railings-rail",
         "SHELL-rails",
+        "SHELL-staff-door",
+        "SHELL-staff-door-leaf",
         "SHELL-stairs",
+        "SHELL-steel",
         "SHELL-trackbed-1",
         "SHELL-trackbed-2",
         "STR-C1",
@@ -1059,37 +1061,87 @@
         {
           "level": 0,
           "path": "props/ticket-gate.lod0.glb",
-          "bytes": 6340,
-          "triangles": 144,
+          "bytes": 6976,
+          "triangles": 156,
           "simplifier": {
             "mode": "none",
             "error": null,
             "target": 10000,
-            "reached": 144
+            "reached": 156
           }
         },
         {
           "level": 1,
           "path": "props/ticket-gate.lod1.glb",
-          "bytes": 6040,
-          "triangles": 90,
+          "bytes": 6680,
+          "triangles": 102,
           "simplifier": {
             "mode": "standard",
             "error": 0.02,
-            "target": 72,
-            "reached": 90
+            "target": 78,
+            "reached": 102
           }
         },
         {
           "level": 2,
           "path": "props/ticket-gate.lod2.glb",
-          "bytes": 5812,
-          "triangles": 56,
+          "bytes": 6448,
+          "triangles": 68,
           "simplifier": {
             "mode": "standard",
             "error": 0.02,
-            "target": 28,
-            "reached": 56
+            "target": 31,
+            "reached": 68
+          }
+        }
+      ],
+      "provenance": {
+        "generator": "blender-script",
+        "script": "scripts/blender/props.py",
+        "references": [
+          "https://commons.wikimedia.org/wiki/File:Ticket_barriers_at_Bundaran_HI_MRT_Station.jpg"
+        ],
+        "params": "params/props.yaml"
+      }
+    },
+    {
+      "id": "ticket-gate-wide",
+      "kind": "prop",
+      "lods": [
+        {
+          "level": 0,
+          "path": "props/ticket-gate-wide.lod0.glb",
+          "bytes": 9872,
+          "triangles": 312,
+          "simplifier": {
+            "mode": "none",
+            "error": null,
+            "target": 10000,
+            "reached": 312
+          }
+        },
+        {
+          "level": 1,
+          "path": "props/ticket-gate-wide.lod1.glb",
+          "bytes": 9288,
+          "triangles": 204,
+          "simplifier": {
+            "mode": "standard",
+            "error": 0.02,
+            "target": 156,
+            "reached": 204
+          }
+        },
+        {
+          "level": 2,
+          "path": "props/ticket-gate-wide.lod2.glb",
+          "bytes": 8820,
+          "triangles": 138,
+          "simplifier": {
+            "mode": "standard",
+            "error": 0.02,
+            "target": 62,
+            "reached": 138
           }
         }
       ],
