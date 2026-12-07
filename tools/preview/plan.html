@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Station plan preview</title>
+<style>
+  body { margin: 0; padding: 16px; background: #fff; font: 13px system-ui, sans-serif; color: #1c252e; }
+  h1 { font-size: 16px; margin: 0 0 4px; }
+  p.sub { margin: 0 0 12px; color: #637381; }
+  figure { margin: 0 0 12px; }
+  figcaption { font-weight: 600; padding: 4px 0; }
+  canvas { display: block; background: #222; }
+  pre { font: 12px ui-monospace, monospace; background: #f4f6f8; padding: 8px; white-space: pre-wrap; max-width: 1900px; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<h1>Bundaran HI station: shell plan (orthographic, top-down)</h1>
+<p class="sub">Concept/demo — not an official MRT Jakarta product; data simulated. Orientation: +X (north) right, +Z up; this is a mirror image of a true top view.</p>
+<div id="figs"></div>
+<pre id="log">loading…</pre>
+<script type="module">
+  import * as THREE from "three";
+  import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+  import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
+  import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+  import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+  // Query: ?dist=<prefix>  ?views=platform,concourse  ?crop=x0,x1,z0,z1&level=platform|concourse
+  const query = new URLSearchParams(location.search);
+  const DIST = query.get("dist") ?? "../../dist/";
+  const W = 1900, MIN_H = 300, MARGIN = 2, PLATFORM_CLIP = 6.5;
+  const LABEL = /^(ESC|STR|LFT|GATE|PSD|ENT)-/;
+
+  const log = document.getElementById("log");
+  const lines = [];
+  const out = (s) => { lines.push(s); log.textContent = lines.join("\n"); };
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(1);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.NeutralToneMapping;
+
+  const ktx2 = new KTX2Loader().setTranscoderPath("https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/basis/").detectSupport(renderer);
+  const loader = new GLTFLoader().setKTX2Loader(ktx2).setMeshoptDecoder(MeshoptDecoder);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x202428);
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.6;
+  scene.add(new THREE.HemisphereLight(0xf4f6f8, 0x5a5f66, 0.6));
+
+  function applyLightmap(root) {
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      for (const m of [o.material].flat()) {
+        if (!m.userData?.lightMap || !m.aoMap) continue;
+        m.lightMap = m.aoMap;
+        m.lightMap.channel = 1;
+        m.lightMap.colorSpace = THREE.NoColorSpace;
+        m.aoMap = null;
+        m.lightMapIntensity = Math.PI;
+        m.envMap = scene.environment; // three ignores envMapIntensity on materials without their own envMap
+        m.envMapIntensity = 0;
+        m.needsUpdate = true;
+      }
+    });
+  }
+
+  function worldBox(obj) { obj.updateWorldMatrix(true, true); return new THREE.Box3().setFromObject(obj, true); }
+
+  function renderPlan({ title, x0, x1, z0, z1, yMin, yMax }, labels) {
+    const H = Math.max(MIN_H, Math.round(W * (z1 - z0) / (x1 - x0)));
+    // Fit the extent inside W x H without distortion (MIN_H can make the canvas taller than the extent).
+    const ppm = Math.min(W / (x1 - x0), H / (z1 - z0));
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, hw = W / ppm / 2, hh = H / ppm / 2;
+    // up = +Z puts world -X on screen right; the 2D copy below is flipped so +X reads right.
+    const cam = new THREE.OrthographicCamera(-hw, hw, hh, -hh, 0.1, 1000);
+    cam.up.set(0, 0, 1);
+    cam.position.set(cx, 500, cz);
+    cam.lookAt(cx, 0, cz);
+    cam.updateProjectionMatrix();
+    renderer.clippingPlanes = [new THREE.Plane(new THREE.Vector3(0, -1, 0), yMax)];
+    if (yMin !== undefined) renderer.clippingPlanes.push(new THREE.Plane(new THREE.Vector3(0, 1, 0), -yMin));
+    renderer.setSize(W, H, false);
+    renderer.render(scene, cam);
+
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    const g = c.getContext("2d");
+    g.save(); g.translate(W, 0); g.scale(-1, 1); g.drawImage(renderer.domElement, 0, 0); g.restore();
+
+    const sx = (x) => (x - (cx - hw)) * ppm, sz = (z) => (cz + hh - z) * ppm;
+    g.font = "12px ui-monospace, monospace"; g.textBaseline = "middle";
+    for (const { name, p } of labels) {
+      // Concourse keeps labels above its clip so street entrances (ENT-*) still show over their escalators.
+      if (yMin === undefined ? p.y > yMax : p.y < yMin - 0.5) continue;
+      const px = sx(p.x), py = sz(p.z);
+      if (px < 0 || px > W || py < 0 || py > H) continue;
+      g.fillStyle = "#ff3b30"; g.beginPath(); g.arc(px, py, 3, 0, 2 * Math.PI); g.fill();
+      const tw = g.measureText(name).width;
+      g.fillStyle = "rgba(0,0,0,0.65)"; g.fillRect(px + 5, py - 8, tw + 6, 16);
+      g.fillStyle = "#ffd60a"; g.fillText(name, px + 8, py);
+    }
+
+    const bar = 10 * ppm, bx = 16, by = H - 20;
+    g.fillStyle = "rgba(255,255,255,0.85)"; g.fillRect(bx - 6, by - 22, bar + 12, 32);
+    g.fillStyle = "#000"; g.fillRect(bx, by, bar, 4);
+    g.fillRect(bx, by - 5, 2, 9); g.fillRect(bx + bar - 2, by - 5, 2, 9);
+    g.font = "bold 12px system-ui, sans-serif"; g.textBaseline = "alphabetic"; g.fillText("10 m", bx, by - 8);
+    g.font = "bold 14px system-ui, sans-serif";
+    const tag = `${title}   +X (north) →   +Z ↑`;
+    g.fillStyle = "rgba(255,255,255,0.85)"; g.fillRect(8, 8, g.measureText(tag).width + 12, 24);
+    g.fillStyle = "#000"; g.fillText(tag, 14, 25);
+
+    const fig = document.createElement("figure");
+    const cap = document.createElement("figcaption");
+    cap.textContent = `${title}: x ${x0.toFixed(1)}..${x1.toFixed(1)}, z ${z0.toFixed(1)}..${z1.toFixed(1)}, clip y ${yMin?.toFixed(2) ?? "-∞"}..${yMax.toFixed(2)} (${W}x${H}px, ${ppm.toFixed(2)} px/m)`;
+    fig.append(cap, c);
+    document.getElementById("figs").append(fig);
+    out(cap.textContent);
+  }
+
+  try {
+    const manifest = await fetch(DIST + "manifest.json").then((r) => r.json());
+    const shellAsset = manifest.assets.find((a) => a.id === "shell");
+    const shell = (await loader.loadAsync(DIST + shellAsset.lods.find((l) => l.level === 0).path)).scene;
+    applyLightmap(shell);
+    scene.add(shell);
+    scene.updateMatrixWorld(true);
+
+    const box = worldBox(shell);
+    const floor = shell.getObjectByName("SHELL-concourse-floor");
+    if (!floor) throw new Error("no shell node SHELL-concourse-floor");
+    const concourseY = worldBox(floor).max.y;
+    out(`shell box x ${box.min.x.toFixed(2)}..${box.max.x.toFixed(2)} y ${box.min.y.toFixed(2)}..${box.max.y.toFixed(2)} z ${box.min.z.toFixed(2)}..${box.max.z.toFixed(2)}; concourse floor top y ${concourseY.toFixed(3)}`);
+
+    const labels = [];
+    shell.traverse((o) => {
+      if (o.isMesh || !LABEL.test(o.name) || o.children.some((c) => c.isMesh)) return;
+      labels.push({ name: o.name, p: o.getWorldPosition(new THREE.Vector3()) });
+    });
+    out(`labels (${labels.length}): ${labels.map((l) => `${l.name}(${l.p.x.toFixed(1)},${l.p.y.toFixed(1)},${l.p.z.toFixed(1)})`).join(" ")}`);
+
+    const LEVELS = {
+      // The concourse floor slab sits below y 6.5 and would hide the platform, so clip under its soffit too.
+      platform: { title: "Platform level", yMax: Math.min(PLATFORM_CLIP, worldBox(floor).min.y - 0.05) },
+      concourse: { title: "Concourse level", yMin: concourseY - 1.5, yMax: concourseY + 4.0 },
+    };
+    const full = { x0: box.min.x - MARGIN, x1: box.max.x + MARGIN, z0: box.min.z - MARGIN, z1: box.max.z + MARGIN };
+    const crop = query.get("crop")?.split(",").map(Number);
+    if (crop) {
+      if (crop.length !== 4 || crop.some(Number.isNaN) || crop[0] >= crop[1] || crop[2] >= crop[3]) throw new Error("crop must be x0,x1,z0,z1 with x0<x1, z0<z1");
+      const level = LEVELS[query.get("level") ?? "platform"];
+      if (!level) throw new Error(`unknown level ${query.get("level")}`);
+      renderPlan({ ...level, title: `${level.title} (crop)`, x0: crop[0], x1: crop[1], z0: crop[2], z1: crop[3] }, labels);
+    } else {
+      for (const v of query.get("views")?.split(",") ?? Object.keys(LEVELS)) {
+        if (!LEVELS[v]) throw new Error(`unknown view ${v}`);
+        renderPlan({ ...LEVELS[v], ...full }, labels);
+      }
+    }
+    document.title = "ready";
+  } catch (e) {
+    out(`ERROR ${e?.stack ?? e}`);
+    document.title = "error";
+  }
+</script>
+</body>
+</html>
