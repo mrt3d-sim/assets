@@ -6,7 +6,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Document, getBounds, type Material, type Node } from "@gltf-transform/core";
 import { PNG } from "pngjs";
-import { parse } from "yaml";
 import { countTriangles, nodeNames, readGlb } from "../scripts/lib/gltf.ts";
 import type { EmissiveStrength } from "@gltf-transform/extensions";
 import { KTX2_MODEL, KTX2_TRANSFER, ktx2Info } from "../scripts/optimize.ts";
@@ -36,6 +35,11 @@ const SHELL_NODES = [
   "SHELL-staff-door",
   "SHELL-staff-door-leaf",
   "SHELL-mirrors",
+  "SHELL-passage-floor",
+  "SHELL-passage-walls",
+  "SHELL-passage-ceiling",
+  "SHELL-wells",
+  "SHELL-street",
 ];
 
 type Rect = { name: string; x0: number; x1: number; z0: number; z1: number };
@@ -49,12 +53,15 @@ type Params = {
   partition: { thickness: number; mirror_thickness: number; end_clearance: number; mirror_bottom: number; mirror_top: number };
   staff_door: { x: number; wall_side: number; width: number; height: number; swing_angle_deg: number };
   facilities: { id: string; level: string; x: number; z: number; length: number; width: number; rotation_deg: number }[];
-  entrances: { id: string; x: number; z: number; rotation_deg: number }[];
+  entrances: { id: string; x: number; z: number; rotation_deg: number; passage: Rect[]; wells: Rect[]; canopies: Rect[] }[];
+  entrance: { canopy_height: number; plinth_thickness: number };
   street_stairs: { entrance: string; x: number; z: number; length: number; width: number; rotation_deg: number }[];
+  street_lifts: { entrance: string; x: number; z: number; length: number; width: number; rotation_deg: number }[];
   lightmap: { exposure: number };
 };
 const params = loadSourced(join(root, "params/shell.yaml")).plain as Params;
-const budget = parse(readFileSync(join(root, "config/budget.yaml"), "utf8")) as { shell_triangles: number };
+const budget = loadSourced(join(root, "config/budget.yaml")).plain as { shell_triangles: number; props: Record<string, { size: number[] }> };
+const props = loadSourced(join(root, "params/props.yaml")).plain as { props: Record<string, Record<string, unknown>> };
 
 const BUILD_TIMEOUT_MS = 1_800_000;
 
@@ -156,9 +163,10 @@ test("boundary walls: no two wall boxes overlap, inside corners included", { ski
       assert.ok(!(over(a[0], a[1], b[0], b[1]) > 1e-6 && over(a[2], a[3], b[2], b[3]) > 1e-6), `walls ${a} and ${b} overlap`);
     }
   }
-  // Inside corners (-69, 2.5) and (-192.32, 2.5) stay closed: the corridor back wall meets the side walls.
-  const back = walls.find((w) => Math.abs(w[3] - 2.5) < 1e-6 && Math.abs(w[2] - 2.2) < 1e-6);
-  assert.deepEqual(back?.map((v) => +v.toFixed(4)), [-192.02, -69.3, 2.2, 2.5]);
+  // Inside corners (-69, 2.5) and (-192.32, 2.5) stay closed: the corridor back wall meets the side walls; it is
+  // open over the Entrance C link (x -186.8..-173.52), whose side walls it meets.
+  const back = walls.filter((w) => Math.abs(w[3] - 2.5) < 1e-6 && Math.abs(w[2] - 2.2) < 1e-6);
+  assert.deepEqual(back.map((w) => w.map((v) => +v.toFixed(4))), [[-192.02, -187.1, 2.2, 2.5], [-173.22, -69.3, 2.2, 2.5]]);
 });
 
 // A broken params/concourse.public fails the shell build before the bake (shell.py open_rects).
@@ -174,6 +182,75 @@ test("open_rects: overlapping or disconnected public rects fail the build", { sk
     const json = join(dir, `${rect.name}.json`);
     writeFileSync(json, JSON.stringify(bad));
     await assert.rejects(run(blender, ["-b", "--factory-startup", "--python", "scripts/blender/shell.py", "--", json, join(dir, `${rect.name}.glb`)], root, 240_000), msg);
+  }
+});
+
+// shell.py check_entrances: street circulation inside exactly one well of its entrance, wells inside their passages.
+test("entrances: every street circulation footprint in one well of its entrance, every well inside its passage", { skip: !hasBlender, timeout: 300_000 }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "shell-entrances-"));
+  const check = async (name: string, p: Params): Promise<string> => {
+    const json = join(dir, `${name}.json`);
+    writeFileSync(json, JSON.stringify(p));
+    const expr = ["import sys, json", "sys.path.insert(0, 'scripts/blender')", "import shell", `p = json.load(open(${JSON.stringify(json)}))`, "shell.open_rects(p)", "shell.check_entrances(p)", "print('ENTRANCES OK')"].join("\n");
+    return run(blender, ["-b", "--factory-startup", "--python-exit-code", "1", "--python-expr", expr], root, 240_000);
+  };
+  assert.match(await check("committed", params), /ENTRANCES OK/);
+  const cases: [string, (p: Params) => void, RegExp][] = [
+    ["stair-out", (p) => (p.street_stairs.find((s) => s.entrance === "E")!.z += 2), /street stair E: footprint .* must lie inside exactly one well of ENT-E \(inside 0\)/],
+    ["esc-out", (p) => (p.facilities.find((f) => f.id === "ESC-C3")!.x -= 1), /ESC-C3: footprint .* must lie inside exactly one well/],
+    ["wrong-entrance", (p) => (p.street_stairs.find((s) => s.entrance === "F")!.entrance = "B"), /street stair B: footprint .* must lie inside exactly one well of ENT-B/],
+    ["short-passage", (p) => (p.entrances.find((e) => e.id === "ENT-F")!.passage[1]!.x1 = 80), /ENT-F: wells rect .* is not inside its passage rects/],
+    ["lift-in-well", (p) => Object.assign(p.street_lifts[1]!, { x: -40, z: -22.3 }), /street lift DE: footprint .* must lie inside its entrances' passage rects, clear of the wells/],
+  ];
+  for (const [name, edit, msg] of cases) {
+    const bad = structuredClone(params);
+    edit(bad);
+    await assert.rejects(check(name, bad), msg, name);
+  }
+});
+
+test("passages: walls outside every open rect, box wall open at each passage mouth, street and canopies up to 21 m", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
+  const doc = await readGlb(await sharedShell());
+  const passages = params.entrances.flatMap((e) => e.passage);
+  const open = [...params.concourse.public, ...passages];
+  for (const prim of node(doc, "SHELL-passage-walls").getMesh()!.listPrimitives()) {
+    const pos = prim.getAttribute("POSITION")!;
+    for (let i = 0; i < pos.getCount(); i++) {
+      const [x, , z] = pos.getElement(i, [0, 0, 0]) as [number, number, number];
+      const r = open.find((q) => q.x0 + 1e-4 < x && x < q.x1 - 1e-4 && q.z0 + 1e-4 < z && z < q.z1 - 1e-4);
+      assert.equal(r, undefined, `passage wall vertex (${x}, ${z}) inside ${r?.name}`);
+    }
+  }
+  // A drop, B neck (+Z); C channel, D/E connector, F drop (-Z): no box wall across the mouth at mid-height.
+  const hz = params.box.width / 2 - params.finishes.wall_thickness;
+  const mouths = passages.flatMap((r): [number, 1 | -1][] => [...(r.z0 <= hz && r.z1 > hz ? [[(r.x0 + r.x1) / 2, 1] as [number, 1]] : []), ...(r.z1 >= -hz && r.z0 < -hz ? [[(r.x0 + r.x1) / 2, -1] as [number, -1]] : [])]);
+  assert.equal(mouths.length, 5);
+  for (const [x, side] of mouths) {
+    const hit = rayZ(doc, "SHELL-concourse-walls", x, 10, side * (hz - 1), side);
+    assert.ok(!(Math.abs(hit) <= params.box.width / 2 + 1e-4), `box wall closed at the passage mouth x ${x} (hit z ${hit})`);
+  }
+  const lv = params.levels;
+  assert.equal(+nodeBounds(doc, "SHELL-street").max[1]!.toFixed(4), lv.street_datum + params.entrance.canopy_height, "canopy roof top");
+  assert.equal(+nodeBounds(doc, "SHELL-passage-floor").max[1]!.toFixed(4), lv.concourse_ffl);
+  assert.equal(+nodeBounds(doc, "SHELL-passage-ceiling").min[1]!.toFixed(4), lv.concourse_ffl + lv.concourse_height);
+  assert.equal(+nodeBounds(doc, "SHELL-wells").max[1]!.toFixed(4), +(lv.street_datum - params.entrance.plinth_thickness).toFixed(4), "well walls up to the plinth underside");
+
+  // Street lifts: prop anchors on the concourse floor, not facilities.
+  for (const s of params.street_lifts) {
+    const n = node(doc, `LIFT-STREET-${s.entrance}`);
+    assert.deepEqual(n.getTranslation().map((v) => +v.toFixed(4)), [s.x, lv.concourse_ffl, s.z]);
+    assert.deepEqual(n.getExtras(), { propKind: "lift-street", level: "concourse" });
+  }
+  // ESC-C: upper landing (local +X end, budget height - balustrade_height above the anchor) on the street datum,
+  // inside a well.
+  const rise = budget.props["escalator-concourse"]!.size[1]! - (props.props.escalator!.balustrade_height as number);
+  const wells = params.entrances.flatMap((e) => e.wells);
+  const DIR: Record<number, [number, number]> = { 0: [1, 0], 180: [-1, 0], [-90]: [0, 1], 90: [0, -1] };
+  for (const f of params.facilities.filter((x) => /^ESC-C/.test(x.id))) {
+    assert.equal(node(doc, f.id).getTranslation()[1] + rise, lv.street_datum, `${f.id}: upper landing y`);
+    const [dx, dz] = DIR[f.rotation_deg]!;
+    const [ux, uz] = [f.x + (dx * f.length) / 2, f.z + (dz * f.length) / 2];
+    assert.ok(wells.some((w) => w.x0 - 1e-6 <= ux && ux <= w.x1 + 1e-6 && w.z0 - 1e-6 <= uz && uz <= w.z1 + 1e-6), `${f.id}: upper end (${ux}, ${uz}) in a well`);
   }
 });
 
@@ -301,6 +378,9 @@ const LIGHTMAPPED: Record<string, "platform" | "concourse"> = {
   "SHELL-concourse-floor": "concourse",
   "SHELL-concourse-walls": "concourse",
   "SHELL-concourse-ceiling": "concourse",
+  "SHELL-passage-floor": "concourse",
+  "SHELL-passage-walls": "concourse",
+  "SHELL-passage-ceiling": "concourse",
 };
 
 function node(doc: Document, name: string): Node {

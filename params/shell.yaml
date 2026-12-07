@@ -446,20 +446,106 @@ facilities:
 
 # Street entrances A-F: one ENT-<letter> anchor (empty node in shell.glb, extras facilityKind "entrance", level
 # "street") at y = levels.street_datum, where the entrance's street end lies. Not a facility (no simulator
-# state). Passages, wells and canopies are added in layout v2 group 2.
+# state). Each entrance has concourse-level passage rects (x0, x1, z0, z1; part of the public area, see
+# concourse.public), wells (openings through the passage ceiling up to the street that hold its escalators and
+# stairs; shell.py raises if a circulation footprint is not inside exactly one well of its entrance or a well is
+# not inside the entrance's passage rects) and canopies over the street end. EXTENDED = longer or wider than
+# the traced plan so the circulation fits.
+entrance:
+  canopy_height:
+    value: 3.0
+    unit: m
+    assumption: "canopy roof top above the street datum; unpublished"
+  canopy_post:
+    value: 0.2
+    unit: m
+    assumption: "square canopy post at each canopy corner; unpublished"
+  canopy_roof:
+    value: 0.3
+    unit: m
+    assumption: "canopy roof thickness; unpublished"
+  plinth_thickness:
+    value: 0.3
+    unit: m
+    assumption: "street-level plinth over each passage (its top is the street datum, wells and street lifts cut through it); unpublished"
+
 entrances:
-  - {id: ENT-A, x: -233, z: 22.36, rotation_deg: 180,
-     assumption: "Entrance A street end at the arm tip, layout v2 trace (header mapping); pending owner site check"}
-  - {id: ENT-B, x: 63.22, z: 42.0, rotation_deg: -90,
-     assumption: "Entrance B street end at the east arm, layout v2 trace (header mapping); pending owner site check"}
-  - {id: ENT-C, x: -180.16, z: -33.5, rotation_deg: 90,
-     assumption: "Entrance C street end of the channel (low confidence), layout v2 trace (header mapping); pending owner site check"}
-  - {id: ENT-D, x: -109, z: -21.46, rotation_deg: 180,
-     assumption: "Entrance D street end of the strip, layout v2 trace (header mapping); pending owner site check"}
-  - {id: ENT-E, x: -27, z: -22.2, rotation_deg: 0,
-     assumption: "Entrance E street end of the strip, layout v2 trace (header mapping); pending owner site check"}
-  - {id: ENT-F, x: 85, z: -20.35, rotation_deg: 0,
-     assumption: "Entrance F street end of the foot, layout v2 trace (header mapping); pending owner site check"}
+  - id: ENT-A
+    x: -233
+    z: 22.36
+    rotation_deg: 180
+    assumption: "Entrance A street end at the arm tip, layout v2 trace (header mapping); pending owner site check"
+    passage:
+      - {name: A-drop, x0: -207.52, x1: -197.32, z0: 9.7, z1: 24.86, assumption: "Entrance A passage from the corridor through the +Z box wall, layout v2 trace"}
+      - {name: A-arm, x0: -236, x1: -207.52, z0: 19.86, z1: 24.86, assumption: "Entrance A arm, layout v2 trace; EXTENDED 12.1 m west and widened to the glyph tip so ESC-C1 / STR-C1 fit"}
+    wells:
+      - {x0: -231.5, x1: -210.5, z0: 20.26, z1: 24.66, assumption: "opening over ESC-C1 and STR-C1 (their joint footprint)"}
+    canopies:
+      - {x0: -236, x1: -228, z0: 19.86, z1: 24.86, assumption: "canopy over the arm tip (street end); extent assumed"}
+  - id: ENT-B
+    x: 63.22
+    z: 42.0
+    rotation_deg: -90
+    assumption: "Entrance B street end at the east arm, layout v2 trace (header mapping); pending owner site check"
+    passage:
+      - {name: B-neck, x0: 51.2, x1: 63.64, z0: 9.7, z1: 17.85, assumption: "Entrance B neck through the +Z box wall, layout v2 trace"}
+      - {name: B-forecourt, x0: 29.44, x1: 68.96, z0: 17.85, z1: 25.83, assumption: "Entrance B forecourt, layout v2 trace"}
+      - {name: B-west-arm, x0: 29.44, x1: 37.84, z0: 25.83, z1: 44.5, assumption: "Entrance B west arm, layout v2 trace; EXTENDED 8.25 m so STR-C2 fits"}
+      - {name: B-east-arm, x0: 59.08, x1: 67.36, z0: 25.83, z1: 44.5, assumption: "Entrance B east arm, layout v2 trace; EXTENDED to the west arm's end so ESC-C2 fits"}
+      - {name: B-bump, x0: 44.52, x1: 52.8, z0: 25.83, z1: 28.47, assumption: "Entrance B street lift recess, layout v2 trace"}
+    wells:
+      - {x0: 32.44, x1: 34.84, z0: 19.5, z1: 39.5, assumption: "opening over STR-C2 (its footprint)"}
+      - {x0: 62.42, x1: 64.02, z0: 19.5, z1: 40.5, assumption: "opening over ESC-C2 (its footprint)"}
+    canopies:
+      - {x0: 29.44, x1: 37.84, z0: 37.5, z1: 44.5, assumption: "canopy over the west arm's street end; extent assumed"}
+      - {x0: 59.08, x1: 67.36, z0: 38.5, z1: 44.5, assumption: "canopy over the east arm's street end; extent assumed"}
+  - id: ENT-C
+    x: -180.16
+    z: -33.5
+    rotation_deg: 90
+    assumption: "Entrance C street end of the channel (low confidence), layout v2 trace (header mapping); pending owner site check"
+    passage:
+      - {name: C-link, x0: -186.8, x1: -173.52, z0: -9.7, z1: 2.5, assumption: "Entrance C link from the corridor across the box through back of house (low confidence), layout v2 trace"}
+      - {name: C-channel, x0: -186.8, x1: -173.52, z0: -36, z1: -9.7, assumption: "Entrance C channel through the -Z box wall (low confidence), layout v2 trace; EXTENDED 5 m so the street stair fits"}
+    wells:
+      - {x0: -181.36, x1: -178.96, z0: -32, z1: -12, assumption: "opening over the Entrance C street stair (its footprint)"}
+    canopies:
+      - {x0: -186.8, x1: -173.52, z0: -36, z1: -29, assumption: "canopy over the channel's street end; extent assumed"}
+  - id: ENT-D
+    x: -109
+    z: -21.46
+    rotation_deg: 180
+    assumption: "Entrance D street end of the strip, layout v2 trace (header mapping); pending owner site check"
+    passage:
+      - {name: D-strip, x0: -111.6, x1: -64.56, z0: -23.06, z1: -19.86, assumption: "Entrance D strip, layout v2 trace"}
+      - {name: D-connector, x0: -64.56, x1: -50.76, z0: -24.24, z1: -9.7, assumption: "Entrances D / E connector through the -Z box wall (holds the D/E street lift), layout v2 trace"}
+    wells:
+      - {x0: -107.5, x1: -86.5, z0: -22.26, z1: -20.66, assumption: "opening over ESC-C3 (its footprint)"}
+    canopies:
+      - {x0: -111.6, x1: -104, z0: -23.06, z1: -19.86, assumption: "canopy over the strip's street end; extent assumed"}
+  - id: ENT-E
+    x: -27
+    z: -22.2
+    rotation_deg: 0
+    assumption: "Entrance E street end of the strip, layout v2 trace (header mapping); pending owner site check"
+    passage:
+      - {name: E-strip, x0: -50.76, x1: -24.0, z0: -24.6, z1: -19.86, assumption: "Entrance E strip off the D/E connector, layout v2 trace; EXTENDED 4.76 m east and 0.36 m wider so ESC-C4 and the street stair fit"}
+    wells:
+      - {x0: -49.8, x1: -28.8, z0: -24.4, z1: -20.2, assumption: "opening over ESC-C4 and the Entrance E street stair (their joint footprint)"}
+    canopies:
+      - {x0: -31, x1: -24, z0: -24.6, z1: -19.86, assumption: "canopy over the strip's street end; extent assumed"}
+  - id: ENT-F
+    x: 85
+    z: -20.35
+    rotation_deg: 0
+    assumption: "Entrance F street end of the foot, layout v2 trace (header mapping); pending owner site check"
+    passage:
+      - {name: F-drop, x0: 55.04, x1: 63.52, z0: -18.68, z1: -9.7, assumption: "Entrance F drop through the -Z box wall, layout v2 trace"}
+      - {name: F-foot, x0: 55.04, x1: 87.6, z0: -22.01, z1: -18.68, assumption: "Entrance F foot, layout v2 trace; EXTENDED 14.2 m east so the street stair fits"}
+    wells:
+      - {x0: 63.6, x1: 83.6, z0: -21.55, z1: -19.15, assumption: "opening over the Entrance F street stair (its footprint)"}
+    canopies:
+      - {x0: 80, x1: 87.6, z0: -22.01, z1: -18.68, assumption: "canopy over the foot's street end; extent assumed"}
 
 # Plain street stairs (no node, no facility ID): concourse floor to the street like STR-C, built into SHELL-stairs.
 # rotation_deg as for facilities (0 rises +X, 180 -X, -90 +Z, 90 -Z).
@@ -471,9 +557,11 @@ street_stairs:
   - {entrance: F, x: 73.6, z: -20.35, length: 20, width: 2.4, rotation_deg: 0,
      assumption: "Entrance F stair, layout v2 trace (header mapping); pending owner site check"}
 
-# Street lifts (concourse to street): anchors LIFT-STREET-<entrance> and geometry come in layout v2 group 2.
+# Street lifts (concourse to street): empty node LIFT-STREET-<entrance> at the concourse floor (extras propKind
+# "lift-street", level "concourse", no facilityKind: not a facility); the lift-street prop stands there. Footprint
+# length x width like LFT-1; the passage ceiling and the street plinth are cut open over it.
 street_lifts:
-  - {entrance: B, x: 48.66, z: 27.15, rotation_deg: -90,
-     assumption: "Entrance B street lift, layout v2 trace (header mapping); pending owner site check"}
-  - {entrance: DE, x: -59.24, z: -22.16, rotation_deg: 0,
-     assumption: "Entrances D/E street lift, layout v2 trace (header mapping); pending owner site check"}
+  - {entrance: B, x: 48.66, z: 27.15, length: 2.0, width: 2.0, rotation_deg: -90,
+     assumption: "Entrance B street lift, layout v2 trace (header mapping); footprint as LFT-1; pending owner site check"}
+  - {entrance: DE, x: -59.24, z: -22.16, length: 2.0, width: 2.0, rotation_deg: 0,
+     assumption: "Entrances D/E street lift, layout v2 trace (header mapping); footprint as LFT-1; pending owner site check"}
