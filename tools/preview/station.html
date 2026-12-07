@@ -57,6 +57,14 @@
     { label: "17 Concourse unpaid side: service booth, TVMs, GATE-1 bin, extinguisher cabinet", eye: [-33, 7.7, -8.5], at: [-40, 6.9, -15.5], fov: 65 },
     { label: "18 Concourse paid side: planters and extinguisher cabinet on the south wall", eye: [0, 7.7, -10], at: [8, 6.8, -16], fov: 70 },
     { label: "19 Platform: bins at x -9.8 / 9.8 beside the bench and STR-P3", eye: [-15, 1.7, 0], at: [8, 0.8, 0], fov: 65 },
+    { label: "20 Concourse: railings around the ESC-P1/P2 voids, open upper ends", eye: [-17, 7.8, 6], at: [-30, 6.2, 0], fov: 60 },
+    { label: "21 Concourse: railings around the STR-P1/P2 voids", eye: [-36, 7.8, 5], at: [-50, 6.0, 0], fov: 60 },
+    { label: "22 Track: slab track and rails in trackbed 2 beyond the platform end", eye: [76, 0.6, 8.8], at: [45, -1.15, 6.6], fov: 60 },
+    { label: "23 Concourse: GATE-1 flaps and the wide gate", eye: [-26, 7.7, -5], at: [-30, 6.5, -10], fov: 60 },
+    { label: "24 Concourse unpaid side: ticket office in the east (+Z) wall", eye: [-36, 7.6, 9], at: [-43, 7.1, 16.6], fov: 65 },
+    { label: "25 Concourse paid side: staff door in the west (-Z) wall", eye: [-1, 7.6, -9], at: [-4, 7.0, -16.6], fov: 65 },
+    { label: "26 Platform: partition with mirror panels between the escalator banks", eye: [-21, 1.7, 3], at: [-6, 2.0, 0], fov: 65 },
+    { label: "27 Platform: ESC-P1 steps close-up", eye: [-35, 1.6, -4.5], at: [-30, 1.4, -1.6], fov: 60 },
   ];
   const only = query.get("views")?.split(",").map(Number);
 
@@ -178,9 +186,9 @@
 
     // Alignment measurements (world metres).
     const platformTop = worldBox(node("SHELL-platform-floor")).max.y;
-    const bedTop = worldBox(node("SHELL-trackbed-1")).max.y;
+    const bedTop = worldBox(node("SHELL-rails")).max.y;
     const railBox = worldBox(node("SHELL-psd-rail-1"));
-    out(`shell: platform floor top y=${f3(platformTop)}, west trackbed top y=${f3(bedTop)}, PSD-1 rail z ${f3(railBox.min.z)}..${f3(railBox.max.z)} y ${f3(railBox.min.y)}..${f3(railBox.max.y)}`);
+    out(`shell: platform floor top y=${f3(platformTop)}, rail top y=${f3(bedTop)}, PSD-1 rail z ${f3(railBox.min.z)}..${f3(railBox.max.z)} y ${f3(railBox.min.y)}..${f3(railBox.max.y)}`);
 
     const psd = placed["psd-panel"].map(worldBox);
     const bayCentres = psd.map((b) => (b.min.x + b.max.x) / 2);
