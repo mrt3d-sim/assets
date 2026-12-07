@@ -2,8 +2,8 @@
 
 Usage: blender -b --factory-startup --python scripts/blender/shell.py -- <params.json> <out.glb>
 
-Geometry is computed in the glTF frame (metres, +X north, +Y up, +Z east, origin = box centre on
-the B2 platform finished floor) and mapped to Blender Z-up as (x, -z, y); the exporter's +Y-up
+Geometry is computed in the glTF frame (metres, +X north, +Y up, +Z east, origin = platform centre on
+the B2 platform finished floor; the box is centred on box.centre_x) and mapped to Blender Z-up as (x, -z, y); the exporter's +Y-up
 conversion maps it back. Every dimension comes from the params JSON (params/shell.yaml).
 Also writes lightmap-<level>.png next to <out.glb> (bake.py); `make shell` then embeds them
 (scripts/lightmap.ts).
@@ -64,9 +64,89 @@ def level_ffl(p: Params, level: str) -> float:
 # ---------- shell parts ----------
 
 
-def inner(p: Params) -> tuple[float, float]:
-    t = p["finishes"]["wall_thickness"]
-    return p["box"]["length"] / 2 - t, p["box"]["width"] / 2 - t
+def box_x(p: Params) -> tuple[float, float]:
+    """Inner faces of the box end walls along X (the box is centred on box.centre_x, not on x = 0)."""
+    c, h = p["box"]["centre_x"], p["box"]["length"] / 2 - p["finishes"]["wall_thickness"]
+    return c - h, c + h
+
+
+def inner_z(p: Params) -> float:
+    return p["box"]["width"] / 2 - p["finishes"]["wall_thickness"]
+
+
+def street_rise(p: Params) -> float:
+    return p["levels"]["street_datum"] - p["levels"]["concourse_ffl"]
+
+
+def open_rects(p: Params) -> list[Rect]:
+    """Public concourse rects (params concourse.public) plus any entrance passage rects, sorted; they must not
+    overlap and must form one connected area (a rect touches another along an edge of positive length)."""
+    rects = sorted((r["x0"], r["x1"], r["z0"], r["z1"]) for r in p["concourse"]["public"] + [q for e in p["entrances"] for q in e.get("passage", [])])
+    for i, a in enumerate(rects):
+        for b in rects[i + 1 :]:
+            if overlap(a[0], a[1], b[0], b[1]) > EPS and overlap(a[2], a[3], b[2], b[3]) > EPS:
+                raise RuntimeError(f"open rects {a} and {b} overlap")
+    seen, todo = {0}, [0]
+    while todo:
+        a = rects[todo.pop()]
+        for j, b in enumerate(rects):
+            if j not in seen and touches(a, b):
+                seen.add(j)
+                todo.append(j)
+    if len(seen) != len(rects):
+        raise RuntimeError(f"open rects are not connected: {[r for j, r in enumerate(rects) if j not in seen]}")
+    return rects
+
+
+EPS = 1e-6
+
+
+def overlap(a0: float, a1: float, b0: float, b1: float) -> float:
+    return min(a1, b1) - max(a0, b0)
+
+
+def touches(a: Rect, b: Rect) -> bool:
+    on_x = abs(a[1] - b[0]) < EPS or abs(b[1] - a[0]) < EPS
+    on_z = abs(a[3] - b[2]) < EPS or abs(b[3] - a[2]) < EPS
+    return (on_x and overlap(a[2], a[3], b[2], b[3]) > EPS) or (on_z and overlap(a[0], a[1], b[0], b[1]) > EPS)
+
+
+def subtract(span: tuple[float, float], cuts: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    out = [span]
+    for c0, c1 in cuts:
+        out = [q for a, b in out for q in (((a, b),) if c1 <= a or b <= c0 else ((a, c0), (c1, b))) if q[1] - q[0] > EPS]
+    return out
+
+
+def boundary_walls(rects: list[Rect], skip_lines: list[tuple[str, float]], t: float, y0: float, y1: float) -> MeshData:
+    """Walls round the union of `rects`, t thick, placed outside it: every rect edge minus the intervals it shares
+    with a neighbour on its outer side; edges on a skip line (x or z = value, the box inner faces) are left out.
+    Walls along X reach t past a convex corner so they close it; walls along Z never extend."""
+
+    def inside(x: float, z: float) -> bool:
+        return any(r[0] < x < r[1] and r[2] < z < r[3] for r in rects)
+
+    def skipped(axis: str, v: float) -> bool:
+        return any(a == axis and abs(v - w) < EPS for a, w in skip_lines)
+
+    out = MeshData()
+    for r in rects:
+        x0, x1, z0, z1 = r
+        for z, out_dir in ((z0, -1), (z1, 1)):
+            if skipped("z", z):
+                continue
+            cuts = [(o[0], o[1]) for o in rects if o is not r and abs((o[3] if out_dir < 0 else o[2]) - z) < EPS]
+            for a, b in subtract((x0, x1), cuts):
+                free = [not inside(x, z + out_dir * EPS) and not inside(x, z - out_dir * EPS) for x in (a - EPS, b + EPS)]
+                a1, b1 = a - t * free[0], b + t * free[1]
+                out.extend(box(a1, b1, y0, y1, *sorted((z, z + out_dir * t))))
+        for x, out_dir in ((x0, -1), (x1, 1)):
+            if skipped("x", x):
+                continue
+            cuts = [(o[2], o[3]) for o in rects if o is not r and abs((o[1] if out_dir < 0 else o[0]) - x) < EPS]
+            for a, b in subtract((z0, z1), cuts):
+                out.extend(box(*sorted((x, x + out_dir * t)), y0, y1, a, b))
+    return out
 
 
 def rail_top(p: Params) -> float:
@@ -81,19 +161,20 @@ def trackbed_top(p: Params) -> float:
 
 def trackbed(p: Params, side: int) -> MeshData:
     """Trackbed (slot 0) plus the slab track along the whole box (slot 1), centred on the track centreline."""
-    hx, hz = inner(p)
+    x0, x1 = box_x(p)
+    hz = inner_z(p)
     t = p["track"]
     top = trackbed_top(p)
     z0, z1 = (-hz, 0.0) if side < 0 else (0.0, hz)
-    out = box(-hx, hx, top - p["levels"]["slab"], top, z0, z1)
+    out = box(x0, x1, top - p["levels"]["slab"], top, z0, z1)
     zc = side * t["centre_offset"]
-    out.extend(box(-hx, hx, top, top + t["slab_thickness"], zc - t["slab_width"] / 2, zc + t["slab_width"] / 2), slot=1)
+    out.extend(box(x0, x1, top, top + t["slab_thickness"], zc - t["slab_width"] / 2, zc + t["slab_width"] / 2), slot=1)
     return out
 
 
 def rails(p: Params) -> MeshData:
     """Two rails per track (head + web, no foot) on the slab track, gauge = inner head faces, whole box length."""
-    hx, _ = inner(p)
+    x0, x1 = box_x(p)
     t = p["track"]
     y1 = rail_top(p)
     y0 = y1 - t["rail_height"]
@@ -102,8 +183,8 @@ def rails(p: Params) -> MeshData:
     for side in (-1, 1):
         for rail in (-1, 1):
             zc = side * t["centre_offset"] + rail * (t["gauge"] + t["rail_head_width"]) / 2
-            out.extend(box(-hx, hx, head_bottom, y1, zc - t["rail_head_width"] / 2, zc + t["rail_head_width"] / 2))
-            out.extend(box(-hx, hx, y0, head_bottom, zc - t["rail_web_width"] / 2, zc + t["rail_web_width"] / 2))
+            out.extend(box(x0, x1, head_bottom, y1, zc - t["rail_head_width"] / 2, zc + t["rail_head_width"] / 2))
+            out.extend(box(x0, x1, y0, head_bottom, zc - t["rail_web_width"] / 2, zc + t["rail_web_width"] / 2))
     return out
 
 
@@ -116,21 +197,37 @@ def platform_floor(p: Params) -> MeshData:
 
 
 def platform_walls(p: Params) -> MeshData:
-    lv, t = p["levels"], p["finishes"]["wall_thickness"]
-    hl, hw = p["box"]["length"] / 2, p["box"]["width"] / 2
+    lv = p["levels"]
     y0 = trackbed_top(p) - lv["slab"]
     y1 = lv["concourse_ffl"] - lv["slab"]
     eo, co = p["platform"]["edge_offset"], p["track"]["centre_offset"]
     portal = 2 * co - eo
+    hz = inner_z(p)
     out = MeshData()
-    for sign in (-1, 1):
-        out.extend(box(-hl, hl, y0, y1, *sorted((sign * (hw - t), sign * hw))))
-        x0, x1 = sorted((sign * (hl - t), sign * hl))
-        for z0, z1 in ((-(hw - t), -portal), (-eo, eo), (portal, hw - t)):
+    for zs in box_shell(p):
+        out.extend(box(*outer_x(p), y0, y1, *zs))
+    for xs in end_walls_x(p):
+        for z0, z1 in ((-hz, -portal), (-eo, eo), (portal, hz)):
             if z0 < z1:
-                out.extend(box(x0, x1, y0, y1, z0, z1))
+                out.extend(box(*xs, y0, y1, z0, z1))
     out.extend(partition(p))
     return out
+
+
+def outer_x(p: Params) -> tuple[float, float]:
+    c, h = p["box"]["centre_x"], p["box"]["length"] / 2
+    return c - h, c + h
+
+
+def box_shell(p: Params) -> list[tuple[float, float]]:
+    """Z ranges of the two long box walls (-Z, +Z), wall_thickness thick inside the outer faces."""
+    hz, hw = inner_z(p), p["box"]["width"] / 2
+    return [(-hw, -hz), (hz, hw)]
+
+
+def end_walls_x(p: Params) -> list[tuple[float, float]]:
+    (o0, o1), (i0, i1) = outer_x(p), box_x(p)
+    return [(o0, i0), (i1, o1)]
 
 
 def partition_spans(p: Params) -> list[tuple[float, float]]:
@@ -176,16 +273,15 @@ def partition_mirrors(p: Params) -> MeshData:
 
 
 def platform_ceiling(p: Params) -> MeshData:
-    hx, hz = inner(p)
+    hz = inner_z(p)
     y1 = p["levels"]["platform_ffl"] + p["levels"]["platform_height"]
     y0 = y1 - p["finishes"]["ceiling_panel_thickness"]
-    return slab((-hx, hx, -hz, hz), y0, y1, voids(p, "platform"))
+    return slab((*box_x(p), -hz, hz), y0, y1, voids(p, "platform"))
 
 
 def concourse_floor(p: Params) -> MeshData:
-    _, hz = inner(p)
-    hl, cf = p["concourse"]["length"] / 2, p["levels"]["concourse_ffl"]
-    return slab((-hl, hl, -hz, hz), cf - p["levels"]["slab"], cf, voids(p, "platform"))
+    hz, cf = inner_z(p), p["levels"]["concourse_ffl"]
+    return slab((*box_x(p), -hz, hz), cf - p["levels"]["slab"], cf, voids(p, "platform"))
 
 
 def wall_with_holes(rect: Rect, z0: float, z1: float, holes: list[Rect]) -> MeshData:
@@ -201,23 +297,26 @@ def door_span(p: Params) -> tuple[float, float]:
 
 
 def concourse_walls(p: Params) -> MeshData:
-    """Box walls (slot 0) with the staff door hole and its dark reveal (slot 1), plus the ticket office room."""
+    """Box walls (slot 0) with the staff door hole and its dark reveal (slot 1), the walls round the public
+    concourse (the back of house behind them is closed, no interiors) and the ticket office room."""
     lv, t = p["levels"], p["finishes"]["wall_thickness"]
-    hl, hw = p["concourse"]["length"] / 2, p["box"]["width"] / 2
-    y0, y1 = lv["concourse_ffl"], lv["concourse_ffl"] + lv["concourse_height"]
+    hw, hz = p["box"]["width"] / 2, inner_z(p)
+    x0, x1 = outer_x(p)
+    y0, y1 = lv["concourse_ffl"], concourse_ceiling_y(p)
     d = p["staff_door"]
     d0, d1 = door_span(p)
-    if not (-hl + t < d0 and d1 < hl - t and d["height"] < lv["concourse_height"]):
-        raise RuntimeError("staff_door must fit inside a concourse box wall")
+    if not (any(r[0] < d0 and d1 < r[1] and abs(r[2 if d["wall_side"] < 0 else 3] - d["wall_side"] * hz) < EPS for r in open_rects(p)) and d["height"] < lv["concourse_height"]):
+        raise RuntimeError("staff_door must fit inside a box wall of a public concourse rect")
     out = MeshData()
-    for sign in (-1, 1):
-        zs = sorted((sign * (hw - t), sign * hw))
+    for sign, zs in zip((-1, 1), box_shell(p)):
         if sign == d["wall_side"]:
-            out.extend(wall_with_holes((-hl, hl, y0, y1), zs[0], zs[1], [(d0, d1, y0, y0 + d["height"])]))
+            out.extend(wall_with_holes((x0, x1, y0, y1), zs[0], zs[1], [(d0, d1, y0, y0 + d["height"])]))
             out.extend(box(d0, d1, y0, y0 + d["height"], *sorted((sign * hw, sign * (hw - d["reveal_depth"])))), slot=1)
         else:
-            out.extend(box(-hl, hl, y0, y1, *zs))
-        out.extend(box(*sorted((sign * (hl - t), sign * hl)), y0, y1, -(hw - t), hw - t))
+            out.extend(box(x0, x1, y0, y1, *zs))
+    for xs in end_walls_x(p):
+        out.extend(box(*xs, y0, y1, -hz, hz))
+    out.extend(boundary_walls(open_rects(p), [("z", -hz), ("z", hz)], t, y0, y1))
     out.extend(ticket_office_walls(p))
     return out
 
@@ -225,7 +324,7 @@ def concourse_walls(p: Params) -> MeshData:
 def office_frame(p: Params) -> tuple[float, float, float, float, float]:
     """x0, x1, the box wall inner face z_in, the office front face z_front, and the inward sign."""
     o = p["ticket_office"]
-    _, hz = inner(p)
+    hz = inner_z(p)
     side = o["wall_side"]
     z_in = side * hz
     return o["x"] - o["width"] / 2, o["x"] + o["width"] / 2, z_in, z_in - side * o["depth"], -side
@@ -236,8 +335,8 @@ def ticket_office_walls(p: Params) -> MeshData:
     between jambs and a head up to the ceiling."""
     o, lv = p["ticket_office"], p["levels"]
     x0, x1, z_in, z_front, inward = office_frame(p)
-    if not (-p["concourse"]["length"] / 2 < x0 and o["counter_height"] + o["counter_thickness"] < o["window_top"] < lv["concourse_height"]):
-        raise RuntimeError("ticket_office must fit the concourse: counter below window_top below the ceiling")
+    if not (any(r[0] < x0 and x1 < r[1] and r[2] <= min(z_in, z_front) and max(z_in, z_front) <= r[3] for r in open_rects(p)) and o["counter_height"] + o["counter_thickness"] < o["window_top"] < lv["concourse_height"]):
+        raise RuntimeError("ticket_office must fit a public concourse rect: counter below window_top below the ceiling")
     y0, y1 = lv["concourse_ffl"], lv["concourse_ffl"] + lv["concourse_height"]
     wt, jb = o["wall_thickness"], o["jamb_width"]
     zf = sorted((z_front, z_front - inward * wt))
@@ -269,7 +368,7 @@ def ticket_office_counter(p: Params) -> MeshData:
 
 def staff_door_frame(p: Params) -> MeshData:
     d, y0 = p["staff_door"], p["levels"]["concourse_ffl"]
-    _, hz = inner(p)
+    hz = inner_z(p)
     d0, d1 = door_span(p)
     fw, side = d["frame_width"], d["wall_side"]
     zs = sorted((side * hz, side * (hz - d["frame_depth"])))
@@ -285,32 +384,33 @@ def concourse_ceiling_y(p: Params) -> float:
 
 
 def concourse_ceiling(p: Params) -> MeshData:
-    t = p["finishes"]["wall_thickness"]
-    hl, (_, hz) = p["concourse"]["length"] / 2 - t, inner(p)
-    y0 = concourse_ceiling_y(p)
-    return slab((-hl, hl, -hz, hz), y0, y0 + p["levels"]["slab"], voids(p, "concourse"))
+    hz, y0 = inner_z(p), concourse_ceiling_y(p)
+    return slab((*box_x(p), -hz, hz), y0, y0 + p["levels"]["slab"], voids(p, "concourse"))
 
 
-def baffle_blade(p: Params) -> MeshData:
+def public_rects(p: Params) -> list[Rect]:
+    return sorted((r["x0"], r["x1"], r["z0"], r["z1"]) for r in p["concourse"]["public"])
+
+
+def baffle_blade(p: Params, r: Rect) -> MeshData:
+    """One blade spanning public rect r across Z."""
     c, f = p["concourse"]["ceiling"], p["finishes"]
-    _, hz = inner(p)
     half = f["baffle_thickness"] / 2
-    return box(-half, half, -c["baffle_depth"], 0.0, -hz, hz)
+    return box(-half, half, -c["baffle_depth"], 0.0, r[2], r[3])
 
 
-def baffle_positions(p: Params) -> list[float]:
-    """Baffle centres along X at baffle_pitch; blades over a concourse ceiling void are left out."""
+def baffle_positions(p: Params, r: Rect) -> list[float]:
+    """Baffle centres along X over public rect r at baffle_pitch; blades over a concourse ceiling void are left out."""
     c, f = p["concourse"]["ceiling"], p["finishes"]
     pitch, half = c["baffle_pitch"], f["baffle_thickness"] / 2
-    limit = p["concourse"]["length"] / 2 - f["wall_thickness"]
     holes = voids(p, "concourse")
     out: list[float] = []
     i = 0
     while True:
-        x = round(-limit + pitch / 2 + i * pitch, COORD_DECIMALS)
-        if x + half > limit:
+        x = round(r[0] + pitch / 2 + i * pitch, COORD_DECIMALS)
+        if x + half > r[1]:
             return out
-        if not any(h[0] < x + half and x - half < h[1] for h in holes):
+        if not any(h[0] < x + half and x - half < h[1] and h[2] < r[3] and r[2] < h[3] for h in holes):
             out.append(x)
         i += 1
 
@@ -437,7 +537,7 @@ def strip_row(p: Params, x0: float, x1: float, zc: float, y_top: float, holes: l
 
 def led_strips(p: Params) -> MeshData:
     """DESIGN "3D look" Lighting: LED strips under the platform ceiling along both platform edges and
-    rows under the concourse baffles, interrupted over ceiling voids."""
+    rows under the concourse baffles over each public rect that contains them, interrupted over ceiling voids."""
     led = p["lighting"]["led"]
     out = MeshData()
     hl = p["platform"]["length"] / 2
@@ -445,10 +545,11 @@ def led_strips(p: Params) -> MeshData:
     for sign in (-1, 1):
         zc = sign * (p["platform"]["edge_offset"] - led["platform_edge_inset"])
         out.extend(strip_row(p, -hl, hl, zc, platform_y, voids(p, "platform")))
-    cl = p["concourse"]["length"] / 2 - p["finishes"]["wall_thickness"]
     concourse_y = concourse_ceiling_y(p) - p["concourse"]["ceiling"]["baffle_depth"]
     for zc in led["concourse_rows_z"]:
-        out.extend(strip_row(p, -cl, cl, zc, concourse_y, voids(p, "concourse")))
+        for r in public_rects(p):
+            if r[2] < zc - led["width"] / 2 and zc + led["width"] / 2 < r[3]:
+                out.extend(strip_row(p, r[0], r[1], zc, concourse_y, voids(p, "concourse")))
     return out
 
 
@@ -486,16 +587,9 @@ def psd_anchors(p: Params) -> list[Params]:
 
 
 def entrance_anchors(p: Params) -> list[Params]:
-    """ENT-n street anchors (params/shell.yaml entrances): x and rotation of the ESC-C pair, z = mean of its z,
-    y = street level (top of the concourse ceiling slab)."""
-    by_id = {f["id"]: f for f in p["facilities"]}
-    lv = p["levels"]
-    street = lv["concourse_ffl"] + lv["concourse_height"] + lv["slab"]
-    out: list[Params] = []
-    for e in p["entrances"]:
-        a, b = (by_id[i] for i in e["escalators"])
-        out.append({"id": e["id"], "kind": "entrance", "level": "street", "x": a["x"], "y": street, "z": (a["z"] + b["z"]) / 2, "rotation_deg": a["rotation_deg"]})
-    return out
+    """ENT-<letter> street anchors (params/shell.yaml entrances) at y = levels.street_datum."""
+    y = p["levels"]["street_datum"]
+    return [{"id": e["id"], "kind": "entrance", "level": "street", "x": e["x"], "y": y, "z": e["z"], "rotation_deg": e["rotation_deg"]} for e in p["entrances"]]
 
 
 # ---------- Blender side ----------
@@ -505,17 +599,20 @@ def add_baffles(p: Params, mats: dict[str, bpy.types.Material]) -> None:
     parent = link(bpy.data.objects.new("SHELL-baffles", None))
     parent.location = to_blender((0.0, concourse_ceiling_y(p), 0.0))
     parent["materialToken"] = "mat.ceiling-baffle"
-    mesh = make_mesh("SHELL-baffle", baffle_blade(p), [mats["mat.ceiling-baffle"]])
-    for i, x in enumerate(baffle_positions(p)):
-        obj = link(bpy.data.objects.new(f"SHELL-baffle-{i:04d}", mesh), parent)
-        obj.location = to_blender((x, 0.0, 0.0))
-        obj["materialToken"] = "mat.ceiling-baffle"
+    i = 0
+    for k, r in enumerate(public_rects(p)):
+        mesh = make_mesh(f"SHELL-baffle-{k}", baffle_blade(p, r), [mats["mat.ceiling-baffle"]])
+        for x in baffle_positions(p, r):
+            obj = link(bpy.data.objects.new(f"SHELL-baffle-{i:04d}", mesh), parent)
+            obj.location = to_blender((x, 0.0, 0.0))
+            obj["materialToken"] = "mat.ceiling-baffle"
+            i += 1
 
 
 def add_staff_door(p: Params, mats: dict[str, bpy.types.Material]) -> None:
     """Leaf node at the hinge (the door's -X jamb on the wall face), closed at rest, flush in the wall opening."""
     d = p["staff_door"]
-    _, hz = inner(p)
+    hz = inner_z(p)
     side = d["wall_side"]
     d0, _ = door_span(p)
     node = link(bpy.data.objects.new("SHELL-staff-door", None))
@@ -604,6 +701,7 @@ def parse_args(argv: list[str]) -> tuple[Path, Path]:
 def main() -> None:
     params_path, out_path = parse_args(sys.argv)
     params: Params = json.loads(params_path.read_text(encoding="utf-8"))
+    open_rects(params)
     compat.reset_scene()
     levels = build(params)
     out_path.parent.mkdir(parents=True, exist_ok=True)

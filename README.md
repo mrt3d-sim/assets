@@ -82,18 +82,26 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   `KHR_texture_basisu` (KTX2 / Basis transcoder). Also used: `KHR_mesh_quantization`, `EXT_mesh_gpu_instancing`, `KHR_materials_emissive_strength`.
   The list is in `requiredExtensions`.
 - Shell facility anchors are empty nodes named exactly `ESC-C1..C4`, `ESC-P1..P4`, `STR-C1..C2`, `STR-P1..P5`,
-  `LFT-1`, `GATE-1..2`, `PSD-1`, `PSD-2`. Street entrance anchors `ENT-1` (over ESC-C1/C2) and `ENT-2` (over
-  ESC-C3/C4) sit at the centre of their pair on the street (y 11.5 = `concourse_ffl + concourse_height + slab`);
-  they are not facilities (`params/shell.yaml` `entrances`). Geometry nodes are prefixed `SHELL-`.
+  `LFT-1`, `GATE-1..2`, `PSD-1`, `PSD-2`. Street entrance anchors `ENT-A` .. `ENT-F` (extras `facilityKind:
+  "entrance"`, `level: "street"`) sit at each entrance's street end on the street datum (y 18 =
+  `levels.street_datum`); they are not facilities (`params/shell.yaml` `entrances`). Geometry nodes are prefixed `SHELL-`.
+- Box and levels (layout v2, `params/shell.yaml`): the box is 400 x 20 m with its centre at x -56.8 (outer faces
+  x -256.8..143.2, z -10..10); the 140 m platform stays centred on x = 0. Platform floor y 0, concourse floor y 8
+  (ceiling 12.5), street datum y 18 (business-site depths 18 m / 10 m, finished floor assumed). The public concourse
+  is the union of `concourse.public` rects (the hall x -69..68.96 across the full width, a corridor along the +Z wall
+  to x -207.52 with a stub); walls round that union close off the back of house (no interiors). Rails, trackbed,
+  platform walls and ceiling, concourse floor and ceiling span the whole box. Baffles: one blade mesh per public
+  rect (`SHELL-baffle-NNNN` numbered in rect order). Concourse-level ESC-C / STR-C stand outside the box, in the
+  entrance passages (geometry from layout v2 group 2).
 - Realism parts (decision 86, positions `assumption`): `SHELL-rails` (two rails per track, head + web, rail top
   at -`track.bed_depth`, whole box length) on a slab track (slot 1 `mat.track-slab` of `SHELL-trackbed-n`; the
   trackbed sits `rail_height + slab_thickness` lower). glass railings (1.1 m, stainless top rail)
   round every ESC-P / STR-P void in the concourse floor, open at the void's local +X end (upper landing); the
   setback shrinks to half the gap where a STR-C stair block stands beside the void. Static glass and stainless are
   merged by material: `SHELL-glass` (railings, ticket office window) and `SHELL-steel` (railing rails, office counter,
-  staff door frame). Staff door: node `SHELL-staff-door` at the hinge on the -Z wall (x -4.5, y 6), child
+  staff door frame). Staff door: node `SHELL-staff-door` at the hinge on the -Z wall (x -4.5, y 8), child
   `SHELL-staff-door-leaf`, extras `{ hingeAxis: "y", swingAngleDeg: -90, restState: "closed" }` (open = rotate,
-  into the concourse); a dark reveal closes the opening. Ticket office: a room on the +Z wall at x -42.5..-38.5,
+  into the concourse); a dark reveal closes the opening. Ticket office: a room on the +Z wall at x -62..-58,
   2.4 m deep, counter and window, part of `SHELL-concourse-walls` (lightmapped). Partition: floor-to-ceiling wall
   on the platform centreline at x -21..-7 and 7..11 (3 m clear of STR-P3, LFT-1 and the ESC-P banks), part of
   `SHELL-platform-walls`; framed mirror panels on both faces in `SHELL-mirrors` (`mat.mirror`).
@@ -126,7 +134,7 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   from `dist/simplify.json`, written by `make optimize`. `make budget` prints a WARNING when LOD 1 keeps more than
   `lod1_warn_ratio` (90%) of LOD 0's triangles. `permissive` collapses across UV seams and may smear textures; only
   LOD 2 may use it. LOD 1 can stay close to LOD 0 when standard simplification stalls on UV seams. Coordinates are glTF metres, +X north, +Y up,
-  +Z east, origin at the box centre on the B2 platform floor.
+  +Z east, origin at the platform centre on the B2 platform floor (the box centre is at x -56.8).
 - Props follow the placement convention below. Tripo3D props carry `uniformScale` (the one uniform scale the
   pipeline applied to the raw model); other props have none.
 - Composite props (`ratangga-head`): `provenance.generator` is `composite` (script `scripts/compose.ts`) with

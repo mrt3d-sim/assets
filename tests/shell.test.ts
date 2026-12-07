@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Document, getBounds, type Material, type Node } from "@gltf-transform/core";
@@ -38,16 +38,18 @@ const SHELL_NODES = [
   "SHELL-mirrors",
 ];
 
+type Rect = { name: string; x0: number; x1: number; z0: number; z1: number };
 type Params = {
-  box: { length: number; width: number };
-  levels: { platform_ffl: number; concourse_ffl: number; concourse_height: number; slab: number };
+  box: { length: number; width: number; centre_x: number };
+  levels: { platform_ffl: number; concourse_ffl: number; concourse_height: number; slab: number; street_datum: number };
+  concourse: { public: Rect[] };
   track: { bed_depth: number; centre_offset: number; gauge: number; rail_head_width: number };
   railings: { height: number };
   finishes: { wall_thickness: number };
   partition: { thickness: number; mirror_thickness: number; end_clearance: number; mirror_bottom: number; mirror_top: number };
   staff_door: { x: number; wall_side: number; width: number; height: number; swing_angle_deg: number };
   facilities: { id: string; level: string; x: number; z: number; length: number; width: number; rotation_deg: number }[];
-  entrances: { id: string; escalators: string[] }[];
+  entrances: { id: string; x: number; z: number; rotation_deg: number }[];
   lightmap: { exposure: number };
 };
 const params = loadSourced(join(root, "params/shell.yaml")).plain as Params;
@@ -76,34 +78,84 @@ test("headless Blender builds the station shell", { skip: !hasBlender, timeout: 
   for (const id of [...params.facilities.map((f) => f.id), "PSD-1", "PSD-2"]) {
     assert.ok(names.has(id), `missing facility empty ${id}`);
   }
-  // Street entrance anchors: centre of their ESC-C pair at street level (concourse_ffl + concourse_height + slab).
-  const street = params.levels.concourse_ffl + params.levels.concourse_height + params.levels.slab;
+  // Street entrance anchors ENT-A..F at their params position on the street datum; the v1 anchors are gone.
+  assert.deepEqual(params.entrances.map((e) => e.id), ["ENT-A", "ENT-B", "ENT-C", "ENT-D", "ENT-E", "ENT-F"]);
   for (const e of params.entrances) {
-    const node = doc.getRoot().listNodes().find((n) => n.getName() === e.id);
-    assert.ok(node, `missing entrance anchor ${e.id}`);
-    const pair = e.escalators.map((id) => params.facilities.find((f) => f.id === id)!);
-    const want = [pair[0]!.x, street, (pair[0]!.z + pair[1]!.z) / 2];
-    assert.deepEqual(node.getTranslation().map((v) => +v.toFixed(4)), want, e.id);
+    assert.deepEqual(node(doc, e.id).getTranslation().map((v) => +v.toFixed(4)), [e.x, 18, e.z], e.id);
+  }
+  for (const gone of ["ENT-1", "ENT-2"]) assert.ok(!names.has(gone), `${gone} still present`);
+  // Facility anchors at their params position on their level's floor (platform 0, concourse 8).
+  for (const f of params.facilities) {
+    const y = f.level === "platform" ? params.levels.platform_ffl : params.levels.concourse_ffl;
+    assert.deepEqual(node(doc, f.id).getTranslation().map((v) => +v.toFixed(4)), [f.x, y, f.z], f.id);
   }
 
-  const scene = doc.getRoot().getDefaultScene() ?? doc.getRoot().listScenes()[0];
-  assert.ok(scene, "no scene");
-  const { min, max } = getBounds(scene);
-  assert.ok(Math.abs(max[0] - min[0] - params.box.length) <= 0.01, `X extent ${max[0] - min[0]}`);
-  assert.ok(Math.abs(max[2] - min[2] - params.box.width) <= 0.01, `Z extent ${max[2] - min[2]}`);
+  // 400 x 20 m box centred on x -56.8: outer faces x -256.8..143.2, z -10..10, on both levels.
+  for (const name of ["SHELL-concourse-walls", "SHELL-platform-walls"]) {
+    const b = nodeBounds(doc, name);
+    assert.deepEqual([b.min[0], b.max[0], b.min[2], b.max[2]].map((v) => +v!.toFixed(2)), [-256.8, 143.2, -10, 10], name);
+  }
+  assert.equal(+nodeBounds(doc, "SHELL-concourse-floor").max[1]!.toFixed(4), 8, "concourse floor top");
+  assert.equal(+nodeBounds(doc, "SHELL-concourse-ceiling").min[1]!.toFixed(4), 12.5, "concourse ceiling underside");
 
   const tris = countTriangles(doc);
   assert.ok(tris > 0, "no triangles");
   assert.ok(tris <= budget.shell_triangles, `${tris} triangles > ${budget.shell_triangles}`);
 });
 
-test("baffles share one mesh across nodes", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
+// Nearest wall face hit by a horizontal ray from (x, y, z) along +Z (dir 1) or -Z (dir -1), over the mesh triangles.
+function rayZ(doc: Document, name: string, x: number, y: number, z: number, dir: 1 | -1): number {
+  const hits: number[] = [];
+  for (const prim of node(doc, name).getMesh()!.listPrimitives()) {
+    const pos = prim.getAttribute("POSITION")!;
+    const idx = prim.getIndices()!;
+    const v = (i: number) => pos.getElement(idx.getScalar(i), [0, 0, 0]);
+    for (let i = 0; i < idx.getCount(); i += 3) {
+      const [a, b, c] = [v(i), v(i + 1), v(i + 2)] as [number, number, number][];
+      const d = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
+      if (Math.abs(d) < 1e-12) continue;
+      const u = ((x - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (y - a[1])) / d;
+      const w = ((b[0] - a[0]) * (y - a[1]) - (x - a[0]) * (b[1] - a[1])) / d;
+      if (u < 0 || w < 0 || u + w > 1) continue;
+      const hz = a[2] + u * (b[2] - a[2]) + w * (c[2] - a[2]);
+      if ((hz - z) * dir > 0) hits.push(hz);
+    }
+  }
+  return dir > 0 ? Math.min(...hits) : Math.max(...hits);
+}
+
+test("concourse walls close the public rects: the corridor's back wall at z 2.5, the box wall at z 9.7", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
+  const doc = await readGlb(await sharedShell());
+  assert.equal(+rayZ(doc, "SHELL-concourse-walls", -100, 10, 6, -1).toFixed(4), 2.5);
+  assert.equal(+rayZ(doc, "SHELL-concourse-walls", -100, 10, 6, 1).toFixed(4), 9.7);
+  assert.equal(+rayZ(doc, "SHELL-concourse-walls", 0, 10, 0, -1).toFixed(4), -9.7, "hall spans the box width");
+});
+
+// A broken params/concourse.public fails the shell build before the bake (shell.py open_rects).
+test("open_rects: overlapping or disconnected public rects fail the build", { skip: !hasBlender, timeout: 300_000 }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "shell-rects-"));
+  const cases: [Rect, RegExp][] = [
+    [{ name: "overlap", x0: -80, x1: -60, z0: 2.5, z1: 9.7 }, /open rects .* overlap/],
+    [{ name: "island", x0: 100, x1: 110, z0: -5, z1: 5 }, /open rects are not connected/],
+  ];
+  for (const [rect, msg] of cases) {
+    const bad = structuredClone(params);
+    bad.concourse.public.push(rect);
+    const json = join(dir, `${rect.name}.json`);
+    writeFileSync(json, JSON.stringify(bad));
+    await assert.rejects(run(blender, ["-b", "--factory-startup", "--python", "scripts/blender/shell.py", "--", json, join(dir, `${rect.name}.glb`)], root, 240_000), msg);
+  }
+});
+
+test("baffles: one blade mesh per public rect, numbered in rect order", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
   const doc = await readGlb(await sharedShell());
   const parent = doc.getRoot().listNodes().find((n) => n.getName() === "SHELL-baffles");
   assert.ok(parent);
-  const meshes = new Set(parent.listChildren().map((c) => c.getMesh()));
-  assert.ok(parent.listChildren().length > 1);
-  assert.equal(meshes.size, 1);
+  const children = parent.listChildren();
+  const meshes = new Set(children.map((c) => c.getMesh()));
+  assert.ok(children.length > params.concourse.public.length);
+  assert.equal(meshes.size, params.concourse.public.length);
+  assert.deepEqual(children.map((c) => c.getName()), children.map((_, i) => `SHELL-baffle-${String(i).padStart(4, "0")}`));
 });
 
 function nodeBounds(doc: Document, name: string): { min: number[]; max: number[] } {

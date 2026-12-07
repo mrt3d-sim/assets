@@ -9,15 +9,15 @@ import { Ajv } from "ajv";
 import { loadSourced } from "../scripts/lib/sourced.ts";
 
 const root = join(import.meta.dirname, "..");
-const STATION_URL = "https://www.jakartamrt.co.id/layanan-pelanggan/stasiun/bundaran-hi-bank-jakarta";
+const SITE_URL = "https://bisnis.jakartamrt.co.id/location/details/12";
 
 type Facility = { id: string; kind: string; level: string; x: number; z: number; length: number; width: number; rotation_deg: number; assumption?: string };
 type Params = {
-  box: { length: number; width: number };
+  box: { length: number; width: number; centre_x: number };
+  levels: { concourse_ffl: number; street_datum: number };
   platform: { length: number; width: number; edge_offset: number };
-  concourse: { length: number };
   facilities: Facility[];
-  entrances: { id: string; escalators: string[]; assumption?: string }[];
+  entrances: { id: string; x: number; z: number; rotation_deg: number; assumption?: string }[];
 };
 
 function fixture(yaml: string): { plain: unknown; issues: string[] } {
@@ -34,12 +34,11 @@ test("params/shell.yaml has no provenance issues", () => {
   assert.deepEqual(shell.issues, []);
 });
 
-test("box is 300 x 33.8 with the official station source", () => {
-  assert.equal(params.box.length, 300);
-  assert.equal(params.box.width, 33.8);
-  const raw = parse(readFileSync(join(root, "params/shell.yaml"), "utf8")) as { box: Record<string, { source?: string }> };
-  assert.equal(raw.box.length?.source, STATION_URL);
-  assert.equal(raw.box.width?.source, STATION_URL);
+test("box is 400 x 20 centred on x -56.8, depths 8 / 18 m, from the business-site station page", () => {
+  assert.deepEqual([params.box.length, params.box.width, params.box.centre_x], [400, 20, -56.8]);
+  assert.deepEqual([params.levels.concourse_ffl, params.levels.street_datum], [8, 18]);
+  const raw = parse(readFileSync(join(root, "params/shell.yaml"), "utf8")) as Record<string, Record<string, { source?: string }>>;
+  for (const [k, v] of [["box", "length"], ["box", "width"], ["levels", "concourse_ffl"], ["levels", "street_datum"]] as const) assert.equal(raw[k]?.[v]?.source, SITE_URL, `${k}.${v}`);
 });
 
 test("facility IDs match the PRD set exactly and carry an assumption", () => {
@@ -58,18 +57,16 @@ test("facility IDs match the PRD set exactly and carry an assumption", () => {
   }
 });
 
-test("street entrances ENT-n each cover one ESC-C pair and carry an assumption", () => {
-  const ids = new Set(params.facilities.map((f) => f.id));
+test("street entrances are the anchors ENT-A..F, each with a position, a rotation and an assumption", () => {
+  assert.deepEqual(params.entrances.map((e) => e.id), ["ENT-A", "ENT-B", "ENT-C", "ENT-D", "ENT-E", "ENT-F"]);
   for (const e of params.entrances) {
-    assert.match(e.id, /^ENT-\d+$/);
-    assert.equal(e.escalators.length, 2, e.id);
-    for (const id of e.escalators) assert.ok(ids.has(id) && /^ESC-C/.test(id), `${e.id}: ${id}`);
+    for (const k of ["x", "z", "rotation_deg"] as const) assert.equal(typeof e[k], "number", `${e.id}.${k}`);
     assert.ok(typeof e.assumption === "string" && e.assumption.length > 0, `${e.id} lacks assumption`);
   }
 });
 
 test("facilities are geometrically sane", () => {
-  const halfBox = params.box.width / 2;
+  const [x0, x1] = [params.box.centre_x - params.box.length / 2, params.box.centre_x + params.box.length / 2];
   for (const f of params.facilities) {
     for (const k of ["x", "z", "length", "width", "rotation_deg"] as const) {
       assert.equal(typeof f[k], "number", `${f.id}.${k}`);
@@ -79,10 +76,9 @@ test("facilities are geometrically sane", () => {
       assert.ok(Math.abs(f.z) <= params.platform.edge_offset, `${f.id} z off platform`);
     } else {
       assert.equal(f.level, "concourse");
-      assert.ok(Math.abs(f.x) <= params.concourse.length / 2, `${f.id} x off concourse`);
-      assert.ok(Math.abs(f.z) <= halfBox, `${f.id} z outside box`);
+      assert.ok(x0 < f.x && f.x < x1, `${f.id} x beyond the box ends`);
     }
-    if (f.kind === "escalator" || f.kind === "stair") assert.equal(f.rotation_deg % 180, 0, `${f.id} not along X`);
+    assert.equal(f.rotation_deg % 90, 0, `${f.id} not along X or Z`);
   }
   assert.ok(params.platform.length <= params.box.length);
 });
