@@ -1,6 +1,6 @@
 {
   "capCredits": 1800,
-  "studioCapCredits": 1335,
+  "studioCapCredits": 1795,
   "tasks": [
     {
       "taskId": "b3e07384-ae5d-42be-9a0c-cdf6c6b1251e",
@@ -329,6 +329,103 @@
       "estimate": 115,
       "credits": 115,
       "date": "2026-12-06"
+    },
+    {
+      "taskId": "01a25065-1495-7ef5-b0ed-e036da6e7fcb",
+      "prop": "crowd-casual",
+      "channel": "studio",
+      "type": "text_to_model",
+      "model": "P2.0",
+      "textureModel": "P2.0",
+      "settings": {
+        "family": "smart_mesh",
+        "model_version": "Nexus-v2.0-20260801",
+        "quad": false,
+        "face_limit": 2000,
+        "texture": true,
+        "texture_quality": "standard",
+        "delight": true,
+        "pbr": true
+      },
+      "idempotencyKey": "crowd-casual-1",
+      "configHash": "b63d524f00078854ed577107f5de094ef4e3074d622f1f420406c1dab51d0a6d",
+      "status": "success",
+      "estimate": 115,
+      "credits": 115,
+      "date": "2026-12-07"
+    },
+    {
+      "taskId": "01a25065-2048-77a9-ab5b-89de32ba01f5",
+      "prop": "crowd-woman-casual",
+      "channel": "studio",
+      "type": "text_to_model",
+      "model": "P2.0",
+      "textureModel": "P2.0",
+      "settings": {
+        "family": "smart_mesh",
+        "model_version": "Nexus-v2.0-20260801",
+        "quad": false,
+        "face_limit": 2000,
+        "texture": true,
+        "texture_quality": "standard",
+        "delight": true,
+        "pbr": true
+      },
+      "idempotencyKey": "crowd-woman-casual-1",
+      "configHash": "5e26e8ec02025371699781a35acf041f5b7408e878509d33593e32356793b813",
+      "status": "success",
+      "estimate": 115,
+      "credits": 115,
+      "date": "2026-12-07"
+    },
+    {
+      "taskId": "01a25065-0a51-7224-b469-d92fce909783",
+      "prop": "platform-bench",
+      "channel": "studio",
+      "type": "text_to_model",
+      "model": "P2.0",
+      "textureModel": "P2.0",
+      "settings": {
+        "family": "smart_mesh",
+        "model_version": "Nexus-v2.0-20260801",
+        "quad": false,
+        "face_limit": 4000,
+        "texture": true,
+        "texture_quality": "standard",
+        "delight": true,
+        "pbr": true
+      },
+      "idempotencyKey": "platform-bench-1",
+      "configHash": "56fd60a64498f88fc1447099ffafdba242bf9d4567049fe4fc5505c85743dd3e",
+      "status": "rejected",
+      "estimate": 115,
+      "credits": 115,
+      "date": "2026-12-07",
+      "reason": "review failed: four seats instead of the three asked (0.45 m per seat at 1.8 m, too narrow); perforation renders as texture noise. Raw 0.386 x 0.508 x 1.0 (long axis raw Z). Raw model not kept"
+    },
+    {
+      "taskId": "01a25083-9f5c-7b45-8785-251d7a8daa5e",
+      "prop": "platform-bench",
+      "channel": "studio",
+      "type": "text_to_model",
+      "model": "P2.0",
+      "textureModel": "P2.0",
+      "settings": {
+        "family": "smart_mesh",
+        "model_version": "Nexus-v2.0-20260801",
+        "quad": false,
+        "face_limit": 4000,
+        "texture": true,
+        "texture_quality": "standard",
+        "delight": true,
+        "pbr": true
+      },
+      "idempotencyKey": "platform-bench-2",
+      "configHash": "b1d295143d22e38f05d3e8ee6f87d7da0c6f41c4e1bf64c718d382ba073bffb3",
+      "status": "success",
+      "estimate": 115,
+      "credits": 115,
+      "date": "2026-12-07"
     }
   ]
 }

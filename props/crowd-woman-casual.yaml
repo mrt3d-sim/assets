@@ -1,0 +1,28 @@
+# Tripo Studio MCP config (ADR 0001 amendment 2026-12-06). Concept/demo, data simulated.
+# crowd figure (instanced by the viewer): Studio batch 2 under platform decisions 85/86 (owner 2026-12-07). Generic, no MRT
+# logos or branding (decision 58); text prompt only (decision 82). P2.0 Smart Mesh, triangles, face_limit 2000 near the
+# 1500-triangle face budget (ADR 0001). texture_quality standard (2K). Remove Lighting (delight) + PBR.
+# credits_estimate 115: owner's Studio usage history (text_to_model 100 + texture 10 + PBR 5).
+id: crowd-woman-casual
+channel: studio
+tool: tripo_text_to_model
+model: P2.0
+prompt: "A stylised low-poly 3D figure of a generic adult woman commuter in Jakarta, without a headscarf, shoulder-length dark hair, standing idle upright in a neutral relaxed pose with arms down at the sides, wearing smart-casual office clothes: a plain blouse, plain ankle-length trousers and flat shoes, with a plain tote bag hanging from one shoulder. Muted colours. Simple stylised face with minimal features, not resembling any real person. About 1.60 m tall. No text, no letters, no numbers, no logos, no brand names, no icons, no prints, no signs anywhere. Isolated object on a plain background."
+request:
+  family: smart_mesh
+  model_version: Nexus-v2.0-20260801
+  quad: false
+  face_limit: 2000
+  texture: true
+  texture_quality: standard
+  delight: true
+  pbr: true
+# Size for the budget check: config/budget.yaml props.crowd-woman-casual (assumption).
+face_budget: 1500
+credits_estimate: 115
+max_attempts: 2
+# Post-processing only (not in the config hash): rawFront from rendering the raw model (2026-12-07): face and
+# chest face raw +X, height along raw Y.
+orientation:
+  front: face side
+  rawFront: "+x"

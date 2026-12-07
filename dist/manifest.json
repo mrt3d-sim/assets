@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 19883849,
+  "payloadBytes": 23651929,
   "assets": [
     {
       "id": "shell",
@@ -174,6 +174,69 @@
           "configHash": "305a0a787678f33354fd9d82092444db15ee9d7a31e347dcf14ab7e836671846",
           "creditsUsed": 30,
           "attribution": []
+        }
+      }
+    },
+    {
+      "id": "crowd-casual",
+      "kind": "prop",
+      "lods": [
+        {
+          "level": 0,
+          "path": "props/crowd-casual.lod0.glb",
+          "bytes": 526756,
+          "triangles": 1499,
+          "simplifier": {
+            "mode": "standard",
+            "error": 0.01,
+            "target": 1500,
+            "reached": 1499
+          }
+        },
+        {
+          "level": 1,
+          "path": "props/crowd-casual.lod1.glb",
+          "bytes": 168968,
+          "triangles": 1211,
+          "simplifier": {
+            "mode": "standard",
+            "error": 0.02,
+            "target": 599,
+            "reached": 1211
+          }
+        },
+        {
+          "level": 2,
+          "path": "props/crowd-casual.lod2.glb",
+          "bytes": 47720,
+          "triangles": 199,
+          "simplifier": {
+            "mode": "permissive",
+            "error": 0.02,
+            "target": 199,
+            "reached": 199
+          }
+        }
+      ],
+      "uniformScale": 1.700830483634587,
+      "provenance": {
+        "generator": "tripo3d",
+        "script": "scripts/tripo/studio.ts",
+        "references": [
+          "https://studio.tripo3d.ai"
+        ],
+        "params": "props/crowd-casual.yaml",
+        "tripo": {
+          "taskIds": [
+            "01a25065-1495-7ef5-b0ed-e036da6e7fcb"
+          ],
+          "model": "P2.0",
+          "textureModel": "P2.0",
+          "configHash": "b63d524f00078854ed577107f5de094ef4e3074d622f1f420406c1dab51d0a6d",
+          "creditsUsed": 115,
+          "attribution": [],
+          "channel": "studio",
+          "license": "CC BY 4.0"
         }
       }
     },
@@ -422,6 +485,69 @@
           "model": "P2.0",
           "textureModel": "P2.0",
           "configHash": "aa2a48e3e373b692d3d89eee1ec152b4518d1795e1b0ed9741a5084b6312238f",
+          "creditsUsed": 115,
+          "attribution": [],
+          "channel": "studio",
+          "license": "CC BY 4.0"
+        }
+      }
+    },
+    {
+      "id": "crowd-woman-casual",
+      "kind": "prop",
+      "lods": [
+        {
+          "level": 0,
+          "path": "props/crowd-woman-casual.lod0.glb",
+          "bytes": 460532,
+          "triangles": 1500,
+          "simplifier": {
+            "mode": "standard",
+            "error": 0.005,
+            "target": 1500,
+            "reached": 1500
+          }
+        },
+        {
+          "level": 1,
+          "path": "props/crowd-woman-casual.lod1.glb",
+          "bytes": 140420,
+          "triangles": 600,
+          "simplifier": {
+            "mode": "standard",
+            "error": 0.01,
+            "target": 600,
+            "reached": 600
+          }
+        },
+        {
+          "level": 2,
+          "path": "props/crowd-woman-casual.lod2.glb",
+          "bytes": 44440,
+          "triangles": 198,
+          "simplifier": {
+            "mode": "permissive",
+            "error": 0.02,
+            "target": 199,
+            "reached": 198
+          }
+        }
+      ],
+      "uniformScale": 1.6007816316560821,
+      "provenance": {
+        "generator": "tripo3d",
+        "script": "scripts/tripo/studio.ts",
+        "references": [
+          "https://studio.tripo3d.ai"
+        ],
+        "params": "props/crowd-woman-casual.yaml",
+        "tripo": {
+          "taskIds": [
+            "01a25065-2048-77a9-ab5b-89de32ba01f5"
+          ],
+          "model": "P2.0",
+          "textureModel": "P2.0",
+          "configHash": "5e26e8ec02025371699781a35acf041f5b7408e878509d33593e32356793b813",
           "creditsUsed": 115,
           "attribution": [],
           "channel": "studio",
@@ -752,6 +878,70 @@
           "textureModel": "P2.0",
           "configHash": "9ffd3faa2c7760461290fa3ce5f7cb0aec5d9d1a7e37fb2a14a6923d240b94bd",
           "creditsUsed": 115,
+          "attribution": [],
+          "channel": "studio",
+          "license": "CC BY 4.0"
+        }
+      }
+    },
+    {
+      "id": "platform-bench",
+      "kind": "prop",
+      "lods": [
+        {
+          "level": 0,
+          "path": "props/platform-bench.lod0.glb",
+          "bytes": 1740436,
+          "triangles": 2000,
+          "simplifier": {
+            "mode": "standard",
+            "error": 0.005,
+            "target": 2000,
+            "reached": 2000
+          }
+        },
+        {
+          "level": 1,
+          "path": "props/platform-bench.lod1.glb",
+          "bytes": 498752,
+          "triangles": 1000,
+          "simplifier": {
+            "mode": "standard",
+            "error": 0.005,
+            "target": 1000,
+            "reached": 1000
+          }
+        },
+        {
+          "level": 2,
+          "path": "props/platform-bench.lod2.glb",
+          "bytes": 140056,
+          "triangles": 399,
+          "simplifier": {
+            "mode": "permissive",
+            "error": 0.01,
+            "target": 400,
+            "reached": 399
+          }
+        }
+      ],
+      "uniformScale": 1.8008793356130919,
+      "provenance": {
+        "generator": "tripo3d",
+        "script": "scripts/tripo/studio.ts",
+        "references": [
+          "https://studio.tripo3d.ai"
+        ],
+        "params": "props/platform-bench.yaml",
+        "tripo": {
+          "taskIds": [
+            "01a25065-0a51-7224-b469-d92fce909783",
+            "01a25083-9f5c-7b45-8785-251d7a8daa5e"
+          ],
+          "model": "P2.0",
+          "textureModel": "P2.0",
+          "configHash": "b1d295143d22e38f05d3e8ee6f87d7da0c6f41c4e1bf64c718d382ba073bffb3",
+          "creditsUsed": 230,
           "attribution": [],
           "channel": "studio",
           "license": "CC BY 4.0"

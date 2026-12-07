@@ -134,3 +134,21 @@ propOverrides:
       maxSize:
         value: [512, 256, 128]
         assumption: "crowd figure: 512 px max (owner 2026-12-06); every LOD carries its own maps (NFR-02)"
+  crowd-casual:
+    simplify:
+      ratios:
+        value: [1.0, 0.4, 0.133]
+        assumption: "crowd figure instanced many times: LOD1 600 and LOD2 200 of the 1,500-triangle LOD0 (owner 2026-12-06, platform decisions 84/85)"
+    textures:
+      maxSize:
+        value: [512, 256, 128]
+        assumption: "crowd figure: 512 px max (owner 2026-12-06); every LOD carries its own maps (NFR-02)"
+  crowd-woman-casual:
+    simplify:
+      ratios:
+        value: [1.0, 0.4, 0.133]
+        assumption: "crowd figure instanced many times: LOD1 600 and LOD2 200 of the 1,500-triangle LOD0 (owner 2026-12-06, platform decisions 84/85)"
+    textures:
+      maxSize:
+        value: [512, 256, 128]
+        assumption: "crowd figure: 512 px max (owner 2026-12-06); every LOD carries its own maps (NFR-02)"
