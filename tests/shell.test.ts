@@ -30,11 +30,16 @@ const SHELL_NODES = [
   "SHELL-psd-rail-2",
   "SHELL-stairs",
   "SHELL-baffles",
+  "SHELL-rails",
+  "SHELL-railings-glass",
+  "SHELL-railings-rail",
 ];
 
 type Params = {
   box: { length: number; width: number };
-  levels: { concourse_ffl: number; concourse_height: number; slab: number };
+  levels: { platform_ffl: number; concourse_ffl: number; concourse_height: number; slab: number };
+  track: { bed_depth: number; centre_offset: number; gauge: number; rail_head_width: number };
+  railings: { height: number };
   facilities: { id: string; x: number; z: number; rotation_deg: number }[];
   entrances: { id: string; escalators: string[] }[];
   lightmap: { exposure: number };
@@ -93,6 +98,34 @@ test("baffles share one mesh across nodes", { skip: !hasBlender, timeout: BUILD_
   const meshes = new Set(parent.listChildren().map((c) => c.getMesh()));
   assert.ok(parent.listChildren().length > 1);
   assert.equal(meshes.size, 1);
+});
+
+function nodeBounds(doc: Document, name: string): { min: number[]; max: number[] } {
+  const n = doc.getRoot().listNodes().find((x) => x.getName() === name);
+  assert.ok(n, `missing node ${name}`);
+  return getBounds(n);
+}
+
+test("rails: top at -bed_depth on both tracks, nothing above the car floor line", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
+  const doc = await readGlb(await sharedShell());
+  const { track, levels } = params;
+  const railTop = levels.platform_ffl - track.bed_depth;
+  const rails = nodeBounds(doc, "SHELL-rails");
+  assert.equal(+rails.max[1]!.toFixed(4), railTop);
+  const outer = track.centre_offset + (track.gauge + 2 * track.rail_head_width) / 2;
+  assert.equal(+rails.max[2]!.toFixed(4), +outer.toFixed(4));
+  assert.equal(+rails.min[2]!.toFixed(4), +(-outer).toFixed(4));
+  for (const name of ["SHELL-trackbed-1", "SHELL-trackbed-2"]) assert.ok(nodeBounds(doc, name).max[1]! < railTop, `${name} above rail top`);
+});
+
+test("railings stand on the concourse floor, height from params, round the ESC-P/STR-P voids", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
+  const doc = await readGlb(await sharedShell());
+  const rail = nodeBounds(doc, "SHELL-railings-rail");
+  const glass = nodeBounds(doc, "SHELL-railings-glass");
+  assert.equal(+glass.min[1]!.toFixed(4), params.levels.concourse_ffl);
+  assert.equal(+rail.max[1]!.toFixed(4), +(params.levels.concourse_ffl + params.railings.height).toFixed(4));
+  const voids = params.facilities.filter((f) => /^(ESC|STR)-P/.test(f.id));
+  assert.ok(rail.min[0]! < Math.min(...voids.map((f) => f.x)) && rail.max[0]! > Math.max(...voids.map((f) => f.x)));
 });
 
 const LIGHTMAPPED: Record<string, "platform" | "concourse"> = {

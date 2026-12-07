@@ -78,6 +78,30 @@ track:
     value: 6.6
     unit: m-coord
     assumption: "track centreline distance from station centreline: platform half-width plus about 1.6 m"
+  rail_height:
+    value: 0.174
+    unit: m
+    assumption: "JIS 60 kg rail height (174 mm), typical for 1,067 mm gauge lines; rail type unpublished. Rail top stays at -bed_depth, the trackbed drops by rail_height + slab_thickness"
+  rail_head_width:
+    value: 0.065
+    unit: m
+    assumption: "JIS 60 kg rail head width (65 mm); rail type unpublished"
+  rail_head_depth:
+    value: 0.05
+    unit: m
+    assumption: "rail head depth, simplified profile (head + web, no foot); rail type unpublished"
+  rail_web_width:
+    value: 0.03
+    unit: m
+    assumption: "rail web modelled thicker than the real ~16.5 mm so it holds up at viewing distance; rendering choice"
+  slab_thickness:
+    value: 0.3
+    unit: m
+    assumption: "concrete slab track (ballastless, usual in tunnels) thickness under the rails; unpublished"
+  slab_width:
+    value: 2.6
+    unit: m
+    assumption: "slab track width across the track centreline; unpublished"
 
 concourse:
   length:
@@ -153,6 +177,30 @@ finishes:
     value: 0.6
     unit: m
     assumption: "queue line distance from the platform edge (platform photo); unpublished"
+
+# Glass balustrades round the concourse-floor voids of the ESC-P escalators and STR-P stairs (decision 86).
+# The local +X end of each void (escalator upper landing / stair top) stays open; LFT-1 has its own shaft.
+railings:
+  height:
+    value: 1.1
+    unit: m
+    assumption: "balustrade height to the top of the rail (~1.1 m, decision 86); unpublished"
+  setback:
+    value: 0.1
+    unit: m
+    assumption: "railing centre distance outside the void edge; unpublished"
+  glass_thickness:
+    value: 0.012
+    unit: m
+    assumption: "toughened glass balustrade panel; unpublished"
+  rail_width:
+    value: 0.05
+    unit: m
+    assumption: "stainless top rail section width; unpublished"
+  rail_depth:
+    value: 0.05
+    unit: m
+    assumption: "stainless top rail section depth; the glass stops under it; unpublished"
 
 # DESIGN "3D look" Lighting: cool-white emissive LED strips plus baked lightmaps (scripts/blender/bake.py).
 lighting:

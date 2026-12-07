@@ -85,6 +85,10 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   `LFT-1`, `GATE-1..2`, `PSD-1`, `PSD-2`. Street entrance anchors `ENT-1` (over ESC-C1/C2) and `ENT-2` (over
   ESC-C3/C4) sit at the centre of their pair on the street (y 11.5 = `concourse_ffl + concourse_height + slab`);
   they are not facilities (`params/shell.yaml` `entrances`). Geometry nodes are prefixed `SHELL-`.
+- Realism parts (decision 86, positions `assumption`): `SHELL-rails` (two rails per track, head + web, rail top
+  at -`track.bed_depth`, whole box length) on a slab track (slot 1 `mat.track-slab` of `SHELL-trackbed-n`; the
+  trackbed sits `rail_height + slab_thickness` lower). `SHELL-railings-glass` / `SHELL-railings-rail` (1.1 m)
+  round every ESC-P / STR-P void in the concourse floor, open at the void's local +X end (upper landing).
 - Shell lighting (DESIGN "3D look"): `SHELL-led-strips` uses the emissive `mat.led-strip` (6500 K, strength 2.0
   via `KHR_materials_emissive_strength`). 6500 K converts to sRGB `#FFFEFA`, the DESIGN "cool-white" (owner
   decision 2026-11-20, `params/shell.yaml`); the lightmap bake uses the same colour. Floors, walls, ceilings and trackbeds carry a baked lightmap per level (`lightmap-platform`,
@@ -92,7 +96,7 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   the float bake (`lightmap.denoise`), linear, multiplied by `lightmap.exposure` (16) and clamped to 1. glTF has no lightmap slot, so it is stored as `occlusionTexture` on `TEXCOORD_1`, with
   material extras `{ "lightMap": "<image>", "lightMapTexCoord": 1, "lightMapExposure": 16 }`. Lightmapped
   materials are per-level copies named `<token>@<level>` with the token in extras `materialToken`. Stairs,
-  baffles, PSD rails and LED strips are not lightmapped.
+  baffles, PSD rails, LED strips, rails and railings are not lightmapped.
 - Lightmaps in `viewer` (three.js): `GLTFLoader` turns `occlusionTexture` into `aoMap` (indirect light only,
   red channel), which is wrong for baked irradiance. For each material with `extras.lightMap`: set
   `material.lightMap = material.aoMap`, `lightMap.channel = 1`, keep it linear (`NoColorSpace`, no sRGB
@@ -210,8 +214,8 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   Tripo3D nose). Every car door centre is then a PSD bay centre. The trailing head car is a ratangga-head rotated
   180° about Y.
 - **Vertical datum.** The car base y = 0 is the rail top and the car floor is 1.15 m above it. The shell's
-  track bed (rail top) is `track.bed_depth` = 1.15 m below the platform floor, asserted equal to the car's
-  `floor_height`. A car placed with its base on the track bed top (y = platform_ffl - 1.15 in the shell frame)
+  rail top (`SHELL-rails`) is `track.bed_depth` = 1.15 m below the platform floor, asserted equal to the car's
+  `floor_height`. A car placed with its base on the rail top (y = platform_ffl - 1.15 in the shell frame)
   has its floor level with the platform. Viewer: stop cars with the floor at platform level.
 - **ratangga-head = body + nose** (`scripts/compose.ts`): root `ratangga-head` with sub-nodes `ratangga-head-body`
   (18.5 m: car length minus the 1.5 m nose module, `config/budget.yaml` `parts.ratangga-head-nose`) and
