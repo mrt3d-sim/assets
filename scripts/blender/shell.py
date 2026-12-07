@@ -231,18 +231,13 @@ def end_walls_x(p: Params) -> list[tuple[float, float]]:
 
 
 def partition_spans(p: Params) -> list[tuple[float, float]]:
-    """X spans of the centreline partition between the ESC-P banks, end_clearance clear of every platform-level
-    facility footprint that it would run into; spans shorter than min_segment are dropped."""
+    """X spans of the centreline partition over the platform minus end_margin at each end, end_clearance clear of
+    every platform-level facility footprint that it would run into; spans shorter than min_segment are dropped."""
     q = p["partition"]
-    plat = [f for f in p["facilities"] if f["level"] == "platform"]
-    banks = [footprint(f) for f in plat if f["kind"] == "escalator"]
-    west = max((b[1] for b in banks if b[1] <= 0), default=None)
-    east = min((b[0] for b in banks if b[0] >= 0), default=None)
-    if west is None or east is None:
-        raise RuntimeError("partition needs an ESC-P bank on each side of x = 0")
+    reach = p["platform"]["length"] / 2 - q["end_margin"]
     c, h = q["end_clearance"], q["thickness"] / 2
-    holes = [(r[0] - c, r[1] + c, r[2], r[3]) for r in (footprint(f) for f in plat)]
-    return [(a, b) for a, b in clear_spans(west + c, east - c, -h, h, holes) if b - a >= q["min_segment"]]
+    holes = [(r[0] - c, r[1] + c, r[2], r[3]) for r in (footprint(f) for f in p["facilities"] if f["level"] == "platform")]
+    return [(a, b) for a, b in clear_spans(-reach, reach, -h, h, holes) if b - a >= q["min_segment"]]
 
 
 def partition(p: Params) -> MeshData:

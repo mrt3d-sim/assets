@@ -306,9 +306,14 @@ ticket_office:
     assumption: "solid front wall at each end of the window; unpublished"
 
 # Partition between platform tracks 1 and 2 (decision 86): floor-to-ceiling wall segments on the platform
-# centreline between the two ESC-P banks, kept end_clearance clear of every platform-level facility footprint
-# (STR-P3, LFT-1 and the ESC-P lower landings stay approachable), with mirror panels on both faces.
+# centreline over the platform minus end_margin at each end, kept end_clearance clear (along X) of every
+# platform-level facility footprint on the centreline (stairs, lift and escalator landings stay approachable),
+# with mirror panels on both faces.
 partition:
+  end_margin:
+    value: 10
+    unit: m
+    assumption: "partition stops 10 m short of each platform end (platform decision 96 extent); unpublished"
   thickness:
     value: 0.3
     unit: m
