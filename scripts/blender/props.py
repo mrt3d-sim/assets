@@ -380,36 +380,6 @@ def lift(prop_id: str, size: Size, p: Params) -> None:
     mesh_part(f"{prop_id}-car-door", car_door, p["material_frame"], mats, car, angle)
 
 
-def entrance_stub(prop_id: str, size: Size, p: Params) -> None:
-    """Street entrance over one ESC-C pair, y = 0 = street. Posts along both sides (post_bays bays), glass walls on
-    both sides and the -X end, open +X end (the escalators' upper landings), canopy over the whole stub. Front
-    (+Z) = the +Z side wall."""
-    sx, sy, sz = size
-    hx, hz = sx / 2, sz / 2
-    angle = p["smooth_angle_deg"]
-    pw, g = p["post_width"], p["glass_thickness"] / 2
-    underside = sy - p["canopy_thickness"]
-    bays = p["post_bays"]
-    mats: dict[str, bpy.types.Material] = {}
-    root = link(bpy.data.objects.new(prop_id, None))
-
-    posts = MeshData()
-    for i in range(bays + 1):
-        x0 = -hx + i * (sx - pw) / bays
-        for z0 in (-hz, hz - pw):
-            posts.extend(box(x0, x0 + pw, 0.0, underside, z0, z0 + pw))
-    mesh_part(f"{prop_id}-posts", posts, p["material_frame"], mats, root, angle)
-
-    fx, fz = hx - pw / 2, hz - pw / 2
-    glass = MeshData()
-    for zc in (-fz, fz):
-        glass.extend(box(-hx + pw, hx - pw, 0.0, underside, zc - g, zc + g))
-    glass.extend(box(-fx - g, -fx + g, 0.0, underside, -hz + pw, hz - pw))
-    mesh_part(f"{prop_id}-glass", glass, p["material_glass"], mats, root, angle)
-
-    mesh_part(f"{prop_id}-canopy", box(-hx, hx, underside, sy, -hz, hz), p["material_canopy"], mats, root, angle)
-
-
 def ratangga_head(prop_id: str, size: Size, p: Params, parts: dict[str, Any]) -> dict[str, Callable[[], None]]:
     """Head car parts: body (car length - nose length) and the scripted nose (budget.json parts.<id>-nose)."""
     body_id, nose_id = f"{prop_id}-body", f"{prop_id}-nose"
@@ -428,7 +398,6 @@ BUILDERS: dict[str, Callable[[str, Size, Params], None]] = {
     "escalator": escalator,
     "escalator-concourse": escalator,
     "lift": lift,
-    "entrance-stub": entrance_stub,
     "ratangga-middle": ratangga.ratangga_middle,
 }
 

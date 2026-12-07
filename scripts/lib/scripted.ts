@@ -30,7 +30,6 @@ export interface ShellLinks {
   concourse: { ceiling: { baffle_depth: number } };
   lighting: { led: { depth: number } };
   facilities: Facility[];
-  entrances?: { id: string; escalators: string[] }[];
 }
 
 interface Part {
@@ -214,33 +213,6 @@ function lift(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
   return e;
 }
 
-// Street entrance over one ESC-C pair (params/shell.yaml entrances, anchor = pair centre on the street): the pair's
-// footprint must fit inside the side walls and the -X end wall, and the canopy must clear min_headroom.
-function entranceStub(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
-  const keys = ["post_width", "canopy_thickness", "min_headroom", "glass_thickness"];
-  const e = common(p, keys, ["post_bays"], ["material_frame", "material_glass", "material_canopy"]);
-  if (keys.some((k) => !(num(p, k) > 0))) e.push(`${keys.join(", ")} must be > 0`);
-  const pw = num(p, "post_width");
-  const underside = sy - num(p, "canopy_thickness");
-  if (!(underside >= num(p, "min_headroom"))) e.push(`canopy underside ${+underside.toFixed(6)} must be >= min_headroom ${num(p, "min_headroom")}`);
-  if (!(num(p, "glass_thickness") < pw)) e.push("glass_thickness must be < post_width");
-  const entrances = shell.entrances ?? [];
-  if (entrances.length === 0) e.push("params/shell.yaml has no entrances (ENT-n over the ESC-C pairs)");
-  for (const ent of entrances) {
-    const pair = (ent.escalators ?? []).map((id) => shell.facilities.find((f) => f.id === id));
-    const [a, b] = pair;
-    if (pair.length !== 2 || !a || !b || pair.some((f) => f!.kind !== "escalator" || f!.level !== "concourse") || !near(a.x, b.x) || a.rotation_deg !== b.rotation_deg) {
-      e.push(`${ent.id} escalators must be two concourse-level escalators with the same x and rotation`);
-      continue;
-    }
-    const zc = (a.z + b.z) / 2;
-    const reach = Math.max(...[a, b].map((f) => Math.abs(f.z - zc) + f.width / 2));
-    if (!(reach <= sz / 2 - pw)) e.push(`${ent.id} pair (${a.id}, ${b.id}) must fit inside the side walls (|z| ${+reach.toFixed(6)} <= ${+(sz / 2 - pw).toFixed(6)})`);
-    if (!(Math.max(a.length, b.length) / 2 <= sx / 2 - pw)) e.push(`${ent.id} pair (${a.id}, ${b.id}) must fit inside the end wall and under the canopy (length / 2 <= ${+(sx / 2 - pw).toFixed(6)})`);
-  }
-  return e;
-}
-
 const ordered = (p: Params, keys: string[]): string[] => {
   const e: string[] = [];
   for (let i = 1; i < keys.length; i++) {
@@ -340,7 +312,6 @@ export const SCRIPTED_VALIDATORS: Record<string, (p: Params, size: Size, shell: 
   escalator,
   "escalator-concourse": escalator,
   lift,
-  "entrance-stub": entranceStub,
   "ratangga-middle": ratanggaMiddle,
   "ratangga-head": ratanggaHead,
 };

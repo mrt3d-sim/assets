@@ -520,46 +520,6 @@ props:
     smooth_angle_deg:
       value: 30
       assumption: "flat-shaded boxes: every 90 deg edge stays sharp"
-  entrance-stub:
-    # Street entrance over one ESC-C pair, placed at the shell's ENT-n anchor (centre of the pair on the street,
-    # y = 0 = street level, the slab top around the pair's voids). Posts along both sides, glass walls on the
-    # sides and the -X end (where the escalators dive under the street), open +X end (the escalators' upper
-    # landings; passengers step out onto the street) and a flat canopy over the whole stub. No signs, no logos.
-    front: +Z side wall (right-hand side when riding the ESC-C pair up towards +X; the street opening is the +X end)
-    facility:
-      value: "street entrance to the B1 concourse (PRD VIEW-02 entrance stub); form and size are assumptions below"
-      source: https://www.jakartamrt.co.id/layanan-pelanggan/stasiun/bundaran-hi-bank-jakarta
-    material_frame:
-      value: mat.stainless
-      assumption: "stainless posts; DESIGN mat.stainless"
-    material_glass:
-      value: mat.psd-glass
-      assumption: "glass walls; reuses the DESIGN glass token (alpha blend)"
-    material_canopy:
-      value: mat.wall-panel
-      assumption: "metal canopy panels; reuses the DESIGN wall-panel token"
-    post_width:
-      value: 0.2
-      unit: m
-      assumption: "square steel post"
-    post_bays:
-      value: 4
-      assumption: "bays per side wall (five posts per side)"
-    canopy_thickness:
-      value: 0.3
-      unit: m
-      assumption: "canopy slab with fascia"
-    min_headroom:
-      value: 2.3
-      unit: m
-      assumption: "clear height above the escalator upper landing (EN 115-1 style clearance; not verified against the standard)"
-    glass_thickness:
-      value: 0.012
-      unit: m
-      assumption: "tempered glass wall"
-    smooth_angle_deg:
-      value: 30
-      assumption: "flat-shaded boxes: every 90 deg edge stays sharp"
   ratangga-middle:
     # Intermediate car: full 20 m body from the shared `ratangga` block, gangway at both ends.
     front: body side with doors (right-hand side in the direction of travel; the car is symmetric)
