@@ -101,24 +101,6 @@
     "target": 38,
     "reached": 192
   },
-  "props/entrance-stub.lod0.glb": {
-    "mode": "none",
-    "error": null,
-    "target": 5000,
-    "reached": 168
-  },
-  "props/entrance-stub.lod1.glb": {
-    "mode": "none",
-    "error": null,
-    "target": 84,
-    "reached": 168
-  },
-  "props/entrance-stub.lod2.glb": {
-    "mode": "none",
-    "error": null,
-    "target": 33,
-    "reached": 168
-  },
   "props/ticket-gate.lod0.glb": {
     "mode": "none",
     "error": null,

@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 23651929,
+  "payloadBytes": 21843341,
   "assets": [
     {
       "id": "shell",
@@ -15,8 +15,8 @@
         {
           "level": 0,
           "path": "shell.glb",
-          "bytes": 4153864,
-          "triangles": 16324,
+          "bytes": 2363116,
+          "triangles": 28576,
           "simplifier": {
             "mode": "none",
             "error": null,
@@ -26,8 +26,12 @@
         }
       ],
       "nodes": [
-        "ENT-1",
-        "ENT-2",
+        "ENT-A",
+        "ENT-B",
+        "ENT-C",
+        "ENT-D",
+        "ENT-E",
+        "ENT-F",
         "ESC-C1",
         "ESC-C2",
         "ESC-C3",
@@ -72,10 +76,10 @@
         "generator": "blender-script",
         "script": "scripts/blender/shell.py",
         "references": [
+          "https://bisnis.jakartamrt.co.id/location/details/12",
           "https://en.wikipedia.org/wiki/Bundaran_HI_Bank_Jakarta_MRT_station",
           "https://en.wikipedia.org/wiki/Jakarta_MRT",
-          "https://finance.detik.com/infrastruktur/d-8376034/mrt-pesan-336-pintu-tepi-peron-ke-china-buat-lintas-thamrin-kota/amp",
-          "https://www.jakartamrt.co.id/layanan-pelanggan/stasiun/bundaran-hi-bank-jakarta"
+          "https://finance.detik.com/infrastruktur/d-8376034/mrt-pesan-336-pintu-tepi-peron-ke-china-buat-lintas-thamrin-kota/amp"
         ],
         "params": "params/shell.yaml"
       }
@@ -556,63 +560,13 @@
       }
     },
     {
-      "id": "entrance-stub",
-      "kind": "prop",
-      "lods": [
-        {
-          "level": 0,
-          "path": "props/entrance-stub.lod0.glb",
-          "bytes": 6472,
-          "triangles": 168,
-          "simplifier": {
-            "mode": "none",
-            "error": null,
-            "target": 5000,
-            "reached": 168
-          }
-        },
-        {
-          "level": 1,
-          "path": "props/entrance-stub.lod1.glb",
-          "bytes": 6472,
-          "triangles": 168,
-          "simplifier": {
-            "mode": "none",
-            "error": null,
-            "target": 84,
-            "reached": 168
-          }
-        },
-        {
-          "level": 2,
-          "path": "props/entrance-stub.lod2.glb",
-          "bytes": 6472,
-          "triangles": 168,
-          "simplifier": {
-            "mode": "none",
-            "error": null,
-            "target": 33,
-            "reached": 168
-          }
-        }
-      ],
-      "provenance": {
-        "generator": "blender-script",
-        "script": "scripts/blender/props.py",
-        "references": [
-          "https://www.jakartamrt.co.id/layanan-pelanggan/stasiun/bundaran-hi-bank-jakarta"
-        ],
-        "params": "params/props.yaml"
-      }
-    },
-    {
       "id": "escalator",
       "kind": "prop",
       "lods": [
         {
           "level": 0,
           "path": "props/escalator.lod0.glb",
-          "bytes": 9264,
+          "bytes": 9776,
           "triangles": 288,
           "simplifier": {
             "mode": "none",
@@ -624,7 +578,7 @@
         {
           "level": 1,
           "path": "props/escalator.lod1.glb",
-          "bytes": 9588,
+          "bytes": 9460,
           "triangles": 236,
           "simplifier": {
             "mode": "standard",
@@ -636,7 +590,7 @@
         {
           "level": 2,
           "path": "props/escalator.lod2.glb",
-          "bytes": 9588,
+          "bytes": 9460,
           "triangles": 236,
           "simplifier": {
             "mode": "standard",
@@ -662,7 +616,7 @@
         {
           "level": 0,
           "path": "props/escalator-concourse.lod0.glb",
-          "bytes": 9416,
+          "bytes": 9864,
           "triangles": 288,
           "simplifier": {
             "mode": "none",
@@ -674,7 +628,7 @@
         {
           "level": 1,
           "path": "props/escalator-concourse.lod1.glb",
-          "bytes": 9144,
+          "bytes": 9568,
           "triangles": 236,
           "simplifier": {
             "mode": "standard",
@@ -686,7 +640,7 @@
         {
           "level": 2,
           "path": "props/escalator-concourse.lod2.glb",
-          "bytes": 9144,
+          "bytes": 9568,
           "triangles": 236,
           "simplifier": {
             "mode": "standard",
@@ -778,7 +732,7 @@
         {
           "level": 0,
           "path": "props/lift.lod0.glb",
-          "bytes": 8484,
+          "bytes": 8492,
           "triangles": 192,
           "simplifier": {
             "mode": "none",
@@ -790,7 +744,7 @@
         {
           "level": 1,
           "path": "props/lift.lod1.glb",
-          "bytes": 8484,
+          "bytes": 8492,
           "triangles": 192,
           "simplifier": {
             "mode": "none",
@@ -802,7 +756,7 @@
         {
           "level": 2,
           "path": "props/lift.lod2.glb",
-          "bytes": 8484,
+          "bytes": 8492,
           "triangles": 192,
           "simplifier": {
             "mode": "none",
