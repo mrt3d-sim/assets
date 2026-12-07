@@ -196,6 +196,29 @@ test("railings, ticket office and staff door: one glass and one steel mesh, door
   assert.deepEqual([leaf.max[0]! - leaf.min[0]!, leaf.max[1]! - leaf.min[1]!].map((v) => +v.toFixed(4)), [d.width, d.height]);
 });
 
+// Footprint half extents along X / Z after rotation_deg (multiples of 90).
+const half = (f: { length: number; width: number; rotation_deg: number }): [number, number] => (f.rotation_deg % 180 === 0 ? [f.length / 2, f.width / 2] : [f.width / 2, f.length / 2]);
+
+test("partition spans: the centreline over the platform minus end_margin, end_clearance clear of the facilities", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
+  const doc = await readGlb(await sharedShell());
+  const q = params.partition;
+  const prim = node(doc, "SHELL-platform-walls").getMesh()!.listPrimitives()[0]!;
+  const pos = prim.getAttribute("POSITION")!;
+  const xs = new Set<number>();
+  for (let i = 0; i < pos.getCount(); i++) {
+    const [x, , z] = pos.getElement(i, [0, 0, 0]) as [number, number, number];
+    if (Math.abs(Math.abs(z) - q.thickness / 2) < 1e-4) xs.add(+x.toFixed(2));
+  }
+  const ends = [...xs].sort((a, b) => a - b);
+  assert.deepEqual(ends, [-60, -42.91, -19.41, -15.13, 8.37, 15.36, 44.22, 60]);
+  for (let i = 0; i < ends.length; i += 2) {
+    for (const f of params.facilities.filter((x) => x.level === "platform" && Math.abs(x.z) < half(x)[1] + q.thickness / 2)) {
+      const [hx] = half(f);
+      assert.ok(ends[i + 1]! <= f.x - hx - q.end_clearance + 0.01 || ends[i]! >= f.x + hx + q.end_clearance - 0.01, `span ${ends[i]}..${ends[i + 1]} within end_clearance of ${f.id}`);
+    }
+  }
+});
+
 test("partition mirrors: both faces of the centreline wall, clear of every platform facility", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
   const doc = await readGlb(await sharedShell());
   const q = params.partition;
@@ -209,7 +232,7 @@ test("partition mirrors: both faces of the centreline wall, clear of every platf
   for (let i = 0; i < pos.getCount(); i++) {
     pos.getElement(i, v);
     for (const f of params.facilities.filter((x) => x.level === "platform")) {
-      const [hx, hz] = f.rotation_deg % 180 === 0 ? [f.length / 2, f.width / 2] : [f.width / 2, f.length / 2];
+      const [hx, hz] = half(f);
       const inX = Math.abs(v[0]! - f.x) < hx + q.end_clearance - 1e-6;
       const inZ = Math.abs(v[2]! - f.z) < hz;
       assert.ok(!(inX && inZ), `mirror vertex x ${v[0]} within end_clearance of ${f.id}`);

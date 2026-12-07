@@ -104,7 +104,9 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   `SHELL-staff-door-leaf`, extras `{ hingeAxis: "y", swingAngleDeg: -90, restState: "closed" }` (open = rotate,
   into the concourse); a dark reveal closes the opening. Ticket office: a room on the +Z wall at x -62..-58,
   2.4 m deep, counter and window, part of `SHELL-concourse-walls` (lightmapped). Partition: floor-to-ceiling wall
-  on the platform centreline at x -21..-7 and 7..11 (3 m clear of STR-P3, LFT-1 and the ESC-P banks), part of
+  on the platform centreline over x -60..60 (`partition.end_margin` 10 m from each platform end) minus every
+  platform facility footprint on the centreline plus 3 m (`end_clearance`): x -60..-42.91, -19.41..-15.13,
+  8.37..15.36 and 44.22..60, part of
   `SHELL-platform-walls`; framed mirror panels on both faces in `SHELL-mirrors` (`mat.mirror`).
 - Shell lighting (DESIGN "3D look"): `SHELL-led-strips` uses the emissive `mat.led-strip` (6500 K, strength 2.0
   via `KHR_materials_emissive_strength`). 6500 K converts to sRGB `#FFFEFA`, the DESIGN "cool-white" (owner
