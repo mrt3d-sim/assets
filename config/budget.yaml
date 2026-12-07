@@ -76,25 +76,25 @@ props:
       value: 10000
       assumption: "face budget from ../platform/docs/research/3d-tooling.md (scripted budget assumption)"
     size:
-      value: [12, 7.0, 1.6]
+      value: [17.5, 9.0, 1.6]
       unit: m
-      assumption: "length and width are the ESC footprints in params/shell.yaml (12 x 1.6 m); 7.0 m overall height = the shell's platform-to-concourse rise 6.0 m (levels.concourse_ffl - platform_ffl) + balustrade/handrail about 1.0 m above the upper landing (params/props.yaml balustrade_height). Controller ruling 2026-11-21 (option a); all three asserted by scripts/lib/scripted.ts"
+      assumption: "length and width are the ESC-P footprints in params/shell.yaml (17.5 x 1.6 m, layout v2); 9.0 m overall height = the shell's platform-to-concourse rise 8.0 m (levels.concourse_ffl - platform_ffl) + balustrade/handrail 1.0 m above the upper landing (params/props.yaml balustrade_height); all three asserted by scripts/lib/scripted.ts"
   escalator-concourse:
     faces:
       value: 10000
       assumption: "same face budget as the ESC-P escalator (same builder and style)"
     size:
-      value: [12, 6.5, 1.6]
+      value: [21, 11.0, 1.6]
       unit: m
-      assumption: "ESC-C variant: the shared 12 x 1.6 m ESC footprint (params/shell.yaml); 6.5 m overall height = the shell's concourse-to-street rise 5.5 m (levels.concourse_height + slab) + balustrade_height 1.0 (platform decision 53); asserted by scripts/lib/scripted.ts"
+      assumption: "ESC-C variant: the 21 x 1.6 m ESC-C footprint (params/shell.yaml, layout v2); 11.0 m overall height = the shell's concourse-to-street rise 10.0 m (levels.street_datum - concourse_ffl) + balustrade_height 1.0; asserted by scripts/lib/scripted.ts"
   lift:
     faces:
       value: 5000
       assumption: "glazed shaft, car and landing doors are boxes; far below the escalator's 10,000"
     size:
-      value: [2.0, 9.0, 2.0]
+      value: [2.0, 11.0, 2.0]
       unit: m
-      assumption: "shaft = the shell's LFT-1 footprint 2.0 x 2.0 m (its void through the B2 ceiling and B1 floor); 9.0 m = upper landing 6.0 m (levels.concourse_ffl - platform_ffl) + shaft_head 3.0 (params/props.yaml), below the concourse baffles and LED strips at 10.37 m; asserted by scripts/lib/scripted.ts"
+      assumption: "shaft = the shell's LFT-1 footprint 2.0 x 2.0 m (its void through the B2 ceiling and B1 floor); 11.0 m = upper landing 8.0 m (levels.concourse_ffl - platform_ffl) + shaft_head 3.0 (params/props.yaml), below the concourse baffles and LED strips at 12.37 m; asserted by scripts/lib/scripted.ts"
   entrance-stub:
     faces:
       value: 5000

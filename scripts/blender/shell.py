@@ -427,7 +427,7 @@ def stair_rise(p: Params, level: str) -> float:
     lv = p["levels"]
     if level == "platform":
         return lv["concourse_ffl"] - lv["platform_ffl"]
-    return lv["concourse_height"] + lv["slab"]
+    return street_rise(p)
 
 
 def stair(p: Params, f: Params) -> MeshData:
@@ -505,10 +505,13 @@ def railings(p: Params) -> tuple[MeshData, MeshData]:
 
 
 def stairs(p: Params) -> MeshData:
+    """STR-C / STR-P facilities plus the plain street stairs (concourse floor to the street, no facility ID)."""
     out = MeshData()
     for f in sorted(p["facilities"], key=lambda f: f["id"]):
         if f["kind"] == "stair":
             out.extend(stair(p, f))
+    for s in p["street_stairs"]:
+        out.extend(stair(p, {**s, "level": "concourse"}))
     return out
 
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -18,7 +18,7 @@ const budget = loadSourced(join(root, "config/budget.yaml")).plain as { props: R
 const shell = loadSourced(join(root, "params/shell.yaml")).plain as {
   psd: { height: number; door_pitch: number; door_count_per_side: number };
   track: { train_cars: number; bed_depth: number };
-  levels: { platform_ffl: number; concourse_ffl: number; concourse_height: number; slab: number };
+  levels: { platform_ffl: number; concourse_ffl: number; concourse_height: number; slab: number; street_datum: number };
   concourse: { ceiling: { baffle_depth: number } };
   lighting: { led: { depth: number } };
   facilities: { id: string; kind: string; level: string; x: number; z: number; length: number; width: number; rotation_deg: number }[];
@@ -30,12 +30,14 @@ const IDS = ["sign-frame", "psd-panel", "ticket-gate", "ticket-gate-wide", "esca
 type Doc = { ratangga?: Record<string, unknown>; props: Record<string, Record<string, unknown>> };
 type ShellDoc = Record<string, Record<string, unknown>>;
 
-function tempBase(edit: (doc: Doc) => void, editShell: (doc: ShellDoc) => void = () => {}): string {
+function tempBase(edit: (doc: Doc) => void, editShell: (doc: ShellDoc) => void = () => {}, editBudget: (doc: ShellDoc) => void = () => {}): string {
   const base = mkdtempSync(join(tmpdir(), "scripted-"));
   mkdirSync(join(base, "params"));
   mkdirSync(join(base, "config"));
   mkdirSync(join(base, "props"));
-  copyFileSync(join(root, "config/budget.yaml"), join(base, "config/budget.yaml"));
+  const budgetDoc = parse(readFileSync(join(root, "config/budget.yaml"), "utf8")) as ShellDoc;
+  editBudget(budgetDoc);
+  writeFileSync(join(base, "config/budget.yaml"), stringify(budgetDoc));
   const doc = parse(readFileSync(join(root, "params/props.yaml"), "utf8")) as Doc;
   edit(doc);
   writeFileSync(join(base, "params/props.yaml"), stringify(doc));
@@ -71,31 +73,31 @@ test("psd-panel shares the shell's PSD door pitch and height", () => {
   assert.equal(size[1], shell.psd.height);
 });
 
-test("escalator shares the shell's ESC footprint and platform-to-concourse rise; overall height = rise + balustrade", () => {
+test("escalator shares the shell's ESC-P footprint and platform-to-concourse rise (8 m); overall height = rise + balustrade", () => {
   const size = budget.props.escalator?.size ?? [0, 0, 0];
   const p = loadScriptedProps(root).props.escalator as Record<string, number>;
   const rise = shell.levels.concourse_ffl - shell.levels.platform_ffl;
-  assert.equal(rise, 6);
+  assert.equal(rise, 8);
+  assert.deepEqual(size, [17.5, 9, 1.6]);
   assert.equal(size[1], rise + p.balustrade_height!);
-  for (const f of shell.facilities.filter((x) => x.kind === "escalator")) {
-    assert.equal(size[0], f.length);
-    assert.equal(size[2], f.width);
-  }
+  for (const f of shell.facilities.filter((x) => x.kind === "escalator" && x.level === "platform")) assert.deepEqual([size[0], size[2]], [f.length, f.width], f.id);
+  assert.equal(p.incline_deg, 30);
   const landing = (size[0] - rise / Math.tan((p.incline_deg! * Math.PI) / 180)) / 2;
-  assert.ok(Math.abs(landing - 1.716) < 1e-3, `landing ${landing}`);
+  assert.ok(Math.abs(landing - 1.822) < 1e-3, `landing ${landing}`);
 });
 
-test("escalator-concourse: ESC-C variant of the escalator, rise = concourse_height + slab (5.5 m) at 35 deg in the 12 m footprint", () => {
+test("escalator-concourse: ESC-C variant of the escalator, rise = street_datum - concourse_ffl (10 m) at 30 deg in the 21 m footprint", () => {
   const size = budget.props["escalator-concourse"]?.size ?? [0, 0, 0];
   const doc = loadScriptedProps(root);
   const p = propParams(doc, "escalator-concourse") as Record<string, number>;
-  const rise = shell.levels.concourse_height + shell.levels.slab;
-  assert.equal(rise, 5.5);
+  const rise = shell.levels.street_datum - shell.levels.concourse_ffl;
+  assert.equal(rise, 10);
+  assert.deepEqual(size, [21, 11, 1.6]);
   assert.equal(size[1], rise + p.balustrade_height!);
   for (const f of shell.facilities.filter((x) => x.kind === "escalator" && x.level === "concourse")) assert.deepEqual([size[0], size[2]], [f.length, f.width], f.id);
-  assert.equal(p.incline_deg, 35);
+  assert.equal(p.incline_deg, 30);
   const landing = (size[0] - rise / Math.tan((p.incline_deg! * Math.PI) / 180)) / 2;
-  assert.ok(Math.abs(landing - 2.073) < 1e-3, `landing ${landing}`);
+  assert.ok(Math.abs(landing - 1.84) < 1e-3, `landing ${landing}`);
   const base = propParams(doc, "escalator");
   for (const [k, v] of Object.entries(base)) if (!["front", "level"].includes(k)) assert.deepEqual(p[k], v, `same style as the ESC-P prop: ${k}`);
 });
@@ -104,7 +106,7 @@ test("lift: shaft = LFT-1 footprint, upper landing = concourse floor, top below 
   const [sx, sy, sz] = budget.props.lift?.size ?? [0, 0, 0];
   const p = loadScriptedProps(root).props.lift as Record<string, number>;
   const lft = shell.facilities.find((f) => f.id === "LFT-1")!;
-  assert.deepEqual([sx, sz], [lft.length, lft.width]);
+  assert.deepEqual([sx, sy, sz], [lft.length, 11, lft.width]);
   assert.equal(sy - p.shaft_head!, shell.levels.concourse_ffl - shell.levels.platform_ffl);
   assert.ok(sy < shell.levels.concourse_ffl + shell.levels.concourse_height - shell.concourse.ceiling.baffle_depth - shell.lighting.led.depth);
 });
@@ -146,7 +148,7 @@ test("ratangga cars: door pitch = shell PSD pitch, one PSD bay per car door, doo
 });
 
 test("scripted params fail loudly: provenance, geometry, front, shell drift, unknown prop, conflicting Tripo3D YAML", () => {
-  const cases: [(d: Doc) => void, RegExp, ((d: ShellDoc) => void)?][] = [
+  const cases: [(d: Doc) => void, RegExp, ((d: ShellDoc) => void)?, ((d: ShellDoc) => void)?][] = [
     [(d) => delete (d.props["sign-frame"]?.rod_length as Record<string, unknown>).assumption, /sign-frame\.rod_length: missing source or assumption/],
     [set("sign-frame", "rod_length", 0.6), /rod_length 0\.6 must be > 0 and < budget height 0\.6/],
     [set("sign-frame", "rod_diameter", 0.05), /rod_diameter 0\.05 must fit on the flat panel top/],
@@ -171,26 +173,29 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
     [set("ticket-gate", "bevel_width", 0.2), /ticket-gate: bevel_width 0\.2 must leave flat body faces/],
     [() => {}, /ticket-gate: budget length 1\.6 must fit GATE-1 width 1\.2/, (s) => ((s.facilities as unknown as Record<string, unknown>[]).find((f) => f.id === "GATE-1")!.width = 1.2)],
     [(d) => delete d.props.escalator?.front, /escalator: front missing/],
-    [set("escalator", "balustrade_height", 0.9), /escalator: rise 6\.1 \(budget height 7 - balustrade_height 0\.9\) must equal params\/shell\.yaml concourse_ffl - platform_ffl 6/],
-    [set("escalator", "incline_deg", 30), /escalator: landing length 0\.80\d* must be >= min_landing 1\.5/],
-    [set("escalator", "max_rise_above_standard", 5.5), /escalator: incline_deg 35 > 30 needs rise <= max_rise_above_standard 5\.5/],
-    [set("escalator", "max_incline_deg", 32), /escalator: incline_deg must be in \(0, max_incline_deg 32\]/],
+    [set("escalator", "balustrade_height", 0.9), /escalator: rise 8\.1 \(budget height 9 - balustrade_height 0\.9\) must equal params\/shell\.yaml concourse_ffl - platform_ffl 8/],
+    [set("escalator", "incline_deg", 35), /escalator: incline_deg 35 > 30 needs rise <= max_rise_above_standard 6 \(rise 8\)/],
+    [set("escalator", "max_incline_deg", 28), /escalator: incline_deg must be in \(0, max_incline_deg 28\]/],
     [set("escalator", "handrail_height", 1.0), /escalator: handrail_height must be < balustrade_height - deck_height/],
-    [() => {}, /escalator: budget length 12 must equal ESC-P1 length 13 \(shared ESC footprint\)/, (s) => ((s.facilities as unknown as Record<string, unknown>[]).find((f) => f.id === "ESC-P1")!.length = 13)],
+    [() => {}, /escalator: budget length 17\.5 must equal ESC-P1 length 17 \(shared ESC footprint\)/, (s) => ((s.facilities as unknown as Record<string, unknown>[]).find((f) => f.id === "ESC-P1")!.length = 17)],
+    // A 16.5 m ESC-P footprint (budget and every ESC-P) leaves (16.5 - 8 / tan 30) / 2 = 1.322 m landings at the 8 m rise.
+    [() => {}, /escalator: landing length 1\.32\d* must be >= min_landing 1\.5/, (s) => {
+      for (const f of s.facilities as unknown as Record<string, unknown>[]) if (/^ESC-P/.test(f.id as string)) f.length = 16.5;
+    }, (b) => ((b.props as Record<string, Record<string, Record<string, unknown>>>).escalator!.size!.value = [16.5, 9, 1.6])],
     [() => {}, /escalator: params\/shell\.yaml has no platform-level escalator/, (s) => {
       for (const f of s.facilities as unknown as Record<string, unknown>[]) if (f.kind === "escalator") f.level = "concourse";
     }],
-    [() => {}, /escalator: budget depth 1\.6 must equal ESC-C1 width 1\.8/, (s) => ((s.facilities as unknown as Record<string, unknown>[]).find((f) => f.id === "ESC-C1")!.width = 1.8)],
+    [() => {}, /escalator-concourse: budget depth 1\.6 must equal ESC-C1 width 1\.8/, (s) => ((s.facilities as unknown as Record<string, unknown>[]).find((f) => f.id === "ESC-C1")!.width = 1.8)],
     [(d) => ((d.props["escalator-concourse"] as Record<string, unknown>).level = "street"), /escalator-concourse: level must be platform or concourse/],
     [(d) => ((d.props["escalator-concourse"] as Record<string, unknown>).variant_of = "travelator"), /escalator-concourse: variant_of "travelator" must name a scripted prop that is not itself a variant/],
-    [() => {}, /escalator-concourse: rise 5\.5 \(budget height 6\.5 - balustrade_height 1\) must equal params\/shell\.yaml concourse_height \+ slab 6 \(ESC-C rise\)/, (s) => ((s.levels?.concourse_height as Record<string, unknown>).value = 5)],
+    [() => {}, /escalator-concourse: rise 10 \(budget height 11 - balustrade_height 1\) must equal params\/shell\.yaml street_datum - concourse_ffl 11 \(ESC-C rise\)/, (s) => ((s.levels?.street_datum as Record<string, unknown>).value = 19)],
     [() => {}, /escalator-concourse: params\/shell\.yaml has no concourse-level escalator/, (s) => {
       for (const f of s.facilities as unknown as Record<string, unknown>[]) if (f.kind === "escalator") f.level = "platform";
     }],
     [(d) => delete d.props.lift?.front, /lift: front missing/],
     [() => {}, /lift: budget length 2 must equal LFT-1 length 2\.2/, (s) => ((s.facilities as unknown as Record<string, unknown>[]).find((f) => f.id === "LFT-1")!.length = 2.2)],
-    [set("lift", "shaft_head", 2.5), /lift: upper landing 6\.5 \(budget height 9 - shaft_head 2\.5\) must equal params\/shell\.yaml concourse_ffl - platform_ffl 6/],
-    [() => {}, /lift: shaft top 9 must stay below the concourse baffles and LED strips/, (s) => ((s.levels?.concourse_height as Record<string, unknown>).value = 3)],
+    [set("lift", "shaft_head", 2.5), /lift: upper landing 8\.5 \(budget height 11 - shaft_head 2\.5\) must equal params\/shell\.yaml concourse_ffl - platform_ffl 8/],
+    [() => {}, /lift: shaft top 11 must stay below the concourse baffles and LED strips/, (s) => ((s.levels?.concourse_height as Record<string, unknown>).value = 3)],
     [set("lift", "car_height", 3.0), /lift: car_height 3 must be < shaft_head 3/],
     [set("lift", "door_width", 1.85), /lift: door_width 1\.85 must fit the car front/],
     [() => {}, /lift: params\/shell\.yaml has no LFT-1/, (s) => ((s.facilities as unknown as Record<string, unknown>[]).find((f) => f.id === "LFT-1")!.id = "LFT-9")],
@@ -218,8 +223,8 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
     [(d) => (d.props.travelator = { front: "x" }), /travelator: no size in config\/budget\.yaml/],
     [(d) => (d.props.chair = { front: "x" }), /chair: no size in config\/budget\.yaml/],
   ];
-  for (const [edit, msg, editShell] of cases) {
-    const base = tempBase(edit, editShell);
+  for (const [edit, msg, editShell, editBudget] of cases) {
+    const base = tempBase(edit, editShell, editBudget);
     try {
       assert.throws(() => loadScriptedProps(base), msg, String(msg));
     } finally {
@@ -310,7 +315,8 @@ async function assertEscalatorGeometry(doc: Document, id = "escalator"): Promise
   // Moving steps: the one template step instanced along the path from the `<id>-steps` extras.
   const path = doc.getRoot().listNodes().find((n) => n.getName() === `${id}-steps`)!;
   const e = path.getExtras() as { pathStart: number[]; pathEnd: number[]; inclineDeg: number; stepPitch: number; stepCount: number };
-  assert.equal(e.inclineDeg, p.incline_deg, `${id}: inclineDeg`);
+  assert.equal(e.inclineDeg, 30, `${id}: inclineDeg`);
+  assert.equal(+e.pathEnd[1]!.toFixed(4), id === "escalator" ? 8 : 10, `${id}: path rises to the upper floor`);
   assert.ok(Math.abs(e.pathStart[1]! - stepLine(e.pathStart[0]!)) <= tol && Math.abs(e.pathEnd[1]! - rise) <= tol, `${id}: path on the nosing line`);
   const len = Math.hypot(e.pathEnd[0]! - e.pathStart[0]!, e.pathEnd[1]! - e.pathStart[1]!);
   assert.ok(Math.abs(len - e.stepCount * e.stepPitch) <= tol, `${id}: stepCount x stepPitch = path length`);
