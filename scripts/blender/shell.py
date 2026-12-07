@@ -129,6 +129,49 @@ def platform_walls(p: Params) -> MeshData:
         for z0, z1 in ((-(hw - t), -portal), (-eo, eo), (portal, hw - t)):
             if z0 < z1:
                 out.extend(box(x0, x1, y0, y1, z0, z1))
+    out.extend(partition(p))
+    return out
+
+
+def partition_spans(p: Params) -> list[tuple[float, float]]:
+    """X spans of the centreline partition between the ESC-P banks, end_clearance clear of every platform-level
+    facility footprint that it would run into; spans shorter than min_segment are dropped."""
+    q = p["partition"]
+    plat = [f for f in p["facilities"] if f["level"] == "platform"]
+    banks = [footprint(f) for f in plat if f["kind"] == "escalator"]
+    west = max((b[1] for b in banks if b[1] <= 0), default=None)
+    east = min((b[0] for b in banks if b[0] >= 0), default=None)
+    if west is None or east is None:
+        raise RuntimeError("partition needs an ESC-P bank on each side of x = 0")
+    c, h = q["end_clearance"], q["thickness"] / 2
+    holes = [(r[0] - c, r[1] + c, r[2], r[3]) for r in (footprint(f) for f in plat)]
+    return [(a, b) for a, b in clear_spans(west + c, east - c, -h, h, holes) if b - a >= q["min_segment"]]
+
+
+def partition(p: Params) -> MeshData:
+    q, lv = p["partition"], p["levels"]
+    h = q["thickness"] / 2
+    y0 = lv["platform_ffl"]
+    y1 = y0 + lv["platform_height"] - p["finishes"]["ceiling_panel_thickness"]
+    out = MeshData()
+    for a, b in partition_spans(p):
+        out.extend(box(a, b, y0, y1, -h, h))
+    return out
+
+
+def partition_mirrors(p: Params) -> MeshData:
+    """Mirror panels on both faces of every partition span, centred in it at mirror_width + mirror_gap pitch."""
+    q, y0 = p["partition"], p["levels"]["platform_ffl"]
+    h, w, gap = q["thickness"] / 2, q["mirror_width"], q["mirror_gap"]
+    out = MeshData()
+    for a, b in partition_spans(p):
+        n = math.floor((b - a - gap) / (w + gap))
+        start = (a + b) / 2 - (n * (w + gap) - gap) / 2
+        for i in range(n):
+            x0 = start + i * (w + gap)
+            for side in (-1, 1):
+                zs = sorted((side * h, side * (h + q["mirror_thickness"])))
+                out.extend(box(x0, x0 + w, y0 + q["mirror_bottom"], y0 + q["mirror_top"], *zs))
     return out
 
 
@@ -530,6 +573,7 @@ def build(p: Params) -> dict[str, list[bpy.types.Object]]:
         ("SHELL-psd-rail-2", psd_rail(p, 1), ["mat.stainless"]),
         ("SHELL-stairs", stairs(p), ["mat.floor-concourse"]),
         ("SHELL-rails", rails(p), ["mat.rail-steel"]),
+        ("SHELL-mirrors", partition_mirrors(p), ["mat.mirror"]),
         ("SHELL-glass", shell_glass(p), ["mat.psd-glass"]),
         ("SHELL-steel", shell_steel(p), ["mat.stainless"]),
         ("SHELL-led-strips", led_strips(p), [LED_TOKEN]),

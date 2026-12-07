@@ -35,6 +35,7 @@ MATERIALS: dict[str, tuple[str, float, float, float]] = {
     # Realism pass (decision 86), not in the DESIGN table: assumption colours.
     "mat.rail-steel": ("#6B6F75", 1.0, 0.45, 1.0),
     "mat.track-slab": ("#8C8E91", 0.0, 0.85, 1.0),
+    "mat.mirror": ("#E6EAEE", 1.0, 0.04, 1.0),
 }
 
 
