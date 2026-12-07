@@ -1,6 +1,12 @@
 # Bundaran HI Bank Jakarta shell parameters (ASSET-02). Single input for scripts/blender/shell.py.
-# Concept/demo, data simulated. Metres, glTF frame: origin = box centre on the B2 platform finished
-# floor, +X north (box length), +Y up, +Z east (box width). Rotation 0 = along +X.
+# Concept/demo, data simulated. Metres, glTF frame: origin = platform centre on the B2 platform finished
+# floor, +X north (box length), +Y up, +Z east (box width). Rotation 0 = along +X. The box is not centred on
+# x = 0: its centre is box.centre_x (the 140 m platform stays centred on x = 0).
+#
+# Layout v2 coordinate mapping (station plan traced as fractions f along the box and g across it):
+# x = (f - 0.642) x 400 m (north = +X); z = 10 - 20 g (plan top edge, entrances A/B -> +Z; bottom edge,
+# entrances C-F -> -Z). Which plan edge is east or west is unconfirmed (assumption). Box x -256.8 .. 143.2,
+# z -10 .. 10 (outer faces).
 #
 # Provenance: a mapping with `value` is a sourced value and needs exactly one of `source` (https URL)
 # or `assumption` (reason); `unit: m` values must be > 0, `unit: m-coord` values are coordinates or
@@ -12,13 +18,17 @@
 
 box:
   length:
-    value: 300
+    value: 400
     unit: m
-    source: https://www.jakartamrt.co.id/layanan-pelanggan/stasiun/bundaran-hi-bank-jakarta
+    source: https://bisnis.jakartamrt.co.id/location/details/12
   width:
-    value: 33.8
+    value: 20
     unit: m
-    source: https://www.jakartamrt.co.id/layanan-pelanggan/stasiun/bundaran-hi-bank-jakarta
+    source: https://bisnis.jakartamrt.co.id/location/details/12
+  centre_x:
+    value: -56.8
+    unit: m-coord
+    assumption: "box centre along x from the traced plan: x = (0.5 - 0.642) x 400; the platform stays centred on x = 0"
 
 levels:
   platform_name:
@@ -31,10 +41,15 @@ levels:
     value: 0
     unit: m-coord
     assumption: "origin of the frame; platform finished floor"
+  # Business-site depths: concourse 10 m and platform 18 m below the street; finished floor assumed.
   concourse_ffl:
-    value: 6.0
+    value: 8.0
     unit: m-coord
-    assumption: "B1 finished floor above B2; floor-to-floor heights unpublished (dossier Open question 3)"
+    source: https://bisnis.jakartamrt.co.id/location/details/12
+  street_datum:
+    value: 18.0
+    unit: m-coord
+    source: https://bisnis.jakartamrt.co.id/location/details/12
   concourse_height:
     value: 4.5
     unit: m
@@ -44,9 +59,9 @@ levels:
     unit: m
     assumption: "clear height of a typical underground platform; unpublished"
   slab:
-    value: 1.0
+    value: 3.0
     unit: m
-    assumption: "structural slab between B2 ceiling and B1 floor; unpublished"
+    assumption: "structure and services zone between the B2 ceiling and the B1 floor: closes the 8 m floor-to-floor (concourse_ffl) above the 5.0 m platform clear height (B2 ceiling top = B1 slab underside, no open plenum at the voids); unpublished"
 
 platform:
   length:
@@ -103,11 +118,17 @@ track:
     unit: m
     assumption: "slab track width across the track centreline; unpublished"
 
+# Public concourse: rectangles (x0, x1, z0, z1) traced from the station plan; the rest of the box is back of house,
+# closed off by walls round their union (shell.py boundary_walls). They must not overlap and must form one
+# connected area. 9.7 = box inner face (traced 9.58).
 concourse:
-  length:
-    value: 200
-    unit: m
-    assumption: "concourse occupies the middle of the 300 m box, rest is plant rooms; unpublished"
+  public:
+    - {name: S-corridor, x0: -207.52, x1: -69.0, z0: 2.5, z1: 9.7,
+       assumption: "south public corridor along the +Z wall, traced from the station plan (layout v2); pending owner site check"}
+    - {name: S-stub, x0: -207.52, x1: -192.32, z0: 1.25, z1: 2.5,
+       assumption: "widening at the corridor's south end, traced from the station plan (layout v2); pending owner site check"}
+    - {name: hall, x0: -69.0, x1: 68.96, z0: -9.7, z1: 9.7,
+       assumption: "full-width public hall with the paid area, traced from the station plan (layout v2); pending owner site check"}
   ceiling:
     baffle_depth:
       value: 0.1
@@ -209,7 +230,7 @@ staff_door:
   x:
     value: -4
     unit: m-coord
-    assumption: "paid side, -Z (west) concourse wall between the planters; pending owner site check"
+    assumption: "interim (layout v2 group 1): -Z wall of the hall; replaced by the traced staff doors in group 3"
   wall_side:
     value: -1
     assumption: "-1 = the -Z box wall, 1 = +Z; pending owner site check"
@@ -245,9 +266,9 @@ staff_door:
 # a counter and a glazed window in its front wall; no signage text.
 ticket_office:
   x:
-    value: -40.5
+    value: -60
     unit: m-coord
-    assumption: "unpaid side (x < GATE-1/2 at -30), +Z (east) wall opposite the service booth, clear of the TVMs and the extinguisher cabinet; pending owner site check"
+    assumption: "interim (layout v2 group 1): unpaid side of GATE-1, +Z wall of the hall; replaced by the traced offices in group 3"
   wall_side:
     value: 1
     assumption: "-1 = the -Z box wall, 1 = +Z; pending owner site check"
@@ -343,9 +364,9 @@ lighting:
       unit: m
       assumption: "platform ceiling strip distance inside the platform edge, above the PSD (platform photo); unpublished"
     concourse_rows_z:
-      value: [-10, 0, 10]
+      value: [-6.5, 0, 6.5]
       unit: m-coord
-      assumption: "three strip rows along the concourse under the baffles (DESIGN 3D look); positions unpublished"
+      assumption: "three strip rows along the concourse under the baffles (DESIGN 3D look), each clipped to the public rects that contain it; positions unpublished"
   world:
     colour:
       value: "#F4F6F8"
@@ -381,48 +402,73 @@ lightmap:
     assumption: "linear scale from baked irradiance to the 8-bit lightmap: first bake at 1.0 had median lit texels at 12/255, x16 puts lit floors near 0.75; rendering choice"
 
 facilities:
-  - {id: ESC-C1, kind: escalator, level: concourse, x: -60, z: -2.5, length: 12, width: 1.6, rotation_deg: 0,
-     assumption: "position from reference photos; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: ESC-C2, kind: escalator, level: concourse, x: -60, z: 2.5, length: 12, width: 1.6, rotation_deg: 0,
-     assumption: "position from reference photos; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: ESC-C3, kind: escalator, level: concourse, x: 60, z: -2.5, length: 12, width: 1.6, rotation_deg: 0,
-     assumption: "position from reference photos; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: ESC-C4, kind: escalator, level: concourse, x: 60, z: 2.5, length: 12, width: 1.6, rotation_deg: 0,
-     assumption: "position from reference photos; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: STR-C1, kind: stair, level: concourse, x: -45, z: -2.5, length: 8, width: 2.4, rotation_deg: 0,
-     assumption: "position from reference photos; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: STR-C2, kind: stair, level: concourse, x: 45, z: 2.5, length: 8, width: 2.4, rotation_deg: 0,
-     assumption: "position from reference photos; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: ESC-P1, kind: escalator, level: platform, x: -30, z: -1.6, length: 12, width: 1.6, rotation_deg: 0,
-     assumption: "position from reference photos; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: ESC-P2, kind: escalator, level: platform, x: -30, z: 1.6, length: 12, width: 1.6, rotation_deg: 0,
-     assumption: "position from reference photos; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: ESC-P3, kind: escalator, level: platform, x: 30, z: -1.6, length: 12, width: 1.6, rotation_deg: 0,
-     assumption: "position from reference photos; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: ESC-P4, kind: escalator, level: platform, x: 30, z: 1.6, length: 12, width: 1.6, rotation_deg: 0,
-     assumption: "position from reference photos; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: STR-P1, kind: stair, level: platform, x: -55, z: 0, length: 8, width: 2.4, rotation_deg: 0,
-     assumption: "position from reference photos; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: STR-P2, kind: stair, level: platform, x: -45, z: 0, length: 8, width: 2.4, rotation_deg: 0,
-     assumption: "position from reference photos; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: STR-P3, kind: stair, level: platform, x: 0, z: 0, length: 8, width: 2.4, rotation_deg: 0,
-     assumption: "position from reference photos; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: STR-P4, kind: stair, level: platform, x: 45, z: 0, length: 8, width: 2.4, rotation_deg: 0,
-     assumption: "position from reference photos; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: STR-P5, kind: stair, level: platform, x: 55, z: 0, length: 8, width: 2.4, rotation_deg: 0,
-     assumption: "position from reference photos; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: LFT-1, kind: lift, level: platform, x: 15, z: 0, length: 2.0, width: 2.0, rotation_deg: -90,
-     assumption: "position from reference photos; rotation -90 turns the lift prop's door side (+Z) to face -X, along the station axis towards the gates and the ESC-C1/C2 entrance (not towards a track); all pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: GATE-1, kind: gate, level: concourse, x: -30, z: -8, length: 8, width: 3, rotation_deg: 90,
-     assumption: "reference photo; count pending owner site check (PRD Open question 4)"}
-  - {id: GATE-2, kind: gate, level: concourse, x: -30, z: 8, length: 8, width: 3, rotation_deg: 90,
-     assumption: "reference photo; count pending owner site check (PRD Open question 4)"}
+  - {id: ESC-C1, kind: escalator, level: concourse, x: -221.0, z: 21.06, length: 21, width: 1.6, rotation_deg: 180,
+     assumption: "layout v2 trace of the station plan (header mapping); Entrance A arm; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: ESC-C2, kind: escalator, level: concourse, x: 63.22, z: 30.0, length: 21, width: 1.6, rotation_deg: -90,
+     assumption: "layout v2 trace of the station plan (header mapping); Entrance B east arm; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: ESC-C3, kind: escalator, level: concourse, x: -97.0, z: -21.46, length: 21, width: 1.6, rotation_deg: 180,
+     assumption: "layout v2 trace of the station plan (header mapping); Entrance D strip; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: ESC-C4, kind: escalator, level: concourse, x: -39.3, z: -21.0, length: 21, width: 1.6, rotation_deg: 0,
+     assumption: "layout v2 trace of the station plan (header mapping); Entrance E strip; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: STR-C1, kind: stair, level: concourse, x: -220.5, z: 23.46, length: 20, width: 2.4, rotation_deg: 180,
+     assumption: "layout v2 trace of the station plan (header mapping); Entrance A arm; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: STR-C2, kind: stair, level: concourse, x: 33.64, z: 29.5, length: 20, width: 2.4, rotation_deg: -90,
+     assumption: "layout v2 trace of the station plan (header mapping); Entrance B west arm; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: ESC-P1, kind: escalator, level: platform, x: -31.16, z: -2.4, length: 17.5, width: 1.6, rotation_deg: 0,
+     assumption: "layout v2 trace of the station plan (header mapping); platform group 1; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: ESC-P2, kind: escalator, level: platform, x: -3.38, z: -2.4, length: 17.5, width: 1.6, rotation_deg: 0,
+     assumption: "layout v2 trace of the station plan (header mapping); platform group 2; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: ESC-P3, kind: escalator, level: platform, x: -31.16, z: -0.4, length: 17.5, width: 1.6, rotation_deg: 0,
+     assumption: "layout v2 trace of the station plan (header mapping); platform group 1; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: ESC-P4, kind: escalator, level: platform, x: -3.38, z: -0.4, length: 17.5, width: 1.6, rotation_deg: 0,
+     assumption: "layout v2 trace of the station plan (header mapping); platform group 2; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: STR-P1, kind: stair, level: platform, x: -31.16, z: 2.0, length: 16, width: 2.4, rotation_deg: 0,
+     assumption: "layout v2 trace of the station plan (header mapping); platform group 1; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: STR-P2, kind: stair, level: platform, x: -3.38, z: 2.0, length: 16, width: 2.4, rotation_deg: 0,
+     assumption: "layout v2 trace of the station plan (header mapping); platform group 2; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: STR-P3, kind: stair, level: platform, x: 33.22, z: 0, length: 16, width: 2.0, rotation_deg: 0,
+     assumption: "layout v2 trace of the station plan (header mapping); platform group 3 (stairs only); pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: STR-P4, kind: stair, level: platform, x: 33.22, z: -2.4, length: 16, width: 2.0, rotation_deg: 0,
+     assumption: "layout v2 trace of the station plan (header mapping); platform group 3 (stairs only); pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: STR-P5, kind: stair, level: platform, x: 33.22, z: 2.4, length: 16, width: 2.0, rotation_deg: 0,
+     assumption: "layout v2 trace of the station plan (header mapping); platform group 3 (stairs only); pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: LFT-1, kind: lift, level: platform, x: 19.36, z: 0, length: 2.0, width: 2.0, rotation_deg: -90,
+     assumption: "layout v2 trace of the station plan (header mapping), beside platform group 3; rotation -90 turns the lift prop's door side (+Z) to face -X along the station axis; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: GATE-1, kind: gate, level: concourse, x: -44.3, z: -1.05, length: 9.8, width: 3, rotation_deg: 90,
+     assumption: "south paid-area end (plan f 0.53), layout v2 trace; gate count pending owner site check (PRD Open question 4)"}
+  - {id: GATE-2, kind: gate, level: concourse, x: 45.6, z: -1.05, length: 9.8, width: 3, rotation_deg: 90,
+     assumption: "north paid-area end (plan f 0.76), layout v2 trace; gate count pending owner site check (PRD Open question 4)"}
 
-# Street entrances: one ENT-n anchor (empty node in shell.glb) per ESC-C pair, where the viewer places the
-# entrance-stub prop. Not a facility (no simulator state). The anchor is derived in scripts/blender/shell.py:
-# x and rotation of the pair, z = mean of the pair's z, y = street level (concourse_ffl + concourse_height + slab).
+# Street entrances A-F: one ENT-<letter> anchor (empty node in shell.glb, extras facilityKind "entrance", level
+# "street") at y = levels.street_datum, where the entrance's street end lies. Not a facility (no simulator
+# state). Passages, wells and canopies are added in layout v2 group 2.
 entrances:
-  - {id: ENT-1, escalators: [ESC-C1, ESC-C2],
-     assumption: "street entrance over the ESC-C1/ESC-C2 pair; follows the ESC-C positions, pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: ENT-2, escalators: [ESC-C3, ESC-C4],
-     assumption: "street entrance over the ESC-C3/ESC-C4 pair; follows the ESC-C positions, pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: ENT-A, x: -233, z: 22.36, rotation_deg: 180,
+     assumption: "Entrance A street end at the arm tip, layout v2 trace (header mapping); pending owner site check"}
+  - {id: ENT-B, x: 63.22, z: 42.0, rotation_deg: -90,
+     assumption: "Entrance B street end at the east arm, layout v2 trace (header mapping); pending owner site check"}
+  - {id: ENT-C, x: -180.16, z: -33.5, rotation_deg: 90,
+     assumption: "Entrance C street end of the channel (low confidence), layout v2 trace (header mapping); pending owner site check"}
+  - {id: ENT-D, x: -109, z: -21.46, rotation_deg: 180,
+     assumption: "Entrance D street end of the strip, layout v2 trace (header mapping); pending owner site check"}
+  - {id: ENT-E, x: -27, z: -22.2, rotation_deg: 0,
+     assumption: "Entrance E street end of the strip, layout v2 trace (header mapping); pending owner site check"}
+  - {id: ENT-F, x: 85, z: -20.35, rotation_deg: 0,
+     assumption: "Entrance F street end of the foot, layout v2 trace (header mapping); pending owner site check"}
+
+# Plain street stairs (no node, no facility ID): concourse floor to the street like STR-C, built into SHELL-stairs.
+# rotation_deg as for facilities (0 rises +X, 180 -X, -90 +Z, 90 -Z).
+street_stairs:
+  - {entrance: C, x: -180.16, z: -22.0, length: 20, width: 2.4, rotation_deg: 90,
+     assumption: "Entrance C stair, layout v2 trace (header mapping); pending owner site check"}
+  - {entrance: E, x: -39.8, z: -23.2, length: 20, width: 2.4, rotation_deg: 0,
+     assumption: "Entrance E stair, layout v2 trace (header mapping); pending owner site check"}
+  - {entrance: F, x: 73.6, z: -20.35, length: 20, width: 2.4, rotation_deg: 0,
+     assumption: "Entrance F stair, layout v2 trace (header mapping); pending owner site check"}
+
+# Street lifts (concourse to street): anchors LIFT-STREET-<entrance> and geometry come in layout v2 group 2.
+street_lifts:
+  - {entrance: B, x: 48.66, z: 27.15, rotation_deg: -90,
+     assumption: "Entrance B street lift, layout v2 trace (header mapping); pending owner site check"}
+  - {entrance: DE, x: -59.24, z: -22.16, rotation_deg: 0,
+     assumption: "Entrances D/E street lift, layout v2 trace (header mapping); pending owner site check"}
