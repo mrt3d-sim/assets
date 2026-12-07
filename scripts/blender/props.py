@@ -398,6 +398,7 @@ BUILDERS: dict[str, Callable[[str, Size, Params], None]] = {
     "escalator": escalator,
     "escalator-concourse": escalator,
     "lift": lift,
+    "lift-street": lift,
     "ratangga-middle": ratangga.ratangga_middle,
 }
 

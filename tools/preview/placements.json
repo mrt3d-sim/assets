@@ -120,6 +120,14 @@
       "_note": "LFT-1 on the platform floor (x 19.36, beside platform group 3); anchor rotation -90 turns the door side (+Z) to -X"
     },
     {
+      "id": "lift-street",
+      "anchors": [
+        "LIFT-STREET-B",
+        "LIFT-STREET-DE"
+      ],
+      "_note": "Street lifts on the concourse floor (anchor y = concourse_ffl 8.0, params/shell.yaml street_lifts) in the passage ceiling / street plinth openings; upper landing at the street datum (18.0), door side (+Z) turned by the anchor rotation"
+    },
+    {
       "id": "tvm",
       "position": [
         -36.0,
