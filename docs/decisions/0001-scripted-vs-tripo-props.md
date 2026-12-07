@@ -181,6 +181,19 @@ proportions where the shape was right (each revision is an `assumption` in `conf
 Plan the budget size as the overall box including canopies, arms and bags. The figures' LOD2 (Permissive, 200
 triangles) smears the texture across UV seams; LOD0/LOD1 are clean.
 
+### Studio batch 2 (platform decisions 85/86, 2026-12-07)
+
+Same settings; 4 tasks, 460 Studio credits recorded at 115 each (owner to confirm the real charges).
+
+| Prop | Task | Result |
+|---|---|---|
+| platform-bench attempt 1 | `01a25065-0a51` | **rejected**: four 0.45 m seats instead of three; noisy perforation |
+| platform-bench attempt 2 | `01a25083-9f5c` | shipped (prompt: "exactly three seats ... each about 0.6 m wide"); 1.80 x 0.91 x 0.70 m |
+| crowd-casual, crowd-woman-casual | `01a25065-1495`, `01a25065-2048` | shipped; crowd LOD targets. crowd-woman-casual has the tote's shoulder strap but no bag body |
+
+Lessons: Studio does not count seats from "3 seats" alone; state the count twice and the per-seat width. It also
+drops small carried objects (the tote) while keeping their straps; check carried items from all sides.
+
 ## Consequences
 
 - Positive: dimension-critical props fit the shell and signage exactly, rebuild for free, and are
