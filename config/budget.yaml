@@ -95,14 +95,6 @@ props:
       value: [2.0, 11.0, 2.0]
       unit: m
       assumption: "shaft = the shell's LFT-1 footprint 2.0 x 2.0 m (its void through the B2 ceiling and B1 floor); 11.0 m = upper landing 8.0 m (levels.concourse_ffl - platform_ffl) + shaft_head 3.0 (params/props.yaml), below the concourse baffles and LED strips at 12.37 m; asserted by scripts/lib/scripted.ts"
-  entrance-stub:
-    faces:
-      value: 5000
-      assumption: "posts, glass walls and a canopy slab; boxes only"
-    size:
-      value: [14, 3.5, 8.0]
-      unit: m
-      assumption: "street entrance over one ESC-C pair: 14 m = the 12 m ESC footprint + 1 m at each end, 8.0 m covers the pair (z -3.3..3.3 about its centre) inside 0.2 m posts with 0.5 m clearance; 3.5 m to the canopy top. Not an MRT figure; the walls-clear-the-pair check is in scripts/lib/scripted.ts"
   ticket-gate:
     faces:
       value: 10000

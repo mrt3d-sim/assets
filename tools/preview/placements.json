@@ -74,14 +74,13 @@
     },
     {
       "id": "escalator",
-      "anchor": "ESC-P1",
-      "position": [
-        -30,
-        0,
-        -1.6
+      "anchors": [
+        "ESC-P1",
+        "ESC-P2",
+        "ESC-P3",
+        "ESC-P4"
       ],
-      "yaw": 0,
-      "_note": "ESC-P1 (x -30, z -1.6, 12 x 1.6 m, rotation_deg 0, level platform): footprint centre = prop origin; lower landing -X on the platform floor, upper landing +X at concourse_ffl 6.0"
+      "_note": "ESC-P1..P4 on the platform floor (anchor y = platform_ffl 0, 17.5 x 1.6 m, rotation_deg 0): footprint centre = prop origin; lower landing -X on the platform floor, upper landing +X at concourse_ffl 8.0"
     },
     {
       "id": "bench",
@@ -111,22 +110,14 @@
         "ESC-C3",
         "ESC-C4"
       ],
-      "_note": "ESC-C1..C4 on the concourse floor (anchor y = concourse_ffl 6.0); upper landing +X on the street (11.5)"
+      "_note": "ESC-C1..C4 on the concourse floor (anchor y = concourse_ffl 8.0) in the entrance passages outside the box; upper landing at the street datum (18.0)"
     },
     {
       "id": "lift",
       "anchors": [
         "LFT-1"
       ],
-      "_note": "LFT-1 on the platform floor; anchor rotation -90 turns the door side (+Z) to -X"
-    },
-    {
-      "id": "entrance-stub",
-      "anchors": [
-        "ENT-1",
-        "ENT-2"
-      ],
-      "_note": "ENT-n: centre of each ESC-C pair at street level (11.5)"
+      "_note": "LFT-1 on the platform floor (x 19.36, beside platform group 3); anchor rotation -90 turns the door side (+Z) to -X"
     },
     {
       "id": "tvm",
