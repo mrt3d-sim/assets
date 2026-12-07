@@ -25,7 +25,7 @@ const shell = loadSourced(join(root, "params/shell.yaml")).plain as {
   entrances: { id: string; escalators: string[] }[];
 };
 
-const IDS = ["sign-frame", "psd-panel", "ticket-gate", "escalator", "escalator-concourse", "lift", "entrance-stub", "ratangga-middle", "ratangga-head"];
+const IDS = ["sign-frame", "psd-panel", "ticket-gate", "ticket-gate-wide", "escalator", "escalator-concourse", "lift", "entrance-stub", "ratangga-middle", "ratangga-head"];
 
 type Doc = { ratangga?: Record<string, unknown>; props: Record<string, Record<string, unknown>> };
 type ShellDoc = Record<string, Record<string, unknown>>;
@@ -163,7 +163,10 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
     [() => {}, /psd-panel: budget width 5 must equal params\/shell\.yaml psd\.door_pitch 4\.5/, (s) => ((s.psd?.door_pitch as Record<string, unknown>).value = 4.5)],
     [() => {}, /psd-panel: budget height 2\.4 must equal params\/shell\.yaml psd\.height 2\.6/, (s) => ((s.psd?.height as Record<string, unknown>).value = 2.6)],
     [(d) => delete d.props["ticket-gate"]?.front, /ticket-gate: front missing/],
-    [set("ticket-gate", "flap_thickness", 0.05), /ticket-gate: flap_thickness must fit under top_overhang/],
+    [set("ticket-gate", "flap_reach", 0.27), /ticket-gate: flap_reach must retract into the body depth 0\.26/],
+    [set("ticket-gate", "lane_pitch", 0.8), /ticket-gate: two closed flaps \(2 x flap_reach\) must leave a gap in the 0\.5 m lane/],
+    [set("ticket-gate-wide", "wide_lane", 1.0), /ticket-gate-wide: budget depth 1\.5 must equal 2 x cabinet_depth \+ wide_lane \(1\.6\)/],
+    [set("ticket-gate-wide", "cabinet_depth", 0.25), /ticket-gate-wide: cabinet_depth 0\.25 must equal the ticket-gate budget depth 0\.3/],
     [set("ticket-gate", "pad_inset", 0.7), /ticket-gate: reader pad \(pad_inset \+ pad_size\) must stay in the entry half/],
     [set("ticket-gate", "bevel_width", 0.2), /ticket-gate: bevel_width 0\.2 must leave flat body faces/],
     [() => {}, /ticket-gate: budget length 1\.6 must fit GATE-1 width 1\.2/, (s) => ((s.facilities as unknown as Record<string, unknown>[]).find((f) => f.id === "GATE-1")!.width = 1.2)],
@@ -352,9 +355,31 @@ async function assertEntranceStub(doc: Document): Promise<void> {
   assert.deepEqual([...materials(doc).keys()].sort(), ["mat.psd-glass", "mat.stainless", "mat.wall-panel"]);
 }
 
+// Gate moving parts (decision 86): flaps retracted at rest inside the cabinet, closed = slid flap_reach into
+// the lane; wide-gate leaves along the cabinet at rest, closed = swung 90 deg across the lane at the hinge.
+async function assertGateMoves(doc: Document, id: string): Promise<void> {
+  const gate = loadScriptedProps(root).props["ticket-gate"] as Record<string, number>;
+  const byName = (n: string) => doc.getRoot().listNodes().find((x) => x.getName() === n)!;
+  for (const [flap, sign] of [["flap-a", 1], ["flap-b", -1]] as const) {
+    const node = byName(`${id}-${flap}`);
+    assert.deepEqual(node.getExtras(), { slideAxis: "z", slideDistance: sign * gate.flap_reach!, restState: "open" }, `${id}-${flap} extras`);
+    const b = getBounds(node);
+    const half = (budget.props[id]?.size[2] ?? 0) / 2;
+    assert.ok(b.min[2]! >= -half - 1e-6 && b.max[2]! <= half + 1e-6, `${id}-${flap} retracted inside the prop at rest`);
+  }
+  if (id !== "ticket-gate-wide") return;
+  for (const [leaf, angle] of [["leaf-a", -90], ["leaf-b", 90]] as const) {
+    const node = byName(`${id}-${leaf}`);
+    assert.deepEqual(node.getExtras(), { hingeAxis: "y", swingAngleDeg: angle, restState: "open" }, `${id}-${leaf} extras`);
+    const b = getBounds(node);
+    assert.ok(Math.abs(b.min[0]! - 0) < 1e-6 && b.max[0]! > 0.3, `${id}-${leaf} lies along +X from the hinge at x 0`);
+  }
+}
+
 const CHILDREN: Record<string, string[]> = {
   "sign-frame": ["sign-frame-panel", "sign-frame-rods"],
-  "ticket-gate": ["ticket-gate-body", "ticket-gate-top", "ticket-gate-flap", "ticket-gate-reader-pad"],
+  "ticket-gate": ["ticket-gate-body", "ticket-gate-top", "ticket-gate-reader-pad", "ticket-gate-flap-a", "ticket-gate-flap-a-panel", "ticket-gate-flap-b", "ticket-gate-flap-b-panel"],
+  "ticket-gate-wide": ["ticket-gate-wide-body", "ticket-gate-wide-top", "ticket-gate-wide-reader-pad", "ticket-gate-wide-flap-a", "ticket-gate-wide-flap-a-panel", "ticket-gate-wide-flap-b", "ticket-gate-wide-flap-b-panel", "ticket-gate-wide-leaf-a", "ticket-gate-wide-leaf-a-glass", "ticket-gate-wide-leaf-b", "ticket-gate-wide-leaf-b-glass"],
   escalator: ["escalator-truss", "escalator-steps", "escalator-landings", "escalator-balustrades", "escalator-handrails"],
   "escalator-concourse": ["escalator-concourse-truss", "escalator-concourse-steps", "escalator-concourse-landings", "escalator-concourse-balustrades", "escalator-concourse-handrails"],
   lift: ["lift-frame", "lift-glass", "lift-doors", "lift-car", "lift-car-body", "lift-car-door"],
@@ -446,6 +471,8 @@ test("scripted props: exact budget size, placement convention, within face budge
     const gate = materials(await readGlb(join(a, "ticket-gate.glb")));
     assert.deepEqual([...gate.keys()].sort(), ["mat.psd-glass", "mat.queue-line", "mat.sign-panel", "mat.stainless"]);
     assert.equal(gate.get("mat.psd-glass")?.getAlphaMode(), "BLEND");
+    await assertGateMoves(await readGlb(join(a, "ticket-gate.glb")), "ticket-gate");
+    await assertGateMoves(await readGlb(join(a, "ticket-gate-wide.glb")), "ticket-gate-wide");
 
     assertDoorsOnPsdBays(await readGlb(join(a, "ratangga-middle.glb")), "ratangga-middle");
     const head = await readGlb(join(a, "ratangga-head.glb"));

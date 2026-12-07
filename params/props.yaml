@@ -270,8 +270,11 @@ props:
       assumption: "flat-shaded boxes: every 90 deg edge stays sharp"
   ticket-gate:
     # One flap-gate cabinet (not a lane): bevelled stainless body, dark top panel overhanging the lane
-    # side, one retracted flap panel under the overhang, yellow reader pad at the entry end (-X; the
-    # passenger walks towards +X). Length must fit the shell's GATE-1/GATE-2 footprint width (asserted).
+    # side, yellow reader pad at the entry end (-X; the passenger walks towards +X), and two bi-parting
+    # flaps (decision 86): node ticket-gate-flap-a closes into the +Z lane, ticket-gate-flap-b into the -Z
+    # lane. Rest = open (retracted in the body, so the prop keeps its budget size); extras slideAxis "z" /
+    # slideDistance / restState "open": close = translate by slideDistance. Length must fit the shell's
+    # GATE-1/GATE-2 footprint width (asserted).
     front: passage side (the lane face with the flap and the reader pad overhang; the back faces the next cabinet)
     material_body:
       value: mat.stainless
@@ -293,10 +296,14 @@ props:
       value: 0.04
       unit: m
       assumption: "top panel overhangs the body on the lane side (+Z); the flap sits under it, so the body is 0.26 m deep"
-    flap_length:
-      value: 0.5
+    flap_reach:
+      value: 0.25
       unit: m
-      assumption: "flap panel length along the passage, retracted into the lane face"
+      assumption: "closed flap reach from the cabinet face into the lane (bi-parting; two flaps leave lane_pitch - depth - 2 x reach = 0.1 m); retracted at rest in the 0.26 m body"
+    lane_pitch:
+      value: 0.9
+      unit: m
+      assumption: "cabinet pitch in a gate array (tools/preview/placements.json, viewer GATE_PITCH); 0.6 m standard lane"
     flap_height:
       value: 0.35
       unit: m
@@ -304,7 +311,7 @@ props:
     flap_thickness:
       value: 0.02
       unit: m
-      assumption: "acrylic flap thickness"
+      assumption: "acrylic flap thickness (along the passage)"
     pad_size:
       value: 0.2
       unit: m
@@ -327,6 +334,40 @@ props:
     smooth_angle_deg:
       value: 35
       assumption: "smooth shading across the bevel segments, sharp at 90 deg corners"
+  ticket-gate-wide:
+    # Wide (accessible) gate for one end of each gate array (decision 86): two ticket-gate cabinets facing each
+    # other across wide_lane, two glass swing leaves `ticket-gate-wide-leaf-a|b` (node origin = hinge on the
+    # lane face at x 0). Rest = open, each leaf along its cabinet towards +X; extras hingeAxis "y" /
+    # swingAngleDeg / restState "open": close = rotate by swingAngleDeg. The outer faces carry normal flaps
+    # `-flap-a` (+Z) / `-flap-b` (-Z) for the next standard lane.
+    variant_of: ticket-gate
+    front: the +Z outer cabinet face (flap-a); the wide lane runs along X between the two cabinets
+    cabinet_depth:
+      value: 0.3
+      unit: m
+      assumption: "each cabinet is a ticket-gate cabinet: equals config/budget.yaml ticket-gate size z (asserted)"
+    wide_lane:
+      value: 0.9
+      unit: m
+      assumption: "accessible lane clear width between the top panels (wheelchair, luggage); budget z = 2 x cabinet_depth + wide_lane (asserted)"
+    leaf_gap:
+      value: 0.04
+      unit: m
+      assumption: "gap between the two closed leaves"
+    leaf_thickness:
+      value: 0.012
+      unit: m
+      assumption: "toughened glass swing leaf"
+    leaf_bottom:
+      value: 0.25
+      unit: m
+      assumption: "leaf lower edge above the floor; the top is the cabinet body top"
+    leaf_open_angle_deg:
+      value: 90
+      assumption: "swing between open (along the cabinet, towards +X, the walking direction) and closed (across the lane): 90 deg"
+    material_leaf:
+      value: mat.psd-glass
+      assumption: "glass leaf; reuses the DESIGN glass token (alpha blend)"
   escalator:
     # Platform-to-concourse escalator, fits ESC-P1..P4 only (ESC-C1..C4 use escalator-concourse below).
     # Lower landing on y = 0 at -X, upper landing at +X on the
