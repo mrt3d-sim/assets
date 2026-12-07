@@ -227,6 +227,24 @@
     "target": 1999,
     "reached": 1994
   },
+  "props/platform-bench.lod0.glb": {
+    "mode": "standard",
+    "error": 0.005,
+    "target": 2000,
+    "reached": 2000
+  },
+  "props/platform-bench.lod1.glb": {
+    "mode": "standard",
+    "error": 0.005,
+    "target": 1000,
+    "reached": 1000
+  },
+  "props/platform-bench.lod2.glb": {
+    "mode": "permissive",
+    "error": 0.01,
+    "target": 400,
+    "reached": 399
+  },
   "props/crowd-office.lod0.glb": {
     "mode": "standard",
     "error": 0.005,
@@ -294,6 +312,42 @@
     "reached": 600
   },
   "props/crowd-elder.lod2.glb": {
+    "mode": "permissive",
+    "error": 0.02,
+    "target": 199,
+    "reached": 198
+  },
+  "props/crowd-casual.lod0.glb": {
+    "mode": "standard",
+    "error": 0.01,
+    "target": 1500,
+    "reached": 1499
+  },
+  "props/crowd-casual.lod1.glb": {
+    "mode": "standard",
+    "error": 0.02,
+    "target": 599,
+    "reached": 1211
+  },
+  "props/crowd-casual.lod2.glb": {
+    "mode": "permissive",
+    "error": 0.02,
+    "target": 199,
+    "reached": 199
+  },
+  "props/crowd-woman-casual.lod0.glb": {
+    "mode": "standard",
+    "error": 0.005,
+    "target": 1500,
+    "reached": 1500
+  },
+  "props/crowd-woman-casual.lod1.glb": {
+    "mode": "standard",
+    "error": 0.01,
+    "target": 600,
+    "reached": 600
+  },
+  "props/crowd-woman-casual.lod2.glb": {
     "mode": "permissive",
     "error": 0.02,
     "target": 199,

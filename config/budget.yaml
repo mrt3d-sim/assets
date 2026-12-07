@@ -152,6 +152,14 @@ props:
       unit: m
       assumption: "generic free-standing ticket vending machine 1.0 m wide, 1.9 m tall; 0.9 m deep (owner 2026-12-06): wall-standing cabinet, both Studio A/B outputs came back about 0.95 m deep. Not an MRT figure"
 
+  platform-bench:
+    faces:
+      value: 2000
+      assumption: "platform row seating (3 perforated steel seats); Studio P2.0 face_limit 4,000 (ADR 0001: budget >= about 40% of face_limit); platform decisions 85/86, owner 2026-12-07"
+    size:
+      value: [1.8, 0.90, 0.70]
+      unit: m
+      assumption: "3-seat row 1.8 m long (owner brief); 0.90 m overall height with the backrests and 0.70 m deep from the Studio output after the uniform scale (0.91 x 0.70 m; seat height about 0.42-0.45 m, owner brief 0.45 m). Not an MRT figure"
   crowd-office:
     faces:
       value: 1500
@@ -184,6 +192,22 @@ props:
       value: [0.60, 1.62, 0.30]
       unit: m
       assumption: "generic Jakarta commuter, 1.62 m tall (owner range 1.6-1.75 m); 0.60 m wide = shoulders with arms hanging slightly away from the body (Studio figures came back 0.54-0.71 m wide after the uniform scale, 0.50 m planned); 0.30 m deep. Not a measured figure"
+  crowd-casual:
+    faces:
+      value: 1500
+      assumption: "crowd figure (young adult, casual, backpack), instanced by the viewer: LOD0/1/2 1,500 / 600 / 200 triangles (config/optimize.yaml propOverrides simplify.ratios); platform decision 85/86, owner 2026-12-07"
+    size:
+      value: [0.65, 1.70, 0.50]
+      unit: m
+      assumption: "generic Jakarta commuter, 1.70 m tall (owner range 1.55-1.75 m); 0.65 m wide with the open overshirt and arms (Studio output 0.63 m after the uniform scale); 0.50 m deep with the backpack (output 0.47 m). Not a measured figure"
+  crowd-woman-casual:
+    faces:
+      value: 1500
+      assumption: "crowd figure (woman, office-casual, tote bag, no hijab), instanced by the viewer: LOD0/1/2 1,500 / 600 / 200 triangles (config/optimize.yaml propOverrides simplify.ratios); platform decision 85/86, owner 2026-12-07"
+    size:
+      value: [0.60, 1.60, 0.30]
+      unit: m
+      assumption: "generic Jakarta commuter, 1.60 m tall (owner range 1.55-1.75 m); 0.60 m wide as the other figures (Studio output 0.49 m after the uniform scale, within size_tolerance); 0.30 m deep (output 0.29 m). Not a measured figure"
   planter:
     faces:
       value: 3000
