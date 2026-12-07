@@ -299,18 +299,26 @@ def escalator(prop_id: str, size: Size, p: Params) -> None:
     truss.extend(profile_prism([first_nosing, *xs[2:]], underside, tread_underside, -inner, inner))
     mesh_part(f"{prop_id}-truss", truss, p["material_truss"], mats, root, angle)
 
-    # Nosing line = step_line: tread i spans [x_i, x_i+1] with its top at step_line(x_i) = i * riser. Tread 0
-    # is the lower landing plate; the last riser rises to the upper landing at xb.
-    steps = MeshData()
-    for i in range(1, n):
-        x0 = xa + i * tread
-        steps.extend(box(x0, x0 + tread, (i - 1) * riser, i * riser, -inner, inner))
-    steps.extend(box(xb, hx, rise - riser, rise - p["plate_thickness"], -inner, inner))
-    mesh_part(f"{prop_id}-steps", steps, p["material_steps"], mats, root, angle)
+    # Nosing line = step_line: a step's nosing (its -X top edge) lies on it, tread i spanning [x_i, x_i+1] with
+    # its top at step_line(x_i) = i * riser; tread 0 is the lower landing plate. Moving steps (decision 86):
+    # `<id>-steps` carries the path in extras (pathStart = nosing of the first incline step, pathEnd = the upper
+    # landing edge, inclineDeg, stepPitch along the path, stepCount = (pathEnd - pathStart) / stepPitch); its child
+    # `<id>-step` is ONE step mesh with its nosing at its node origin, placed at pathStart. The viewer instances
+    # it at pathStart + k * stepPitch along the path, k = 0..stepCount-1, shifted by a phase in [0, stepPitch).
+    start, end = (first_nosing, riser, 0.0), (xb, rise, 0.0)
+    path = link(bpy.data.objects.new(f"{prop_id}-steps", None), root)
+    path["pathStart"] = [round(v, 6) for v in start]
+    path["pathEnd"] = [round(v, 6) for v in end]
+    path["inclineDeg"] = p["incline_deg"]
+    path["stepPitch"] = round(math.hypot(tread, riser), 6)
+    path["stepCount"] = n - 1
+    step = mesh_part(f"{prop_id}-step", box(0.0, tread, -riser, 0.0, -inner, inner), p["material_steps"], mats, path, angle)
+    step.location = to_blender(start)
 
     plates = MeshData()
     plates.extend(box(-hx, first_nosing, 0.0, p["plate_thickness"], -inner, inner))
     plates.extend(box(xb, hx, rise - p["plate_thickness"], rise, -inner, inner))
+    plates.extend(box(xb, hx, rise - riser, rise - p["plate_thickness"], -inner, inner))
     mesh_part(f"{prop_id}-landings", plates, p["material_steps"], mats, root, angle)
 
     glass, rails = MeshData(), MeshData()

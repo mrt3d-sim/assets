@@ -307,7 +307,17 @@ async function assertEscalatorGeometry(doc: Document, id = "escalator"): Promise
   const xa = -rise / slope / 2;
   const stepLine = (x: number): number => Math.min(Math.max((x - xa) * slope, 0), rise);
   const tol = 1e-4;
-  const steps = nodeVerts(doc, `${id}-steps`);
+  // Moving steps: the one template step instanced along the path from the `<id>-steps` extras.
+  const path = doc.getRoot().listNodes().find((n) => n.getName() === `${id}-steps`)!;
+  const e = path.getExtras() as { pathStart: number[]; pathEnd: number[]; inclineDeg: number; stepPitch: number; stepCount: number };
+  assert.equal(e.inclineDeg, p.incline_deg, `${id}: inclineDeg`);
+  assert.ok(Math.abs(e.pathStart[1]! - stepLine(e.pathStart[0]!)) <= tol && Math.abs(e.pathEnd[1]! - rise) <= tol, `${id}: path on the nosing line`);
+  const len = Math.hypot(e.pathEnd[0]! - e.pathStart[0]!, e.pathEnd[1]! - e.pathStart[1]!);
+  assert.ok(Math.abs(len - e.stepCount * e.stepPitch) <= tol, `${id}: stepCount x stepPitch = path length`);
+  const [dx, dy] = [(e.pathEnd[0]! - e.pathStart[0]!) / len, (e.pathEnd[1]! - e.pathStart[1]!) / len];
+  const template = nodeVerts(doc, `${id}-step`);
+  assert.ok(template.some(([x, y]) => Math.abs(x - e.pathStart[0]!) <= tol && Math.abs(y - e.pathStart[1]!) <= tol), `${id}: template nosing at pathStart`);
+  const steps = Array.from({ length: e.stepCount }, (_, k) => template.map(([x, y, z]) => [x + k * e.stepPitch * dx, y + k * e.stepPitch * dy, z] as const)).flat();
   const over = Math.max(...steps.map(([x, y]) => y - stepLine(x)));
   assert.ok(over <= tol, `${id}: step tops ${over} m above the nosing line`);
   const skirt = (x: number): number => stepLine(x) + p.deck_height!;
@@ -380,8 +390,8 @@ const CHILDREN: Record<string, string[]> = {
   "sign-frame": ["sign-frame-panel", "sign-frame-rods"],
   "ticket-gate": ["ticket-gate-body", "ticket-gate-top", "ticket-gate-reader-pad", "ticket-gate-flap-a", "ticket-gate-flap-a-panel", "ticket-gate-flap-b", "ticket-gate-flap-b-panel"],
   "ticket-gate-wide": ["ticket-gate-wide-body", "ticket-gate-wide-top", "ticket-gate-wide-reader-pad", "ticket-gate-wide-flap-a", "ticket-gate-wide-flap-a-panel", "ticket-gate-wide-flap-b", "ticket-gate-wide-flap-b-panel", "ticket-gate-wide-leaf-a", "ticket-gate-wide-leaf-a-glass", "ticket-gate-wide-leaf-b", "ticket-gate-wide-leaf-b-glass"],
-  escalator: ["escalator-truss", "escalator-steps", "escalator-landings", "escalator-balustrades", "escalator-handrails"],
-  "escalator-concourse": ["escalator-concourse-truss", "escalator-concourse-steps", "escalator-concourse-landings", "escalator-concourse-balustrades", "escalator-concourse-handrails"],
+  escalator: ["escalator-truss", "escalator-steps", "escalator-step", "escalator-landings", "escalator-balustrades", "escalator-handrails"],
+  "escalator-concourse": ["escalator-concourse-truss", "escalator-concourse-steps", "escalator-concourse-step", "escalator-concourse-landings", "escalator-concourse-balustrades", "escalator-concourse-handrails"],
   lift: ["lift-frame", "lift-glass", "lift-doors", "lift-car", "lift-car-body", "lift-car-door"],
   "entrance-stub": ["entrance-stub-posts", "entrance-stub-glass", "entrance-stub-canopy"],
   "psd-panel": ["psd-panel-jambs", "psd-panel-frame", "psd-panel-fixed-glass", "psd-panel-header-strip", "psd-panel-leaf-left", "psd-panel-leaf-right"],

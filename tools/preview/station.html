@@ -133,6 +133,18 @@
 
   // Moving parts that rest open (gate flaps, wide-gate leaves: extras restState "open") are shown closed.
   function showClosed(root) {
+    // Escalator steps: one template `<id>-step` under `<id>-steps`, instanced along the path in its extras.
+    const paths = [];
+    root.traverse((o) => { if (o.userData.stepCount) paths.push(o); });
+    for (const path of paths) {
+      const e = path.userData, step = path.children.find((c) => c.name.endsWith("-step"));
+      const dir = new THREE.Vector3(...e.pathEnd).sub(new THREE.Vector3(...e.pathStart)).normalize();
+      for (let k = 1; k < e.stepCount; k++) {
+        const c = step.clone();
+        c.position.addScaledVector(dir, k * e.stepPitch);
+        path.add(c);
+      }
+    }
     root.traverse((o) => {
       const e = o.userData;
       if (e.restState !== "open") return;

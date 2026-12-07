@@ -94,7 +94,9 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   staff door frame). Staff door: node `SHELL-staff-door` at the hinge on the -Z wall (x -4.5, y 6), child
   `SHELL-staff-door-leaf`, extras `{ hingeAxis: "y", swingAngleDeg: -90, restState: "closed" }` (open = rotate,
   into the concourse); a dark reveal closes the opening. Ticket office: a room on the +Z wall at x -42.5..-38.5,
-  2.4 m deep, counter and window, part of `SHELL-concourse-walls` (lightmapped).
+  2.4 m deep, counter and window, part of `SHELL-concourse-walls` (lightmapped). Partition: floor-to-ceiling wall
+  on the platform centreline at x -21..-7 and 7..11 (3 m clear of STR-P3, LFT-1 and the ESC-P banks), part of
+  `SHELL-platform-walls`; framed mirror panels on both faces in `SHELL-mirrors` (`mat.mirror`).
 - Shell lighting (DESIGN "3D look"): `SHELL-led-strips` uses the emissive `mat.led-strip` (6500 K, strength 2.0
   via `KHR_materials_emissive_strength`). 6500 K converts to sRGB `#FFFEFA`, the DESIGN "cool-white" (owner
   decision 2026-11-20, `params/shell.yaml`); the lightmap bake uses the same colour. Floors, walls, ceilings and trackbeds carry a baked lightmap per level (`lightmap-platform`,
@@ -167,6 +169,12 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   `params/props.yaml`, so it has every value of the ESC-P prop (35 deg, steps, style) and only its `level`, and so its
   rise, differs. Overall [12, 6.5, 1.6] m with 2.073 m landings. Its nodes are `escalator-concourse-*` (steps node
   `escalator-concourse-steps`). Place each at its shell anchor.
+- **Moving escalator steps** (decision 86, both escalator props). `<id>-steps` is an empty node (prop frame) with
+  extras `pathStart` / `pathEnd` ([x, y, z] on the nosing line: the first incline step's nosing and the upper
+  landing edge), `inclineDeg`, `stepPitch` (along the path) and `stepCount` (= path length / stepPitch). Its one
+  child `<id>-step` is a single step mesh whose node origin is the step nosing, placed at `pathStart`. Draw it at
+  `pathStart + (k * stepPitch + phase) * dir`, k = 0..stepCount-1, phase in [0, stepPitch), wrapping past
+  `pathEnd`. The landing plates stay in `<id>-landings`.
 - **Gates** (decision 86). Moving parts rest **open** (inside the prop's budget size) with extras `restState: "open"`:
   `ticket-gate-flap-a` (+Z lane) / `-flap-b` (-Z lane), extras `slideAxis: "z"`, `slideDistance` ±0.25 m (close =
   translate by it; two closed flaps leave 0.1 m in the 0.6 m lane at the 0.9 m cabinet pitch). `ticket-gate-wide`
