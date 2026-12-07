@@ -36,7 +36,7 @@
   const query = new URLSearchParams(location.search);
   const DIST = query.get("dist") ?? "../../dist/";
   const W = 960, H = 540;
-  const PROPS = ["bench", "sign-frame", "psd-panel", "ticket-gate", "ticket-gate-wide", "escalator", "escalator-concourse", "lift", "ratangga-head", "ratangga-middle", "tvm", "service-booth", "waste-bin", "planter", "extinguisher-cabinet"];
+  const PROPS = ["bench", "sign-frame", "psd-panel", "ticket-gate", "ticket-gate-wide", "escalator", "escalator-concourse", "lift", "lift-street", "ratangga-head", "ratangga-middle", "tvm", "service-booth", "waste-bin", "planter", "extinguisher-cabinet"];
   const VIEWS = [
     { label: "1 Platform overview: ratangga-middle + ratangga-head behind PSD-1 bays", eye: [12, 1.7, 2.5], at: [40, 1.3, -5.5], fov: 55 },
     { label: "2 Door alignment: car doors vs PSD bays (x 33..47)", eye: [40, 1.6, -1.2], at: [40, 1.3, -6.6], fov: 75 },
@@ -249,7 +249,7 @@
     out(`bench: x ${f3(bench.min.x)}..${f3(bench.max.x)} y ${f3(bench.min.y)}..${f3(bench.max.y)} z ${f3(bench.min.z)}..${f3(bench.max.z)}`);
     out(`sign-frame: y ${f3(sign.min.y)}..${f3(sign.max.y)} (platform ceiling slab y ${f3(ceil.min.y)}..${f3(ceil.max.y)})`);
 
-    for (const id of ["escalator-concourse", "lift"]) {
+    for (const id of ["escalator-concourse", "lift", "lift-street"]) {
       for (const [i, g] of placed[id].entries()) {
         const b = worldBox(g);
         out(`${id} @ ${placements.props.find((p) => p.id === id).anchors[i]}: box x ${f3(b.min.x)}..${f3(b.max.x)} y ${f3(b.min.y)}..${f3(b.max.y)} z ${f3(b.min.z)}..${f3(b.max.z)}`);

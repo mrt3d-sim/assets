@@ -465,6 +465,9 @@ props:
     # travelAxis "y" / travelDistance (platform to concourse floor): translating it by that moves it to the
     # concourse landing. The shell turns LFT-1 by rotation_deg so the door faces -X (params/shell.yaml).
     front: landing doors (passengers enter the car from +Z at both floors)
+    # Which footprints and rise the budget must match: platform = LFT-1, levels.concourse_ffl - platform_ffl;
+    # concourse = every params/shell.yaml street_lifts entry, levels.street_datum - concourse_ffl.
+    level: platform
     facility:
       value: "one passenger lift between B2 platform and B1 concourse (LFT-1); form and size are assumptions below"
       source: https://www.jakartamrt.co.id/layanan-pelanggan/stasiun/bundaran-hi-bank-jakarta
@@ -520,6 +523,14 @@ props:
     smooth_angle_deg:
       value: 30
       assumption: "flat-shaded boxes: every 90 deg edge stays sharp"
+  lift-street:
+    # Street lifts LIFT-STREET-B / -DE (concourse floor to the street, params/shell.yaml street_lifts): the lift above
+    # with every value inherited (`variant_of`); only the level, and so the 10.0 m travel and the budget height,
+    # differ. The shaft stands in the passage ceiling and street plinth openings; its top is shaft_head above the
+    # street datum.
+    variant_of: lift
+    front: landing doors (passengers enter the car from +Z at the concourse floor and at the street)
+    level: concourse
   ratangga-middle:
     # Intermediate car: full 20 m body from the shared `ratangga` block, gangway at both ends.
     front: body side with doors (right-hand side in the direction of travel; the car is symmetric)

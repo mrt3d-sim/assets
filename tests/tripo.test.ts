@@ -11,7 +11,7 @@ import { type PropConfig, PROP_IDS, estimateCredits, loadPropConfig } from "../s
 import { type LedgerFile, type LedgerStatus, fileLedger, runProp, spentCredits } from "../scripts/tripo/runner.ts";
 import { FAKE_KEY, MODEL_URL, type MockScript, glbBytes as glb, mockTripo, ok, success, taskReply } from "./fixtures/tripo-mock.ts";
 
-const SCRIPTED = ["sign-frame", "psd-panel", "ticket-gate", "ticket-gate-wide", "escalator", "escalator-concourse", "lift", "ratangga-middle", "ratangga-head"];
+const SCRIPTED = ["sign-frame", "psd-panel", "ticket-gate", "ticket-gate-wide", "escalator", "escalator-concourse", "lift", "lift-street", "ratangga-middle", "ratangga-head"];
 
 const root = join(import.meta.dirname, "..");
 

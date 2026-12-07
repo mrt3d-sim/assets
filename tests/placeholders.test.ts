@@ -14,7 +14,7 @@ const hasBlender = spawnSync(blender, ["--version"], { stdio: "ignore" }).status
 
 // Scripted props (params/props.yaml) have no placeholder.
 const IDS = ["bench"];
-const SCRIPTED = ["sign-frame", "psd-panel", "ticket-gate", "ticket-gate-wide", "escalator", "escalator-concourse", "lift", "ratangga-middle", "ratangga-head"];
+const SCRIPTED = ["sign-frame", "psd-panel", "ticket-gate", "ticket-gate-wide", "escalator", "escalator-concourse", "lift", "lift-street", "ratangga-middle", "ratangga-head"];
 // Tripo Studio props ship their committed raw model and have no placeholder either.
 const STUDIO = ["tvm", "crowd-office", "crowd-hijab", "crowd-student", "crowd-elder", "waste-bin", "planter", "service-booth", "extinguisher-cabinet", "platform-bench", "crowd-casual", "crowd-woman-casual"];
 

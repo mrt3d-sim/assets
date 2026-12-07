@@ -95,6 +95,14 @@ props:
       value: [2.0, 11.0, 2.0]
       unit: m
       assumption: "shaft = the shell's LFT-1 footprint 2.0 x 2.0 m (its void through the B2 ceiling and B1 floor); 11.0 m = upper landing 8.0 m (levels.concourse_ffl - platform_ffl) + shaft_head 3.0 (params/props.yaml), below the concourse baffles and LED strips at 12.37 m; asserted by scripts/lib/scripted.ts"
+  lift-street:
+    faces:
+      value: 5000
+      assumption: "same face budget as the LFT-1 lift (same builder)"
+    size:
+      value: [2.0, 13.0, 2.0]
+      unit: m
+      assumption: "shaft = the shell's street_lifts footprint 2.0 x 2.0 m (params/shell.yaml); 13.0 m = upper landing 10.0 m (levels.street_datum - concourse_ffl) + shaft_head 3.0 (params/props.yaml lift); asserted by scripts/lib/scripted.ts"
   ticket-gate:
     faces:
       value: 10000

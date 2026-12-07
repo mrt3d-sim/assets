@@ -22,9 +22,10 @@ const shell = loadSourced(join(root, "params/shell.yaml")).plain as {
   concourse: { ceiling: { baffle_depth: number } };
   lighting: { led: { depth: number } };
   facilities: { id: string; kind: string; level: string; x: number; z: number; length: number; width: number; rotation_deg: number }[];
+  street_lifts: { entrance: string; length: number; width: number }[];
 };
 
-const IDS = ["sign-frame", "psd-panel", "ticket-gate", "ticket-gate-wide", "escalator", "escalator-concourse", "lift", "ratangga-middle", "ratangga-head"];
+const IDS = ["sign-frame", "psd-panel", "ticket-gate", "ticket-gate-wide", "escalator", "escalator-concourse", "lift", "lift-street", "ratangga-middle", "ratangga-head"];
 
 type Doc = { ratangga?: Record<string, unknown>; props: Record<string, Record<string, unknown>> };
 type ShellDoc = Record<string, Record<string, unknown>>;
@@ -110,6 +111,17 @@ test("lift: shaft = LFT-1 footprint, upper landing = concourse floor, top below 
   assert.ok(sy < shell.levels.concourse_ffl + shell.levels.concourse_height - shell.concourse.ceiling.baffle_depth - shell.lighting.led.depth);
 });
 
+test("lift-street: street lift variant of the lift, shaft = every street_lifts footprint, upper landing = street datum (10 m)", () => {
+  const [sx, sy, sz] = budget.props["lift-street"]?.size ?? [0, 0, 0];
+  const doc = loadScriptedProps(root);
+  const p = propParams(doc, "lift-street") as Record<string, number>;
+  assert.equal(doc.props["lift-street"]?.variant_of, "lift");
+  assert.deepEqual([sx, sy, sz], [2, 13, 2]);
+  assert.equal(sy - p.shaft_head!, shell.levels.street_datum - shell.levels.concourse_ffl);
+  assert.equal(shell.street_lifts.length, 2);
+  for (const s of shell.street_lifts) assert.deepEqual([sx, sz], [s.length, s.width], s.entrance);
+});
+
 test("scripted builders in props.py (BUILDERS, COMPOSITES) match the TS validators", () => {
   const py = readFileSync(join(root, "scripts/blender/props.py"), "utf8");
   const ids = ["BUILDERS:", "COMPOSITES:"].flatMap((name) => {
@@ -182,6 +194,10 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
     [() => {}, /lift: shaft top 11 must stay below the concourse baffles and LED strips/, (s) => ((s.levels?.concourse_height as Record<string, unknown>).value = 3)],
     [set("lift", "car_height", 3.0), /lift: car_height 3 must be < shaft_head 3/],
     [set("lift", "door_width", 1.85), /lift: door_width 1\.85 must fit the car front/],
+    [() => {}, /lift-street: budget length 2 must equal street lift DE length 2\.4 \(shell void\)/, (s) => ((s.street_lifts as unknown as Record<string, unknown>[])[1]!.length = 2.4)],
+    [set("lift", "shaft_head", 2.5), /lift-street: upper landing 10\.5 \(budget height 13 - shaft_head 2\.5\) must equal params\/shell\.yaml street_datum - concourse_ffl 10/],
+    [(d) => ((d.props["lift-street"] as Record<string, unknown>).level = "street"), /lift-street: level must be platform or concourse/],
+    [() => {}, /lift-street: params\/shell\.yaml has no street_lifts to fit/, (s) => (s.street_lifts = [] as unknown as Record<string, unknown>)],
     [() => {}, /lift: params\/shell\.yaml has no LFT-1/, (s) => ((s.facilities as unknown as Record<string, unknown>[]).find((f) => f.id === "LFT-1")!.id = "LFT-9")],
     [(d) => delete d.props["ratangga-middle"]?.front, /ratangga-middle: front missing/],
     [() => {}, /ratangga-middle: door pitch 5 \(budget length 20 \/ doors_per_side 4\) must equal params\/shell\.yaml psd\.door_pitch 4\.5/, (s) => ((s.psd?.door_pitch as Record<string, unknown>).value = 4.5)],
@@ -317,22 +333,21 @@ async function assertEscalatorGeometry(doc: Document, id = "escalator"): Promise
   assert.ok(Math.max(...lower.map(([, y]) => y)) <= p.plate_thickness! + tol, "flat lower landing: no block at the comb");
 }
 
-// Lift: closed landing doors on the front (+Z) at the platform floor and the concourse floor; the car is its own
-// node that travels up by the platform-to-concourse height (extras travelAxis / travelDistance).
-async function assertLift(doc: Document): Promise<void> {
+// Lift: closed landing doors on the front (+Z) at both floors (LFT-1: platform and concourse; lift-street: concourse
+// and street); the car is its own node that travels up by the rise (extras travelAxis / travelDistance).
+async function assertLift(doc: Document, id = "lift", upper = shell.levels.concourse_ffl - shell.levels.platform_ffl): Promise<void> {
   const p = loadScriptedProps(root).props.lift as Record<string, number>;
-  const [, sy, sz] = budget.props.lift?.size ?? [0, 0, 0];
-  const upper = shell.levels.concourse_ffl - shell.levels.platform_ffl;
+  const [, sy, sz] = budget.props[id]?.size ?? [0, 0, 0];
   const tol = 1e-4;
-  const car = doc.getRoot().listNodes().find((n) => n.getName() === "lift-car");
+  const car = doc.getRoot().listNodes().find((n) => n.getName() === `${id}-car`);
   assert.deepEqual(car?.getExtras(), { travelAxis: "y", travelDistance: upper });
-  const doors = nodeVerts(doc, "lift-doors");
+  const doors = nodeVerts(doc, `${id}-doors`);
   assert.ok(doors.every(([, , z]) => z >= sz / 2 - p.post_width! - tol), "landing doors on the front (+Z)");
   for (const y0 of [0, upper]) assert.ok(doors.some(([, y]) => Math.abs(y - y0) <= tol) && doors.some(([, y]) => Math.abs(y - y0 - p.door_height!) <= tol), `landing door at y ${y0}`);
-  const cab = boxOf([...nodeVerts(doc, "lift-car-body"), ...nodeVerts(doc, "lift-car-door")]);
+  const cab = boxOf([...nodeVerts(doc, `${id}-car-body`), ...nodeVerts(doc, `${id}-car-door`)]);
   assert.ok(Math.abs(cab.min[1]!) <= tol && Math.abs(cab.max[1]! - p.car_height!) <= tol, "car at the platform landing");
-  assert.ok(boxOf(nodeVerts(doc, "lift-car-door")).max[2]! > cab.max[2]! - tol, "car door on the front (+Z)");
-  assert.ok(Math.abs(boxOf(nodeVerts(doc, "lift-frame")).max[1]! - sy) <= tol, "shaft cap at the budget height");
+  assert.ok(boxOf(nodeVerts(doc, `${id}-car-door`)).max[2]! > cab.max[2]! - tol, "car door on the front (+Z)");
+  assert.ok(Math.abs(boxOf(nodeVerts(doc, `${id}-frame`)).max[1]! - sy) <= tol, "shaft cap at the budget height");
   assert.deepEqual([...materials(doc).keys()].sort(), ["mat.psd-glass", "mat.stainless", "mat.wall-panel"]);
 }
 
@@ -364,6 +379,7 @@ const CHILDREN: Record<string, string[]> = {
   escalator: ["escalator-truss", "escalator-steps", "escalator-step", "escalator-landings", "escalator-balustrades", "escalator-handrails"],
   "escalator-concourse": ["escalator-concourse-truss", "escalator-concourse-steps", "escalator-concourse-step", "escalator-concourse-landings", "escalator-concourse-balustrades", "escalator-concourse-handrails"],
   lift: ["lift-frame", "lift-glass", "lift-doors", "lift-car", "lift-car-body", "lift-car-door"],
+  "lift-street": ["lift-street-frame", "lift-street-glass", "lift-street-doors", "lift-street-car", "lift-street-car-body", "lift-street-car-door"],
   "psd-panel": ["psd-panel-jambs", "psd-panel-frame", "psd-panel-fixed-glass", "psd-panel-header-strip", "psd-panel-leaf-left", "psd-panel-leaf-right"],
   "ratangga-middle": ["ratangga-middle-shell", "ratangga-middle-skirt", "ratangga-middle-gangway"],
   "ratangga-head": ["ratangga-head-body", "ratangga-head-body-shell", "ratangga-head-body-skirt", "ratangga-head-body-gangway", "ratangga-head-nose", "ratangga-head-nose-shell", "ratangga-head-nose-skirt"],
@@ -475,6 +491,7 @@ test("scripted props: exact budget size, placement convention, within face budge
     await assertEscalatorGeometry(escC, "escalator-concourse");
     assert.deepEqual([...materials(escC).keys()].sort(), [...esc.keys()].sort(), "ESC-C: same style as the ESC-P prop");
     await assertLift(await readGlb(join(a, "lift.glb")));
+    await assertLift(await readGlb(join(a, "lift-street.glb")), "lift-street", shell.levels.street_datum - shell.levels.concourse_ffl);
   } finally {
     for (const d of dirs) rmSync(d, { recursive: true, force: true });
   }
