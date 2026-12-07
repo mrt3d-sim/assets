@@ -78,7 +78,7 @@ test("facilities are geometrically sane", () => {
       assert.equal(f.level, "concourse");
       assert.ok(x0 < f.x && f.x < x1, `${f.id} x beyond the box ends`);
     }
-    assert.equal(f.rotation_deg % 90, 0, `${f.id} not along X or Z`);
+    assert.equal(Math.abs(f.rotation_deg) % 90, 0, `${f.id} not along X or Z`);
   }
   assert.ok(params.platform.length <= params.box.length);
 });

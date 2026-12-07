@@ -92,7 +92,8 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   to x -207.52 with a stub); walls round that union close off the back of house (no interiors). Rails, trackbed,
   platform walls and ceiling, concourse floor and ceiling span the whole box. Baffles: one blade mesh per public
   rect (`SHELL-baffle-NNNN` numbered in rect order). Concourse-level ESC-C / STR-C stand outside the box, in the
-  entrance passages (geometry from layout v2 group 2).
+  entrance passages (geometry from layout v2 group 2). Stairs (`SHELL-stairs`, 0.15 m max riser) rise 8.0 m on the
+  platform (STR-P) and 10.0 m to the street (STR-C and the plain `street_stairs` of entrances C, E and F).
 - Realism parts (decision 86, positions `assumption`): `SHELL-rails` (two rails per track, head + web, rail top
   at -`track.bed_depth`, whole box length) on a slab track (slot 1 `mat.track-slab` of `SHELL-trackbed-n`; the
   trackbed sits `rail_height + slab_thickness` lower). glass railings (1.1 m, stainless top rail)
@@ -169,13 +170,14 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
 - Values shared with the shell (asserted by `scripts/lib/scripted.ts`, so prop and shell cannot drift):
   psd-panel width/height = `params/shell.yaml` `psd.door_pitch` / `psd.height` (the shell's PSD header beam sits
   above the 2.4 m); ticket-gate length (along the passage) fits every `GATE-n` facility width; escalator length and
-  width = the footprint shared by every ESC facility (12 x 1.6 m) and rise = `levels.concourse_ffl - platform_ffl`
-  (6.0 m), so its overall height is 7.0 m (rise + 1.0 m balustrade above the step nosings), at 35 deg with 1.716 m
+  width = the footprint shared by every ESC-P facility (17.5 x 1.6 m) and rise = `levels.concourse_ffl - platform_ffl`
+  (8.0 m), so its overall height is 9.0 m (rise + 1.0 m balustrade above the step nosings), at 30 deg with 1.822 m
   landings.
-- **Two escalator props.** `escalator` fits ESC-P1..P4 (platform to concourse, 6.0 m rise). `escalator-concourse`
-  fits ESC-C1..C4 (concourse to street, `concourse_height + slab` = 5.5 m): `variant_of: escalator` in
-  `params/props.yaml`, so it has every value of the ESC-P prop (35 deg, steps, style) and only its `level`, and so its
-  rise, differs. Overall [12, 6.5, 1.6] m with 2.073 m landings. Its nodes are `escalator-concourse-*` (steps node
+- **Two escalator props.** `escalator` fits ESC-P1..P4 (platform to concourse, 8.0 m rise). `escalator-concourse`
+  fits ESC-C1..C4 (concourse to street, `levels.street_datum - concourse_ffl` = 10.0 m): `variant_of: escalator` in
+  `params/props.yaml`, so it has every value of the ESC-P prop (30 deg, steps, style) and only its `level`, and so its
+  rise and length, differ. Overall [21, 11.0, 1.6] m with 1.840 m landings. Each prop's length and width are asserted
+  against the ESC facilities of its own level. Its nodes are `escalator-concourse-*` (steps node
   `escalator-concourse-steps`). Place each at its shell anchor.
 - **Moving escalator steps** (decision 86, both escalator props). `<id>-steps` is an empty node (prop frame) with
   extras `pathStart` / `pathEnd` ([x, y, z] on the nosing line: the first incline step's nosing and the upper
@@ -190,10 +192,10 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   on the lane face at x 0), extras `hingeAxis: "y"`, `swingAngleDeg` -90 / 90 (close = rotate about local y; open
   they lie along their cabinet towards +X); outer faces carry `-flap-a` / `-flap-b`. Place it at one end of an array
   (preview: -Z end of GATE-1, centre z -13.1); the flap at the array end closes nothing.
-- **lift** (LFT-1, [2.0, 9.0, 2.0] m): glazed shaft = the LFT-1 void footprint, from the platform floor to
+- **lift** (LFT-1, [2.0, 11.0, 2.0] m): glazed shaft = the LFT-1 void footprint, from the platform floor to
   `shaft_head` 3.0 m above the concourse floor (below the baffles and LED strips). Closed landing doors on the front
-  (+Z) at y 0 and 6.0 (`lift-doors`). The car is node `lift-car` with extras `travelAxis: "y"` and
-  `travelDistance: 6` (translate it by that to reach the concourse). The shell's LFT-1 anchor has `rotation_deg`
+  (+Z) at y 0 and 8.0 (`lift-doors`). The car is node `lift-car` with extras `travelAxis: "y"` and
+  `travelDistance: 8` (translate it by that to reach the concourse). The shell's LFT-1 anchor has `rotation_deg`
   -90, so placed by its anchor the door faces -X (`assumption`).
 - **entrance-stub** ([14, 3.5, 8.0] m): street entrance over one ESC-C pair, placed at `ENT-1` / `ENT-2` with base
   y = 0 on the street (slab top). Posts and glass walls on both sides and the -X end, open +X end where the

@@ -11,8 +11,8 @@
 # `front` (required, plain text) names the side that faces +Z, like orientation.front in a Tripo3D YAML.
 # Values shared with params/shell.yaml are not repeated here; scripts/lib/scripted.ts asserts the budget
 # size against them (psd-panel: psd.door_pitch and psd.height; ticket-gate: length within every
-# GATE-n facility width; escalator: length/width = every ESC facility, rise = levels.concourse_ffl -
-# platform_ffl).
+# GATE-n facility width; escalator: length/width = every ESC facility at its level, rise = levels.concourse_ffl -
+# platform_ffl for ESC-P, levels.street_datum - concourse_ffl for ESC-C).
 #
 # Ratangga cars (ratangga-middle, ratangga-head): the `ratangga` block is shared by both cars (one
 # cross-section, one livery; scripts/blender/ratangga.py). Heights are above the car base y = 0 (rail top).
@@ -372,12 +372,12 @@ props:
     # Platform-to-concourse escalator, fits ESC-P1..P4 only (ESC-C1..C4 use escalator-concourse below).
     # Lower landing on y = 0 at -X, upper landing at +X on the
     # shell's concourse floor. Rise = budget height - balustrade_height, asserted equal to the shell's
-    # levels.concourse_ffl - platform_ffl (6.0 m); length/width asserted equal to every ESC facility (12 x 1.6 m).
-    # Landing length = (length - rise / tan(incline)) / 2 (1.716 m at 35 deg). Truss side panels, inclined
+    # levels.concourse_ffl - platform_ffl (8.0 m); length/width asserted equal to every ESC-P facility (17.5 x 1.6 m).
+    # Landing length = (length - rise / tan(incline)) / 2 (1.822 m at 30 deg). Truss side panels, inclined
     # steps between the skirts, landing plates, glass balustrades and handrails on both sides.
     front: right-hand side when riding up (passenger rides towards +X; lower landing at -X, upper at +X)
     # Which rise the budget height must match: platform = levels.concourse_ffl - platform_ffl (ESC-P),
-    # concourse = levels.concourse_height + slab (ESC-C, street).
+    # concourse = levels.street_datum - concourse_ffl (ESC-C, street).
     level: platform
     material_truss:
       value: mat.stainless
@@ -394,11 +394,12 @@ props:
     balustrade_height:
       value: 1.0
       unit: m
-      assumption: "handrail top 1.0 m above the step nosing line (controller ruling 2026-11-21: budget height 7.0 = rise 6.0 + 1.0)"
+      assumption: "handrail top 1.0 m above the step nosing line (controller ruling 2026-11-21; budget height 9.0 = rise 8.0 + 1.0)"
     incline_deg:
-      value: 35
-      # Source: "Escalators typically rise at an angle of 30 or 35 degrees"; the 6 m limit for 35 deg is the
-      # max_rise_above_standard assumption. Leaves 1.716 m landings in the 12 m footprint.
+      value: 30
+      # Source: "Escalators typically rise at an angle of 30 or 35 degrees"; 35 deg is allowed only up to the
+      # max_rise_above_standard (6 m), so the 8 m and 10 m rises take 30 deg. Leaves 1.822 m landings in the
+      # 17.5 m ESC-P footprint and 1.840 m in the 21 m ESC-C footprint.
       source: https://en.wikipedia.org/wiki/Escalator
     max_incline_deg:
       value: 35
@@ -413,11 +414,11 @@ props:
     min_landing:
       value: 1.5
       unit: m
-      assumption: "flat steps, comb plate and newel before the incline starts; the 35 deg layout gives 1.716 m"
+      assumption: "flat steps, comb plate and newel before the incline starts; the 30 deg layouts give 1.822 m (ESC-P) and 1.840 m (ESC-C)"
     truss_depth:
       value: 1.0
       unit: m
-      assumption: "truss depth below the step line; at the upper landing it fits inside the shell's 1.0 m slab (levels.slab)"
+      assumption: "truss depth below the step line; at the upper landing it fits inside the shell's 3.0 m slab (levels.slab)"
     deck_height:
       value: 0.1
       unit: m
@@ -451,9 +452,9 @@ props:
       assumption: "flat-shaded boxes and prisms: every bend of 35 deg or more stays sharp"
   escalator-concourse:
     # ESC-C1..C4 (concourse to street, platform decision 53): the escalator above with every value inherited
-    # (`variant_of`: same builder, style, incline and step setup); only the level and so the rise differ. Rise
-    # 5.5 m at 35 deg leaves 2.073 m landings in the 12 m footprint (at the 30 deg standard incline they would be
-    # 1.237 m, below min_landing). The upper landing is the street (slab top); the truss fits the 1.0 m roof slab.
+    # (`variant_of`: same builder, style, incline and step setup); only the level, and so the rise and the budget
+    # length, differ. Rise 10.0 m (levels.street_datum - concourse_ffl) at 30 deg leaves 1.840 m landings in the
+    # 21 m footprint. The upper landing is the street datum.
     variant_of: escalator
     front: right-hand side when riding up (passenger rides towards +X; lower landing at -X on the concourse floor, upper at +X on the street)
     level: concourse
@@ -479,7 +480,7 @@ props:
     shaft_head:
       value: 3.0
       unit: m
-      assumption: "shaft top above the upper landing (car 2.4 m + overrun); keeps the 9.0 m top below the concourse baffles"
+      assumption: "shaft top above the upper landing (car 2.4 m + overrun); keeps the 11.0 m top below the concourse baffles"
     post_width:
       value: 0.1
       unit: m
