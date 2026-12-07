@@ -13,8 +13,8 @@ import { type Orientation, type PropConfig, canonical, faceBudget, isStudioConfi
 import { type TextureEdits, validateTextureEdits } from "../texture-edit.ts";
 import { type LedgerTask, atomicWrite, fileLedger } from "./runner.ts";
 
-// Decision 84: Studio credit cap 1,500 in total (a session cap is set by the owner on top of it).
-export const STUDIO_CAP_CREDITS = 1500;
+// Decisions 84/85: Studio credit cap 1,795 in total (a session cap is set by the owner on top of it).
+export const STUDIO_CAP_CREDITS = 1795;
 export const STUDIO_URL = "https://studio.tripo3d.ai";
 const TOOLS = ["tripo_text_to_model"] as const;
 const FAMILIES = ["hd", "smart_mesh"];
