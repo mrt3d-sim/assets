@@ -101,6 +101,24 @@
     "target": 38,
     "reached": 192
   },
+  "props/lift-street.lod0.glb": {
+    "mode": "none",
+    "error": null,
+    "target": 5000,
+    "reached": 192
+  },
+  "props/lift-street.lod1.glb": {
+    "mode": "none",
+    "error": null,
+    "target": 96,
+    "reached": 192
+  },
+  "props/lift-street.lod2.glb": {
+    "mode": "none",
+    "error": null,
+    "target": 38,
+    "reached": 192
+  },
   "props/ticket-gate.lod0.glb": {
     "mode": "none",
     "error": null,

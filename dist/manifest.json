@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 21850261,
+  "payloadBytes": 23031045,
   "assets": [
     {
       "id": "shell",
@@ -15,8 +15,8 @@
         {
           "level": 0,
           "path": "shell.glb",
-          "bytes": 2370036,
-          "triangles": 28576,
+          "bytes": 3525128,
+          "triangles": 31512,
           "simplifier": {
             "mode": "none",
             "error": null,
@@ -52,6 +52,9 @@
         "SHELL-glass",
         "SHELL-led-strips",
         "SHELL-mirrors",
+        "SHELL-passage-ceiling",
+        "SHELL-passage-floor",
+        "SHELL-passage-walls",
         "SHELL-platform-ceiling",
         "SHELL-platform-floor",
         "SHELL-platform-walls",
@@ -62,8 +65,10 @@
         "SHELL-staff-door-leaf",
         "SHELL-stairs",
         "SHELL-steel",
+        "SHELL-street",
         "SHELL-trackbed-1",
         "SHELL-trackbed-2",
+        "SHELL-wells",
         "STR-C1",
         "STR-C2",
         "STR-P1",
@@ -757,6 +762,56 @@
           "level": 2,
           "path": "props/lift.lod2.glb",
           "bytes": 8492,
+          "triangles": 192,
+          "simplifier": {
+            "mode": "none",
+            "error": null,
+            "target": 38,
+            "reached": 192
+          }
+        }
+      ],
+      "provenance": {
+        "generator": "blender-script",
+        "script": "scripts/blender/props.py",
+        "references": [
+          "https://www.jakartamrt.co.id/layanan-pelanggan/stasiun/bundaran-hi-bank-jakarta"
+        ],
+        "params": "params/props.yaml"
+      }
+    },
+    {
+      "id": "lift-street",
+      "kind": "prop",
+      "lods": [
+        {
+          "level": 0,
+          "path": "props/lift-street.lod0.glb",
+          "bytes": 8564,
+          "triangles": 192,
+          "simplifier": {
+            "mode": "none",
+            "error": null,
+            "target": 5000,
+            "reached": 192
+          }
+        },
+        {
+          "level": 1,
+          "path": "props/lift-street.lod1.glb",
+          "bytes": 8564,
+          "triangles": 192,
+          "simplifier": {
+            "mode": "none",
+            "error": null,
+            "target": 96,
+            "reached": 192
+          }
+        },
+        {
+          "level": 2,
+          "path": "props/lift-street.lod2.glb",
+          "bytes": 8564,
           "triangles": 192,
           "simplifier": {
             "mode": "none",
