@@ -223,17 +223,10 @@ railings:
     unit: m
     assumption: "stainless top rail section depth; the glass stops under it; unpublished"
 
-# Staff access door in a concourse box wall (decision 86): a hole in the wall with a dark reveal and one leaf
-# node SHELL-staff-door at the hinge (extras hingeAxis / swingAngleDeg / restState "closed"; open = swing into
-# the concourse). Position `assumption` until the site check; no signage.
+# Staff access doors (decision 86): a hole in a public boundary wall with a dark reveal, a stainless architrave
+# and one leaf node SHELL-staff-door-<n> at the hinge (extras hingeAxis / swingAngleDeg / restState "closed";
+# open = swing into the concourse). Shared dims here; positions in staff_doors. No signage.
 staff_door:
-  x:
-    value: -4
-    unit: m-coord
-    assumption: "interim (layout v2 group 1): -Z wall of the hall; replaced by the traced staff doors in group 3"
-  wall_side:
-    value: -1
-    assumption: "-1 = the -Z box wall, 1 = +Z; pending owner site check"
   width:
     value: 1.0
     unit: m
@@ -260,18 +253,19 @@ staff_door:
     assumption: "dark back panel at the outer face of the wall opening (back-of-house not modelled); rendering choice"
   swing_angle_deg:
     value: 90
-    assumption: "door opens 90 deg into the concourse; the sign follows the wall side"
+    assumption: "door opens 90 deg into the concourse"
 
-# Ticket office built into a concourse box wall on the unpaid side (decision 86): a room against the wall with
-# a counter and a glazed window in its front wall; no signage text.
+# (x, z) = centre of the door on the public wall face, rotation_deg as `transformed` (0 faces +Z, 90 +X, -90 -X,
+# 180 -Z): the side the door opens to. Node SHELL-staff-door-<n> in list order.
+staff_doors:
+  - {x: -207.52, z: 6.1, rotation_deg: 90,
+     assumption: "S staff door in the corridor's south-end wall, layout v2 trace (header mapping); pending owner site check"}
+  - {x: 68.96, z: -5.0, rotation_deg: -90,
+     assumption: "N staff door in the hall's north wall, layout v2 trace (header mapping); pending owner site check"}
+
+# Ticket offices (decision 86) on the unpaid side: a room against a public wall with a counter and a glazed window in
+# its front wall; no signage text. Shared dims here; positions in ticket_offices.
 ticket_office:
-  x:
-    value: -60
-    unit: m-coord
-    assumption: "interim (layout v2 group 1): unpaid side of GATE-1, +Z wall of the hall; replaced by the traced offices in group 3"
-  wall_side:
-    value: 1
-    assumption: "-1 = the -Z box wall, 1 = +Z; pending owner site check"
   width:
     value: 4.0
     unit: m
@@ -279,7 +273,7 @@ ticket_office:
   depth:
     value: 2.4
     unit: m
-    assumption: "office depth out from the box wall into the concourse; unpublished"
+    assumption: "office depth out from the wall into the concourse; unpublished"
   wall_thickness:
     value: 0.15
     unit: m
@@ -304,6 +298,155 @@ ticket_office:
     value: 0.3
     unit: m
     assumption: "solid front wall at each end of the window; unpublished"
+
+# Rooms against a public wall: (x, z) = centre of the room's back face on the wall, rotation_deg as `transformed`
+# (the side the room's front faces); width along the wall, depth into the concourse. shell.py raises if a room,
+# kiosk, counter, door swing or fence overlaps a concourse-floor void, a passage (or its box-wall mouth), a gate
+# footprint or another of them, or leaves the public rects.
+ticket_offices:
+  - {x: -69.0, z: -0.5, rotation_deg: 90,
+     assumption: "S ticket office on the hall's south wall, unpaid side of GATE-1, layout v2 trace (header mapping); pending owner site check"}
+  - {x: 68.96, z: 2.0, rotation_deg: -90,
+     assumption: "N ticket office on the hall's north wall, unpaid side of GATE-2, layout v2 trace (header mapping); pending owner site check"}
+
+# Shared dims of amenity rooms and retail units.
+room:
+  wall_thickness:
+    value: 0.15
+    unit: m
+    assumption: "room partition wall thickness, as ticket_office; unpublished"
+  door_width:
+    value: 0.9
+    unit: m
+    assumption: "amenity / shop door clear width; unpublished"
+  door_height:
+    value: 2.1
+    unit: m
+    assumption: "amenity / shop door clear height, as staff_door; unpublished"
+  leaf_thickness:
+    value: 0.05
+    unit: m
+    assumption: "closed static amenity door leaf, as staff_door; unpublished"
+  shopfront_head:
+    value: 2.8
+    unit: m
+    assumption: "top of the retail glass front; solid head above it up to the ceiling; unpublished"
+
+# Amenity rooms: solid front wall with door openings (doors = local x of each door centre along the front) and
+# closed static leaves.
+amenities:
+  - {kind: toilets, x: -7.5, z: -9.7, rotation_deg: 0, width: 18, depth: 3.7, doors: [-6, 0, 6],
+     assumption: "toilets on the -Z box wall in the paid area, layout v2 trace (header mapping); pending owner site check"}
+  - {kind: nursing, x: 4.5, z: -9.7, rotation_deg: 0, width: 6, depth: 3.7, doors: [0],
+     assumption: "nursing room beside the toilets in the paid area, layout v2 trace (header mapping); pending owner site check"}
+  - {kind: prayer, x: -125, z: 2.5, rotation_deg: 0, width: 8, depth: 2.5, doors: [0],
+     assumption: "prayer room on the corridor's back wall, layout v2 trace (header mapping); pending owner site check"}
+  - {kind: health, x: -116, z: 2.5, rotation_deg: 0, width: 5, depth: 2.5, doors: [0],
+     assumption: "health post on the corridor's back wall, layout v2 trace (header mapping); pending owner site check"}
+
+# Retail units: glass front (up to room.shopfront_head) with one door opening in the middle.
+retail_units:
+  - {id: R1, x: -95, z: 9.7, rotation_deg: 180, width: 6, depth: 2.5,
+     assumption: "retail unit on the corridor's +Z box wall, layout v2 trace (header mapping); pending owner site check"}
+  - {id: R2, x: -87, z: 9.7, rotation_deg: 180, width: 6, depth: 2.5,
+     assumption: "retail unit on the corridor's +Z box wall, layout v2 trace (header mapping); pending owner site check"}
+
+# Info counters and kiosks: generic boxes (mat.wall-panel) in SHELL-kiosks, back wall_gap off the wall at (x, z);
+# kiosks carry a dark screen panel (mat.sign-panel) on the front.
+info_counter:
+  width:
+    value: 1.6
+    unit: m
+    assumption: "information counter length along the wall; unpublished"
+  height:
+    value: 1.1
+    unit: m
+    assumption: "information counter height; unpublished"
+  depth:
+    value: 0.6
+    unit: m
+    assumption: "information counter depth; unpublished"
+
+info_points:
+  - {x: -41, z: -9.7, rotation_deg: 0,
+     assumption: "S info counter on the -Z box wall, paid side of GATE-1, layout v2 trace (header mapping); pending owner site check"}
+  - {x: 51.5, z: -9.7, rotation_deg: 0,
+     assumption: "N info counter on the -Z box wall beyond GATE-2, layout v2 trace (header mapping); pending owner site check"}
+
+kiosk:
+  wall_gap:
+    value: 0.05
+    unit: m
+    assumption: "kiosk / counter back clear of the wall face; unpublished"
+  screen_inset:
+    value: 0.1
+    unit: m
+    assumption: "screen panel inset from the kiosk sides and top; unpublished"
+  screen_bottom:
+    value: 1.0
+    unit: m
+    assumption: "screen panel lower edge above the floor; unpublished"
+  screen_thickness:
+    value: 0.01
+    unit: m
+    assumption: "screen panel stands proud of the kiosk front; unpublished"
+  types:
+    vending:
+      width:
+        value: 1.0
+        unit: m
+        assumption: "generic vending machine width; unpublished"
+      height:
+        value: 1.9
+        unit: m
+        assumption: "generic vending machine height; unpublished"
+      depth:
+        value: 0.8
+        unit: m
+        assumption: "generic vending machine depth; unpublished"
+    atm:
+      width:
+        value: 0.8
+        unit: m
+        assumption: "generic ATM width; unpublished"
+      height:
+        value: 1.7
+        unit: m
+        assumption: "generic ATM height; unpublished"
+      depth:
+        value: 0.8
+        unit: m
+        assumption: "generic ATM depth; unpublished"
+    topup:
+      width:
+        value: 0.6
+        unit: m
+        assumption: "generic card top-up machine width; unpublished"
+      height:
+        value: 1.5
+        unit: m
+        assumption: "generic card top-up machine height; unpublished"
+      depth:
+        value: 0.5
+        unit: m
+        assumption: "generic card top-up machine depth; unpublished"
+
+kiosks:
+  - {type: vending, x: -150, z: 9.7, rotation_deg: 180, assumption: "corridor +Z wall, layout v2 trace (header mapping); pending owner site check"}
+  - {type: vending, x: -148.8, z: 9.7, rotation_deg: 180, assumption: "corridor +Z wall, layout v2 trace (header mapping); pending owner site check"}
+  - {type: atm, x: -140, z: 9.7, rotation_deg: 180, assumption: "corridor +Z wall, layout v2 trace (header mapping); pending owner site check"}
+  - {type: atm, x: -139, z: 9.7, rotation_deg: 180, assumption: "corridor +Z wall, layout v2 trace (header mapping); pending owner site check"}
+  - {type: topup, x: -132, z: 9.7, rotation_deg: 180, assumption: "corridor +Z wall, layout v2 trace (header mapping); pending owner site check"}
+  - {type: vending, x: 48.5, z: 9.7, rotation_deg: 180, assumption: "hall +Z wall beyond GATE-2, layout v2 trace (header mapping); pending owner site check"}
+  - {type: atm, x: 66.5, z: 9.7, rotation_deg: 180, assumption: "hall +Z wall beyond GATE-2, layout v2 trace (header mapping); pending owner site check"}
+
+# Paid area between the gate lines (GATE-1 / GATE-2 x): a glass fence (railings dims) along side_fence_z from GATE-1
+# to GATE-2, and at each gate x from the gate footprint to side_fence_z and from the -Z box wall to the footprint.
+paid_area:
+  side_fence_z:
+    value: 6.74
+    unit: m-coord
+    assumption: "paid-area side fence line, layout v2 trace (header mapping); leaves an unpaid strip along the +Z wall; pending owner site check"
 
 # Partition between platform tracks 1 and 2 (decision 86): floor-to-ceiling wall segments on the platform
 # centreline over the platform minus end_margin at each end, kept end_clearance clear (along X) of every

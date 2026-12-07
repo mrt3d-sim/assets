@@ -32,8 +32,11 @@ const SHELL_NODES = [
   "SHELL-rails",
   "SHELL-glass",
   "SHELL-steel",
-  "SHELL-staff-door",
-  "SHELL-staff-door-leaf",
+  "SHELL-staff-door-1",
+  "SHELL-staff-door-1-leaf",
+  "SHELL-staff-door-2",
+  "SHELL-staff-door-2-leaf",
+  "SHELL-kiosks",
   "SHELL-mirrors",
   "SHELL-passage-floor",
   "SHELL-passage-walls",
@@ -43,6 +46,7 @@ const SHELL_NODES = [
 ];
 
 type Rect = { name: string; x0: number; x1: number; z0: number; z1: number };
+type Placed = { x: number; z: number; rotation_deg: number };
 type Params = {
   box: { length: number; width: number; centre_x: number };
   levels: { platform_ffl: number; concourse_ffl: number; concourse_height: number; slab: number; street_datum: number };
@@ -51,7 +55,16 @@ type Params = {
   railings: { height: number };
   finishes: { wall_thickness: number; stair_riser_max: number };
   partition: { thickness: number; mirror_thickness: number; end_clearance: number; mirror_bottom: number; mirror_top: number };
-  staff_door: { x: number; wall_side: number; width: number; height: number; swing_angle_deg: number };
+  staff_door: { width: number; height: number; leaf_thickness: number; swing_angle_deg: number };
+  staff_doors: Placed[];
+  ticket_offices: Placed[];
+  amenities: (Placed & { kind: string; width: number; depth: number; doors: number[] })[];
+  retail_units: (Placed & { id: string; width: number; depth: number })[];
+  info_points: Placed[];
+  kiosks: (Placed & { type: string })[];
+  kiosk: { wall_gap: number; types: Record<string, { width: number; height: number; depth: number }> };
+  info_counter: { width: number; height: number; depth: number };
+  paid_area: { side_fence_z: number };
   facilities: { id: string; level: string; x: number; z: number; length: number; width: number; rotation_deg: number }[];
   entrances: { id: string; x: number; z: number; rotation_deg: number; passage: Rect[]; wells: Rect[]; canopies: Rect[] }[];
   entrance: { canopy_height: number; plinth_thickness: number };
@@ -136,7 +149,7 @@ test("concourse walls close the public rects: the corridor's back wall at z 2.5,
   const doc = await readGlb(await sharedShell());
   assert.equal(+rayZ(doc, "SHELL-concourse-walls", -100, 10, 6, -1).toFixed(4), 2.5);
   assert.equal(+rayZ(doc, "SHELL-concourse-walls", -100, 10, 6, 1).toFixed(4), 9.7);
-  assert.equal(+rayZ(doc, "SHELL-concourse-walls", 0, 10, 0, -1).toFixed(4), -9.7, "hall spans the box width");
+  assert.equal(+rayZ(doc, "SHELL-concourse-walls", 20, 10, 0, -1).toFixed(4), -9.7, "hall spans the box width (x 20, clear of the rooms)");
 });
 
 // shell.py wall_footprints for the committed rects: plan rects (x0, x1, z0, z1) of every boundary wall. Two walls
@@ -283,7 +296,7 @@ test("rails: top at -bed_depth on both tracks, nothing above the car floor line"
   for (const name of ["SHELL-trackbed-1", "SHELL-trackbed-2"]) assert.ok(nodeBounds(doc, name).max[1]! < railTop, `${name} above rail top`);
 });
 
-test("railings, ticket office and staff door: one glass and one steel mesh, door leaf node at its hinge", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
+test("railings, rooms and staff doors: one glass and one steel mesh, door leaf nodes closed at their hinges", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
   const doc = await readGlb(await sharedShell());
   const { levels, staff_door: d } = params;
   for (const name of ["SHELL-glass", "SHELL-steel"]) {
@@ -295,12 +308,95 @@ test("railings, ticket office and staff door: one glass and one steel mesh, door
   const voids = params.facilities.filter((f) => /^(ESC|STR)-P/.test(f.id));
   assert.ok(glass.min[0]! < Math.min(...voids.map((f) => f.x)) && glass.max[0]! > Math.max(...voids.map((f) => f.x)));
 
-  const door = node(doc, "SHELL-staff-door");
-  const hz = params.box.width / 2 - params.finishes.wall_thickness;
-  assert.deepEqual(door.getTranslation().map((v) => +v.toFixed(4)), [d.x - d.width / 2, levels.concourse_ffl, d.wall_side * hz].map((v) => +v.toFixed(4)));
-  assert.deepEqual(door.getExtras(), { hingeAxis: "y", swingAngleDeg: d.wall_side * d.swing_angle_deg, restState: "closed" });
-  const leaf = nodeBounds(doc, "SHELL-staff-door-leaf");
-  assert.deepEqual([leaf.max[0]! - leaf.min[0]!, leaf.max[1]! - leaf.min[1]!].map((v) => +v.toFixed(4)), [d.width, d.height]);
+  // S door (rot 90) in the corridor's end wall x -207.52, hinge at its +Z jamb; N door (rot -90) in the hall's
+  // north wall x 68.96, hinge at its -Z jamb. Leaves closed: in the wall plane behind the face, door width along Z.
+  assert.deepEqual(params.staff_doors.map((s) => [s.x, s.z, s.rotation_deg]), [[-207.52, 6.1, 90], [68.96, -5.0, -90]]);
+  const hinges = [[-207.52, 6.6], [68.96, -5.5]];
+  params.staff_doors.forEach((s, i) => {
+    const door = node(doc, `SHELL-staff-door-${i + 1}`);
+    assert.deepEqual(door.getTranslation().map((v) => +v.toFixed(4)), [hinges[i]![0]!, levels.concourse_ffl, hinges[i]![1]!]);
+    assert.deepEqual(door.getRotation(), [0, 0, 0, 1]);
+    assert.deepEqual(door.getExtras(), { hingeAxis: "y", swingAngleDeg: -d.swing_angle_deg, restState: "closed" });
+    const leaf = nodeBounds(doc, `SHELL-staff-door-${i + 1}-leaf`);
+    const behind = (s.rotation_deg === 90 ? [s.x - d.leaf_thickness, s.x] : [s.x, s.x + d.leaf_thickness]).map((v) => +v.toFixed(4));
+    assert.deepEqual([leaf.min[0], leaf.max[0]].map((v) => +v!.toFixed(4)), behind, `door ${i + 1}: leaf in the wall`);
+    assert.deepEqual([leaf.min[2], leaf.max[2], leaf.max[1]! - leaf.min[1]!].map((v) => +v!.toFixed(4)), [s.z - d.width / 2, s.z + d.width / 2, d.height].map((v) => +v.toFixed(4)));
+  });
+
+  // Paid-area fence: glass along z 6.74 from GATE-1 to GATE-2, none inside a gate footprint.
+  const pos = node(doc, "SHELL-glass").getMesh()!.listPrimitives()[0]!.getAttribute("POSITION")!;
+  const verts = Array.from({ length: pos.getCount() }, (_, i) => pos.getElement(i, [0, 0, 0]) as [number, number, number]);
+  const gates = params.facilities.filter((f) => f.id.startsWith("GATE-"));
+  const fz = params.paid_area.side_fence_z;
+  // The +Z face of the side fence glass (the gate-line glass stops at its -Z face).
+  const onFence = verts.filter(([, , z]) => z > fz + 1e-4 && z < fz + 0.01).map(([x]) => x);
+  assert.deepEqual([Math.min(...onFence), Math.max(...onFence)].map((v) => +v.toFixed(4)), [gates[0]!.x, gates[1]!.x]);
+  for (const g of gates) {
+    const [hx, hz] = half(g);
+    const inside = verts.find(([x, , z]) => Math.abs(x - g.x) < hx - 1e-4 && Math.abs(z - g.z) < hz - 1e-4);
+    assert.equal(inside, undefined, `${g.id}: fence glass inside the gate footprint`);
+  }
+});
+
+test("rooms: two ticket offices on the unpaid side, toilets and nursing in the paid area", () => {
+  const [g1, g2] = params.facilities.filter((f) => f.id.startsWith("GATE-")).map((g) => g.x).sort((a, b) => a - b) as [number, number];
+  assert.equal(params.ticket_offices.length, 2);
+  for (const o of params.ticket_offices) assert.ok(o.x < g1 || o.x > g2, `ticket office x ${o.x} in the paid area`);
+  for (const kind of ["toilets", "nursing"]) {
+    const a = params.amenities.find((r) => r.kind === kind)!;
+    assert.ok(g1 < a.x - a.width / 2 && a.x + a.width / 2 < g2 && a.z + a.depth < params.paid_area.side_fence_z, `${kind} not in the paid area`);
+  }
+  assert.deepEqual(params.amenities.map((a) => a.kind).sort(), ["health", "nursing", "prayer", "toilets"]);
+  assert.equal(params.kiosks.length, 7);
+  assert.equal(params.info_points.length, 2);
+});
+
+test("kiosks and info counters: 7 + 2 boxes in SHELL-kiosks, back wall_gap off the wall", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
+  const doc = await readGlb(await sharedShell());
+  const prims = node(doc, "SHELL-kiosks").getMesh()!.listPrimitives();
+  assert.deepEqual(prims.map((q) => q.getMaterial()?.getName()).sort(), ["mat.sign-panel", "mat.wall-panel"]);
+  const body = prims.find((q) => q.getMaterial()?.getName() === "mat.wall-panel")!.getAttribute("POSITION")!;
+  const verts = Array.from({ length: body.getCount() }, (_, i) => body.getElement(i, [0, 0, 0]).map((v) => +v.toFixed(4)));
+  const gap = params.kiosk.wall_gap;
+  const items = [
+    ...params.kiosks.map((k) => ({ ...k, ...params.kiosk.types[k.type]! })),
+    ...params.info_points.map((i) => ({ ...i, ...params.info_counter })),
+  ];
+  assert.equal(items.length, 9);
+  for (const k of items) {
+    const dir = k.rotation_deg === 180 ? -1 : 1;
+    // Front top corners of each box.
+    for (const sx of [-1, 1]) {
+      const c = [k.x + (sx * k.width) / 2, params.levels.concourse_ffl + k.height, k.z + dir * (gap + k.depth)].map((v) => +v.toFixed(4));
+      assert.ok(verts.some((v) => v[0] === c[0] && v[1] === c[1] && v[2] === c[2]), `no kiosk corner at ${c}`);
+    }
+  }
+});
+
+// shell.py check_rooms: a room, kiosk, counter, door swing or fence on a void, a passage mouth, a gate or another room;
+// a staff door outside the public boundary walls.
+test("rooms: overlapping a void, a passage mouth, a gate or another room fails the build", { skip: !hasBlender, timeout: 300_000 }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "shell-rooms-"));
+  const check = async (name: string, p: Params): Promise<string> => {
+    const json = join(dir, `${name}.json`);
+    writeFileSync(json, JSON.stringify(p));
+    const expr = ["import sys, json", "sys.path.insert(0, 'scripts/blender')", "import shell", `p = json.load(open(${JSON.stringify(json)}))`, "shell.check_rooms(p)", "print('ROOMS OK')"].join("\n");
+    return run(blender, ["-b", "--factory-startup", "--python-exit-code", "1", "--python-expr", expr], root, 240_000);
+  };
+  assert.match(await check("committed", params), /ROOMS OK/);
+  const cases: [string, (p: Params) => void, RegExp][] = [
+    ["toilets-on-void", (p) => (p.amenities[0]!.z = -4.5), /RuntimeError: doors room at \(-7.5, -4.5\): .* overlaps void/],
+    ["retail-on-mouth", (p) => (p.retail_units[0]!.x = 57), /RuntimeError: shopfront room at \(57, 9.7\): .* overlaps passage mouth/],
+    ["counter-on-gate", (p) => Object.assign(p.info_points[0]!, { x: -44.3, z: -5.95 }), /RuntimeError: info counter at \(-44.3, -5.95\): .* overlaps GATE-1/],
+    ["kiosk-on-kiosk", (p) => (p.kiosks[1]!.x = -149.5), /RuntimeError: vending kiosk at \(-150, 9.7\): .* overlaps vending kiosk at \(-149.5, 9.7\)/],
+    ["office-off-public", (p) => (p.ticket_offices[0]!.z = -8), /RuntimeError: window room at \(-69, -8\): .* must lie inside the public concourse rects/],
+    ["door-off-wall", (p) => (p.staff_doors[0]!.x = -150), /RuntimeError: staff door opening .* must lie inside exactly one public boundary wall/],
+  ];
+  for (const [name, edit, msg] of cases) {
+    const bad = structuredClone(params);
+    edit(bad);
+    await assert.rejects(check(name, bad), msg, name);
+  }
 });
 
 // Footprint half extents along X / Z after rotation_deg (multiples of 90).
