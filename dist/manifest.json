@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 19809925,
+  "payloadBytes": 19859809,
   "assets": [
     {
       "id": "shell",
@@ -15,8 +15,8 @@
         {
           "level": 0,
           "path": "shell.glb",
-          "bytes": 4097616,
-          "triangles": 15032,
+          "bytes": 4147500,
+          "triangles": 15800,
           "simplifier": {
             "mode": "none",
             "error": null,
@@ -51,6 +51,9 @@
         "SHELL-platform-walls",
         "SHELL-psd-rail-1",
         "SHELL-psd-rail-2",
+        "SHELL-railings-glass",
+        "SHELL-railings-rail",
+        "SHELL-rails",
         "SHELL-stairs",
         "SHELL-trackbed-1",
         "SHELL-trackbed-2",

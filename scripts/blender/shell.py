@@ -69,11 +69,42 @@ def inner(p: Params) -> tuple[float, float]:
     return p["box"]["length"] / 2 - t, p["box"]["width"] / 2 - t
 
 
+def rail_top(p: Params) -> float:
+    return p["levels"]["platform_ffl"] - p["track"]["bed_depth"]
+
+
+def trackbed_top(p: Params) -> float:
+    """Rails stand on the slab track, which stands on the trackbed: rail top stays at -bed_depth."""
+    t = p["track"]
+    return rail_top(p) - t["rail_height"] - t["slab_thickness"]
+
+
 def trackbed(p: Params, side: int) -> MeshData:
+    """Trackbed (slot 0) plus the slab track along the whole box (slot 1), centred on the track centreline."""
     hx, hz = inner(p)
-    top = p["levels"]["platform_ffl"] - p["track"]["bed_depth"]
+    t = p["track"]
+    top = trackbed_top(p)
     z0, z1 = (-hz, 0.0) if side < 0 else (0.0, hz)
-    return box(-hx, hx, top - p["levels"]["slab"], top, z0, z1)
+    out = box(-hx, hx, top - p["levels"]["slab"], top, z0, z1)
+    zc = side * t["centre_offset"]
+    out.extend(box(-hx, hx, top, top + t["slab_thickness"], zc - t["slab_width"] / 2, zc + t["slab_width"] / 2), slot=1)
+    return out
+
+
+def rails(p: Params) -> MeshData:
+    """Two rails per track (head + web, no foot) on the slab track, gauge = inner head faces, whole box length."""
+    hx, _ = inner(p)
+    t = p["track"]
+    y1 = rail_top(p)
+    y0 = y1 - t["rail_height"]
+    head_bottom = y1 - t["rail_head_depth"]
+    out = MeshData()
+    for side in (-1, 1):
+        for rail in (-1, 1):
+            zc = side * t["centre_offset"] + rail * (t["gauge"] + t["rail_head_width"]) / 2
+            out.extend(box(-hx, hx, head_bottom, y1, zc - t["rail_head_width"] / 2, zc + t["rail_head_width"] / 2))
+            out.extend(box(-hx, hx, y0, head_bottom, zc - t["rail_web_width"] / 2, zc + t["rail_web_width"] / 2))
+    return out
 
 
 def platform_floor(p: Params) -> MeshData:
@@ -81,13 +112,13 @@ def platform_floor(p: Params) -> MeshData:
     hl, eo = p["platform"]["length"] / 2, p["platform"]["edge_offset"]
     inset, w = f["queue_line_inset"], f["queue_line_width"]
     lines = [(-hl, hl, zc - w / 2, zc + w / 2) for zc in (sign * (eo - inset) for sign in (-1, 1))]
-    return slab((-hl, hl, -eo, eo), pf - p["track"]["bed_depth"], pf, inlays=lines)
+    return slab((-hl, hl, -eo, eo), trackbed_top(p), pf, inlays=lines)
 
 
 def platform_walls(p: Params) -> MeshData:
     lv, t = p["levels"], p["finishes"]["wall_thickness"]
     hl, hw = p["box"]["length"] / 2, p["box"]["width"] / 2
-    y0 = lv["platform_ffl"] - p["track"]["bed_depth"] - lv["slab"]
+    y0 = trackbed_top(p) - lv["slab"]
     y1 = lv["concourse_ffl"] - lv["slab"]
     eo, co = p["platform"]["edge_offset"], p["track"]["centre_offset"]
     portal = 2 * co - eo
@@ -185,6 +216,55 @@ def stair(p: Params, f: Params) -> MeshData:
     for i in range(n):
         local.extend(box(-hl + i * tread, -hl + (i + 1) * tread, 0.0, (i + 1) * riser, -hw, hw))
     return transformed(local, f["x"], level_ffl(p, f["level"]), f["z"], f["rotation_deg"])
+
+
+def side_setback(p: Params, f: Params, side: int) -> float:
+    """railings.setback, or half the floor strip to a concourse stair block beside the void on that side
+    (STR-C1 sits 0.1 m from the STR-P2 void), so the rail stays on the floor and clear of the block."""
+    v = footprint(f)
+    edge = v[3] if side > 0 else v[2]
+    gaps = [
+        (s[2] - edge) if side > 0 else (edge - s[3])
+        for s in (footprint(c) for c in p["facilities"] if c["level"] == "concourse" and c["kind"] == "stair")
+        if s[0] < v[1] and v[0] < s[1]
+    ]
+    gaps = [d for d in gaps if d >= 0]
+    return min([p["railings"]["setback"], *(d / 2 for d in gaps)])
+
+
+def railing_parts(p: Params, f: Params) -> tuple[MeshData, MeshData]:
+    """Glass panels and top rail round one concourse-floor void, set back outside its edge: both long sides
+    and the local -X end; the local +X end (escalator upper landing / stair top) stays open."""
+    # shortcut: side clearance is computed in world Z, valid for rotation 0 only; generalise if a void turns.
+    if f["rotation_deg"] != 0:
+        raise RuntimeError(f"{f['id']}: railings support rotation_deg 0 only")
+    r = p["railings"]
+    g, w = r["glass_thickness"] / 2, r["rail_width"] / 2
+    hl, hw = f["length"] / 2, f["width"] / 2
+    ex = hl + r["setback"]
+    z_lo, z_hi = -hw - side_setback(p, f, -1), hw + side_setback(p, f, 1)
+    if min(z_hi - hw, -hw - z_lo) < w:
+        raise RuntimeError(f"{f['id']}: no room for the railing rail ({r['rail_width']} m) beside the void")
+    under, top = r["height"] - r["rail_depth"], r["height"]
+    glass, rail = MeshData(), MeshData()
+    for zc in (z_lo, z_hi):
+        glass.extend(box(-ex, hl, 0.0, under, zc - g, zc + g))
+        rail.extend(box(-ex - w, hl, under, top, zc - w, zc + w))
+    glass.extend(box(-ex - g, -ex + g, 0.0, under, z_lo, z_hi))
+    rail.extend(box(-ex - w, -ex + w, under, top, z_lo + w, z_hi - w))
+    y = p["levels"]["concourse_ffl"]
+    return tuple(transformed(m, f["x"], y, f["z"], f["rotation_deg"]) for m in (glass, rail))  # type: ignore[return-value]
+
+
+def railings(p: Params) -> tuple[MeshData, MeshData]:
+    """Railings round every ESC-P / STR-P void in the concourse floor (LFT-1 is enclosed by its shaft)."""
+    glass, rail = MeshData(), MeshData()
+    for f in sorted(p["facilities"], key=lambda f: f["id"]):
+        if f["level"] == "platform" and f["kind"] in ("escalator", "stair"):
+            g, r = railing_parts(p, f)
+            glass.extend(g)
+            rail.extend(r)
+    return glass, rail
 
 
 def stairs(p: Params) -> MeshData:
@@ -327,8 +407,8 @@ def build(p: Params) -> dict[str, list[bpy.types.Object]]:
     mats = {token: make_material(token) for token in SHELL_MATERIALS}
     mats[LED_TOKEN] = led_material(p)
     lit: list[tuple[str, str, MeshData, list[str]]] = [
-        ("platform", "SHELL-trackbed-1", trackbed(p, -1), ["mat.floor-platform"]),
-        ("platform", "SHELL-trackbed-2", trackbed(p, 1), ["mat.floor-platform"]),
+        ("platform", "SHELL-trackbed-1", trackbed(p, -1), ["mat.floor-platform", "mat.track-slab"]),
+        ("platform", "SHELL-trackbed-2", trackbed(p, 1), ["mat.floor-platform", "mat.track-slab"]),
         ("platform", "SHELL-platform-floor", platform_floor(p), ["mat.floor-platform", "mat.queue-line"]),
         ("platform", "SHELL-platform-walls", platform_walls(p), ["mat.wall-panel"]),
         ("platform", "SHELL-platform-ceiling", platform_ceiling(p), ["mat.ceiling-panel"]),
@@ -340,6 +420,9 @@ def build(p: Params) -> dict[str, list[bpy.types.Object]]:
         ("SHELL-psd-rail-1", psd_rail(p, -1), ["mat.stainless"]),
         ("SHELL-psd-rail-2", psd_rail(p, 1), ["mat.stainless"]),
         ("SHELL-stairs", stairs(p), ["mat.floor-concourse"]),
+        ("SHELL-rails", rails(p), ["mat.rail-steel"]),
+        ("SHELL-railings-glass", railings(p)[0], ["mat.psd-glass"]),
+        ("SHELL-railings-rail", railings(p)[1], ["mat.stainless"]),
         ("SHELL-led-strips", led_strips(p), [LED_TOKEN]),
     ]
     levels: dict[str, list[bpy.types.Object]] = {}
