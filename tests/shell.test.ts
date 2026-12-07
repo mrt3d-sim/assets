@@ -132,6 +132,35 @@ test("concourse walls close the public rects: the corridor's back wall at z 2.5,
   assert.equal(+rayZ(doc, "SHELL-concourse-walls", 0, 10, 0, -1).toFixed(4), -9.7, "hall spans the box width");
 });
 
+// shell.py wall_footprints for the committed rects: plan rects (x0, x1, z0, z1) of every boundary wall. Two walls
+// sharing a volume leave coplanar faces with different lightmap texels (z-fighting).
+test("boundary walls: no two wall boxes overlap, inside corners included", { skip: !hasBlender, timeout: 300_000 }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "shell-walls-"));
+  const json = join(dir, "p.json");
+  writeFileSync(json, JSON.stringify(params));
+  const expr = [
+    "import sys, json",
+    "sys.path.insert(0, 'scripts/blender')",
+    "import shell",
+    `p = json.load(open(${JSON.stringify(json)}))`,
+    "hz = shell.inner_z(p)",
+    "print('WALLS ' + json.dumps(shell.wall_footprints(shell.open_rects(p), [('z', -hz), ('z', hz)], p['finishes']['wall_thickness'])))",
+  ].join("\n");
+  const out = await run(blender, ["-b", "--factory-startup", "--python-expr", expr], root, 240_000);
+  const walls = JSON.parse(out.split("\n").find((l) => l.startsWith("WALLS "))!.slice(6)) as [number, number, number, number][];
+  assert.ok(walls.length >= 7, `${walls.length} walls`);
+  const over = (a0: number, a1: number, b0: number, b1: number) => Math.min(a1, b1) - Math.max(a0, b0);
+  for (let i = 0; i < walls.length; i++) {
+    for (let j = i + 1; j < walls.length; j++) {
+      const [a, b] = [walls[i]!, walls[j]!];
+      assert.ok(!(over(a[0], a[1], b[0], b[1]) > 1e-6 && over(a[2], a[3], b[2], b[3]) > 1e-6), `walls ${a} and ${b} overlap`);
+    }
+  }
+  // Inside corners (-69, 2.5) and (-192.32, 2.5) stay closed: the corridor back wall meets the side walls.
+  const back = walls.find((w) => Math.abs(w[3] - 2.5) < 1e-6 && Math.abs(w[2] - 2.2) < 1e-6);
+  assert.deepEqual(back?.map((v) => +v.toFixed(4)), [-192.02, -69.3, 2.2, 2.5]);
+});
+
 // A broken params/concourse.public fails the shell build before the bake (shell.py open_rects).
 test("open_rects: overlapping or disconnected public rects fail the build", { skip: !hasBlender, timeout: 300_000 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), "shell-rects-"));

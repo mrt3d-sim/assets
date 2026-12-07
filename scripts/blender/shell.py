@@ -118,10 +118,11 @@ def subtract(span: tuple[float, float], cuts: list[tuple[float, float]]) -> list
     return out
 
 
-def boundary_walls(rects: list[Rect], skip_lines: list[tuple[str, float]], t: float, y0: float, y1: float) -> MeshData:
-    """Walls round the union of `rects`, t thick, placed outside it: every rect edge minus the intervals it shares
-    with a neighbour on its outer side; edges on a skip line (x or z = value, the box inner faces) are left out.
-    Walls along X reach t past a convex corner so they close it; walls along Z never extend."""
+def wall_footprints(rects: list[Rect], skip_lines: list[tuple[str, float]], t: float) -> list[Rect]:
+    """Plan footprints of the walls round the union of `rects`, t thick, placed outside it: every rect edge minus the
+    intervals it shares with a neighbour on its outer side; edges on a skip line (x or z = value, the box inner
+    faces) are left out. Walls along Z own the corners: a wall along X reaches t past a convex corner to close it
+    and stops t short of an inside corner, where the neighbour's wall along Z stands. Raises if two walls overlap."""
 
     def inside(x: float, z: float) -> bool:
         return any(r[0] < x < r[1] and r[2] < z < r[3] for r in rects)
@@ -129,7 +130,13 @@ def boundary_walls(rects: list[Rect], skip_lines: list[tuple[str, float]], t: fl
     def skipped(axis: str, v: float) -> bool:
         return any(a == axis and abs(v - w) < EPS for a, w in skip_lines)
 
-    out = MeshData()
+    def end_shift(x: float, z: float, out_dir: int) -> float:
+        """+t past a convex corner, -t at an inside corner, 0 where the wall runs on along a neighbour."""
+        if inside(x, z + out_dir * EPS):
+            return -t
+        return t if not inside(x, z - out_dir * EPS) else 0.0
+
+    out: list[Rect] = []
     for r in rects:
         x0, x1, z0, z1 = r
         for z, out_dir in ((z0, -1), (z1, 1)):
@@ -137,15 +144,24 @@ def boundary_walls(rects: list[Rect], skip_lines: list[tuple[str, float]], t: fl
                 continue
             cuts = [(o[0], o[1]) for o in rects if o is not r and abs((o[3] if out_dir < 0 else o[2]) - z) < EPS]
             for a, b in subtract((x0, x1), cuts):
-                free = [not inside(x, z + out_dir * EPS) and not inside(x, z - out_dir * EPS) for x in (a - EPS, b + EPS)]
-                a1, b1 = a - t * free[0], b + t * free[1]
-                out.extend(box(a1, b1, y0, y1, *sorted((z, z + out_dir * t))))
+                out.append((a - end_shift(a - EPS, z, out_dir), b + end_shift(b + EPS, z, out_dir), *sorted((z, z + out_dir * t))))
         for x, out_dir in ((x0, -1), (x1, 1)):
             if skipped("x", x):
                 continue
             cuts = [(o[2], o[3]) for o in rects if o is not r and abs((o[1] if out_dir < 0 else o[0]) - x) < EPS]
             for a, b in subtract((z0, z1), cuts):
-                out.extend(box(*sorted((x, x + out_dir * t)), y0, y1, a, b))
+                out.append((*sorted((x, x + out_dir * t)), a, b))
+    for i, a in enumerate(out):
+        for b in out[i + 1 :]:
+            if overlap(a[0], a[1], b[0], b[1]) > EPS and overlap(a[2], a[3], b[2], b[3]) > EPS:
+                raise RuntimeError(f"boundary walls {a} and {b} overlap")
+    return out
+
+
+def boundary_walls(rects: list[Rect], skip_lines: list[tuple[str, float]], t: float, y0: float, y1: float) -> MeshData:
+    out = MeshData()
+    for x0, x1, z0, z1 in wall_footprints(rects, skip_lines, t):
+        out.extend(box(x0, x1, y0, y1, z0, z1))
     return out
 
 
