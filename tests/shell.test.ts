@@ -35,6 +35,7 @@ const SHELL_NODES = [
   "SHELL-steel",
   "SHELL-staff-door",
   "SHELL-staff-door-leaf",
+  "SHELL-mirrors",
 ];
 
 type Params = {
@@ -43,8 +44,9 @@ type Params = {
   track: { bed_depth: number; centre_offset: number; gauge: number; rail_head_width: number };
   railings: { height: number };
   finishes: { wall_thickness: number };
+  partition: { thickness: number; mirror_thickness: number; end_clearance: number; mirror_bottom: number; mirror_top: number };
   staff_door: { x: number; wall_side: number; width: number; height: number; swing_angle_deg: number };
-  facilities: { id: string; x: number; z: number; rotation_deg: number }[];
+  facilities: { id: string; level: string; x: number; z: number; length: number; width: number; rotation_deg: number }[];
   entrances: { id: string; escalators: string[] }[];
   lightmap: { exposure: number };
 };
@@ -140,6 +142,27 @@ test("railings, ticket office and staff door: one glass and one steel mesh, door
   assert.deepEqual(door.getExtras(), { hingeAxis: "y", swingAngleDeg: d.wall_side * d.swing_angle_deg, restState: "closed" });
   const leaf = nodeBounds(doc, "SHELL-staff-door-leaf");
   assert.deepEqual([leaf.max[0]! - leaf.min[0]!, leaf.max[1]! - leaf.min[1]!].map((v) => +v.toFixed(4)), [d.width, d.height]);
+});
+
+test("partition mirrors: both faces of the centreline wall, clear of every platform facility", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
+  const doc = await readGlb(await sharedShell());
+  const q = params.partition;
+  const m = nodeBounds(doc, "SHELL-mirrors");
+  const face = q.thickness / 2 + q.mirror_thickness;
+  assert.deepEqual([m.min[2], m.max[2]].map((v) => +v!.toFixed(4)), [-face, face], "mirrors on both faces");
+  assert.deepEqual([m.min[1], m.max[1]].map((v) => +v!.toFixed(4)), [q.mirror_bottom, q.mirror_top]);
+  const prim = node(doc, "SHELL-mirrors").getMesh()!.listPrimitives()[0]!;
+  const pos = prim.getAttribute("POSITION")!;
+  const v = [0, 0, 0];
+  for (let i = 0; i < pos.getCount(); i++) {
+    pos.getElement(i, v);
+    for (const f of params.facilities.filter((x) => x.level === "platform")) {
+      const [hx, hz] = f.rotation_deg % 180 === 0 ? [f.length / 2, f.width / 2] : [f.width / 2, f.length / 2];
+      const inX = Math.abs(v[0]! - f.x) < hx + q.end_clearance - 1e-6;
+      const inZ = Math.abs(v[2]! - f.z) < hz;
+      assert.ok(!(inX && inZ), `mirror vertex x ${v[0]} within end_clearance of ${f.id}`);
+    }
+  }
 });
 
 const LIGHTMAPPED: Record<string, "platform" | "concourse"> = {
