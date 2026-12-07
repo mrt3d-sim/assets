@@ -111,7 +111,7 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
 - Shell lighting (DESIGN "3D look"): `SHELL-led-strips` uses the emissive `mat.led-strip` (6500 K, strength 2.0
   via `KHR_materials_emissive_strength`). 6500 K converts to sRGB `#FFFEFA`, the DESIGN "cool-white" (owner
   decision 2026-11-20, `params/shell.yaml`); the lightmap bake uses the same colour. Floors, walls, ceilings and trackbeds carry a baked lightmap per level (`lightmap-platform`,
-  `lightmap-concourse`): Cycles diffuse irradiance without albedo (64 spp, fixed seed), denoised with OIDN on
+  `lightmap-concourse`): Cycles diffuse irradiance without albedo (128 spp, fixed seed), denoised with OIDN on
   the float bake (`lightmap.denoise`), linear, multiplied by `lightmap.exposure` (16) and clamped to 1. glTF has no lightmap slot, so it is stored as `occlusionTexture` on `TEXCOORD_1`, with
   material extras `{ "lightMap": "<image>", "lightMapTexCoord": 1, "lightMapExposure": 16 }`. Lightmapped
   materials are per-level copies named `<token>@<level>` with the token in extras `materialToken`. Stairs,
