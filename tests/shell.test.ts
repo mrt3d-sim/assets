@@ -31,8 +31,10 @@ const SHELL_NODES = [
   "SHELL-stairs",
   "SHELL-baffles",
   "SHELL-rails",
-  "SHELL-railings-glass",
-  "SHELL-railings-rail",
+  "SHELL-glass",
+  "SHELL-steel",
+  "SHELL-staff-door",
+  "SHELL-staff-door-leaf",
 ];
 
 type Params = {
@@ -40,6 +42,8 @@ type Params = {
   levels: { platform_ffl: number; concourse_ffl: number; concourse_height: number; slab: number };
   track: { bed_depth: number; centre_offset: number; gauge: number; rail_head_width: number };
   railings: { height: number };
+  finishes: { wall_thickness: number };
+  staff_door: { x: number; wall_side: number; width: number; height: number; swing_angle_deg: number };
   facilities: { id: string; x: number; z: number; rotation_deg: number }[];
   entrances: { id: string; escalators: string[] }[];
   lightmap: { exposure: number };
@@ -118,14 +122,24 @@ test("rails: top at -bed_depth on both tracks, nothing above the car floor line"
   for (const name of ["SHELL-trackbed-1", "SHELL-trackbed-2"]) assert.ok(nodeBounds(doc, name).max[1]! < railTop, `${name} above rail top`);
 });
 
-test("railings stand on the concourse floor, height from params, round the ESC-P/STR-P voids", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
+test("railings, ticket office and staff door: one glass and one steel mesh, door leaf node at its hinge", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
   const doc = await readGlb(await sharedShell());
-  const rail = nodeBounds(doc, "SHELL-railings-rail");
-  const glass = nodeBounds(doc, "SHELL-railings-glass");
-  assert.equal(+glass.min[1]!.toFixed(4), params.levels.concourse_ffl);
-  assert.equal(+rail.max[1]!.toFixed(4), +(params.levels.concourse_ffl + params.railings.height).toFixed(4));
+  const { levels, staff_door: d } = params;
+  for (const name of ["SHELL-glass", "SHELL-steel"]) {
+    const prims = node(doc, name).getMesh()?.listPrimitives() ?? [];
+    assert.equal(prims.length, 1, `${name}: one primitive (merged by material)`);
+  }
+  const glass = nodeBounds(doc, "SHELL-glass");
+  assert.equal(+glass.min[1]!.toFixed(4), levels.concourse_ffl, "railing glass stands on the concourse floor");
   const voids = params.facilities.filter((f) => /^(ESC|STR)-P/.test(f.id));
-  assert.ok(rail.min[0]! < Math.min(...voids.map((f) => f.x)) && rail.max[0]! > Math.max(...voids.map((f) => f.x)));
+  assert.ok(glass.min[0]! < Math.min(...voids.map((f) => f.x)) && glass.max[0]! > Math.max(...voids.map((f) => f.x)));
+
+  const door = node(doc, "SHELL-staff-door");
+  const hz = params.box.width / 2 - params.finishes.wall_thickness;
+  assert.deepEqual(door.getTranslation().map((v) => +v.toFixed(4)), [d.x - d.width / 2, levels.concourse_ffl, d.wall_side * hz].map((v) => +v.toFixed(4)));
+  assert.deepEqual(door.getExtras(), { hingeAxis: "y", swingAngleDeg: d.wall_side * d.swing_angle_deg, restState: "closed" });
+  const leaf = nodeBounds(doc, "SHELL-staff-door-leaf");
+  assert.deepEqual([leaf.max[0]! - leaf.min[0]!, leaf.max[1]! - leaf.min[1]!].map((v) => +v.toFixed(4)), [d.width, d.height]);
 });
 
 const LIGHTMAPPED: Record<string, "platform" | "concourse"> = {
