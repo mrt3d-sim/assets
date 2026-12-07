@@ -24,7 +24,7 @@ from common import COORD_DECIMALS, MATERIALS, MeshData, Rect, add_mesh_object, b
 
 Params = dict[str, Any]
 
-SHELL_MATERIALS = tuple(t for t in MATERIALS if t not in ("mat.train-body", "mat.sign-panel"))
+SHELL_MATERIALS = tuple(t for t in MATERIALS if t != "mat.train-body")
 LED_TOKEN = "mat.led-strip"
 
 
@@ -319,92 +319,246 @@ def wall_with_holes(rect: Rect, z0: float, z1: float, holes: list[Rect]) -> Mesh
     return MeshData([(x, z, y) for x, y, z in plate.verts], plate.faces, plate.slots)
 
 
-def door_span(p: Params) -> tuple[float, float]:
-    d = p["staff_door"]
-    return d["x"] - d["width"] / 2, d["x"] + d["width"] / 2
-
-
 def concourse_walls(p: Params) -> MeshData:
-    """Box walls (slot 0) with the passage mouths, the staff door hole and its dark reveal (slot 1), the walls round
-    the public concourse (the back of house behind them is closed, no interiors) and the ticket office room."""
+    """Box walls (slot 0) with the passage mouths, the walls round the public concourse (the back of house behind
+    them is closed, no interiors) with the staff door holes and their dark reveals (slot 1), and the room walls."""
     lv = p["levels"]
-    hw, hz = p["box"]["width"] / 2, inner_z(p)
+    hz = inner_z(p)
     x0, x1 = outer_x(p)
     y0, y1 = lv["concourse_ffl"], concourse_ceiling_y(p)
-    d = p["staff_door"]
-    d0, d1 = door_span(p)
-    if not (any(r[0] < d0 and d1 < r[1] and abs(r[2 if d["wall_side"] < 0 else 3] - d["wall_side"] * hz) < EPS for r in open_rects(p)) and d["height"] < lv["concourse_height"]):
-        raise RuntimeError("staff_door must fit inside a box wall of a public concourse rect")
     out = MeshData()
     for sign, zs in zip((-1, 1), box_shell(p)):
         holes = [(a, b, y0, y1) for side, a, b in passage_mouths(p) if side == sign]
-        if sign == d["wall_side"]:
-            holes.append((d0, d1, y0, y0 + d["height"]))
-            out.extend(box(d0, d1, y0, y0 + d["height"], *sorted((sign * hw, sign * (hw - d["reveal_depth"])))), slot=1)
         out.extend(wall_with_holes((x0, x1, y0, y1), zs[0], zs[1], holes))
     for xs in end_walls_x(p):
         out.extend(box(*xs, y0, y1, -hz, hz))
-    out.extend(wall_boxes(public_and_passage_walls(p)[0], y0, y1))
-    out.extend(ticket_office_walls(p))
+    out.extend(walls_with_doors(p, public_and_passage_walls(p)[0], y0, y1))
+    for d in p["staff_doors"]:
+        out.extend(staff_door_parts(p, d)[1], slot=1)
+    for room, front in rooms(p):
+        out.extend(wall_room(p, room, front)[0])
     return out
 
 
-def office_frame(p: Params) -> tuple[float, float, float, float, float]:
-    """x0, x1, the box wall inner face z_in, the office front face z_front, and the inward sign."""
+# ---------- rooms, staff doors, fences, kiosks (local frame: back face on the wall at z 0, front towards +Z) ----------
+
+
+def placed(p: Params, mesh: MeshData, a: Params) -> MeshData:
+    """Local mesh (y from the concourse floor) at item a: (x, z) on the wall face, turned by rotation_deg."""
+    return transformed(mesh, a["x"], p["levels"]["concourse_ffl"], a["z"], a["rotation_deg"])
+
+
+def plan_rect(a: Params, x0: float, x1: float, z0: float, z1: float) -> Rect:
+    """World plan rect of the local rect (x0, x1, z0, z1) of item a (rotation_deg a multiple of 90)."""
+    pts = transformed(MeshData([(x, 0.0, z) for x in (x0, x1) for z in (z0, z1)]), a["x"], 0.0, a["z"], a["rotation_deg"]).verts
+    xs, zs = [round(v[0], COORD_DECIMALS) for v in pts], [round(v[2], COORD_DECIMALS) for v in pts]
+    return (min(xs), max(xs), min(zs), max(zs))
+
+
+def rooms(p: Params) -> list[tuple[Params, str]]:
+    """(room, front) for every ticket office (window), amenity (doors) and retail unit (shopfront)."""
     o = p["ticket_office"]
-    hz = inner_z(p)
-    side = o["wall_side"]
-    z_in = side * hz
-    return o["x"] - o["width"] / 2, o["x"] + o["width"] / 2, z_in, z_in - side * o["depth"], -side
+    return (
+        [({**t, "width": o["width"], "depth": o["depth"]}, "window") for t in p["ticket_offices"]]
+        + [(a, "doors") for a in p["amenities"]]
+        + [(r, "shopfront") for r in p["retail_units"]]
+    )
 
 
-def ticket_office_walls(p: Params) -> MeshData:
-    """Room against the box wall: two side walls and a front wall with a counter-height sill, a window opening
-    between jambs and a head up to the ceiling."""
-    o, lv = p["ticket_office"], p["levels"]
-    x0, x1, z_in, z_front, inward = office_frame(p)
-    if not (any(r[0] < x0 and x1 < r[1] and r[2] <= min(z_in, z_front) and max(z_in, z_front) <= r[3] for r in open_rects(p)) and o["counter_height"] + o["counter_thickness"] < o["window_top"] < lv["concourse_height"]):
-        raise RuntimeError("ticket_office must fit a public concourse rect: counter below window_top below the ceiling")
-    y0, y1 = lv["concourse_ffl"], lv["concourse_ffl"] + lv["concourse_height"]
-    wt, jb = o["wall_thickness"], o["jamb_width"]
-    zf = sorted((z_front, z_front - inward * wt))
-    room = sorted((z_front, z_in))
+def wall_room(p: Params, room: Params, front: str) -> tuple[MeshData, MeshData, MeshData]:
+    """(walls, glass, steel) of a room against a wall: two side walls up to the ceiling and a front wall, one of
+    window (ticket office: sill, glazed window between jambs, head, counter through it), doors (solid front with
+    door openings, closed leaves) or shopfront (glass with one door opening, solid head)."""
+    o, r = p["ticket_office"], p["room"]
+    h = p["levels"]["concourse_height"]
+    t = o["wall_thickness"] if front == "window" else r["wall_thickness"]
+    hw, d = room["width"] / 2, room["depth"]
+    zf = (d - t, d)
+    zc, g = d - t / 2, p["railings"]["glass_thickness"] / 2
+    fx0, fx1 = -hw + t, hw - t
+    walls, glass, steel = MeshData(), MeshData(), MeshData()
+    walls.extend(box(-hw, fx0, 0.0, h, 0.0, d))
+    walls.extend(box(fx1, hw, 0.0, h, 0.0, d))
+    dw, dh = r["door_width"], r["door_height"]
+    if front == "window":
+        if not o["counter_height"] + o["counter_thickness"] < o["window_top"] < h:
+            raise RuntimeError("ticket_office: counter below window_top below the ceiling")
+        ch, wt, jb = o["counter_height"], o["window_top"], o["jamb_width"]
+        walls.extend(box(fx0, fx1, 0.0, ch, *zf))
+        walls.extend(box(fx0, fx1, wt, h, *zf))
+        walls.extend(box(fx0, -hw + jb, ch, wt, *zf))
+        walls.extend(box(hw - jb, fx1, ch, wt, *zf))
+        glass.extend(box(-hw + jb, hw - jb, ch + o["counter_thickness"], wt, zc - g, zc + g))
+        steel.extend(box(-hw + jb, hw - jb, ch, ch + o["counter_thickness"], d - t - o["counter_depth"], d + o["counter_depth"]))
+    elif front == "doors":
+        if not dh < h or any(not fx0 < x - dw / 2 < x + dw / 2 < fx1 for x in room["doors"]):
+            raise RuntimeError(f"{room['kind']}: door openings must fit the front wall and the ceiling")
+        walls.extend(wall_with_holes((fx0, fx1, 0.0, h), *zf, [(x - dw / 2, x + dw / 2, 0.0, dh) for x in room["doors"]]))
+        lt = r["leaf_thickness"] / 2
+        for x in room["doors"]:
+            steel.extend(box(x - dw / 2, x + dw / 2, 0.0, dh, zc - lt, zc + lt))
+    else:
+        head = r["shopfront_head"]
+        if not (dh < head < h and fx0 < -dw / 2):
+            raise RuntimeError(f"{room['id']}: shop door below shopfront_head below the ceiling, inside the front")
+        walls.extend(box(fx0, fx1, head, h, *zf))
+        for x0, x1, y0 in ((fx0, -dw / 2, 0.0), (dw / 2, fx1, 0.0), (-dw / 2, dw / 2, dh)):
+            glass.extend(box(x0, x1, y0, head, zc - g, zc + g))
+    return placed(p, walls, room), placed(p, glass, room), placed(p, steel, room)
+
+
+def staff_door_hole(p: Params, d: Params) -> Rect:
+    """Plan rect of the opening through the wall behind the door's (x, z)."""
+    s = p["staff_door"]
+    return plan_rect(d, -s["width"] / 2, s["width"] / 2, -p["finishes"]["wall_thickness"], 0.0)
+
+
+def staff_door_parts(p: Params, d: Params) -> tuple[MeshData, MeshData]:
+    """(stainless architrave proud of the wall face, dark reveal panel at the outer face of the opening)."""
+    s = p["staff_door"]
+    hw, h, fw, fd = s["width"] / 2, s["height"], s["frame_width"], s["frame_depth"]
+    t = p["finishes"]["wall_thickness"]
+    frame = MeshData()
+    frame.extend(box(-hw - fw, -hw, 0.0, h, 0.0, fd))
+    frame.extend(box(hw, hw + fw, 0.0, h, 0.0, fd))
+    frame.extend(box(-hw - fw, hw + fw, h, h + fw, 0.0, fd))
+    reveal = box(-hw, hw, 0.0, h, -t, -t + s["reveal_depth"])
+    return placed(p, frame, d), placed(p, reveal, d)
+
+
+def door_holes(p: Params, footprints: list[Rect]) -> list[Rect]:
+    """Staff door openings; raises if one is not inside exactly one of the wall footprints."""
+    holes = [staff_door_hole(p, d) for d in p["staff_doors"]]
+    for h in holes:
+        if sum(contains(w, h) for w in footprints) != 1 or any(intersects(w, h) and not contains(w, h) for w in footprints):
+            raise RuntimeError(f"staff door opening {h} must lie inside exactly one public boundary wall")
+    return holes
+
+
+def walls_with_doors(p: Params, footprints: list[Rect], y0: float, y1: float) -> MeshData:
+    """Wall boxes over `footprints`, with a staff door opening through the wall that holds each door. Raises if a
+    door is not inside exactly one wall."""
+    holes = door_holes(p, footprints)
+    top = y0 + p["staff_door"]["height"]
+    if not top < y1:
+        raise RuntimeError("staff_door: height must stay below the ceiling")
     out = MeshData()
-    out.extend(box(x0, x0 + wt, y0, y1, *room))
-    out.extend(box(x1 - wt, x1, y0, y1, *room))
-    out.extend(box(x0 + wt, x1 - wt, y0, y0 + o["counter_height"], *zf))
-    out.extend(box(x0 + wt, x1 - wt, y0 + o["window_top"], y1, *zf))
-    out.extend(box(x0 + wt, x0 + jb, y0 + o["counter_height"], y0 + o["window_top"], *zf))
-    out.extend(box(x1 - jb, x1 - wt, y0 + o["counter_height"], y0 + o["window_top"], *zf))
+    for w in footprints:
+        mine = [h for h in holes if contains(w, h)]
+        if not mine:
+            out.extend(box(w[0], w[1], y0, y1, w[2], w[3]))
+        elif w[1] - w[0] > w[3] - w[2]:
+            out.extend(wall_with_holes((w[0], w[1], y0, y1), w[2], w[3], [(h[0], h[1], y0, top) for h in mine]))
+        else:
+            m = wall_with_holes((w[2], w[3], y0, y1), w[0], w[1], [(h[2], h[3], y0, top) for h in mine])
+            out.extend(MeshData([(z, y, x) for x, y, z in m.verts], m.faces, m.slots))
     return out
 
 
-def ticket_office_glass(p: Params) -> MeshData:
-    o, y0 = p["ticket_office"], p["levels"]["concourse_ffl"]
-    x0, x1, _, z_front, inward = office_frame(p)
-    zc, g = z_front - inward * o["wall_thickness"] / 2, p["railings"]["glass_thickness"] / 2
-    return box(x0 + o["jamb_width"], x1 - o["jamb_width"], y0 + o["counter_height"] + o["counter_thickness"], y0 + o["window_top"], zc - g, zc + g)
+def staff_door_leaf(p: Params, d: Params) -> tuple[tuple[float, float, float], MeshData]:
+    """Hinge point (the door's local -X jamb on the wall face) and the closed leaf, flush in the opening, in an
+    unrotated node frame at the hinge: open = rotate by -swing_angle_deg about +Y (local +X towards local +Z)."""
+    s = p["staff_door"]
+    hinge = placed(p, MeshData([(-s["width"] / 2, 0.0, 0.0)]), d).verts[0]
+    leaf = transformed(box(0.0, s["width"], 0.0, s["height"], -s["leaf_thickness"], 0.0), 0.0, 0.0, 0.0, d["rotation_deg"])
+    return hinge, leaf
 
 
-def ticket_office_counter(p: Params) -> MeshData:
-    """Counter top through the window: counter_depth out into the concourse and as far into the office."""
-    o, y0 = p["ticket_office"], p["levels"]["concourse_ffl"]
-    x0, x1, _, z_front, inward = office_frame(p)
-    zs = sorted((z_front + inward * o["counter_depth"], z_front - inward * (o["wall_thickness"] + o["counter_depth"])))
-    return box(x0 + o["jamb_width"], x1 - o["jamb_width"], y0 + o["counter_height"], y0 + o["counter_height"] + o["counter_thickness"], *zs)
+def kiosk_dims(p: Params, k: Params) -> Params:
+    return p["kiosk"]["types"][k["type"]]
 
 
-def staff_door_frame(p: Params) -> MeshData:
-    d, y0 = p["staff_door"], p["levels"]["concourse_ffl"]
-    hz = inner_z(p)
-    d0, d1 = door_span(p)
-    fw, side = d["frame_width"], d["wall_side"]
-    zs = sorted((side * hz, side * (hz - d["frame_depth"])))
+def kiosk_parts(p: Params) -> MeshData:
+    """Kiosk bodies and info counters (slot 0) and the kiosks' screen panels (slot 1), wall_gap off the wall."""
+    q = p["kiosk"]
+    gap, inset = q["wall_gap"], q["screen_inset"]
     out = MeshData()
-    out.extend(box(d0 - fw, d0, y0, y0 + d["height"], *zs))
-    out.extend(box(d1, d1 + fw, y0, y0 + d["height"], *zs))
-    out.extend(box(d0 - fw, d1 + fw, y0 + d["height"], y0 + d["height"] + fw, *zs))
+    for k in p["kiosks"]:
+        dm = kiosk_dims(p, k)
+        hw, h, d = dm["width"] / 2, dm["height"], dm["depth"]
+        if not q["screen_bottom"] < h - inset:
+            raise RuntimeError(f"kiosk {k['type']}: screen_bottom must lie below its top less screen_inset")
+        out.extend(placed(p, box(-hw, hw, 0.0, h, gap, gap + d), k))
+        out.extend(placed(p, box(-hw + inset, hw - inset, q["screen_bottom"], h - inset, gap + d, gap + d + q["screen_thickness"]), k), slot=1)
+    c = p["info_counter"]
+    for i in p["info_points"]:
+        out.extend(placed(p, box(-c["width"] / 2, c["width"] / 2, 0.0, c["height"], gap, gap + c["depth"]), i))
     return out
+
+
+def gate_line(p: Params) -> tuple[Params, Params]:
+    gates = sorted((f for f in p["facilities"] if f["kind"] == "gate"), key=lambda f: f["x"])
+    return gates[0], gates[-1]
+
+
+def fence_runs(p: Params) -> list[tuple[str, float, float, float]]:
+    """(axis, fixed coordinate, start, end) of each paid-area fence line: along X at side_fence_z between the gate
+    lines, along Z at each gate x from its footprint to side_fence_z and from the -Z box wall to its footprint."""
+    g1, g2 = gate_line(p)
+    fz, hz = p["paid_area"]["side_fence_z"], inner_z(p)
+    runs = [("x", fz, g1["x"], g2["x"])]
+    for g in (g1, g2):
+        fp = footprint(g)
+        runs += [("z", g["x"], fp[3], fz), ("z", g["x"], -hz, fp[2])]
+    return runs
+
+
+def fences(p: Params) -> tuple[MeshData, MeshData]:
+    """Glass panels and stainless top rail (railings dims) along the paid-area fence runs. The X run's rail reaches
+    rail_width / 2 past its ends over the corners, the Z runs stop short of side_fence_z, so no two parts overlap."""
+    r = p["railings"]
+    g, w = r["glass_thickness"] / 2, r["rail_width"] / 2
+    y0 = p["levels"]["concourse_ffl"]
+    under, top = y0 + r["height"] - r["rail_depth"], y0 + r["height"]
+    fz = p["paid_area"]["side_fence_z"]
+    glass, rail = MeshData(), MeshData()
+    for axis, c, a, b in fence_runs(p):
+        if axis == "x":
+            glass.extend(box(a, b, y0, under, c - g, c + g))
+            rail.extend(box(a - w, b + w, under, top, c - w, c + w))
+        else:
+            gb, rb = (b - g, b - w) if abs(b - fz) < EPS else (b, b)
+            glass.extend(box(c - g, c + g, y0, under, a, gb))
+            rail.extend(box(c - w, c + w, under, top, a, rb))
+    return glass, rail
+
+
+def item_rects(p: Params) -> list[tuple[str, Rect]]:
+    """Plan rects of every room, staff door swing, kiosk, info counter and fence run."""
+    q = p["kiosk"]
+    out = [(f"{front} room at ({r['x']}, {r['z']})", plan_rect(r, -r["width"] / 2, r["width"] / 2, 0.0, r["depth"])) for r, front in rooms(p)]
+    w = p["staff_door"]["width"]
+    out += [(f"staff door at ({d['x']}, {d['z']})", plan_rect(d, -w / 2, w / 2, 0.0, w)) for d in p["staff_doors"]]
+    for k in p["kiosks"]:
+        dm = kiosk_dims(p, k)
+        out.append((f"{k['type']} kiosk at ({k['x']}, {k['z']})", plan_rect(k, -dm["width"] / 2, dm["width"] / 2, q["wall_gap"], q["wall_gap"] + dm["depth"])))
+    c = p["info_counter"]
+    out += [(f"info counter at ({i['x']}, {i['z']})", plan_rect(i, -c["width"] / 2, c["width"] / 2, q["wall_gap"], q["wall_gap"] + c["depth"])) for i in p["info_points"]]
+    rw = p["railings"]["rail_width"] / 2
+    for axis, c0, a, b in fence_runs(p):
+        end = b - rw if abs(b - p["paid_area"]["side_fence_z"]) < EPS else b
+        out.append((f"fence {axis} {c0}", (a, b, c0 - rw, c0 + rw) if axis == "x" else (c0 - rw, c0 + rw, a, end)))
+    return out
+
+
+def check_rooms(p: Params) -> None:
+    """Rooms, door swings, kiosks, counters and fences lie inside the public rects, clear of every concourse-floor
+    void, passage rect, passage mouth (the wall_thickness deep band in front of the box-wall opening), gate footprint
+    and each other; every staff door opening lies in a public boundary wall. Raises RuntimeError."""
+    hz, t = inner_z(p), p["finishes"]["wall_thickness"]
+    obstacles = [(f"void {v}", v) for v in voids(p, "platform") + voids(p, "concourse")]
+    obstacles += [(f"passage {r}", r) for r in passage_rects(p)]
+    obstacles += [(f"passage mouth {a}..{b}", (a, b, *sorted((side * hz, side * (hz - t))))) for side, a, b in passage_mouths(p)]
+    obstacles += [(f["id"], footprint(f)) for f in p["facilities"] if f["kind"] == "gate"]
+    door_holes(p, public_and_passage_walls(p)[0])
+    items = item_rects(p)
+    public = public_rects(p)
+    for i, (name, r) in enumerate(items):
+        if not covered(r, public):
+            raise RuntimeError(f"{name}: {r} must lie inside the public concourse rects")
+        for other, o in obstacles + items[i + 1 :]:
+            if intersects(r, o):
+                raise RuntimeError(f"{name}: {r} overlaps {other}")
 
 
 def concourse_ceiling_y(p: Params) -> float:
@@ -510,14 +664,19 @@ def railing_parts(p: Params, f: Params) -> tuple[MeshData, MeshData]:
 
 def shell_glass(p: Params) -> MeshData:
     out = railings(p)[0]
-    out.extend(ticket_office_glass(p))
+    out.extend(fences(p)[0])
+    for room, front in rooms(p):
+        out.extend(wall_room(p, room, front)[1])
     return out
 
 
 def shell_steel(p: Params) -> MeshData:
     out = railings(p)[1]
-    out.extend(ticket_office_counter(p))
-    out.extend(staff_door_frame(p))
+    out.extend(fences(p)[1])
+    for room, front in rooms(p):
+        out.extend(wall_room(p, room, front)[2])
+    for d in p["staff_doors"]:
+        out.extend(staff_door_parts(p, d)[0])
     return out
 
 
@@ -786,19 +945,16 @@ def add_baffles(p: Params, mats: dict[str, bpy.types.Material]) -> None:
             i += 1
 
 
-def add_staff_door(p: Params, mats: dict[str, bpy.types.Material]) -> None:
-    """Leaf node at the hinge (the door's -X jamb on the wall face), closed at rest, flush in the wall opening."""
-    d = p["staff_door"]
-    hz = inner_z(p)
-    side = d["wall_side"]
-    d0, _ = door_span(p)
-    node = link(bpy.data.objects.new("SHELL-staff-door", None))
-    node.location = to_blender((d0, p["levels"]["concourse_ffl"], side * hz))
-    node["hingeAxis"] = "y"
-    node["swingAngleDeg"] = side * d["swing_angle_deg"]
-    node["restState"] = "closed"
-    leaf = box(0.0, d["width"], 0.0, d["height"], *sorted((0.0, side * d["leaf_thickness"])))
-    add_mesh_object("SHELL-staff-door-leaf", leaf, ["mat.wall-panel"], mats, node)
+def add_staff_doors(p: Params, mats: dict[str, bpy.types.Material]) -> None:
+    """SHELL-staff-door-<n> hinge nodes (unrotated) with the closed leaf child SHELL-staff-door-<n>-leaf."""
+    for n, d in enumerate(p["staff_doors"], start=1):
+        hinge, leaf = staff_door_leaf(p, d)
+        node = link(bpy.data.objects.new(f"SHELL-staff-door-{n}", None))
+        node.location = to_blender(hinge)
+        node["hingeAxis"] = "y"
+        node["swingAngleDeg"] = -p["staff_door"]["swing_angle_deg"]
+        node["restState"] = "closed"
+        add_mesh_object(f"SHELL-staff-door-{n}-leaf", leaf, ["mat.wall-panel"], mats, node)
 
 
 def add_street_lift_empty(p: Params, a: Params) -> None:
@@ -864,6 +1020,7 @@ def build(p: Params) -> dict[str, list[bpy.types.Object]]:
         ("SHELL-led-strips", led_strips(p), [LED_TOKEN]),
         ("SHELL-wells", well_walls(p), ["mat.wall-white"]),
         ("SHELL-street", street(p), ["mat.track-slab", "mat.stainless"]),
+        ("SHELL-kiosks", kiosk_parts(p), ["mat.wall-panel", "mat.sign-panel"]),
     ]
     levels: dict[str, list[bpy.types.Object]] = {}
     level_mats: dict[str, bpy.types.Material] = {}
@@ -875,7 +1032,7 @@ def build(p: Params) -> dict[str, list[bpy.types.Object]]:
     for name, data, tokens in unlit:
         add_mesh_object(name, data, tokens, mats)
     add_baffles(p, mats)
-    add_staff_door(p, mats)
+    add_staff_doors(p, mats)
     for f in sorted(p["facilities"] + psd_anchors(p) + entrance_anchors(p), key=lambda f: f["id"]):
         add_facility_empty(p, f)
     for a in street_lift_anchors(p):
@@ -895,6 +1052,7 @@ def main() -> None:
     params: Params = json.loads(params_path.read_text(encoding="utf-8"))
     open_rects(params)
     check_entrances(params)
+    check_rooms(params)
     compat.reset_scene()
     levels = build(params)
     out_path.parent.mkdir(parents=True, exist_ok=True)

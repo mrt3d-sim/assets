@@ -106,11 +106,20 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   trackbed sits `rail_height + slab_thickness` lower). glass railings (1.1 m, stainless top rail)
   round every ESC-P / STR-P void in the concourse floor, open at the void's local +X end (upper landing); the
   setback shrinks to half the gap where a STR-C stair block stands beside the void. Static glass and stainless are
-  merged by material: `SHELL-glass` (railings, ticket office window) and `SHELL-steel` (railing rails, office counter,
-  staff door frame). Staff door: node `SHELL-staff-door` at the hinge on the -Z wall (x -4.5, y 8), child
-  `SHELL-staff-door-leaf`, extras `{ hingeAxis: "y", swingAngleDeg: -90, restState: "closed" }` (open = rotate,
-  into the concourse); a dark reveal closes the opening. Ticket office: a room on the +Z wall at x -62..-58,
-  2.4 m deep, counter and window, part of `SHELL-concourse-walls` (lightmapped). Partition: floor-to-ceiling wall
+  merged by material: `SHELL-glass` (railings, paid-area fences, ticket office windows, shopfronts) and
+  `SHELL-steel` (railing and fence rails, office counters, amenity door leaves, staff door frames). Paid area: a
+  glass fence (railings dims) along z 6.74 from GATE-1 to GATE-2 and at each gate x from the gate footprint to that
+  line and from the -Z box wall to the footprint. Staff doors: nodes `SHELL-staff-door-1` (S, corridor end wall
+  x -207.52, hinge z 6.6) and `SHELL-staff-door-2` (N, hall wall x 68.96, hinge z -5.5) at the hinge on y 8,
+  unrotated, each with child `SHELL-staff-door-<n>-leaf` (closed, in the wall opening), extras `{ hingeAxis: "y",
+  swingAngleDeg: -90, restState: "closed" }` (open = rotate the node by swingAngleDeg about +Y, into the concourse);
+  the opening is cut in the public boundary wall with a dark reveal. Rooms against a public wall (`params/shell.yaml`
+  `ticket_offices`, `amenities`, `retail_units`), walls in `SHELL-concourse-walls` (lightmapped): two ticket offices
+  (counter and window) on the unpaid side, toilets and nursing room (solid fronts, closed door leaves) in the paid
+  area, prayer room and health post on the corridor, two retail units (glass fronts). `SHELL-kiosks`
+  (`mat.wall-panel`, screens `mat.sign-panel`): 7 generic kiosks (vending, ATM, top-up) and 2 info counters.
+  shell.py raises if a room, door, kiosk, counter or fence overlaps a void, a passage or its mouth, a gate footprint
+  or another of them. Partition: floor-to-ceiling wall
   on the platform centreline over x -60..60 (`partition.end_margin` 10 m from each platform end) minus every
   platform facility footprint on the centreline plus 3 m (`end_clearance`): x -60..-42.91, -19.41..-15.13,
   8.37..15.36 and 44.22..60, part of
