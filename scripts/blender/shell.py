@@ -81,7 +81,7 @@ def street_rise(p: Params) -> float:
 def open_rects(p: Params) -> list[Rect]:
     """Public concourse rects (params concourse.public) plus any entrance passage rects, sorted; they must not
     overlap and must form one connected area (a rect touches another along an edge of positive length)."""
-    rects = sorted((r["x0"], r["x1"], r["z0"], r["z1"]) for r in p["concourse"]["public"] + [q for e in p["entrances"] for q in e.get("passage", [])])
+    rects = sorted(public_rects(p) + passage_rects(p))
     for i, a in enumerate(rects):
         for b in rects[i + 1 :]:
             if overlap(a[0], a[1], b[0], b[1]) > EPS and overlap(a[2], a[3], b[2], b[3]) > EPS:
@@ -119,7 +119,11 @@ def subtract(span: tuple[float, float], cuts: list[tuple[float, float]]) -> list
 
 
 def wall_footprints(rects: list[Rect], skip_lines: list[tuple[str, float]], t: float) -> list[Rect]:
-    """Plan footprints of the walls round the union of `rects`, t thick, placed outside it: every rect edge minus the
+    return [w for w, _ in owned_wall_footprints(rects, skip_lines, t)]
+
+
+def owned_wall_footprints(rects: list[Rect], skip_lines: list[tuple[str, float]], t: float) -> list[tuple[Rect, Rect]]:
+    """(wall, rect it bounds) pairs. Plan footprints of the walls round the union of `rects`, t thick, placed outside it: every rect edge minus the
     intervals it shares with a neighbour on its outer side; edges on a skip line (x or z = value, the box inner
     faces) are left out. Walls along Z own the corners: a wall along X reaches t past a convex corner to close it
     and stops t short of an inside corner, where the neighbour's wall along Z stands. Raises if two walls overlap."""
@@ -136,7 +140,7 @@ def wall_footprints(rects: list[Rect], skip_lines: list[tuple[str, float]], t: f
             return -t
         return t if not inside(x, z - out_dir * EPS) else 0.0
 
-    out: list[Rect] = []
+    out: list[tuple[Rect, Rect]] = []
     for r in rects:
         x0, x1, z0, z1 = r
         for z, out_dir in ((z0, -1), (z1, 1)):
@@ -144,25 +148,38 @@ def wall_footprints(rects: list[Rect], skip_lines: list[tuple[str, float]], t: f
                 continue
             cuts = [(o[0], o[1]) for o in rects if o is not r and abs((o[3] if out_dir < 0 else o[2]) - z) < EPS]
             for a, b in subtract((x0, x1), cuts):
-                out.append((a - end_shift(a - EPS, z, out_dir), b + end_shift(b + EPS, z, out_dir), *sorted((z, z + out_dir * t))))
+                out.append(((a - end_shift(a - EPS, z, out_dir), b + end_shift(b + EPS, z, out_dir), *sorted((z, z + out_dir * t))), r))
         for x, out_dir in ((x0, -1), (x1, 1)):
             if skipped("x", x):
                 continue
             cuts = [(o[2], o[3]) for o in rects if o is not r and abs((o[1] if out_dir < 0 else o[0]) - x) < EPS]
             for a, b in subtract((z0, z1), cuts):
-                out.append((*sorted((x, x + out_dir * t)), a, b))
-    for i, a in enumerate(out):
-        for b in out[i + 1 :]:
+                out.append(((*sorted((x, x + out_dir * t)), a, b), r))
+    for i, (a, _) in enumerate(out):
+        for b, _ in out[i + 1 :]:
             if overlap(a[0], a[1], b[0], b[1]) > EPS and overlap(a[2], a[3], b[2], b[3]) > EPS:
                 raise RuntimeError(f"boundary walls {a} and {b} overlap")
     return out
 
 
 def boundary_walls(rects: list[Rect], skip_lines: list[tuple[str, float]], t: float, y0: float, y1: float) -> MeshData:
+    return wall_boxes(wall_footprints(rects, skip_lines, t), y0, y1)
+
+
+def wall_boxes(footprints: list[Rect], y0: float, y1: float) -> MeshData:
     out = MeshData()
-    for x0, x1, z0, z1 in wall_footprints(rects, skip_lines, t):
+    for x0, x1, z0, z1 in footprints:
         out.extend(box(x0, x1, y0, y1, z0, z1))
     return out
+
+
+def public_and_passage_walls(p: Params) -> tuple[list[Rect], list[Rect]]:
+    """Wall footprints round the union of the public rects and every passage rect (joins stay open), split into
+    those bounding a public rect and those bounding a passage rect; the box inner faces are left to the box walls."""
+    hz = inner_z(p)
+    passages = set(passage_rects(p))
+    owned = owned_wall_footprints(open_rects(p), [("z", -hz), ("z", hz)], p["finishes"]["wall_thickness"])
+    return [w for w, r in owned if r not in passages], [w for w, r in owned if r in passages]
 
 
 def rail_top(p: Params) -> float:
@@ -308,9 +325,9 @@ def door_span(p: Params) -> tuple[float, float]:
 
 
 def concourse_walls(p: Params) -> MeshData:
-    """Box walls (slot 0) with the staff door hole and its dark reveal (slot 1), the walls round the public
-    concourse (the back of house behind them is closed, no interiors) and the ticket office room."""
-    lv, t = p["levels"], p["finishes"]["wall_thickness"]
+    """Box walls (slot 0) with the passage mouths, the staff door hole and its dark reveal (slot 1), the walls round
+    the public concourse (the back of house behind them is closed, no interiors) and the ticket office room."""
+    lv = p["levels"]
     hw, hz = p["box"]["width"] / 2, inner_z(p)
     x0, x1 = outer_x(p)
     y0, y1 = lv["concourse_ffl"], concourse_ceiling_y(p)
@@ -320,14 +337,14 @@ def concourse_walls(p: Params) -> MeshData:
         raise RuntimeError("staff_door must fit inside a box wall of a public concourse rect")
     out = MeshData()
     for sign, zs in zip((-1, 1), box_shell(p)):
+        holes = [(a, b, y0, y1) for side, a, b in passage_mouths(p) if side == sign]
         if sign == d["wall_side"]:
-            out.extend(wall_with_holes((x0, x1, y0, y1), zs[0], zs[1], [(d0, d1, y0, y0 + d["height"])]))
+            holes.append((d0, d1, y0, y0 + d["height"]))
             out.extend(box(d0, d1, y0, y0 + d["height"], *sorted((sign * hw, sign * (hw - d["reveal_depth"])))), slot=1)
-        else:
-            out.extend(box(x0, x1, y0, y1, *zs))
+        out.extend(wall_with_holes((x0, x1, y0, y1), zs[0], zs[1], holes))
     for xs in end_walls_x(p):
         out.extend(box(*xs, y0, y1, -hz, hz))
-    out.extend(boundary_walls(open_rects(p), [("z", -hz), ("z", hz)], t, y0, y1))
+    out.extend(wall_boxes(public_and_passage_walls(p)[0], y0, y1))
     out.extend(ticket_office_walls(p))
     return out
 
@@ -606,6 +623,152 @@ def entrance_anchors(p: Params) -> list[Params]:
     return [{"id": e["id"], "kind": "entrance", "level": "street", "x": e["x"], "y": y, "z": e["z"], "rotation_deg": e["rotation_deg"]} for e in p["entrances"]]
 
 
+# ---------- entrances: passages, wells, canopies, street lifts ----------
+
+
+def rect_of(r: Params) -> Rect:
+    return (r["x0"], r["x1"], r["z0"], r["z1"])
+
+
+def passage_rects(p: Params, letters: str | None = None) -> list[Rect]:
+    """Passage rects of every entrance (or of the entrances ENT-<letter> for each letter in `letters`), sorted."""
+    return sorted(rect_of(q) for e in p["entrances"] if letters is None or e["id"][-1] in letters for q in e.get("passage", []))
+
+
+def passage_mouths(p: Params) -> list[tuple[int, float, float]]:
+    """(wall side -1 / 1, x0, x1) of each opening in a long box wall where a passage rect runs out through it; the
+    opening is wall_thickness wider on each side, where the passage's side walls cross the box wall."""
+    hz, t = inner_z(p), p["finishes"]["wall_thickness"]
+    out = []
+    for x0, x1, z0, z1 in passage_rects(p):
+        if z0 <= hz + EPS and z1 > hz + EPS:
+            out.append((1, x0 - t, x1 + t))
+        if z1 >= -hz - EPS and z0 < -hz - EPS:
+            out.append((-1, x0 - t, x1 + t))
+    return sorted(out)
+
+
+def outside_box(p: Params, r: Rect) -> list[Rect]:
+    """The parts of rect r beyond the long box walls' inner faces (the box has its own floor and ceiling)."""
+    hz = inner_z(p)
+    parts = [(r[0], r[1], max(r[2], hz), r[3]), (r[0], r[1], r[2], min(r[3], -hz))]
+    return [q for q in parts if q[3] - q[2] > EPS]
+
+
+def street_lift_footprints(p: Params) -> list[Rect]:
+    return [footprint(s) for s in p["street_lifts"]]
+
+
+def wells(p: Params) -> list[Rect]:
+    return sorted(rect_of(w) for e in p["entrances"] for w in e.get("wells", []))
+
+
+def canopy_posts(p: Params, c: Rect) -> list[Rect]:
+    """One square post in each corner of canopy rect c."""
+    w = p["entrance"]["canopy_post"]
+    return [(x, x + w, z, z + w) for x in (c[0], c[1] - w) for z in (c[2], c[3] - w)]
+
+
+def contains(outer: Rect, inner: Rect) -> bool:
+    return outer[0] <= inner[0] + EPS and inner[1] <= outer[1] + EPS and outer[2] <= inner[2] + EPS and inner[3] <= outer[3] + EPS
+
+
+def covered(r: Rect, rects: list[Rect]) -> bool:
+    """r lies inside the union of `rects` (which do not overlap, open_rects): their overlaps with r add up to r."""
+    area = sum(max(0.0, overlap(r[0], r[1], q[0], q[1])) * max(0.0, overlap(r[2], r[3], q[2], q[3])) for q in rects)
+    return abs(area - (r[1] - r[0]) * (r[3] - r[2])) < EPS
+
+
+def intersects(a: Rect, b: Rect) -> bool:
+    return overlap(a[0], a[1], b[0], b[1]) > EPS and overlap(a[2], a[3], b[2], b[3]) > EPS
+
+
+def check_entrances(p: Params) -> None:
+    """Every concourse-level escalator / stair and street stair lies inside exactly one well, of its own entrance for
+    a street stair; every well and canopy lies inside its entrance's passage rects; every street lift inside the
+    passages of its entrances and clear of the wells; no canopy post stands in a well. Raises RuntimeError."""
+    owner = {rect_of(w): e["id"] for e in p["entrances"] for w in e.get("wells", [])}
+    for e in p["entrances"]:
+        rects = passage_rects(p, e["id"][-1])
+        for kind in ("wells", "canopies"):
+            for r in e.get(kind, []):
+                if not covered(rect_of(r), rects):
+                    raise RuntimeError(f"{e['id']}: {kind} rect {rect_of(r)} is not inside its passage rects")
+        for c in e.get("canopies", []):
+            for post in canopy_posts(p, rect_of(c)):
+                if any(intersects(post, w) for w in wells(p)):
+                    raise RuntimeError(f"{e['id']}: canopy post {post} stands in a well")
+    circulation = [(f["id"], footprint(f), None) for f in p["facilities"] if f["level"] == "concourse" and f["kind"] in ("escalator", "stair")]
+    circulation += [(f"street stair {s['entrance']}", footprint(s), f"ENT-{s['entrance']}") for s in p["street_stairs"]]
+    for name, fp, entrance in circulation:
+        hits = [w for w in owner if contains(w, fp)]
+        if len(hits) != 1 or (entrance is not None and owner[hits[0]] != entrance):
+            raise RuntimeError(f"{name}: footprint {fp} must lie inside exactly one well{' of ' + entrance if entrance else ''} (inside {len(hits)})")
+    for s in p["street_lifts"]:
+        fp = footprint(s)
+        if not covered(fp, passage_rects(p, s["entrance"])) or any(intersects(fp, w) for w in wells(p)):
+            raise RuntimeError(f"street lift {s['entrance']}: footprint {fp} must lie inside its entrances' passage rects, clear of the wells")
+
+
+def passage_floor(p: Params) -> MeshData:
+    cf = p["levels"]["concourse_ffl"]
+    out = MeshData()
+    for r in passage_rects(p):
+        for q in outside_box(p, r):
+            out.extend(slab(q, cf - p["levels"]["slab"], cf))
+    return out
+
+
+def passage_ceiling(p: Params) -> MeshData:
+    """Ceiling slab at the concourse ceiling height over the passages outside the box, open over the wells and
+    the street lifts."""
+    y0 = concourse_ceiling_y(p)
+    out = MeshData()
+    for r in passage_rects(p):
+        for q in outside_box(p, r):
+            out.extend(slab(q, y0, y0 + p["levels"]["slab"], wells(p) + street_lift_footprints(p)))
+    return out
+
+
+def passage_walls(p: Params) -> MeshData:
+    return wall_boxes(public_and_passage_walls(p)[1], p["levels"]["concourse_ffl"], concourse_ceiling_y(p))
+
+
+def plinth_bottom(p: Params) -> float:
+    return p["levels"]["street_datum"] - p["entrance"]["plinth_thickness"]
+
+
+def well_walls(p: Params) -> MeshData:
+    """Walls round each well and street-lift shaft from the passage ceiling top up to the plinth underside."""
+    t = p["finishes"]["wall_thickness"]
+    y0 = concourse_ceiling_y(p) + p["levels"]["slab"]
+    out = MeshData()
+    for r in wells(p) + street_lift_footprints(p):
+        out.extend(boundary_walls([r], [], t, y0, plinth_bottom(p)))
+    return out
+
+
+def street(p: Params) -> MeshData:
+    """Plinths over the passages outside the box with the wells and street lifts cut out (slot 0, top at the street
+    datum), and the canopies: corner posts and a roof (slot 1)."""
+    e, y = p["entrance"], p["levels"]["street_datum"]
+    roof = y + e["canopy_height"] - e["canopy_roof"]
+    out = MeshData()
+    for r in passage_rects(p):
+        for q in outside_box(p, r):
+            out.extend(slab(q, plinth_bottom(p), y, wells(p) + street_lift_footprints(p)))
+    for c in (rect_of(c) for ent in p["entrances"] for c in ent.get("canopies", [])):
+        for x0, x1, z0, z1 in canopy_posts(p, c):
+            out.extend(box(x0, x1, y, roof, z0, z1), slot=1)
+        out.extend(box(c[0], c[1], roof, y + e["canopy_height"], c[2], c[3]), slot=1)
+    return out
+
+
+def street_lift_anchors(p: Params) -> list[Params]:
+    """LIFT-STREET-<entrance> nodes on the concourse floor, where the lift-street prop stands (not facilities)."""
+    return [{"id": f"LIFT-STREET-{s['entrance']}", "x": s["x"], "z": s["z"], "rotation_deg": s["rotation_deg"]} for s in p["street_lifts"]]
+
+
 # ---------- Blender side ----------
 
 
@@ -636,6 +799,14 @@ def add_staff_door(p: Params, mats: dict[str, bpy.types.Material]) -> None:
     node["restState"] = "closed"
     leaf = box(0.0, d["width"], 0.0, d["height"], *sorted((0.0, side * d["leaf_thickness"])))
     add_mesh_object("SHELL-staff-door-leaf", leaf, ["mat.wall-panel"], mats, node)
+
+
+def add_street_lift_empty(p: Params, a: Params) -> None:
+    obj = link(bpy.data.objects.new(a["id"], None))
+    obj.location = to_blender((a["x"], p["levels"]["concourse_ffl"], a["z"]))
+    obj.rotation_euler = (0.0, 0.0, math.radians(a["rotation_deg"]))
+    obj["propKind"] = "lift-street"
+    obj["level"] = "concourse"
 
 
 def add_facility_empty(p: Params, f: Params) -> None:
@@ -678,6 +849,9 @@ def build(p: Params) -> dict[str, list[bpy.types.Object]]:
         ("concourse", "SHELL-concourse-floor", concourse_floor(p), ["mat.floor-concourse"]),
         ("concourse", "SHELL-concourse-walls", concourse_walls(p), ["mat.wall-white", "mat.sign-panel"]),
         ("concourse", "SHELL-concourse-ceiling", concourse_ceiling(p), ["mat.ceiling-panel"]),
+        ("concourse", "SHELL-passage-floor", passage_floor(p), ["mat.floor-concourse"]),
+        ("concourse", "SHELL-passage-walls", passage_walls(p), ["mat.wall-white"]),
+        ("concourse", "SHELL-passage-ceiling", passage_ceiling(p), ["mat.ceiling-panel"]),
     ]
     unlit: list[tuple[str, MeshData, list[str]]] = [
         ("SHELL-psd-rail-1", psd_rail(p, -1), ["mat.stainless"]),
@@ -688,6 +862,8 @@ def build(p: Params) -> dict[str, list[bpy.types.Object]]:
         ("SHELL-glass", shell_glass(p), ["mat.psd-glass"]),
         ("SHELL-steel", shell_steel(p), ["mat.stainless"]),
         ("SHELL-led-strips", led_strips(p), [LED_TOKEN]),
+        ("SHELL-wells", well_walls(p), ["mat.wall-white"]),
+        ("SHELL-street", street(p), ["mat.track-slab", "mat.stainless"]),
     ]
     levels: dict[str, list[bpy.types.Object]] = {}
     level_mats: dict[str, bpy.types.Material] = {}
@@ -702,6 +878,8 @@ def build(p: Params) -> dict[str, list[bpy.types.Object]]:
     add_staff_door(p, mats)
     for f in sorted(p["facilities"] + psd_anchors(p) + entrance_anchors(p), key=lambda f: f["id"]):
         add_facility_empty(p, f)
+    for a in street_lift_anchors(p):
+        add_street_lift_empty(p, a)
     return levels
 
 
@@ -716,6 +894,7 @@ def main() -> None:
     params_path, out_path = parse_args(sys.argv)
     params: Params = json.loads(params_path.read_text(encoding="utf-8"))
     open_rects(params)
+    check_entrances(params)
     compat.reset_scene()
     levels = build(params)
     out_path.parent.mkdir(parents=True, exist_ok=True)
