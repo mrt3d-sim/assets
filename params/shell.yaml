@@ -385,8 +385,8 @@ lightmap:
     value: 2048
     assumption: "one 2048 px lightmap per level (controller ruling; optimize caps shell textures at 2048)"
   samples:
-    value: 64
-    assumption: "Cycles bake samples per texel; rendering choice. 64 spp alone left visible grain (seed-to-seed RMS 31/255 concourse), so the bake is denoised"
+    value: 128
+    assumption: "Cycles bake samples per texel; rendering choice. 64 spp alone left visible grain (seed-to-seed RMS 31/255 concourse), so the bake is denoised; layout v2 (light through the 3 m deep platform voids) left platform grain 3.59 /255 after denoise at 64 spp, 2.34 at 128 spp"
   denoise:
     value: true
     assumption: "OIDN (compositor Denoise, HDR, CPU) on the float bake before quantising: grain RMS 16.9 -> 1.3 /255 concourse, island-edge brightness unchanged; two runs byte-identical on macOS arm64 (2026-12-04); rendering choice"

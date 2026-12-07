@@ -45,11 +45,12 @@ type Params = {
   concourse: { public: Rect[] };
   track: { bed_depth: number; centre_offset: number; gauge: number; rail_head_width: number };
   railings: { height: number };
-  finishes: { wall_thickness: number };
+  finishes: { wall_thickness: number; stair_riser_max: number };
   partition: { thickness: number; mirror_thickness: number; end_clearance: number; mirror_bottom: number; mirror_top: number };
   staff_door: { x: number; wall_side: number; width: number; height: number; swing_angle_deg: number };
   facilities: { id: string; level: string; x: number; z: number; length: number; width: number; rotation_deg: number }[];
   entrances: { id: string; x: number; z: number; rotation_deg: number }[];
+  street_stairs: { entrance: string; x: number; z: number; length: number; width: number; rotation_deg: number }[];
   lightmap: { exposure: number };
 };
 const params = loadSourced(join(root, "params/shell.yaml")).plain as Params;
@@ -216,6 +217,28 @@ test("partition spans: the centreline over the platform minus end_margin, end_cl
       const [hx] = half(f);
       assert.ok(ends[i + 1]! <= f.x - hx - q.end_clearance + 0.01 || ends[i]! >= f.x + hx + q.end_clearance - 0.01, `span ${ends[i]}..${ends[i + 1]} within end_clearance of ${f.id}`);
     }
+  }
+});
+
+// stair() turns the stepped block by rotation_deg (0 rises +X, 180 -X, -90 +Z, 90 -Z): inside each footprint the
+// top step reaches ffl + rise at the footprint's high end.
+test("stairs rise towards their rotation: 8 m on the platform, 10 m to the street", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
+  const doc = await readGlb(await sharedShell());
+  const pos = node(doc, "SHELL-stairs").getMesh()!.listPrimitives()[0]!.getAttribute("POSITION")!;
+  const verts = Array.from({ length: pos.getCount() }, (_, i) => pos.getElement(i, [0, 0, 0]) as [number, number, number]);
+  const stairs = [...params.facilities.filter((f) => f.id.startsWith("STR-")), ...params.street_stairs.map((s) => ({ ...s, id: `street ${s.entrance}`, level: "concourse" }))];
+  assert.equal(stairs.length, 10);
+  const DIR: Record<number, [number, number]> = { 0: [1, 0], 180: [-1, 0], [-90]: [0, 1], 90: [0, -1] };
+  for (const f of stairs) {
+    const [hx, hz] = half(f);
+    const inside = verts.filter(([x, , z]) => Math.abs(x - f.x) <= hx + 1e-4 && Math.abs(z - f.z) <= hz + 1e-4);
+    const ffl = f.level === "platform" ? params.levels.platform_ffl : params.levels.concourse_ffl;
+    const rise = f.level === "platform" ? 8 : 10;
+    const top = Math.max(...inside.map(([, y]) => y));
+    assert.equal(+top.toFixed(4), ffl + rise, `${f.id}: top`);
+    const [dx, dz] = DIR[f.rotation_deg]!;
+    const tread = f.length / Math.ceil(rise / params.finishes.stair_riser_max - 1e-9);
+    for (const [x, y, z] of inside.filter(([, y]) => y > top - 1e-4)) assert.ok((x - f.x) * dx + (z - f.z) * dz >= f.length / 2 - tread - 1e-3, `${f.id}: top step at (${x}, ${y}, ${z}) not at the high end`);
   }
 });
 
