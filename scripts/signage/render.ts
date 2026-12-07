@@ -2,13 +2,25 @@ import { join } from "node:path";
 import { Resvg, type ResvgRenderOptions } from "@resvg/resvg-js";
 import { loadSourced } from "../lib/sourced.ts";
 
-export type SignKind = "station-name" | "exit" | "platform" | "escalator" | "stair";
+export type SignKind =
+  | "entrance"
+  | "exit"
+  | "escalator"
+  | "stair"
+  | "lift"
+  | "platform"
+  | "station-code"
+  | "toilets"
+  | "nursing"
+  | "prayer"
+  | "health"
+  | "info";
 
+// Letters, numerals and pictograms only (no words): badge is one letter A-F, a numeral 1-2, the station code
+// "BHI", or empty for a pure pictogram.
 export interface Sign {
   id: string;
   kind: SignKind;
-  text_id: string;
-  text_en: string;
   badge: string;
   width_m: number;
   height_m: number;
@@ -31,9 +43,10 @@ const FONT = join(root, "vendor/fonts/Barlow-SemiBold.ttf");
 
 const PANEL = "#111721";
 const WHITE = "#FFFFFF";
-const MUTED = "#A9B4C4";
 const RING = "#962523";
-const GREEN = "#4AAB48";
+// Layout v2: no brand colours on signs (DESIGN brand green #4AAB48 dropped). Arrows are white; the first-aid square
+// uses a generic safety green (assumption: approximates the ISO 3864-4 safety green, not a brand colour).
+const SAFETY_GREEN = "#00843D";
 const DARK = "#111721";
 
 export function pxPerMetre(): number {
@@ -80,56 +93,52 @@ function arrow(x: number, cy: number, h: number): string {
   const a = h * 0.5;
   return (
     `<path d="M${x} ${cy - a * 0.18}H${x + a * 0.55}V${cy - a * 0.5}L${x + a}  ${cy}L${x + a * 0.55} ${cy + a * 0.5}` +
-    `V${cy + a * 0.18}H${x}Z" fill="${GREEN}"/>`
+    `V${cy + a * 0.18}H${x}Z" fill="${WHITE}"/>`
   );
 }
 
-// Pictograms are drawn in a 100 x 100 box, scaled to `s` px at (x, y).
-const STAIR_PATH = "M8 88H30V66H52V44H74V22H92V12H66V34H44V56H22V78H8Z";
-const ESCALATOR_PATH = "M8 88H24L88 24V10H74L8 76Z";
+// Original pictograms, drawn in a 100 x 100 box, scaled to `s` px at (x, y).
+const PICTOGRAMS: Record<Exclude<SignKind, "station-code">, string> = {
+  stair: `<path d="M8 88H30V66H52V44H74V22H92V12H66V34H44V56H22V78H8Z"/>`,
+  escalator: `<path d="M8 88H24L88 24V10H74L8 76Z"/><circle cx="38" cy="30" r="9"/><path d="M30 44H46V66H30Z"/><path d="M12 92H92V84H12Z"/>`,
+  lift: `<path d="M18 6H82V94H18ZM26 14V86H74V14Z"/><path d="M50 22L64 44H36Z"/><path d="M50 78L64 56H36Z"/>`,
+  exit: `<path d="M8 8H52V92H8ZM16 16V84H44V16Z"/><path d="M40 44H66V30L92 50L66 70V56H40Z"/>`,
+  entrance: `<path d="M8 92V76H28V60H48V44H68V28H92V92Z"/><path d="M22 4L40 26H30V48H14V26H4Z"/>`,
+  platform: `<path d="M20 10H80Q88 10 88 18V76H12V18Q12 10 20 10ZM22 20V44H78V20Z"/><circle cx="28" cy="60" r="6"/><circle cx="72" cy="60" r="6"/><path d="M22 80H34L26 94H14ZM66 80H78L86 94H74Z"/>`,
+  toilets: `<circle cx="28" cy="16" r="9"/><path d="M18 30H38V62H34V92H22V62H18Z"/><circle cx="72" cy="16" r="9"/><path d="M66 30H78L90 66H80V92H64V66H54Z"/><path d="M48 6H52V94H48Z"/>`,
+  nursing: `<path d="M42 6H58V20H42Z"/><path d="M34 24H66V86Q66 94 58 94H42Q34 94 34 86ZM42 40V48H58V40ZM42 56V64H58V56Z"/>`,
+  prayer: `<circle cx="38" cy="22" r="9"/><path d="M30 36H48L60 62H76V74H42L36 56V74H24V48Z"/><path d="M12 80H88V88H12Z"/>`,
+  health: `<path d="M38 10H62V38H90V62H62V90H38V62H10V38H38Z"/>`,
+  info: `<circle cx="50" cy="18" r="11"/><path d="M38 36H60V80H68V92H32V80H40V48H38Z"/>`,
+};
 
-function pictogram(kind: SignKind, x: number, y: number, s: number): string {
-  const k = s / 100;
-  const g = `<g transform="translate(${x} ${y}) scale(${k})" fill="${WHITE}">`;
-  if (kind === "stair") return `${g}<path d="${STAIR_PATH}"/></g>`;
-  return (
-    `${g}<path d="${ESCALATOR_PATH}"/>` +
-    `<circle cx="38" cy="30" r="9"/><path d="M30 44H46V66H30Z"/><path d="M12 92H92V84H12Z"/></g>`
-  );
+function pictogram(kind: Exclude<SignKind, "station-code">, x: number, y: number, s: number): string {
+  return `<g transform="translate(${x} ${y}) scale(${s / 100})" fill="${WHITE}">${PICTOGRAMS[kind]}</g>`;
 }
+
+const DIRECTIONAL: ReadonlySet<SignKind> = new Set(["entrance", "exit", "escalator", "stair", "lift"]);
 
 function body(sign: Sign, w: number, h: number): string {
   const pad = h * 0.18;
-  switch (sign.kind) {
-    case "station-name": {
-      const r = h * 0.36;
-      return roundel(pad + r, h / 2, r, sign.badge) + text(pad * 2 + r * 2, h * 0.64, h * 0.4, WHITE, sign.text_id);
-    }
-    case "platform": {
-      const size = h * 0.8;
-      return (
-        text(pad, h * 0.78, size, WHITE, sign.badge) +
-        text(pad * 2 + size * 0.6, h * 0.48, h * 0.34, WHITE, sign.text_id) +
-        text(pad * 2 + size * 0.6, h * 0.8, h * 0.26, MUTED, sign.text_en)
-      );
-    }
-    case "exit":
-      return (
-        text(pad, h * 0.5, h * 0.4, WHITE, sign.text_id) +
-        text(pad, h * 0.84, h * 0.3, MUTED, sign.text_en) +
-        arrow(w - pad - h * 0.5, h / 2, h)
-      );
-    case "escalator":
-    case "stair": {
-      const pic = h * 0.64;
-      const tx = pad * 2 + pic;
-      return (
-        pictogram(sign.kind, pad, (h - pic) / 2, pic) +
-        text(tx, h * 0.5, h * 0.36, WHITE, sign.text_id) +
-        text(tx, h * 0.84, h * 0.28, MUTED, sign.text_en)
-      );
-    }
+  if (sign.kind === "station-code") {
+    const r = Math.min(w, h) * 0.42;
+    return roundel(w / 2, h / 2, r, sign.badge);
   }
+  if (sign.kind === "health") {
+    const s = h - 2 * pad;
+    return `<rect x="${(w - s) / 2}" y="${pad}" width="${s}" height="${s}" fill="${SAFETY_GREEN}"/>` + pictogram("health", (w - s * 0.8) / 2, h / 2 - s * 0.4, s * 0.8);
+  }
+  const pic = h * 0.64;
+  if (!DIRECTIONAL.has(sign.kind) && !sign.badge) return pictogram(sign.kind, (w - pic) / 2, (h - pic) / 2, pic);
+  let out = pictogram(sign.kind, pad, (h - pic) / 2, pic);
+  if (sign.badge) {
+    const size = h * 0.64;
+    const bx = pad * 2 + pic;
+    out += `<rect x="${bx}" y="${(h - size) / 2}" width="${size}" height="${size}" rx="${size * 0.12}" fill="${WHITE}"/>`;
+    out += text(bx + size / 2, h / 2 + size * 0.34, size * 0.9, DARK, sign.badge, "middle");
+  }
+  if (DIRECTIONAL.has(sign.kind)) out += arrow(w - pad - h * 0.5, h / 2, h);
+  return out;
 }
 
 export function renderSign(sign: Sign): Rendered {

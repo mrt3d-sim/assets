@@ -17,22 +17,48 @@ function pngWidth(png: Buffer): number {
   return png.readUInt32BE(16);
 }
 
-test("signage params: required signs, unique ids, provenance, mounted at plausible places", () => {
+type Rect = { x0: number; x1: number; z0: number; z1: number };
+const shell = loadSourced(join(root, "params/shell.yaml")).plain as {
+  box: { length: number; width: number; centre_x: number };
+  finishes: { wall_thickness: number };
+  entrances: { passage: Rect[] }[];
+};
+
+test("signage params: letters, numerals and pictograms only, unique ids, provenance", () => {
   const raw = loadSourced(join(root, "params/signage.yaml"));
   assert.deepEqual(raw.issues, []);
   const ids = signs.map((s) => s.id);
   assert.equal(new Set(ids).size, ids.length);
+  for (const s of (raw.plain as { signs: Record<string, unknown>[] }).signs) {
+    assert.ok(!("text_id" in s) && !("text_en" in s), `${String(s.id)}: has text_id / text_en`);
+  }
   for (const s of signs) {
     assert.match(s.id, /^SIGN-/);
     assert.ok(Boolean(s.source) !== Boolean(s.assumption), `${s.id}: exactly one of source|assumption`);
+    assert.match(s.badge, /^([A-F1-2]|BHI)?$/, `${s.id}: badge ${s.badge}`);
   }
   const kinds = new Set(signs.map((s) => s.kind));
-  for (const k of ["station-name", "exit", "platform", "escalator", "stair"] as const) assert.ok(kinds.has(k), `no ${k} sign`);
-  const names = signs.filter((s) => s.kind === "station-name");
-  assert.ok(names.some((s) => s.position[2] < 0) && names.some((s) => s.position[2] > 0), "name both sides");
-  assert.ok(names.every((s) => s.text_id === "Bundaran HI Bank Jakarta" && s.badge === "BHI"));
-  assert.deepEqual(signs.filter((s) => s.kind === "platform").map((s) => s.badge).sort(), ["1", "2"]);
-  assert.ok(signs.some((s) => s.text_id === "Keluar" && s.text_en === "Exit"));
+  for (const k of ["entrance", "exit", "escalator", "stair", "lift", "platform", "station-code", "toilets", "nursing", "prayer", "health", "info"] as const) {
+    assert.ok(kinds.has(k), `no ${k} sign`);
+  }
+  const of = (kind: string) => signs.filter((s) => s.kind === kind);
+  assert.deepEqual(of("entrance").map((s) => s.badge).sort(), ["A", "B", "C", "D", "E", "F"]);
+  assert.deepEqual(of("platform").map((s) => s.badge).sort(), ["1", "2"]);
+  const codes = of("station-code");
+  assert.ok(codes.every((s) => s.badge === "BHI" && Math.abs(Math.abs(s.position[2]) - 9.68) < 1e-9), "station code on both track walls");
+  assert.ok(codes.some((s) => s.position[2] < 0) && codes.some((s) => s.position[2] > 0), "station code both sides");
+  for (const s of signs.filter((x) => !["entrance", "platform", "station-code"].includes(x.kind))) assert.equal(s.badge, "", `${s.id}: pictogram only`);
+});
+
+test("every sign lies inside the box or an entrance passage", () => {
+  const hx = shell.box.length / 2 - shell.finishes.wall_thickness;
+  const hz = shell.box.width / 2 - shell.finishes.wall_thickness;
+  const passages = shell.entrances.flatMap((e) => e.passage);
+  for (const s of signs) {
+    const [x, , z] = s.position;
+    const inBox = Math.abs(x - shell.box.centre_x) <= hx && Math.abs(z) <= hz;
+    assert.ok(inBox || passages.some((r) => r.x0 <= x && x <= r.x1 && r.z0 <= z && z <= r.z1), `${s.id} at (${x}, ${z}) outside the box and passages`);
+  }
 });
 
 test("render options never use system fonts and embed Barlow", () => {
@@ -43,19 +69,20 @@ test("render options never use system fonts and embed Barlow", () => {
   assert.deepEqual(o.fitTo, { mode: "width", value: 512 });
 });
 
-test("every sign meets px per metre, mod-4 width, and carries its text in the SVG", () => {
+test("every sign meets px per metre and mod-4 width; its only SVG text is its badge", () => {
   for (const s of signs) {
     const r = renderSign(s);
     assert.equal(r.widthPx % 4, 0);
     assert.equal(pngWidth(r.png), r.widthPx);
     assert.ok(r.widthPx / s.width_m >= budget.sign_px_per_m, `${s.id} px/m`);
-    assert.ok(r.svg.includes(s.text_id), `${s.id} text_id`);
-    if (s.text_en) assert.ok(r.svg.includes(s.text_en), `${s.id} text_en`);
-    if (s.badge) assert.ok(r.svg.includes(`>${s.badge}<`), `${s.id} badge`);
+    const texts = [...r.svg.matchAll(/<text\b[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]);
+    assert.deepEqual(texts, s.badge ? [s.badge] : [], `${s.id}: text elements`);
+    for (const t of texts) assert.ok(t!.length === 1 || t === "BHI", `${s.id}: text ${t}`);
     assert.ok(r.svg.includes("#111721"));
+    assert.ok(!r.svg.toUpperCase().includes("#4AAB48"), `${s.id}: brand green`);
   }
-  const name = renderSign(signs.find((s) => s.kind === "station-name") as Sign);
-  assert.ok(name.svg.includes("#962523") && name.svg.includes("#FFFFFF"));
+  const code = renderSign(signs.find((s) => s.kind === "station-code") as Sign);
+  assert.ok(code.svg.includes("#962523") && code.svg.includes("#FFFFFF"));
 });
 
 test("rendering twice yields byte-identical PNG", () => {
