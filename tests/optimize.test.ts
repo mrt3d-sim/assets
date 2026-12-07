@@ -163,9 +163,9 @@ test("shell: instanced baffles, meshopt, triangle count and node names preserved
   const baffles = byName(doc, "SHELL-baffles");
   assert.ok(baffles, "SHELL-baffles node");
   assert.equal((baffles.getExtras() as { materialToken?: string }).materialToken, "mat.ceiling-baffle");
-  const batch = baffles.listChildren().find((n) => n.getExtension("EXT_mesh_gpu_instancing"));
-  assert.ok(batch, "SHELL-baffles holds the instanced batch");
-  assert.equal(batch.getName(), "SHELL-baffle-instances");
+  // One instanced batch per public concourse rect (one blade mesh each, scripts/blender/shell.py baffle_blade).
+  const batches = baffles.listChildren().filter((n) => n.getExtension("EXT_mesh_gpu_instancing"));
+  assert.deepEqual(batches.map((n) => n.getName()).sort(), ["SHELL-baffle-0-instances", "SHELL-baffle-1-instances", "SHELL-baffle-2-instances"]);
 });
 
 test("props: three LODs, LOD1 <= LOD0, LOD2 < LOD1 above 500, LOD0 within face budget, deterministic", { skip: !rawReady, timeout: 600_000 }, async () => {
