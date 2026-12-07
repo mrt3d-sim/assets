@@ -141,7 +141,10 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   `scene.environment` is set: three uses `scene.environmentIntensity` for every material without its own
   `envMap`. To hold the environment off a lightmapped material, also set `material.envMap = scene.environment`
   (then its own `envMapIntensity` applies), as `viewer` does; or lower `scene.environmentIntensity` for all.
-- Signage nodes are `SIGN-*` (for example `SIGN-exit-1`, `SIGN-station-name-west`) with a `widthM` extra. Each
+- Signage nodes are `SIGN-*` (for example `SIGN-entrance-A`, `SIGN-station-code-1`) with `widthM` and `kind` extras
+  (`entrance | exit | escalator | stair | lift | platform | station-code | toilets | nursing | prayer | health |
+  info`). Signs carry letters, numerals and original pictograms only, no words: a badge letter A-F, platform 1/2,
+  or the station code "BHI". Each
   sign mesh has two primitives: the textured front (`mat.sign-<id>`, facing +Z) and a plain back
   (`mat.sign-panel`, facing -Z), so it stays visible from behind with back-face culling on.
 - LOD naming: `props/<id>.lod<N>.glb`, level 0 is the most detailed. Prop textures are at most 1024 / 512 /
