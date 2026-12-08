@@ -51,7 +51,7 @@ type Params = {
   box: { length: number; width: number; centre_x: number };
   levels: { platform_ffl: number; concourse_ffl: number; concourse_height: number; slab: number; street_datum: number };
   concourse: { public: Rect[] };
-  track: { bed_depth: number; centre_offset: number; gauge: number; rail_head_width: number };
+  track: { bed_depth: number; centre_offset: number; gauge: number; rail_head_width: number; slab_width: number };
   railings: { height: number };
   finishes: { wall_thickness: number; stair_riser_max: number };
   partition: { thickness: number; mirror_thickness: number; end_clearance: number; mirror_bottom: number; mirror_top: number };
@@ -294,6 +294,59 @@ test("rails: top at -bed_depth on both tracks, nothing above the car floor line"
   assert.equal(+rails.max[2]!.toFixed(4), +outer.toFixed(4));
   assert.equal(+rails.min[2]!.toFixed(4), +(-outer).toFixed(4));
   for (const name of ["SHELL-trackbed-1", "SHELL-trackbed-2"]) assert.ok(nodeBounds(doc, name).max[1]! < railTop, `${name} above rail top`);
+});
+
+// shell.py scissors crossing: two crossover legs at 1:frog_ratio crossing z 0 at x_centre, their rail heads below the
+// main rail top (no coplanar faces), and one full-width slab under the crossing instead of two strips.
+test("scissors: legs cross at x_centre, rail tops below the main rails, slab boxes do not overlap", { skip: !hasBlender, timeout: 300_000 }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "shell-scissors-"));
+  const json = join(dir, "p.json");
+  writeFileSync(json, JSON.stringify(params));
+  const expr = [
+    "import sys, json",
+    "sys.path.insert(0, 'scripts/blender')",
+    "import shell",
+    `p = json.load(open(${JSON.stringify(json)}))`,
+    "print('SCISSORS ' + json.dumps({'legs': shell.scissors_legs(p), 'rails': shell.rails(p).verts, 'legRails': shell.scissors_rails(p).verts,",
+    "  'slabs': shell.slab_track_rects(p, -1) + shell.slab_track_rects(p, 1), 'machines': shell.point_machines(p).verts}))",
+  ].join("\n");
+  const out = await run(blender, ["-b", "--factory-startup", "--python-exit-code", "1", "--python-expr", expr], root, 240_000);
+  const s = JSON.parse(out.split("\n").find((l) => l.startsWith("SCISSORS "))!.slice(9)) as {
+    legs: [[number, number], [number, number]][];
+    rails: [number, number, number][];
+    legRails: [number, number, number][];
+    slabs: [number, number, number, number][];
+    machines: [number, number, number][];
+  };
+  const { track, levels } = params;
+  const railTop = levels.platform_ffl - track.bed_depth;
+  for (const side of [-1, 1]) {
+    const xs = s.rails.filter(([, , z]) => Math.sign(z) === side).map(([x]) => x);
+    assert.deepEqual([Math.min(...xs), Math.max(...xs)].map((v) => +v.toFixed(4)), [-256.5, 142.9], `track ${side} rails span`);
+  }
+  assert.equal(s.legs.length, 2);
+  for (const [[ax, az], [bx, bz]] of s.legs) {
+    assert.deepEqual([ax, bx].map((v) => +v.toFixed(4)), [-180.8, -75.2]);
+    assert.deepEqual([Math.abs(az), Math.abs(bz)], [track.centre_offset, track.centre_offset]);
+    assert.ok(Math.sign(az) !== Math.sign(bz), "leg crosses between the tracks");
+    assert.ok(Math.abs(ax + ((bx - ax) * -az) / (bz - az) - -128) < 0.05, "leg crosses z 0 at x -128");
+  }
+  assert.ok(s.legRails.length > 0);
+  for (const [x, y] of s.legRails) {
+    assert.ok(-180.9 < x && x < -75.1, `leg rail vertex x ${x} outside the crossing`);
+    assert.ok(y < railTop - 1e-4, `leg rail vertex at y ${y}: not below the main rail top ${railTop}`);
+  }
+  assert.equal(s.machines.length, 4 * 8, "four point machines");
+  const over = (a0: number, a1: number, b0: number, b1: number) => Math.min(a1, b1) - Math.max(a0, b0);
+  for (let i = 0; i < s.slabs.length; i++) {
+    for (let j = i + 1; j < s.slabs.length; j++) {
+      const [a, b] = [s.slabs[i]!, s.slabs[j]!];
+      assert.ok(!(over(a[0], a[1], b[0], b[1]) > 1e-6 && over(a[2], a[3], b[2], b[3]) > 1e-6), `slab boxes ${a} and ${b} overlap`);
+    }
+  }
+  const half = +(track.centre_offset + track.slab_width / 2).toFixed(4);
+  const under = s.slabs.filter((r) => r[0] <= -180.8 + 1e-6 && r[1] >= -75.2 - 1e-6).map((r) => [r[2], r[3]].map((v) => +v.toFixed(4)));
+  assert.deepEqual(under.sort((a, b) => a[0]! - b[0]!), [[-half, 0], [0, half]], "one full-width slab under the crossing");
 });
 
 test("railings, rooms and staff doors: one glass and one steel mesh, door leaf nodes closed at their hinges", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {

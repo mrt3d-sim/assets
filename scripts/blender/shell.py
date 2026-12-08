@@ -192,6 +192,39 @@ def trackbed_top(p: Params) -> float:
     return rail_top(p) - t["rail_height"] - t["slab_thickness"]
 
 
+def scissors_x(p: Params) -> tuple[float, float]:
+    """X range of the scissors crossing: legs 2 x centre_offset x frog_ratio long, centred on x_centre. Raises if it
+    leaves the box or reaches the platform."""
+    t = p["track"]
+    s = t["scissors"]
+    half = t["centre_offset"] * s["frog_ratio"]
+    x0, x1 = s["x_centre"] - half, s["x_centre"] + half
+    bx0, bx1 = box_x(p)
+    hl = p["platform"]["length"] / 2
+    if not (bx0 < x0 and x1 < bx1 and (x1 < -hl or x0 > hl)):
+        raise RuntimeError(f"track.scissors: x {x0}..{x1} must lie inside the box and clear of the platform")
+    return x0, x1
+
+
+def scissors_legs(p: Params) -> list[tuple[tuple[float, float], tuple[float, float]]]:
+    """Centrelines ((x, z) start, end) of the two crossover legs: track 1 to track 2 and track 2 to track 1."""
+    x0, x1 = scissors_x(p)
+    co = p["track"]["centre_offset"]
+    return [((x0, -co), (x1, co)), ((x0, co), (x1, -co))]
+
+
+def slab_track_rects(p: Params, side: int) -> list[Rect]:
+    """Plan rects of the slab track on one side: the strip on the track centreline, and under the scissors crossing
+    this side's half of one full-width slab (centreline to the outer strip edge)."""
+    x0, x1 = box_x(p)
+    sx0, sx1 = scissors_x(p)
+    t = p["track"]
+    zc, hw = side * t["centre_offset"], t["slab_width"] / 2
+    strip = (zc - hw, zc + hw)
+    full = (-(t["centre_offset"] + hw), 0.0) if side < 0 else (0.0, t["centre_offset"] + hw)
+    return [(x0, sx0, *strip), (sx0, sx1, *full), (sx1, x1, *strip)]
+
+
 def trackbed(p: Params, side: int) -> MeshData:
     """Trackbed (slot 0) plus the slab track along the whole box (slot 1), centred on the track centreline."""
     x0, x1 = box_x(p)
@@ -200,24 +233,59 @@ def trackbed(p: Params, side: int) -> MeshData:
     top = trackbed_top(p)
     z0, z1 = (-hz, 0.0) if side < 0 else (0.0, hz)
     out = box(x0, x1, top - p["levels"]["slab"], top, z0, z1)
-    zc = side * t["centre_offset"]
-    out.extend(box(x0, x1, top, top + t["slab_thickness"], zc - t["slab_width"] / 2, zc + t["slab_width"] / 2), slot=1)
+    for r in slab_track_rects(p, side):
+        out.extend(box(r[0], r[1], top, top + t["slab_thickness"], r[2], r[3]), slot=1)
+    return out
+
+
+def rail_pair(p: Params, x0: float, x1: float, top: float) -> MeshData:
+    """Two rails (head + web, no foot) along local X from x0 to x1 about local z 0, head top at `top`, standing on
+    the slab track; gauge = inner head faces."""
+    t = p["track"]
+    y0 = rail_top(p) - t["rail_height"]
+    head_bottom = top - t["rail_head_depth"]
+    out = MeshData()
+    for rail in (-1, 1):
+        zc = rail * (t["gauge"] + t["rail_head_width"]) / 2
+        out.extend(box(x0, x1, head_bottom, top, zc - t["rail_head_width"] / 2, zc + t["rail_head_width"] / 2))
+        out.extend(box(x0, x1, y0, head_bottom, zc - t["rail_web_width"] / 2, zc + t["rail_web_width"] / 2))
     return out
 
 
 def rails(p: Params) -> MeshData:
-    """Two rails per track (head + web, no foot) on the slab track, gauge = inner head faces, whole box length."""
+    """Two rails per track along the whole box length, plus the scissors crossing legs."""
     x0, x1 = box_x(p)
-    t = p["track"]
-    y1 = rail_top(p)
-    y0 = y1 - t["rail_height"]
-    head_bottom = y1 - t["rail_head_depth"]
     out = MeshData()
     for side in (-1, 1):
-        for rail in (-1, 1):
-            zc = side * t["centre_offset"] + rail * (t["gauge"] + t["rail_head_width"]) / 2
-            out.extend(box(x0, x1, head_bottom, y1, zc - t["rail_head_width"] / 2, zc + t["rail_head_width"] / 2))
-            out.extend(box(x0, x1, y0, head_bottom, zc - t["rail_web_width"] / 2, zc + t["rail_web_width"] / 2))
+        out.extend(transformed(rail_pair(p, x0, x1, rail_top(p)), 0.0, 0.0, side * p["track"]["centre_offset"], 0.0))
+    out.extend(scissors_rails(p))
+    return out
+
+
+def scissors_rails(p: Params) -> MeshData:
+    """Rail pairs along both crossover legs; leg k's heads sit (k + 1) x rail_drop below the main rail top."""
+    drop = p["track"]["scissors"]["rail_drop"]
+    out = MeshData()
+    for k, ((ax, az), (bx, bz)) in enumerate(scissors_legs(p)):
+        half = math.hypot(bx - ax, bz - az) / 2
+        pair = rail_pair(p, -half, half, rail_top(p) - (k + 1) * drop)
+        out.extend(transformed(pair, (ax + bx) / 2, 0.0, (az + bz) / 2, -math.degrees(math.atan2(bz - az, bx - ax))))
+    return out
+
+
+def point_machines(p: Params) -> MeshData:
+    """One point machine box on the slab track beside the outer rail at each of the 4 turnouts (leg ends), flush
+    with the slab's outer edge. Raises if it would touch the outer rail."""
+    t = p["track"]
+    length, width, height = t["scissors"]["point_machine"]
+    edge = t["centre_offset"] + t["slab_width"] / 2
+    if edge - width <= t["centre_offset"] + t["gauge"] / 2 + t["rail_head_width"]:
+        raise RuntimeError("track.scissors.point_machine: too wide for the slab beside the outer rail")
+    y0 = trackbed_top(p) + t["slab_thickness"]
+    out = MeshData()
+    for x in scissors_x(p):
+        for side in (-1, 1):
+            out.extend(box(x - length / 2, x + length / 2, y0, y0 + height, *sorted((side * edge, side * (edge - width)))))
     return out
 
 
@@ -677,6 +745,7 @@ def shell_steel(p: Params) -> MeshData:
         out.extend(wall_room(p, room, front)[2])
     for d in p["staff_doors"]:
         out.extend(staff_door_parts(p, d)[0])
+    out.extend(point_machines(p))
     return out
 
 
