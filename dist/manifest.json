@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 23031045,
+  "payloadBytes": 23158277,
   "assets": [
     {
       "id": "shell",
@@ -15,8 +15,8 @@
         {
           "level": 0,
           "path": "shell.glb",
-          "bytes": 3525128,
-          "triangles": 31512,
+          "bytes": 3646028,
+          "triangles": 32524,
           "simplifier": {
             "mode": "none",
             "error": null,
@@ -50,6 +50,7 @@
         "SHELL-concourse-floor",
         "SHELL-concourse-walls",
         "SHELL-glass",
+        "SHELL-kiosks",
         "SHELL-led-strips",
         "SHELL-mirrors",
         "SHELL-passage-ceiling",
@@ -61,8 +62,10 @@
         "SHELL-psd-rail-1",
         "SHELL-psd-rail-2",
         "SHELL-rails",
-        "SHELL-staff-door",
-        "SHELL-staff-door-leaf",
+        "SHELL-staff-door-1",
+        "SHELL-staff-door-1-leaf",
+        "SHELL-staff-door-2",
+        "SHELL-staff-door-2-leaf",
         "SHELL-stairs",
         "SHELL-steel",
         "SHELL-street",
@@ -96,8 +99,8 @@
         {
           "level": 0,
           "path": "signage.glb",
-          "bytes": 203228,
-          "triangles": 32,
+          "bytes": 209560,
+          "triangles": 108,
           "simplifier": {
             "mode": "none",
             "error": null,
@@ -107,14 +110,33 @@
         }
       ],
       "nodes": [
-        "SIGN-escalator",
+        "SIGN-entrance-A",
+        "SIGN-entrance-B",
+        "SIGN-entrance-C",
+        "SIGN-entrance-D",
+        "SIGN-entrance-E",
+        "SIGN-entrance-F",
+        "SIGN-escalator-1",
+        "SIGN-escalator-2",
         "SIGN-exit-1",
         "SIGN-exit-2",
+        "SIGN-exit-3",
+        "SIGN-health",
+        "SIGN-info-1",
+        "SIGN-info-2",
+        "SIGN-lift-1",
+        "SIGN-nursing",
         "SIGN-platform-1",
         "SIGN-platform-2",
-        "SIGN-stair",
-        "SIGN-station-name-east",
-        "SIGN-station-name-west"
+        "SIGN-prayer",
+        "SIGN-stair-1",
+        "SIGN-stair-2",
+        "SIGN-stair-3",
+        "SIGN-station-code-1",
+        "SIGN-station-code-2",
+        "SIGN-toilets-1",
+        "SIGN-toilets-2",
+        "SIGN-toilets-3"
       ],
       "provenance": {
         "generator": "signage-script",
