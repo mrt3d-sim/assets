@@ -324,8 +324,8 @@ ticket_office:
 ticket_offices:
   - {x: -69.0, z: -0.5, rotation_deg: 90,
      assumption: "S ticket office on the hall's south wall, unpaid side of GATE-1, layout v2 trace (header mapping); pending owner site check"}
-  - {x: 68.96, z: 2.0, rotation_deg: -90,
-     assumption: "N ticket office on the hall's north wall, unpaid side of GATE-2, layout v2 trace (header mapping); pending owner site check"}
+  - {x: 68.96, z: 2.2, rotation_deg: -90,
+     assumption: "N ticket office on the hall's north wall, unpaid side of GATE-2, layout v2 trace (header mapping), set at z 2.2 so its side wall (z 0.2) clears the z 0 LED row by 0.15 m; pending owner site check"}
 
 # Shared dims of amenity rooms and retail units.
 room:
@@ -532,7 +532,7 @@ lighting:
     concourse_rows_z:
       value: [-6.5, 0, 6.5]
       unit: m-coord
-      assumption: "three strip rows along the concourse under the baffles (DESIGN 3D look), each clipped to the public rects that contain it; positions unpublished. Each entrance passage rect also gets one row on its centreline along its longer side, under the passage ceiling, cut over wells and street lifts (else passages bake dark)"
+      assumption: "three strip rows along the concourse under the baffles (DESIGN 3D look), each clipped to the public rects that contain it and cut over rooms; positions unpublished. Each entrance passage rect also gets one row on its centreline along its walking direction (along Z where the rect reaches a long box wall, else along its longer side), under the passage ceiling, cut over wells and street lifts (else passages bake dark)"
   world:
     colour:
       value: "#F4F6F8"
