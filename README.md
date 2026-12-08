@@ -70,7 +70,7 @@ the six crowd figures use 1,500 / 600 / 200 triangles with 512 / 256 / 128 px te
 - `simplify.json`, `scale.json`: per-output simplifier records and per-Tripo3D-prop uniform scale (whole Tripo3D props only;
   a composite's nose scale is in its manifest `parts.nose.uniformScale`), written by
   `make optimize` and read into the manifest (not listed in it).
-- `manifest.json`: the contract below. Current payload: see `payloadBytes` in the manifest (shell with its two lightmaps 4.4 MB, Tripo3D bench 2.6 MB).
+- `manifest.json`: the contract below. Current payload: see `payloadBytes` in the manifest (shell with its two lightmaps 3.8 MB, Tripo3D bench 1.9 MB).
 
 ## Manifest contract for `viewer`
 
@@ -216,7 +216,7 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   ([2.0, 1.0, 1.5] m) is two 2.0 m cabinets across a 0.9 m accessible lane: leaves `-leaf-a` / `-leaf-b` (origin = hinge
   on the lane face at x 0), extras `hingeAxis: "y"`, `swingAngleDeg` -90 / 90 (close = rotate about local y; open
   they lie along their cabinet towards +X); outer faces carry `-flap-a` / `-flap-b`. Place it at one end of an array
-  (preview: -Z end of GATE-1, centre z -13.1); the flap at the array end closes nothing.
+  (preview: -Z end of GATE-1 and GATE-2, centre z -5.1); the flap at the array end closes nothing.
 - **lift** (LFT-1, [2.0, 11.0, 2.0] m): glazed shaft = the LFT-1 void footprint, from the platform floor to
   `shaft_head` 3.0 m above the concourse floor (below the baffles and LED strips). Closed landing doors on the front
   (+Z) at y 0 and 8.0 (`lift-doors`). The car is node `lift-car` with extras `travelAxis: "y"` and
