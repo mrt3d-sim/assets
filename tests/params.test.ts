@@ -65,6 +65,24 @@ test("street entrances are the anchors ENT-A..F, each with a position, a rotatio
   }
 });
 
+// sourced.ts checks `value` mappings only; list items without a `value` key carry their provenance inline.
+test("every layout list item carries exactly one of source | assumption", () => {
+  type Item = { source?: string; assumption?: string };
+  const raw = shell.plain as Record<string, Item[]> & { concourse: { public: Item[] }; entrances: Record<string, Item[]>[] };
+  const lists: [string, Item[]][] = [
+    ["concourse.public", raw.concourse.public],
+    ...raw.entrances.flatMap((e, i) => (["passage", "wells", "canopies"] as const).map((k): [string, Item[]] => [`entrances[${i}].${k}`, e[k] ?? []])),
+    ...(["street_stairs", "street_lifts", "ticket_offices", "staff_doors", "amenities", "retail_units", "info_points", "kiosks"] as const).map((k): [string, Item[]] => [k, raw[k]!]),
+  ];
+  for (const [name, items] of lists) {
+    assert.ok(items.length > 0, `${name} is empty`);
+    items.forEach((it, i) => {
+      const has = (v: unknown) => typeof v === "string" && v.length > 0;
+      assert.ok(has(it.source) !== has(it.assumption), `${name}[${i}] needs exactly one of source | assumption`);
+    });
+  }
+});
+
 test("facilities are geometrically sane", () => {
   const [x0, x1] = [params.box.centre_x - params.box.length / 2, params.box.centre_x + params.box.length / 2];
   for (const f of params.facilities) {
