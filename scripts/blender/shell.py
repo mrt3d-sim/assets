@@ -692,20 +692,6 @@ def stair(p: Params, f: Params) -> MeshData:
     return transformed(local, f["x"], level_ffl(p, f["level"]), f["z"], f["rotation_deg"])
 
 
-def side_setback(p: Params, f: Params, side: int) -> float:
-    """railings.setback, or half the floor strip to a concourse stair block beside the void on that side
-    (STR-C1 sits 0.1 m from the STR-P2 void), so the rail stays on the floor and clear of the block."""
-    v = footprint(f)
-    edge = v[3] if side > 0 else v[2]
-    gaps = [
-        (s[2] - edge) if side > 0 else (edge - s[3])
-        for s in (footprint(c) for c in p["facilities"] if c["level"] == "concourse" and c["kind"] == "stair")
-        if s[0] < v[1] and v[0] < s[1]
-    ]
-    gaps = [d for d in gaps if d >= 0]
-    return min([p["railings"]["setback"], *(d / 2 for d in gaps)])
-
-
 def railing_parts(p: Params, f: Params) -> tuple[MeshData, MeshData]:
     """Glass panels and top rail round one concourse-floor void, set back outside its edge: both long sides
     and the local -X end; the local +X end (escalator upper landing / stair top) stays open."""
@@ -716,8 +702,8 @@ def railing_parts(p: Params, f: Params) -> tuple[MeshData, MeshData]:
     g, w = r["glass_thickness"] / 2, r["rail_width"] / 2
     hl, hw = f["length"] / 2, f["width"] / 2
     ex = hl + r["setback"]
-    z_lo, z_hi = -hw - side_setback(p, f, -1), hw + side_setback(p, f, 1)
-    if min(z_hi - hw, -hw - z_lo) < w:
+    z_lo, z_hi = -hw - r["setback"], hw + r["setback"]
+    if r["setback"] < w:
         raise RuntimeError(f"{f['id']}: no room for the railing rail ({r['rail_width']} m) beside the void")
     under, top = r["height"] - r["rail_depth"], r["height"]
     glass, rail = MeshData(), MeshData()
