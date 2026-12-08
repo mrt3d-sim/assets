@@ -809,7 +809,20 @@ def led_strips(p: Params) -> MeshData:
         for r in public_rects(p):
             if r[2] < zc - led["width"] / 2 and zc + led["width"] / 2 < r[3]:
                 out.extend(strip_row(p, r[0], r[1], zc, concourse_y, voids(p, "concourse")))
+    holes = voids(p, "concourse") + wells(p) + street_lift_footprints(p)
+    for r in passage_rects(p):
+        out.extend(passage_strip(p, r, concourse_ceiling_y(p), holes))
     return out
+
+
+def passage_strip(p: Params, r: Rect, y_top: float, holes: list[Rect]) -> MeshData:
+    """One strip row on the centreline of passage rect r along its longer side, under the passage ceiling,
+    interrupted over the wells, street lifts and concourse ceiling voids."""
+    if r[1] - r[0] >= r[3] - r[2]:
+        return strip_row(p, r[0], r[1], (r[2] + r[3]) / 2, y_top, holes)
+    swap = lambda q: (q[2], q[3], q[0], q[1])  # noqa: E731
+    m = strip_row(p, r[2], r[3], (r[0] + r[1]) / 2, y_top, [swap(h) for h in holes])
+    return MeshData([(z, y, x) for x, y, z in m.verts], m.faces, m.slots)
 
 
 def kelvin_to_srgb(kelvin: float) -> tuple[float, float, float]:
