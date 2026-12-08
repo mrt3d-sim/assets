@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 23281473,
+  "payloadBytes": 23248825,
   "assets": [
     {
       "id": "shell",
@@ -15,8 +15,8 @@
         {
           "level": 0,
           "path": "shell.glb",
-          "bytes": 3769512,
-          "triangles": 32980,
+          "bytes": 3737064,
+          "triangles": 32992,
           "simplifier": {
             "mode": "none",
             "error": null,
@@ -43,6 +43,8 @@
         "GATE-1",
         "GATE-2",
         "LFT-1",
+        "LIFT-STREET-B",
+        "LIFT-STREET-DE",
         "PSD-1",
         "PSD-2",
         "SHELL-baffles",
@@ -99,7 +101,7 @@
         {
           "level": 0,
           "path": "signage.glb",
-          "bytes": 209272,
+          "bytes": 209072,
           "triangles": 108,
           "simplifier": {
             "mode": "none",
