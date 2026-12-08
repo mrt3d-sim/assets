@@ -49,7 +49,7 @@ signs:
   # Entrance letters hung in front of each passage mouth in the concourse (D and E share the D/E connector).
   - {id: SIGN-entrance-A, kind: entrance, badge: "A", width_m: 1.6, height_m: 0.6, position: [-202.42, 11.0, 9.4], arrow: right, rotation_deg: 180,
      assumption: "hung over the Entrance A mouth (A-drop x -207.52..-197.32) in the corridor, facing -Z; size unpublished"}
-  - {id: SIGN-entrance-B, kind: entrance, badge: "B", width_m: 1.6, height_m: 0.6, position: [57.42, 11.0, 9.4], arrow: left, rotation_deg: 180,
+  - {id: SIGN-entrance-B, kind: entrance, badge: "B", width_m: 1.6, height_m: 0.6, position: [57.42, 11.0, 9.4], arrow: ahead, rotation_deg: 180,
      assumption: "hung over the Entrance B mouth (B-neck x 51.2..63.64) in the hall, facing -Z; size unpublished"}
   - {id: SIGN-entrance-C, kind: entrance, badge: "C", width_m: 1.6, height_m: 0.6, position: [-180.16, 11.0, 2.5], arrow: ahead, rotation_deg: 0,
      assumption: "hung where the Entrance C link (x -186.8..-173.52) opens off the corridor, facing +Z; size unpublished"}
