@@ -532,7 +532,7 @@ lighting:
     concourse_rows_z:
       value: [-6.5, 0, 6.5]
       unit: m-coord
-      assumption: "three strip rows along the concourse under the baffles (DESIGN 3D look), each clipped to the public rects that contain it; positions unpublished"
+      assumption: "three strip rows along the concourse under the baffles (DESIGN 3D look), each clipped to the public rects that contain it; positions unpublished. Each entrance passage rect also gets one row on its centreline along its longer side, under the passage ceiling, cut over wells and street lifts (else passages bake dark)"
   world:
     colour:
       value: "#F4F6F8"

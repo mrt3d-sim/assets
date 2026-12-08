@@ -296,6 +296,35 @@ test("rails: top at -bed_depth on both tracks, nothing above the car floor line"
   for (const name of ["SHELL-trackbed-1", "SHELL-trackbed-2"]) assert.ok(nodeBounds(doc, name).max[1]! < railTop, `${name} above rail top`);
 });
 
+// shell.py passage_strip: passages carry an LED row on each rect's centreline along its longer side (else they bake
+// dark), cut over the wells and street lifts.
+test("led strips: one row per passage rect on its centreline, clear of the wells and street lifts", { skip: !hasBlender, timeout: 300_000 }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "shell-led-"));
+  const json = join(dir, "p.json");
+  writeFileSync(json, JSON.stringify(params));
+  const expr = [
+    "import sys, json",
+    "sys.path.insert(0, 'scripts/blender')",
+    "import shell",
+    `p = json.load(open(${JSON.stringify(json)}))`,
+    "holes = shell.wells(p) + shell.street_lift_footprints(p)",
+    "print('LED ' + json.dumps({'holes': holes, 'rows': [[r, shell.passage_strip(p, r, 12.5, holes).verts] for r in shell.passage_rects(p)]}))",
+  ].join("\n");
+  const out = await run(blender, ["-b", "--factory-startup", "--python-exit-code", "1", "--python-expr", expr], root, 240_000);
+  const s = JSON.parse(out.split("\n").find((l) => l.startsWith("LED "))!.slice(4)) as { holes: number[][]; rows: [number[], [number, number, number][]][] };
+  assert.equal(s.rows.length, params.entrances.flatMap((e) => e.passage).length);
+  for (const [r, verts] of s.rows) {
+    assert.ok(verts.length > 0, `passage ${r}: no LED row`);
+    const alongX = r[1]! - r[0]! >= r[3]! - r[2]!;
+    const mid = alongX ? (r[2]! + r[3]!) / 2 : (r[0]! + r[1]!) / 2;
+    for (const [x, y, z] of verts) {
+      assert.ok(Math.abs((alongX ? z : x) - mid) <= 0.05 + 1e-6, `passage ${r}: vertex (${x}, ${z}) off the centreline`);
+      assert.ok(y <= 12.5 + 1e-6 && r[0]! - 1e-6 <= x && x <= r[1]! + 1e-6 && r[2]! - 1e-6 <= z && z <= r[3]! + 1e-6, `passage ${r}: vertex outside`);
+      for (const h of s.holes) assert.ok(!(h[0]! + 1e-6 < x && x < h[1]! - 1e-6 && h[2]! + 1e-6 < z && z < h[3]! - 1e-6), `passage ${r}: vertex (${x}, ${z}) over ${h}`);
+    }
+  }
+});
+
 // shell.py scissors crossing: two crossover legs at 1:frog_ratio crossing z 0 at x_centre, their rail heads below the
 // main rail top (no coplanar faces), and one full-width slab under the crossing instead of two strips.
 test("scissors: legs cross at x_centre, rail tops below the main rails, slab boxes do not overlap", { skip: !hasBlender, timeout: 300_000 }, async () => {
