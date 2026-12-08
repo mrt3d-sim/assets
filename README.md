@@ -76,7 +76,7 @@ the six crowd figures use 1,500 / 600 / 200 triangles with 512 / 256 / 128 px te
 
 `viewer` loads only what `manifest.json` lists; it validates against `schema/manifest.schema.json`.
 Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path` relative to `dist/`, `bytes`,
-`triangles`, `simplifier`), `nodes` (shell: facility and `SHELL-` names; signage: sorted `SIGN-*` names, required by the schema), and `provenance`. `payloadBytes` is the sum of every listed file.
+`triangles`, `simplifier`), `nodes` (shell: facility, `ENT-`, `LIFT-STREET-` and `SHELL-` names; signage: sorted `SIGN-*` names, required by the schema), and `provenance`. `payloadBytes` is the sum of every listed file.
 
 - Decoders to register: every glb requires `EXT_meshopt_compression` (meshoptimizer decoder) and
   `KHR_texture_basisu` (KTX2 / Basis transcoder). Also used: `KHR_mesh_quantization`, `EXT_mesh_gpu_instancing`, `KHR_materials_emissive_strength`.
