@@ -1,0 +1,59 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { getBounds } from "@gltf-transform/core";
+import { readGlb } from "../scripts/lib/gltf.ts";
+import { loadSourced } from "../scripts/lib/sourced.ts";
+
+const root = join(import.meta.dirname, "..");
+type Placement = { id: string; anchor?: string; position: [number, number, number]; yaw: number; repeat?: { count: number; step: [number, number, number] } };
+const placements = JSON.parse(readFileSync(join(root, "tools/preview/placements.json"), "utf8")) as { props: Placement[] };
+const shell = loadSourced(join(root, "params/shell.yaml")).plain as { facilities: { id: string; z: number; length: number; rotation_deg: number }[] };
+
+// Z extent about the prop root with every moving part closed (extras restState "open": slide by slideDistance along
+// slideAxis, or turn by swingAngleDeg about +Y), from the committed LOD0.
+async function closedZ(id: string): Promise<[number, number]> {
+  const doc = await readGlb(join(root, `dist/props/${id}.lod0.glb`));
+  for (const n of doc.getRoot().listNodes()) {
+    const e = n.getExtras() as { restState?: string; slideAxis?: string; slideDistance?: number; hingeAxis?: string; swingAngleDeg?: number };
+    if (e.restState !== "open") continue;
+    if (e.slideAxis) {
+      const t = n.getTranslation();
+      t["xyz".indexOf(e.slideAxis)]! += e.slideDistance!;
+      n.setTranslation(t);
+    }
+    if (e.hingeAxis === "y") {
+      const h = ((e.swingAngleDeg! * Math.PI) / 180) / 2;
+      const [qx, qy, qz, qw] = n.getRotation();
+      const [s, c] = [Math.sin(h), Math.cos(h)];
+      n.setRotation([c * qx + s * qz, c * qy + s * qw, c * qz - s * qx, c * qw - s * qy]);
+    }
+  }
+  const b = getBounds(doc.getRoot().listScenes()[0]!);
+  return [b.min[2]!, b.max[2]!];
+}
+
+// Every gate cabinet and wide gate, flaps and leaves closed, lies inside its GATE footprint along Z (so clear of the
+// gate-line fences, shell.py fence_runs) and no two of them overlap.
+test("gate arrays with flaps and leaves closed fit their GATE footprint, clear of each other", async () => {
+  const ext = { "ticket-gate": await closedZ("ticket-gate"), "ticket-gate-wide": await closedZ("ticket-gate-wide") };
+  for (const gate of ["GATE-1", "GATE-2"]) {
+    const g = shell.facilities.find((f) => f.id === gate)!;
+    assert.equal(Math.abs(g.rotation_deg), 90);
+    const [z0, z1] = [g.z - g.length / 2, g.z + g.length / 2];
+    const spans: [number, number][] = [];
+    for (const p of placements.props.filter((q) => q.anchor === gate && q.id in ext)) {
+      const [a, b] = ext[p.id as keyof typeof ext];
+      const [lo, hi] = Math.abs(p.yaw) === 180 ? [-b, -a] : [a, b];
+      for (let i = 0; i < (p.repeat?.count ?? 1); i++) {
+        const z = p.position[2] + (p.repeat?.step[2] ?? 0) * i;
+        spans.push([z + lo, z + hi]);
+      }
+    }
+    assert.equal(spans.length, 10, `${gate}: 9 cabinets + 1 wide gate`);
+    spans.sort((a, b) => a[0] - b[0]);
+    assert.ok(spans[0]![0] >= z0 - 1e-6 && spans.at(-1)![1] <= z1 + 1e-6, `${gate}: closed z ${spans[0]![0]}..${spans.at(-1)![1]} outside footprint ${z0}..${z1}`);
+    for (let i = 1; i < spans.length; i++) assert.ok(spans[i]![0] >= spans[i - 1]![1] - 1e-6, `${gate}: closed parts overlap at z ${spans[i]![0]}`);
+  }
+});
