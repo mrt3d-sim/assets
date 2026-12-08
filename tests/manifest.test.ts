@@ -280,7 +280,7 @@ test("schema requires tripo block for tripo3d", async () => {
   assert.ok(validateManifest(m).some((e) => e.includes("modification")));
 });
 
-const STUDIO_SCALES = Object.fromEntries(["tvm", "crowd-office", "crowd-hijab", "crowd-student", "crowd-elder", "waste-bin", "planter", "service-booth", "extinguisher-cabinet", "platform-bench", "crowd-casual", "crowd-woman-casual"].map((id) => [id, 1]));
+const STUDIO_SCALES = Object.fromEntries(["tvm", "crowd-office", "crowd-hijab", "crowd-student", "crowd-elder", "waste-bin", "planter", "service-booth", "extinguisher-cabinet", "platform-bench", "crowd-casual", "crowd-woman-casual", "crowd-wheelchair"].map((id) => [id, 1]));
 
 test("uniformScale: from scale.json for Tripo3D props only; schema requires it there and forbids it elsewhere", async () => {
   const dir = await fixtureDist();

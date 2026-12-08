@@ -208,6 +208,14 @@ props:
       value: [0.60, 1.60, 0.30]
       unit: m
       assumption: "generic Jakarta commuter, 1.60 m tall (owner range 1.55-1.75 m); 0.60 m wide as the other figures (Studio output 0.49 m after the uniform scale, within size_tolerance); 0.30 m deep (output 0.29 m). Not a measured figure"
+  crowd-wheelchair:
+    faces:
+      value: 1500
+      assumption: "crowd figure (adult seated in a manual wheelchair), instanced by the viewer: LOD0/1/2 1,500 / 600 / 200 triangles (config/optimize.yaml propOverrides simplify.ratios); owner 2026-12-08"
+    size:
+      value: [0.65, 1.30, 1.00]
+      unit: m
+      assumption: "generic manual wheelchair with a seated adult (owner brief 2026-12-08): seat about 0.5 m, 1.30 m tall in total (the uniform-scale axis), footprint about 0.65 m wide x 1.0-1.1 m long (front to back = Z). Length set to 1.00 m, not 1.10, so the longest side stays unambiguous (> 1.25 x the next); Studio output 0.73 x 1.15 m after the uniform scale, within size_tolerance. Not a measured figure"
   planter:
     faces:
       value: 3000

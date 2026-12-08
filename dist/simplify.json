@@ -353,6 +353,24 @@
     "target": 199,
     "reached": 198
   },
+  "props/crowd-wheelchair.lod0.glb": {
+    "mode": "standard",
+    "error": 0.005,
+    "target": 1500,
+    "reached": 1499
+  },
+  "props/crowd-wheelchair.lod1.glb": {
+    "mode": "standard",
+    "error": 0.02,
+    "target": 599,
+    "reached": 596
+  },
+  "props/crowd-wheelchair.lod2.glb": {
+    "mode": "permissive",
+    "error": 0.02,
+    "target": 199,
+    "reached": 323
+  },
   "props/planter.lod0.glb": {
     "mode": "standard",
     "error": 0.005,

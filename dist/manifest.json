@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 23248825,
+  "payloadBytes": 23942573,
   "assets": [
     {
       "id": "shell",
@@ -518,6 +518,69 @@
           "model": "P2.0",
           "textureModel": "P2.0",
           "configHash": "aa2a48e3e373b692d3d89eee1ec152b4518d1795e1b0ed9741a5084b6312238f",
+          "creditsUsed": 115,
+          "attribution": [],
+          "channel": "studio",
+          "license": "CC BY 4.0"
+        }
+      }
+    },
+    {
+      "id": "crowd-wheelchair",
+      "kind": "prop",
+      "lods": [
+        {
+          "level": 0,
+          "path": "props/crowd-wheelchair.lod0.glb",
+          "bytes": 499872,
+          "triangles": 1499,
+          "simplifier": {
+            "mode": "standard",
+            "error": 0.005,
+            "target": 1500,
+            "reached": 1499
+          }
+        },
+        {
+          "level": 1,
+          "path": "props/crowd-wheelchair.lod1.glb",
+          "bytes": 147364,
+          "triangles": 596,
+          "simplifier": {
+            "mode": "standard",
+            "error": 0.02,
+            "target": 599,
+            "reached": 596
+          }
+        },
+        {
+          "level": 2,
+          "path": "props/crowd-wheelchair.lod2.glb",
+          "bytes": 46512,
+          "triangles": 323,
+          "simplifier": {
+            "mode": "permissive",
+            "error": 0.02,
+            "target": 199,
+            "reached": 323
+          }
+        }
+      ],
+      "uniformScale": 1.3006350757205667,
+      "provenance": {
+        "generator": "tripo3d",
+        "script": "scripts/tripo/studio.ts",
+        "references": [
+          "https://studio.tripo3d.ai"
+        ],
+        "params": "props/crowd-wheelchair.yaml",
+        "tripo": {
+          "taskIds": [
+            "01a255b7-43aa-77ee-a732-e77c4b5487e1"
+          ],
+          "model": "P2.0",
+          "textureModel": "P2.0",
+          "configHash": "ba76aada5825bcf0825803bf2df38022ab14d6fa4bc9742a020522ba5e28ed2b",
           "creditsUsed": 115,
           "attribution": [],
           "channel": "studio",

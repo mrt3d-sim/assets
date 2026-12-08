@@ -44,7 +44,7 @@ async function rawNose(path: string): Promise<void> {
   });
 }
 
-const STUDIO_PROPS = ["tvm", "crowd-office", "crowd-hijab", "crowd-student", "crowd-elder", "waste-bin", "planter", "service-booth", "extinguisher-cabinet", "platform-bench", "crowd-casual", "crowd-woman-casual"];
+const STUDIO_PROPS = ["tvm", "crowd-office", "crowd-hijab", "crowd-student", "crowd-elder", "waste-bin", "planter", "service-booth", "extinguisher-cabinet", "platform-bench", "crowd-casual", "crowd-woman-casual", "crowd-wheelchair"];
 
 function base(): string {
   const b = mkdtempSync(join(tmpdir(), "tripo-nose-"));
