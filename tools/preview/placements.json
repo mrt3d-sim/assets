@@ -46,9 +46,9 @@
       "id": "ticket-gate",
       "anchor": "GATE-1",
       "position": [
-        -30,
-        6,
-        -11.6
+        -44.3,
+        8.0,
+        -3.6
       ],
       "yaw": 0,
       "repeat": {
@@ -59,18 +59,48 @@
           0.9
         ]
       },
-      "_note": "GATE-1 (x -30, z -8, length 8 along Z after rotation_deg 90, width 3 along X, concourse_ffl 6.0). Cabinets 1.6 m long along the 3 m passage (X, passenger walks +X), 0.9 m pitch (0.3 m cabinet + 0.6 m lane, assumption) centred on z -8"
+      "_note": "GATE-1 (x -44.3, footprint z -5.95..3.85 after rotation_deg 90, concourse_ffl 8.0), south: passengers walk +X into the paid area. 9 cabinets at 0.9 m pitch, centres z -3.6..3.6 (faces -3.75..3.75, 0.1 m inside the footprint end at the +Z gate-line fence); assumption (layout v2 phase 1, not from a site survey)"
     },
     {
       "id": "ticket-gate-wide",
       "anchor": "GATE-1",
       "position": [
-        -30,
-        6,
-        -13.1
+        -44.3,
+        8.0,
+        -5.1
       ],
       "yaw": 0,
-      "_note": "Wide gate at the -Z end of the GATE-1 array: first cabinet centre -11.6, its -Z face -11.75, a 0.6 m standard lane, then this unit's 1.5 m depth: centre -11.75 - 0.6 - 0.75 = -13.1. Its flap-b closes nothing at the array end."
+      "_note": "Wide gate at the -Z end of the GATE-1 array: first cabinet face -3.75, one 0.6 m lane, then 1.5 m deep: z -5.85..-4.35 (0.1 m inside the footprint end at the -Z gate-line fence); assumption (layout v2 phase 1, not from a site survey)"
+    },
+    {
+      "id": "ticket-gate",
+      "anchor": "GATE-2",
+      "position": [
+        45.6,
+        8.0,
+        -3.6
+      ],
+      "yaw": 180,
+      "repeat": {
+        "count": 9,
+        "step": [
+          0,
+          0,
+          0.9
+        ]
+      },
+      "_note": "GATE-2 (x 45.6, footprint z -5.95..3.85 after rotation_deg 90, concourse_ffl 8.0), north: passengers walk -X into the paid area, so the cabinets turn 180 (reader pad at +X). 9 cabinets at 0.9 m pitch, centres z -3.6..3.6 (faces -3.75..3.75, 0.1 m inside the footprint end at the +Z gate-line fence); assumption (layout v2 phase 1, not from a site survey)"
+    },
+    {
+      "id": "ticket-gate-wide",
+      "anchor": "GATE-2",
+      "position": [
+        45.6,
+        8.0,
+        -5.1
+      ],
+      "yaw": 180,
+      "_note": "Wide gate at the -Z end of the GATE-2 array: first cabinet face -3.75, one 0.6 m lane, then 1.5 m deep: z -5.85..-4.35 (0.1 m inside the footprint end at the -Z gate-line fence); assumption (layout v2 phase 1, not from a site survey)"
     },
     {
       "id": "escalator",
@@ -80,27 +110,7 @@
         "ESC-P3",
         "ESC-P4"
       ],
-      "_note": "ESC-P1..P4 on the platform floor (anchor y = platform_ffl 0, 17.5 x 1.6 m, rotation_deg 0): footprint centre = prop origin; lower landing -X on the platform floor, upper landing +X at concourse_ffl 8.0"
-    },
-    {
-      "id": "bench",
-      "position": [
-        8,
-        0,
-        -2.5
-      ],
-      "yaw": 180,
-      "_note": "Platform floor (platform_ffl 0) between STR-P3 (x -4..4) and LFT-1 (x 14..16), 2.5 m inside PSD-1; yaw 180 turns the seat side to -Z, facing the west track. Position assumption (no bench facility in params)"
-    },
-    {
-      "id": "sign-frame",
-      "position": [
-        8,
-        4.35,
-        -2.5
-      ],
-      "yaw": 90,
-      "_note": "Hung from the platform ceiling above the bench: y = platform_height 5.0 - ceiling_panel_thickness 0.05 - prop height 0.6 (rods touch the ceiling underside). yaw 90 turns the blank face to +X, across the platform walk. Position assumption"
+      "_note": "ESC-P1..P4 on the platform floor (anchor y = platform_ffl 0, 17.5 x 1.6 m, rotation_deg 0): lower landing -X on the platform, upper landing +X at concourse_ffl 8.0"
     },
     {
       "id": "escalator-concourse",
@@ -110,7 +120,7 @@
         "ESC-C3",
         "ESC-C4"
       ],
-      "_note": "ESC-C1..C4 on the concourse floor (anchor y = concourse_ffl 8.0) in the entrance passages outside the box; upper landing at the street datum (18.0)"
+      "_note": "ESC-C1..C4 on the concourse floor (anchor y = concourse_ffl 8.0) in the entrance passages (A arm, B east arm, D strip, E strip); upper landing at the street datum (18.0)"
     },
     {
       "id": "lift",
@@ -125,14 +135,152 @@
         "LIFT-STREET-B",
         "LIFT-STREET-DE"
       ],
-      "_note": "Street lifts on the concourse floor (anchor y = concourse_ffl 8.0, params/shell.yaml street_lifts) in the passage ceiling / street plinth openings; upper landing at the street datum (18.0), door side (+Z) turned by the anchor rotation"
+      "_note": "Street lifts on the concourse floor (anchor y = concourse_ffl 8.0, params/shell.yaml street_lifts); upper landing at the street datum (18.0)"
+    },
+    {
+      "id": "platform-bench",
+      "position": [
+        -58.955,
+        0,
+        0.56
+      ],
+      "yaw": 0,
+      "repeat": {
+        "count": 6,
+        "step": [
+          3.0,
+          0,
+          0
+        ]
+      },
+      "_note": "Partition span x -60..-42.91 (shell.py partition_spans: end_clearance 3 m from every platform facility), +Z face: 6 bench(es) at 3.0 m pitch (1.8 m bench + 1.2 m gap) centred in the span, back 0.05 m off the mirror (partition half 0.15 + mirror 0.01 + 0.05 + bench half depth 0.35), facing the east track; assumption (layout v2 phase 1, not from a site survey)"
+    },
+    {
+      "id": "platform-bench",
+      "position": [
+        -58.955,
+        0,
+        -0.56
+      ],
+      "yaw": 180,
+      "repeat": {
+        "count": 6,
+        "step": [
+          3.0,
+          0,
+          0
+        ]
+      },
+      "_note": "Partition span x -60..-42.91 (shell.py partition_spans: end_clearance 3 m from every platform facility), -Z face: 6 bench(es) at 3.0 m pitch (1.8 m bench + 1.2 m gap) centred in the span, back 0.05 m off the mirror (partition half 0.15 + mirror 0.01 + 0.05 + bench half depth 0.35), facing the west track; assumption (layout v2 phase 1, not from a site survey)"
+    },
+    {
+      "id": "platform-bench",
+      "position": [
+        -17.27,
+        0,
+        0.56
+      ],
+      "yaw": 0,
+      "_note": "Partition span x -19.41..-15.13 (shell.py partition_spans: end_clearance 3 m from every platform facility), +Z face: 1 bench(es) at 3.0 m pitch (1.8 m bench + 1.2 m gap) centred in the span, back 0.05 m off the mirror (partition half 0.15 + mirror 0.01 + 0.05 + bench half depth 0.35), facing the east track; assumption (layout v2 phase 1, not from a site survey)"
+    },
+    {
+      "id": "platform-bench",
+      "position": [
+        -17.27,
+        0,
+        -0.56
+      ],
+      "yaw": 180,
+      "_note": "Partition span x -19.41..-15.13 (shell.py partition_spans: end_clearance 3 m from every platform facility), -Z face: 1 bench(es) at 3.0 m pitch (1.8 m bench + 1.2 m gap) centred in the span, back 0.05 m off the mirror (partition half 0.15 + mirror 0.01 + 0.05 + bench half depth 0.35), facing the west track; assumption (layout v2 phase 1, not from a site survey)"
+    },
+    {
+      "id": "platform-bench",
+      "position": [
+        10.365,
+        0,
+        0.56
+      ],
+      "yaw": 0,
+      "repeat": {
+        "count": 2,
+        "step": [
+          3.0,
+          0,
+          0
+        ]
+      },
+      "_note": "Partition span x 8.37..15.36 (shell.py partition_spans: end_clearance 3 m from every platform facility), +Z face: 2 bench(es) at 3.0 m pitch (1.8 m bench + 1.2 m gap) centred in the span, back 0.05 m off the mirror (partition half 0.15 + mirror 0.01 + 0.05 + bench half depth 0.35), facing the east track; assumption (layout v2 phase 1, not from a site survey)"
+    },
+    {
+      "id": "platform-bench",
+      "position": [
+        10.365,
+        0,
+        -0.56
+      ],
+      "yaw": 180,
+      "repeat": {
+        "count": 2,
+        "step": [
+          3.0,
+          0,
+          0
+        ]
+      },
+      "_note": "Partition span x 8.37..15.36 (shell.py partition_spans: end_clearance 3 m from every platform facility), -Z face: 2 bench(es) at 3.0 m pitch (1.8 m bench + 1.2 m gap) centred in the span, back 0.05 m off the mirror (partition half 0.15 + mirror 0.01 + 0.05 + bench half depth 0.35), facing the west track; assumption (layout v2 phase 1, not from a site survey)"
+    },
+    {
+      "id": "platform-bench",
+      "position": [
+        46.11,
+        0,
+        0.56
+      ],
+      "yaw": 0,
+      "repeat": {
+        "count": 5,
+        "step": [
+          3.0,
+          0,
+          0
+        ]
+      },
+      "_note": "Partition span x 44.22..60 (shell.py partition_spans: end_clearance 3 m from every platform facility), +Z face: 5 bench(es) at 3.0 m pitch (1.8 m bench + 1.2 m gap) centred in the span, back 0.05 m off the mirror (partition half 0.15 + mirror 0.01 + 0.05 + bench half depth 0.35), facing the east track; assumption (layout v2 phase 1, not from a site survey)"
+    },
+    {
+      "id": "platform-bench",
+      "position": [
+        46.11,
+        0,
+        -0.56
+      ],
+      "yaw": 180,
+      "repeat": {
+        "count": 5,
+        "step": [
+          3.0,
+          0,
+          0
+        ]
+      },
+      "_note": "Partition span x 44.22..60 (shell.py partition_spans: end_clearance 3 m from every platform facility), -Z face: 5 bench(es) at 3.0 m pitch (1.8 m bench + 1.2 m gap) centred in the span, back 0.05 m off the mirror (partition half 0.15 + mirror 0.01 + 0.05 + bench half depth 0.35), facing the west track; assumption (layout v2 phase 1, not from a site survey)"
+    },
+    {
+      "id": "sign-frame",
+      "position": [
+        11.865,
+        4.35,
+        -2.5
+      ],
+      "yaw": 90,
+      "_note": "Hung from the platform ceiling over the west platform half, centre of partition span 8.37..15.36: y = platform_height 5.0 - ceiling_panel_thickness 0.05 - prop height 0.6. yaw 90 turns the blank face to +X; assumption (layout v2 phase 1, not from a site survey)"
     },
     {
       "id": "tvm",
       "position": [
-        -36.0,
-        6,
-        -16.1
+        -49.0,
+        8.0,
+        -9.2
       ],
       "yaw": 0,
       "repeat": {
@@ -143,14 +291,14 @@
           0
         ]
       },
-      "_note": "TVM-1/TVM-2 on the south wall, front +Z. assumption (owner 2026-12-06 asked for 2-4 spots; not from a site survey): unpaid concourse side (x < -31.5, west of GATE-1/GATE-2 at x -30, passengers walk +X), back against the concourse wall (inner face z -16.6 / +16.6, SHELL-concourse-walls) with a 0.05 m gap: root z = wall -/+ (0.9/2 + 0.05). Two pairs at 1.2 m pitch (1.0 m wide cabinets), screens facing into the concourse. Clear of STR-C1 (x -49..-41) and ESC-C1/C2 (x -66..-54)"
+      "_note": "South unpaid hall, -Z box wall (inner face z -9.7): root z = -9.7 + 0.9/2 + 0.05, x -49.5..-47.3, between the D/E connector mouth (band to x -50.46) and the GATE-1 gate-line fence (x -44.3); assumption (layout v2 phase 1, not from a site survey)"
     },
     {
       "id": "tvm",
       "position": [
-        -36.0,
-        6,
-        16.1
+        -60.0,
+        8.0,
+        9.2
       ],
       "yaw": 180,
       "repeat": {
@@ -161,149 +309,171 @@
           0
         ]
       },
-      "_note": "TVM-3/TVM-4 on the north wall, front -Z. Same assumption as TVM-1/2"
+      "_note": "South unpaid hall, +Z box wall, front -Z; x -60.5..-58.3, west of the gate line; assumption (layout v2 phase 1, not from a site survey)"
+    },
+    {
+      "id": "tvm",
+      "position": [
+        64.5,
+        8.0,
+        -9.2
+      ],
+      "yaw": 0,
+      "repeat": {
+        "count": 2,
+        "step": [
+          1.2,
+          0,
+          0
+        ]
+      },
+      "_note": "North unpaid hall, -Z box wall; x 64.0..66.2, east of the F-drop mouth (band to x 63.82), clear of staff door 2 (z -5.45..-4.55); assumption (layout v2 phase 1, not from a site survey)"
     },
     {
       "id": "service-booth",
       "position": [
-        -40,
-        6,
-        -15.66
+        -67.0,
+        8.0,
+        -8.85
       ],
       "yaw": 0,
-      "_note": "Passenger service booth on the south concourse wall, front +Z (counter and window into the concourse). assumption (platform decision 84, owner 2026-12-06; not from a site survey): unpaid side (x < -31.5) next to the gates, west of TVM-1/2 (x -36.5..-34.3), x -41.17..-38.83; back against the wall (inner face z -16.6) with a 0.05 m gap: z = -16.6 + 1.787/2 + 0.05. Clear of STR-C1 (x -49..-41, z -3.7..-1.3) and the GATE-1 lanes (z -12..-4)"
+      "_note": "South unpaid hall corner, -Z box wall: z = -9.7 + 1.6/2 + 0.05, x -67.98..-66.03; clear of the S ticket office (z -2.5..1.5) and the D/E connector mouth (band from x -64.86); assumption (layout v2 phase 1, not from a site survey)"
     },
     {
       "id": "waste-bin",
       "position": [
-        -32.5,
-        6,
-        -13
+        -47.5,
+        8.0,
+        5.2
       ],
       "yaw": -90,
-      "_note": "Unpaid side of GATE-1, south of its gate line (z -12..-4), opening -X towards passengers walking +X to the gates. assumption (platform decision 84, owner 2026-12-06; not from a site survey). Clear of the gate lanes and the TVMs"
+      "_note": "Unpaid side of GATE-1 beside its +Z gate-line fence (x -44.3, z 3.85..6.74), opening -X towards passengers walking +X; assumption (layout v2 phase 1, not from a site survey)"
     },
     {
       "id": "waste-bin",
       "position": [
-        -32.5,
-        6,
-        13
+        48.5,
+        8.0,
+        5.2
       ],
-      "yaw": -90,
-      "_note": "Mirror of the GATE-1 bin at GATE-2 (z 4..12). Same assumption"
+      "yaw": 90,
+      "_note": "Unpaid side of GATE-2 beside its +Z gate-line fence (x 45.6), opening +X towards passengers walking -X; assumption (layout v2 phase 1, not from a site survey)"
     },
     {
       "id": "waste-bin",
       "position": [
-        9.8,
+        -61.0,
         0,
-        -2.5
+        0.5
+      ],
+      "yaw": 0,
+      "_note": "Platform, east half, between the partition end (x -60) and the platform end (x -70), opening +Z; assumption (layout v2 phase 1, not from a site survey)"
+    },
+    {
+      "id": "waste-bin",
+      "position": [
+        -61.0,
+        0,
+        -0.5
       ],
       "yaw": 180,
-      "repeat": {
-        "count": 2,
-        "step": [
-          -19.6,
-          0,
-          0
-        ]
-      },
-      "_note": "Platform bins on the west half (z -2.5, like the bench at x 8), opening -Z to the west track; x 9.8 and -9.8. assumption (platform decision 84, owner 2026-12-06; not from a site survey). Clear of STR-P3 (x -4..4, z -1.2..1.2), LFT-1 (x 14..16) and the bench (x 7.1..8.9)"
+      "_note": "Platform, west half, mirror of the bin above; assumption (layout v2 phase 1, not from a site survey)"
     },
     {
       "id": "waste-bin",
       "position": [
-        9.8,
+        61.0,
         0,
-        2.5
+        0.5
       ],
       "yaw": 0,
-      "repeat": {
-        "count": 2,
-        "step": [
-          -19.6,
-          0,
-          0
-        ]
-      },
-      "_note": "Platform bins on the east half, opening +Z to the east track. Same assumption"
+      "_note": "Platform, east half, past the partition's north end (x 60); assumption (layout v2 phase 1, not from a site survey)"
+    },
+    {
+      "id": "waste-bin",
+      "position": [
+        61.0,
+        0,
+        -0.5
+      ],
+      "yaw": 180,
+      "_note": "Platform, west half, mirror of the bin above; assumption (layout v2 phase 1, not from a site survey)"
     },
     {
       "id": "planter",
       "position": [
-        -16,
-        6,
-        -16.06
+        -30.0,
+        8.0,
+        -9.15
       ],
       "yaw": 0,
       "repeat": {
         "count": 2,
         "step": [
-          24,
+          50.0,
           0,
           0
         ]
       },
-      "_note": "Concourse planters on the paid side (x > -28.5) against the south wall: z = -16.6 + 0.98/2 + 0.05; x -16 and 8. assumption (platform decision 84, owner 2026-12-06; not from a site survey). Clear of ESC-P1..P4 voids (x 24..36), LFT-1 (x 14..16) and the gate lanes"
+      "_note": "Paid area, -Z box wall: z = -9.7 + 1.0/2 + 0.05; x -30 (between the S info counter x -41 and the toilets from x -16.5) and x 20 (east of the nursing room, to x 7.5); assumption (layout v2 phase 1, not from a site survey)"
     },
     {
       "id": "planter",
       "position": [
-        -16,
-        6,
-        16.06
+        -15.0,
+        8.0,
+        6.0
       ],
       "yaw": 180,
       "repeat": {
         "count": 2,
         "step": [
-          24,
+          30.0,
           0,
           0
         ]
       },
-      "_note": "Mirror on the north wall. Same assumption"
+      "_note": "Paid area along the side fence (z 6.74): z 5.5..6.5; x -15 and 15, clear of the STR-P2 void (to z 3.2 plus railing setback) and LFT-1; assumption (layout v2 phase 1, not from a site survey)"
     },
     {
       "id": "extinguisher-cabinet",
       "position": [
-        -44,
-        6.9,
-        -16.41
+        -46.0,
+        8.9,
+        -9.515
       ],
       "yaw": 0,
-      "_note": "Wall-mounted on the south concourse wall, glass door +Z, bottom 0.9 m above the concourse floor (6.0): y 6.9; back on the wall: z = -16.6 + 0.365/2 + 0.01. assumption (platform decision 84, owner 2026-12-06; not from a site survey): unpaid side x -44, west of the booth"
+      "_note": "South unpaid hall, -Z box wall, between the TVMs (to x -47.3) and the GATE-1 fence: y = concourse_ffl 8.0 + 0.9, z = -9.7 + 0.35/2 + 0.01; assumption (layout v2 phase 1, not from a site survey)"
     },
     {
       "id": "extinguisher-cabinet",
       "position": [
-        -44,
-        6.9,
-        16.41
+        -62.0,
+        8.9,
+        9.515
       ],
       "yaw": 180,
-      "_note": "Mirror on the north concourse wall (unpaid side). Same assumption"
+      "_note": "South unpaid hall, +Z box wall, west of the TVMs; assumption (layout v2 phase 1, not from a site survey)"
     },
     {
       "id": "extinguisher-cabinet",
       "position": [
-        20,
-        6.9,
-        -16.41
+        25.0,
+        8.9,
+        -9.515
       ],
       "yaw": 0,
-      "_note": "Paid side on the south concourse wall at x 20. Same assumption. The platform has no reachable side walls (tracks on both sides), so no platform cabinets"
+      "_note": "Paid area, -Z box wall, east of the planter at x 20; assumption (layout v2 phase 1, not from a site survey)"
     },
     {
       "id": "extinguisher-cabinet",
       "position": [
-        20,
-        6.9,
-        16.41
+        67.0,
+        8.9,
+        -9.515
       ],
-      "yaw": 180,
-      "_note": "Paid side on the north concourse wall at x 20. Same assumption"
+      "yaw": 0,
+      "_note": "North unpaid hall, -Z box wall, east of the TVMs (to x 66.2); assumption (layout v2 phase 1, not from a site survey)"
     }
   ]
 }

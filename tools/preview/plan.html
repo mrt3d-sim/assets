@@ -32,11 +32,11 @@
   import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
   import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
-  // Query: ?dist=<prefix>  ?views=platform,concourse  ?crop=x0,x1,z0,z1&level=platform|concourse
+  // Query: ?dist=<prefix>  ?views=platform,concourse  ?crop=x0,x1,z0,z1&level=platform|concourse  ?props=0 (shell only)
   const query = new URLSearchParams(location.search);
   const DIST = query.get("dist") ?? "../../dist/";
   const W = 1900, MIN_H = 300, MARGIN = 2, PLATFORM_CLIP = 6.5;
-  const LABEL = /^(ESC|STR|LFT|GATE|PSD|ENT)-/;
+  const LABEL = /^(ESC|STR|LFT|LIFT|GATE|PSD|ENT)-/;
 
   const log = document.getElementById("log");
   const lines = [];
@@ -133,6 +133,32 @@
     applyLightmap(shell);
     scene.add(shell);
     scene.updateMatrixWorld(true);
+
+    // Props LOD0 from ./placements.json (as station.html), so escalators, gates and kiosks read in plan.
+    if (query.get("props") !== "0") {
+      const placements = await fetch("./placements.json").then((r) => r.json());
+      for (const p of placements.props) {
+        const asset = manifest.assets.find((a) => a.id === p.id);
+        if (!asset) throw new Error(`no manifest asset ${p.id}`);
+        const src = (await loader.loadAsync(DIST + asset.lods.find((l) => l.level === 0).path)).scene;
+        const copies = p.anchors ?? Array.from({ length: p.repeat?.count ?? 1 }, (_, i) => i);
+        copies.forEach((a, i) => {
+          const g = i === 0 ? src : src.clone(true);
+          if (p.anchors) {
+            const n = shell.getObjectByName(a);
+            if (!n) throw new Error(`no shell node ${a}`);
+            n.matrixWorld.decompose(g.position, g.quaternion, g.scale);
+          } else {
+            const step = p.repeat?.step ?? [0, 0, 0];
+            g.position.set(...p.position.map((v, k) => v + step[k] * i));
+            g.rotation.y = THREE.MathUtils.degToRad(p.yaw);
+          }
+          scene.add(g);
+        });
+      }
+      scene.updateMatrixWorld(true);
+      out(`props placed: ${placements.props.length} entries`);
+    }
 
     const box = worldBox(shell);
     const floor = shell.getObjectByName("SHELL-concourse-floor");
