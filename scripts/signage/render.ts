@@ -26,6 +26,8 @@ export interface Sign {
   height_m: number;
   position: [number, number, number];
   rotation_deg: number;
+  /** Directional kinds only: arrow in the sign image. Image right is world (cos r, 0, -sin r) for rotation_deg r. */
+  arrow?: "left" | "right" | "ahead";
   source?: string;
   assumption?: string;
 }
@@ -60,6 +62,9 @@ export function loadSigns(path: string): Sign[] {
   const signs = (plain as { signs: Sign[] }).signs;
   for (const s of signs) {
     if (Boolean(s.source) === Boolean(s.assumption)) throw new Error(`${s.id}: need exactly one of source|assumption`);
+    if (DIRECTIONAL.has(s.kind) !== (s.arrow !== undefined) || (s.arrow !== undefined && !(s.arrow in ARROW_DEG))) {
+      throw new Error(`${s.id}: arrow (left | right | ahead) is required on directional signs only`);
+    }
   }
   return signs;
 }
@@ -89,10 +94,13 @@ function roundel(cx: number, cy: number, r: number, code: string): string {
   );
 }
 
-function arrow(x: number, cy: number, h: number): string {
+const ARROW_DEG = { right: 0, left: 180, ahead: -90 } as const;
+
+// Arrow in the a x a box at x (a = h / 2), turned about its centre: right, left, or up (straight ahead).
+function arrow(x: number, cy: number, h: number, dir: keyof typeof ARROW_DEG): string {
   const a = h * 0.5;
   return (
-    `<path d="M${x} ${cy - a * 0.18}H${x + a * 0.55}V${cy - a * 0.5}L${x + a}  ${cy}L${x + a * 0.55} ${cy + a * 0.5}` +
+    `<path transform="rotate(${ARROW_DEG[dir]} ${x + a / 2} ${cy})" d="M${x} ${cy - a * 0.18}H${x + a * 0.55}V${cy - a * 0.5}L${x + a}  ${cy}L${x + a * 0.55} ${cy + a * 0.5}` +
     `V${cy + a * 0.18}H${x}Z" fill="${WHITE}"/>`
   );
 }
@@ -130,14 +138,17 @@ function body(sign: Sign, w: number, h: number): string {
   }
   const pic = h * 0.64;
   if (!DIRECTIONAL.has(sign.kind) && !sign.badge) return pictogram(sign.kind, (w - pic) / 2, (h - pic) / 2, pic);
-  let out = pictogram(sign.kind, pad, (h - pic) / 2, pic);
+  const dir = sign.arrow;
+  // A left arrow leads the sign, so the pictogram and badge move right by its width plus pad.
+  const x0 = dir === "left" ? pad + h * 0.5 : 0;
+  let out = pictogram(sign.kind, x0 + pad, (h - pic) / 2, pic);
   if (sign.badge) {
     const size = h * 0.64;
-    const bx = pad * 2 + pic;
+    const bx = x0 + pad * 2 + pic;
     out += `<rect x="${bx}" y="${(h - size) / 2}" width="${size}" height="${size}" rx="${size * 0.12}" fill="${WHITE}"/>`;
     out += text(bx + size / 2, h / 2 + size * 0.34, size * 0.9, DARK, sign.badge, "middle");
   }
-  if (DIRECTIONAL.has(sign.kind)) out += arrow(w - pad - h * 0.5, h / 2, h);
+  if (dir) out += arrow(dir === "left" ? pad : w - pad - h * 0.5, h / 2, h, dir);
   return out;
 }
 
