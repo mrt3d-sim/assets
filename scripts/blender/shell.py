@@ -433,6 +433,10 @@ def rooms(p: Params) -> list[tuple[Params, str]]:
     )
 
 
+def room_rect(r: Params) -> Rect:
+    return plan_rect(r, -r["width"] / 2, r["width"] / 2, 0.0, r["depth"])
+
+
 def wall_room(p: Params, room: Params, front: str) -> tuple[MeshData, MeshData, MeshData]:
     """(walls, glass, steel) of a room against a wall: two side walls up to the ceiling and a front wall, one of
     window (ticket office: sill, glazed window between jambs, head, counter through it), doors (solid front with
@@ -594,7 +598,7 @@ def fences(p: Params) -> tuple[MeshData, MeshData]:
 def item_rects(p: Params) -> list[tuple[str, Rect]]:
     """Plan rects of every room, staff door swing, kiosk, info counter and fence run."""
     q = p["kiosk"]
-    out = [(f"{front} room at ({r['x']}, {r['z']})", plan_rect(r, -r["width"] / 2, r["width"] / 2, 0.0, r["depth"])) for r, front in rooms(p)]
+    out = [(f"{front} room at ({r['x']}, {r['z']})", room_rect(r)) for r, front in rooms(p)]
     w = p["staff_door"]["width"]
     out += [(f"staff door at ({d['x']}, {d['z']})", plan_rect(d, -w / 2, w / 2, 0.0, w)) for d in p["staff_doors"]]
     for k in p["kiosks"]:
@@ -782,7 +786,8 @@ def strip_row(p: Params, x0: float, x1: float, zc: float, y_top: float, holes: l
 
 def led_strips(p: Params) -> MeshData:
     """DESIGN "3D look" Lighting: LED strips under the platform ceiling along both platform edges and
-    rows under the concourse baffles over each public rect that contains them, interrupted over ceiling voids."""
+    rows under the concourse baffles over each public rect that contains them, interrupted over ceiling voids and
+    rooms (whose walls reach the ceiling)."""
     led = p["lighting"]["led"]
     out = MeshData()
     hl = p["platform"]["length"] / 2
@@ -791,10 +796,11 @@ def led_strips(p: Params) -> MeshData:
         zc = sign * (p["platform"]["edge_offset"] - led["platform_edge_inset"])
         out.extend(strip_row(p, -hl, hl, zc, platform_y, voids(p, "platform")))
     concourse_y = concourse_ceiling_y(p) - p["concourse"]["ceiling"]["baffle_depth"]
+    room_holes = voids(p, "concourse") + [room_rect(r) for r, _ in rooms(p)]
     for zc in led["concourse_rows_z"]:
         for r in public_rects(p):
             if r[2] < zc - led["width"] / 2 and zc + led["width"] / 2 < r[3]:
-                out.extend(strip_row(p, r[0], r[1], zc, concourse_y, voids(p, "concourse")))
+                out.extend(strip_row(p, r[0], r[1], zc, concourse_y, room_holes))
     holes = voids(p, "concourse") + wells(p) + street_lift_footprints(p)
     for r in passage_rects(p):
         out.extend(passage_strip(p, r, concourse_ceiling_y(p), holes))
@@ -802,9 +808,12 @@ def led_strips(p: Params) -> MeshData:
 
 
 def passage_strip(p: Params, r: Rect, y_top: float, holes: list[Rect]) -> MeshData:
-    """One strip row on the centreline of passage rect r along its longer side, under the passage ceiling,
-    interrupted over the wells, street lifts and concourse ceiling voids."""
-    if r[1] - r[0] >= r[3] - r[2]:
+    """One strip row on the centreline of passage rect r along its walking direction, under the passage ceiling,
+    interrupted over the wells, street lifts and concourse ceiling voids: along Z for a rect that reaches a long box
+    wall (walked through its mouth), else along its longer side."""
+    hz = inner_z(p)
+    at_wall = any(r[2] - EPS <= side * hz <= r[3] + EPS for side in (-1, 1))
+    if r[1] - r[0] >= r[3] - r[2] and not at_wall:
         return strip_row(p, r[0], r[1], (r[2] + r[3]) / 2, y_top, holes)
     swap = lambda q: (q[2], q[3], q[0], q[1])  # noqa: E731
     m = strip_row(p, r[2], r[3], (r[0] + r[1]) / 2, y_top, [swap(h) for h in holes])

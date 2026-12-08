@@ -296,8 +296,8 @@ test("rails: top at -bed_depth on both tracks, nothing above the car floor line"
   for (const name of ["SHELL-trackbed-1", "SHELL-trackbed-2"]) assert.ok(nodeBounds(doc, name).max[1]! < railTop, `${name} above rail top`);
 });
 
-// shell.py passage_strip: passages carry an LED row on each rect's centreline along its longer side (else they bake
-// dark), cut over the wells and street lifts.
+// shell.py passage_strip: passages carry an LED row on each rect's centreline along its walking direction (along Z
+// where the rect reaches a long box wall, else its longer side; else they bake dark), cut over the wells and street lifts.
 test("led strips: one row per passage rect on its centreline, clear of the wells and street lifts", { skip: !hasBlender, timeout: 300_000 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), "shell-led-"));
   const json = join(dir, "p.json");
@@ -315,13 +315,47 @@ test("led strips: one row per passage rect on its centreline, clear of the wells
   assert.equal(s.rows.length, params.entrances.flatMap((e) => e.passage).length);
   for (const [r, verts] of s.rows) {
     assert.ok(verts.length > 0, `passage ${r}: no LED row`);
-    const alongX = r[1]! - r[0]! >= r[3]! - r[2]!;
+    const hz = params.box.width / 2 - params.finishes.wall_thickness;
+    const atWall = [-hz, hz].some((w) => r[2]! - 1e-6 <= w && w <= r[3]! + 1e-6);
+    const alongX = r[1]! - r[0]! >= r[3]! - r[2]! && !atWall;
     const mid = alongX ? (r[2]! + r[3]!) / 2 : (r[0]! + r[1]!) / 2;
     for (const [x, y, z] of verts) {
       assert.ok(Math.abs((alongX ? z : x) - mid) <= 0.05 + 1e-6, `passage ${r}: vertex (${x}, ${z}) off the centreline`);
       assert.ok(y <= 12.5 + 1e-6 && r[0]! - 1e-6 <= x && x <= r[1]! + 1e-6 && r[2]! - 1e-6 <= z && z <= r[3]! + 1e-6, `passage ${r}: vertex outside`);
       for (const h of s.holes) assert.ok(!(h[0]! + 1e-6 < x && x < h[1]! - 1e-6 && h[2]! + 1e-6 < z && z < h[3]! - 1e-6), `passage ${r}: vertex (${x}, ${z}) over ${h}`);
     }
+  }
+});
+
+// shell.py led_strips: no concourse-level strip box crosses a room (ticket office, amenity, retail unit), whose walls
+// reach the ceiling; the C link and B neck rows run along Z through their mouths.
+test("led strips: clear of every room, passage rows at the box wall run along Z", { skip: !hasBlender, timeout: 300_000 }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "shell-led-rooms-"));
+  const json = join(dir, "p.json");
+  writeFileSync(json, JSON.stringify(params));
+  const expr = [
+    "import sys, json",
+    "sys.path.insert(0, 'scripts/blender')",
+    "import shell",
+    `p = json.load(open(${JSON.stringify(json)}))`,
+    "m = shell.led_strips(p)",
+    "faces = [[m.verts[i] for i in f] for f in m.faces]",
+    "rects = [[min(v[0] for v in f), max(v[0] for v in f), min(v[2] for v in f), max(v[2] for v in f)] for f in faces if min(v[1] for v in f) > p['levels']['concourse_ffl']]",
+    "print('LEDROOMS ' + json.dumps({'strips': rects, 'rooms': [[n, r] for n, r in shell.item_rects(p) if ' room at ' in n]}))",
+  ].join("\n");
+  const out = await run(blender, ["-b", "--factory-startup", "--python-exit-code", "1", "--python-expr", expr], root, 240_000);
+  const s = JSON.parse(out.split("\n").find((l) => l.startsWith("LEDROOMS "))!.slice(9)) as { strips: number[][]; rooms: [string, number[]][] };
+  assert.equal(s.rooms.length, params.ticket_offices.length + params.amenities.length + params.retail_units.length);
+  const over = (a0: number, a1: number, b0: number, b1: number) => Math.min(a1, b1) - Math.max(a0, b0);
+  for (const b of s.strips) {
+    for (const [name, r] of s.rooms) {
+      assert.ok(!(over(b[0]!, b[1]!, r[0]!, r[1]!) > 1e-6 && over(b[2]!, b[3]!, r[2]!, r[3]!) > 1e-6), `LED strip ${b} crosses ${name} ${r}`);
+    }
+  }
+  for (const name of ["C-link", "B-neck"]) {
+    const r = params.entrances.flatMap((e) => e.passage).find((q) => q.name === name)!;
+    const inside = s.strips.filter((b) => r.x0 <= b[0]! && b[1]! <= r.x1 && r.z0 <= b[2]! && b[3]! <= r.z1);
+    assert.ok(inside.length > 0 && inside.every((b) => b[1]! - b[0]! < b[3]! - b[2]! || b[3]! - b[2]! < 1e-6), `${name}: row not along Z`);
   }
 });
 
