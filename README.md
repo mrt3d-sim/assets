@@ -106,8 +106,8 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   trackbed sits `rail_height + slab_thickness` lower). Scissors crossing (`track.scissors`, `assumption`): two
   1:8 crossover legs in `SHELL-rails` crossing at x -128 (x -180.8..-75.2), leg rail tops 2 / 4 mm below the
   main rail top; one full-width slab under the crossing; 4 point machines in `SHELL-steel`. Glass railings (1.1 m, stainless top rail)
-  round every ESC-P / STR-P void in the concourse floor, open at the void's local +X end (upper landing); the
-  setback shrinks to half the gap where a STR-C stair block stands beside the void. Static glass and stainless are
+  round every ESC-P / STR-P void in the concourse floor, open at the void's local +X end (upper landing), set back
+  `railings.setback` outside the void edge. Static glass and stainless are
   merged by material: `SHELL-glass` (railings, paid-area fences, ticket office windows, shopfronts) and
   `SHELL-steel` (railing and fence rails, office counters, amenity door leaves, staff door frames). Paid area: a
   glass fence (railings dims) along z 6.74 from GATE-1 to GATE-2 and at each gate x from the gate footprint to that
