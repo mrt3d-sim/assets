@@ -194,6 +194,17 @@ Same settings; 4 tasks, 460 Studio credits recorded at 115 each (owner to confir
 Lessons: Studio does not count seats from "3 seats" alone; state the count twice and the per-seat width. It also
 drops small carried objects (the tote) while keeping their straps; check carried items from all sides.
 
+### Studio batch 3 (owner 2026-12-08)
+
+Same settings; 1 task, 115 Studio credits recorded (owner to confirm the real charge); no retry allowed.
+
+| Prop | Task | Result |
+|---|---|---|
+| crowd-wheelchair | `01a255b7-43aa` | shipped; 0.73 x 1.30 x 1.15 m; crowd LOD targets (LOD2 floor 323). Bald head, no face detail |
+
+Lesson: a figure with a vehicle is longer front to back than wide, so it needs `orientation.longAxis: z`
+(the default check expects the long side along X).
+
 ## Consequences
 
 - Positive: dimension-critical props fit the shell and signage exactly, rebuild for free, and are
