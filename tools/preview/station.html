@@ -239,7 +239,7 @@
 
     const gates = placed["ticket-gate"].map(worldBox);
     const gU = gates.reduce((a, b) => a.union(b), gates[0].clone());
-    out(`ticket-gate x${gates.length}: union x ${f3(gU.min.x)}..${f3(gU.max.x)} z ${f3(gU.min.z)}..${f3(gU.max.z)} base y ${f3(gU.min.y)}; GATE-1 footprint x -45.8..-42.8 z -5.95..3.85, concourse floor top ${f3(worldBox(node("SHELL-concourse-floor")).max.y)}; lane gap ${f3(gates[1].min.z - gates[0].max.z)}`);
+    out(`ticket-gate x${gates.length}: union x ${f3(gU.min.x)}..${f3(gU.max.x)} z ${f3(gU.min.z)}..${f3(gU.max.z)} base y ${f3(gU.min.y)}; GATE-1 footprint x -45.8..-42.8 z -6.15..4.05, concourse floor top ${f3(worldBox(node("SHELL-concourse-floor")).max.y)}; lane gap ${f3(gates[1].min.z - gates[0].max.z)}`);
 
     const esc = placed["escalator"][0], eb = worldBox(esc);
     const land = worldBox(esc.getObjectByName("escalator-landings"));

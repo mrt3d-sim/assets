@@ -600,10 +600,10 @@ facilities:
      assumption: "layout v2 trace of the station plan (header mapping); platform group 3 (stairs only); pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: LFT-1, kind: lift, level: platform, x: 19.36, z: 0, length: 2.0, width: 2.0, rotation_deg: -90,
      assumption: "layout v2 trace of the station plan (header mapping), beside platform group 3; rotation -90 turns the lift prop's door side (+Z) to face -X along the station axis; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: GATE-1, kind: gate, level: concourse, x: -44.3, z: -1.05, length: 9.8, width: 3, rotation_deg: 90,
-     assumption: "south paid-area end (plan f 0.53), layout v2 trace; gate count pending owner site check (PRD Open question 4)"}
-  - {id: GATE-2, kind: gate, level: concourse, x: 45.6, z: -1.05, length: 9.8, width: 3, rotation_deg: 90,
-     assumption: "north paid-area end (plan f 0.76), layout v2 trace; gate count pending owner site check (PRD Open question 4)"}
+  - {id: GATE-1, kind: gate, level: concourse, x: -44.3, z: -1.05, length: 10.2, width: 3, rotation_deg: 90,
+     assumption: "south paid-area end (plan f 0.53), layout v2 trace; gate count pending owner site check (PRD Open question 4); length 10.2 sized from the gate array with flaps and leaves closed: 9 ticket-gate cabinets at 0.9 m pitch (closed extent -0.40..+0.36 about the root) + 0.14 m flap gap + ticket-gate-wide (closed +-1.0) = 10.1 m, plus 0.05 m clear of each gate-line fence (was 9.8 from the trace; tests/placements.test.ts)"}
+  - {id: GATE-2, kind: gate, level: concourse, x: 45.6, z: -1.05, length: 10.2, width: 3, rotation_deg: 90,
+     assumption: "north paid-area end (plan f 0.76), layout v2 trace; gate count pending owner site check (PRD Open question 4); length 10.2 sized from the gate array with flaps and leaves closed: 9 ticket-gate cabinets at 0.9 m pitch (closed extent -0.40..+0.36 about the root) + 0.14 m flap gap + ticket-gate-wide (closed +-1.0) = 10.1 m, plus 0.05 m clear of each gate-line fence (was 9.8 from the trace; tests/placements.test.ts)"}
 
 # Street entrances A-F: one ENT-<letter> anchor (empty node in shell.glb, extras facilityKind "entrance", level
 # "street") at y = levels.street_datum, where the entrance's street end lies. Not a facility (no simulator

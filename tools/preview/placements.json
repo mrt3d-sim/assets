@@ -48,7 +48,7 @@
       "position": [
         -44.3,
         8.0,
-        -3.6
+        -3.56
       ],
       "yaw": 0,
       "repeat": {
@@ -59,7 +59,7 @@
           0.9
         ]
       },
-      "_note": "GATE-1 (x -44.3, footprint z -5.95..3.85 after rotation_deg 90, concourse_ffl 8.0), south: passengers walk +X into the paid area. 9 cabinets at 0.9 m pitch, centres z -3.6..3.6 (faces -3.75..3.75, 0.1 m inside the footprint end at the +Z gate-line fence); assumption (layout v2 phase 1, not from a site survey)"
+      "_note": "GATE-1 (x -44.3, after rotation_deg 90, concourse_ffl 8.0), south: passengers walk +X into the paid area. GATE footprint z -6.15..4.05 (length 10.2). 9 cabinets at 0.9 m pitch from z -3.56 to 3.64; closed extent about each root -0.40..+0.36, so the +Z end flap stops 0.05 m short of the gate-line fence at 4.05; assumption (layout v2 phase 1, not from a site survey)"
     },
     {
       "id": "ticket-gate-wide",
@@ -70,7 +70,7 @@
         -5.1
       ],
       "yaw": 0,
-      "_note": "Wide gate at the -Z end of the GATE-1 array: first cabinet face -3.75, one 0.6 m lane, then 1.5 m deep: z -5.85..-4.35 (0.1 m inside the footprint end at the -Z gate-line fence); assumption (layout v2 phase 1, not from a site survey)"
+      "_note": "Wide gate at the -Z end of the GATE-1 array: closed leaves +-1.0 about the root, 0.14 m (the cabinet flap gap) from the first cabinet's closed flap, so z -6.10..-4.10 with leaves closed, 0.05 m inside the footprint end at the -Z gate-line fence (-6.15); assumption (layout v2 phase 1, not from a site survey)"
     },
     {
       "id": "ticket-gate",
@@ -89,7 +89,7 @@
           0.9
         ]
       },
-      "_note": "GATE-2 (x 45.6, footprint z -5.95..3.85 after rotation_deg 90, concourse_ffl 8.0), north: passengers walk -X into the paid area, so the cabinets turn 180 (reader pad at +X). 9 cabinets at 0.9 m pitch, centres z -3.6..3.6 (faces -3.75..3.75, 0.1 m inside the footprint end at the +Z gate-line fence); assumption (layout v2 phase 1, not from a site survey)"
+      "_note": "GATE-2 (x 45.6, after rotation_deg 90, concourse_ffl 8.0), north: passengers walk -X into the paid area, so the cabinets turn 180 (reader pad at +X). GATE footprint z -6.15..4.05 (length 10.2). 9 cabinets at 0.9 m pitch from z -3.6 to 3.6; closed extent about each root -0.36..+0.40 (yaw 180), so the +Z end flap stops 0.05 m short of the gate-line fence at 4.05; assumption (layout v2 phase 1, not from a site survey)"
     },
     {
       "id": "ticket-gate-wide",
@@ -100,7 +100,7 @@
         -5.1
       ],
       "yaw": 180,
-      "_note": "Wide gate at the -Z end of the GATE-2 array: first cabinet face -3.75, one 0.6 m lane, then 1.5 m deep: z -5.85..-4.35 (0.1 m inside the footprint end at the -Z gate-line fence); assumption (layout v2 phase 1, not from a site survey)"
+      "_note": "Wide gate at the -Z end of the GATE-2 array: closed leaves +-1.0 about the root, 0.14 m (the cabinet flap gap) from the first cabinet's closed flap, so z -6.10..-4.10 with leaves closed, 0.05 m inside the footprint end at the -Z gate-line fence (-6.15); assumption (layout v2 phase 1, not from a site survey)"
     },
     {
       "id": "escalator",
