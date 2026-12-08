@@ -426,6 +426,30 @@
       "estimate": 115,
       "credits": 115,
       "date": "2026-12-07"
+    },
+    {
+      "taskId": "01a255b7-43aa-77ee-a732-e77c4b5487e1",
+      "prop": "crowd-wheelchair",
+      "channel": "studio",
+      "type": "text_to_model",
+      "model": "P2.0",
+      "textureModel": "P2.0",
+      "settings": {
+        "family": "smart_mesh",
+        "model_version": "Nexus-v2.0-20260801",
+        "quad": false,
+        "face_limit": 2000,
+        "texture": true,
+        "texture_quality": "standard",
+        "delight": true,
+        "pbr": true
+      },
+      "idempotencyKey": "crowd-wheelchair-1",
+      "configHash": "ba76aada5825bcf0825803bf2df38022ab14d6fa4bc9742a020522ba5e28ed2b",
+      "status": "success",
+      "estimate": 115,
+      "credits": 115,
+      "date": "2026-12-08"
     }
   ]
 }

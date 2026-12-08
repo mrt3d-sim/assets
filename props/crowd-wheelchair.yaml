@@ -1,0 +1,31 @@
+# Tripo Studio MCP config (ADR 0001 amendment 2026-12-06). Concept/demo, data simulated.
+# crowd figure (instanced by the viewer): Studio batch 3, wheelchair user (owner 2026-12-08, the reserved last
+# generate of PROGRESS 2026-12-07). Generic, no MRT logos or branding (decision 58); text prompt only (decision 82).
+# P2.0 Smart Mesh, triangles, face_limit 2000 near the 1500-triangle face budget (ADR 0001). texture_quality standard
+# (2K). Remove Lighting (delight) + PBR. Owner pre-authorized exactly 1 generate, no retry: max_attempts 1.
+# credits_estimate 115: owner's Studio usage history (text_to_model 100 + texture 10 + PBR 5).
+id: crowd-wheelchair
+channel: studio
+tool: tripo_text_to_model
+model: P2.0
+prompt: "A stylised low-poly 3D figure of a generic adult commuter in Jakarta seated in a plain manual wheelchair, in a calm idle pose, both hands resting on the push rims of the large rear wheels, feet on the footrests. Wearing casual clothes: a plain t-shirt, plain long trousers and plain sneakers. Plain grey metal wheelchair frame with two large rear wheels with push rims, two small front caster wheels and a black fabric seat and backrest. Muted colours. Simple stylised face with minimal features, not resembling any real person. Seat about 0.5 m above the floor, about 1.3 m tall in total, about 0.65 m wide and 1.1 m long. No text, no letters, no numbers, no logos, no brand names, no icons, no prints, no signs, no markings anywhere. Isolated object on a plain background."
+request:
+  family: smart_mesh
+  model_version: Nexus-v2.0-20260801
+  quad: false
+  face_limit: 2000
+  texture: true
+  texture_quality: standard
+  delight: true
+  pbr: true
+# Size for the budget check: config/budget.yaml props.crowd-wheelchair (assumption).
+face_budget: 1500
+credits_estimate: 115
+max_attempts: 1
+# Post-processing only (not in the config hash): rawFront from rendering the raw model (2026-12-08): face, knees and
+# footrests face raw +Z, height along raw Y, the 1.1 m length along raw Z.
+orientation:
+  front: face side
+  rawFront: "+z"
+  longAxis: z
+  assumption: "a wheelchair is longer front to back (1.1 m) than wide (0.65 m), so the long side stays along Z, the facing direction"
