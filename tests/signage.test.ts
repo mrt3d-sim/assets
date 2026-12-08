@@ -21,7 +21,7 @@ type Rect = { x0: number; x1: number; z0: number; z1: number };
 const shell = loadSourced(join(root, "params/shell.yaml")).plain as {
   box: { length: number; width: number; centre_x: number };
   finishes: { wall_thickness: number };
-  entrances: { passage: Rect[] }[];
+  entrances: { id: string; x: number; passage: Rect[] }[];
 };
 
 test("signage params: letters, numerals and pictograms only, unique ids, provenance", () => {
@@ -59,6 +59,25 @@ test("every sign lies inside the box or an entrance passage", () => {
     const inBox = Math.abs(x - shell.box.centre_x) <= hx && Math.abs(z) <= hz;
     assert.ok(inBox || passages.some((r) => r.x0 <= x && x <= r.x1 && r.z0 <= z && z <= r.z1), `${s.id} at (${x}, ${z}) outside the box and passages`);
   }
+});
+
+// Image right is world (cos r, 0, -sin r) (build.ts: quad local +X = texture u 1, front +Z, rotated by r about +Y).
+test("directional arrows: entrance signs point towards their street end, others ahead", () => {
+  const directional = new Set(["entrance", "exit", "escalator", "stair", "lift"]);
+  for (const s of signs) {
+    assert.equal(s.arrow !== undefined, directional.has(s.kind), `${s.id}: arrow only on directional signs`);
+    if (s.kind !== "entrance") continue;
+    const ent = shell.entrances.find((e) => e.id === `ENT-${s.badge}`)!;
+    const dx = ent.x - s.position[0];
+    if (Math.abs(dx) < 1) {
+      assert.equal(s.arrow, "ahead", `${s.id}: street end through the mouth`);
+      continue;
+    }
+    const sign = s.arrow === "right" ? 1 : s.arrow === "left" ? -1 : 0;
+    const worldX = sign * Math.cos((s.rotation_deg * Math.PI) / 180);
+    assert.equal(Math.sign(worldX), Math.sign(dx), `${s.id}: arrow ${s.arrow} points ${worldX > 0 ? "+X" : "-X"}, ENT x ${ent.x}`);
+  }
+  assert.equal(signs.find((s) => s.id === "SIGN-entrance-D")?.arrow, "left", "Entrance D runs west (-X); the sign faces +Z");
 });
 
 test("render options never use system fonts and embed Barlow", () => {

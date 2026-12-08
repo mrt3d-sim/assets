@@ -7,6 +7,10 @@
 # Wall signs sit 0.02 m off the wall face; hung concourse signs at y 11.0 (concourse floor 8, baffles from 12.4),
 # hung platform signs at y 4.2 (platform ceiling 5.0). Sizes and positions are unpublished, so every sign carries
 # one `assumption`.
+# Directional signs (entrance, exit, escalator, stair, lift) carry `arrow`: right / left in the sign image, or ahead
+# (up). Image right points along world (cos r, 0, -sin r) for rotation_deg r: +X at 0, -X at 180, +Z at -90, -Z at 90.
+# Entrance signs point towards their street end (ENT-<letter> x; ahead when it lies through the mouth); platform signs
+# hang in front of their target, so they point ahead (assumption).
 
 # Public reference photos for the sign look (DESIGN 3D look Signage); listed in the manifest provenance.
 references:
@@ -24,36 +28,36 @@ signs:
   - {id: SIGN-platform-2, kind: platform, badge: "2", width_m: 1.2, height_m: 0.6, position: [10, 4.2, 3], rotation_deg: 90,
      assumption: "hung over the platform on the track 2 side (z > 0); size and position unpublished"}
   # Platform groups (params/shell.yaml): facing -X 1.5 m before the lower ends, exits facing +X 1.5 m past the upper ends.
-  - {id: SIGN-escalator-1, kind: escalator, badge: "", width_m: 1.2, height_m: 0.6, position: [-41.41, 4.2, -1.4], rotation_deg: -90,
+  - {id: SIGN-escalator-1, kind: escalator, badge: "", width_m: 1.2, height_m: 0.6, position: [-41.41, 4.2, -1.4], arrow: ahead, rotation_deg: -90,
      assumption: "hung 1.5 m before the ESC-P1 / ESC-P3 lower landing (x -39.91), over their centre z -1.4; size unpublished"}
-  - {id: SIGN-stair-1, kind: stair, badge: "", width_m: 1.2, height_m: 0.6, position: [-40.66, 4.2, 2.0], rotation_deg: -90,
+  - {id: SIGN-stair-1, kind: stair, badge: "", width_m: 1.2, height_m: 0.6, position: [-40.66, 4.2, 2.0], arrow: ahead, rotation_deg: -90,
      assumption: "hung 1.5 m before the STR-P1 foot (x -39.16); size unpublished"}
-  - {id: SIGN-exit-1, kind: exit, badge: "", width_m: 1.2, height_m: 0.6, position: [-20.91, 4.2, 0], rotation_deg: 90,
+  - {id: SIGN-exit-1, kind: exit, badge: "", width_m: 1.2, height_m: 0.6, position: [-20.91, 4.2, 0], arrow: ahead, rotation_deg: 90,
      assumption: "hung 1.5 m past the platform group 1 upper end (x -22.41), clear of the partition; size unpublished"}
-  - {id: SIGN-escalator-2, kind: escalator, badge: "", width_m: 1.2, height_m: 0.6, position: [-13.63, 4.2, -1.4], rotation_deg: -90,
+  - {id: SIGN-escalator-2, kind: escalator, badge: "", width_m: 1.2, height_m: 0.6, position: [-13.63, 4.2, -1.4], arrow: ahead, rotation_deg: -90,
      assumption: "hung 1.5 m before the ESC-P2 / ESC-P4 lower landing (x -12.13), over their centre z -1.4; size unpublished"}
-  - {id: SIGN-stair-2, kind: stair, badge: "", width_m: 1.2, height_m: 0.6, position: [-12.88, 4.2, 2.0], rotation_deg: -90,
+  - {id: SIGN-stair-2, kind: stair, badge: "", width_m: 1.2, height_m: 0.6, position: [-12.88, 4.2, 2.0], arrow: ahead, rotation_deg: -90,
      assumption: "hung 1.5 m before the STR-P2 foot (x -11.38); size unpublished"}
-  - {id: SIGN-exit-2, kind: exit, badge: "", width_m: 1.2, height_m: 0.6, position: [6.87, 4.2, 0], rotation_deg: 90,
+  - {id: SIGN-exit-2, kind: exit, badge: "", width_m: 1.2, height_m: 0.6, position: [6.87, 4.2, 0], arrow: ahead, rotation_deg: 90,
      assumption: "hung 1.5 m past the platform group 2 upper end (x 5.37), clear of the partition; size unpublished"}
-  - {id: SIGN-lift-1, kind: lift, badge: "", width_m: 1.2, height_m: 0.6, position: [17.86, 4.2, 0], rotation_deg: -90,
+  - {id: SIGN-lift-1, kind: lift, badge: "", width_m: 1.2, height_m: 0.6, position: [17.86, 4.2, 0], arrow: ahead, rotation_deg: -90,
      assumption: "hung 0.5 m before the LFT-1 door side (rotation -90 faces -X, shaft x 18.36..20.36); size unpublished"}
-  - {id: SIGN-stair-3, kind: stair, badge: "", width_m: 1.2, height_m: 0.6, position: [23.72, 4.2, 2.4], rotation_deg: -90,
+  - {id: SIGN-stair-3, kind: stair, badge: "", width_m: 1.2, height_m: 0.6, position: [23.72, 4.2, 2.4], arrow: ahead, rotation_deg: -90,
      assumption: "hung 1.5 m before the STR-P3..P5 feet (x 25.22), over STR-P5 so the LFT-1 shaft does not hide it; size unpublished"}
-  - {id: SIGN-exit-3, kind: exit, badge: "", width_m: 1.2, height_m: 0.6, position: [42.72, 4.2, 0], rotation_deg: 90,
+  - {id: SIGN-exit-3, kind: exit, badge: "", width_m: 1.2, height_m: 0.6, position: [42.72, 4.2, 0], arrow: ahead, rotation_deg: 90,
      assumption: "hung 1.5 m past the platform group 3 upper end (x 41.22), clear of the partition; size unpublished"}
   # Entrance letters hung in front of each passage mouth in the concourse (D and E share the D/E connector).
-  - {id: SIGN-entrance-A, kind: entrance, badge: "A", width_m: 1.6, height_m: 0.6, position: [-202.42, 11.0, 9.4], rotation_deg: 180,
+  - {id: SIGN-entrance-A, kind: entrance, badge: "A", width_m: 1.6, height_m: 0.6, position: [-202.42, 11.0, 9.4], arrow: right, rotation_deg: 180,
      assumption: "hung over the Entrance A mouth (A-drop x -207.52..-197.32) in the corridor, facing -Z; size unpublished"}
-  - {id: SIGN-entrance-B, kind: entrance, badge: "B", width_m: 1.6, height_m: 0.6, position: [57.42, 11.0, 9.4], rotation_deg: 180,
+  - {id: SIGN-entrance-B, kind: entrance, badge: "B", width_m: 1.6, height_m: 0.6, position: [57.42, 11.0, 9.4], arrow: left, rotation_deg: 180,
      assumption: "hung over the Entrance B mouth (B-neck x 51.2..63.64) in the hall, facing -Z; size unpublished"}
-  - {id: SIGN-entrance-C, kind: entrance, badge: "C", width_m: 1.6, height_m: 0.6, position: [-180.16, 11.0, 2.5], rotation_deg: 0,
+  - {id: SIGN-entrance-C, kind: entrance, badge: "C", width_m: 1.6, height_m: 0.6, position: [-180.16, 11.0, 2.5], arrow: ahead, rotation_deg: 0,
      assumption: "hung where the Entrance C link (x -186.8..-173.52) opens off the corridor, facing +Z; size unpublished"}
-  - {id: SIGN-entrance-D, kind: entrance, badge: "D", width_m: 1.6, height_m: 0.6, position: [-59.56, 11.0, -9.4], rotation_deg: 0,
+  - {id: SIGN-entrance-D, kind: entrance, badge: "D", width_m: 1.6, height_m: 0.6, position: [-59.56, 11.0, -9.4], arrow: left, rotation_deg: 0,
      assumption: "hung over the west half of the D/E connector mouth (x -64.56..-50.76), Entrance D runs west, facing +Z; size unpublished"}
-  - {id: SIGN-entrance-E, kind: entrance, badge: "E", width_m: 1.6, height_m: 0.6, position: [-55.76, 11.0, -9.4], rotation_deg: 0,
+  - {id: SIGN-entrance-E, kind: entrance, badge: "E", width_m: 1.6, height_m: 0.6, position: [-55.76, 11.0, -9.4], arrow: right, rotation_deg: 0,
      assumption: "hung over the east half of the D/E connector mouth, Entrance E runs east, facing +Z; size unpublished"}
-  - {id: SIGN-entrance-F, kind: entrance, badge: "F", width_m: 1.6, height_m: 0.6, position: [59.28, 11.0, -9.4], rotation_deg: 0,
+  - {id: SIGN-entrance-F, kind: entrance, badge: "F", width_m: 1.6, height_m: 0.6, position: [59.28, 11.0, -9.4], arrow: right, rotation_deg: 0,
      assumption: "hung over the Entrance F mouth (F-drop x 55.04..63.52) in the hall, facing +Z; size unpublished"}
   # Amenity pictograms on the room fronts over their doors (params/shell.yaml amenities; door top at y 10.1).
   - {id: SIGN-toilets-1, kind: toilets, badge: "", width_m: 0.6, height_m: 0.6, position: [-13.5, 10.5, -5.98], rotation_deg: 0,

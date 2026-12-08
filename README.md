@@ -146,7 +146,8 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
 - Signage nodes are `SIGN-*` (for example `SIGN-entrance-A`, `SIGN-station-code-1`) with `widthM` and `kind` extras
   (`entrance | exit | escalator | stair | lift | platform | station-code | toilets | nursing | prayer | health |
   info`). Signs carry letters, numerals and original pictograms only, no words: a badge letter A-F, platform 1/2,
-  or the station code "BHI". Each
+  or the station code "BHI". Directional signs carry a white arrow (`arrow` in `params/signage.yaml`: left, right
+  or ahead); entrance signs point towards their street end. Each
   sign mesh has two primitives: the textured front (`mat.sign-<id>`, facing +Z) and a plain back
   (`mat.sign-panel`, facing -Z), so it stays visible from behind with back-face culling on.
 - LOD naming: `props/<id>.lod<N>.glb`, level 0 is the most detailed. Prop textures are at most 1024 / 512 /
