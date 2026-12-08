@@ -117,6 +117,24 @@ track:
     value: 2.6
     unit: m
     assumption: "slab track width across the track centreline; unpublished"
+  # Scissors crossing (business site: the station has one; position and geometry unpublished). Two straight
+  # crossover legs between the tracks, each 2 x centre_offset x frog_ratio long along x, crossing at x_centre.
+  scissors:
+    x_centre:
+      value: -128
+      unit: m-coord
+      assumption: "scissors crossing centre at the south (-X) end between the platform end (-70) and the box end (-256.8); the crossing itself is in https://bisnis.jakartamrt.co.id/location/details/12, its position is not"
+    frog_ratio:
+      value: 8
+      assumption: "1:8 crossover legs (leg runs 8 m along x per 1 m across); a common metro crossover ratio, unpublished"
+    point_machine:
+      value: [0.6, 0.4, 0.3]
+      unit: m
+      assumption: "point machine box length along x, width across the track, height; one beside the outer rail at each of the 4 turnouts, on the slab track; generic, unpublished"
+    rail_drop:
+      value: 0.002
+      unit: m
+      assumption: "crossover leg rail tops sit rail_drop (leg 2: 2 x rail_drop) below the main rail top so the leg heads never share a plane with the main rails or each other (no z-fighting); rendering choice"
 
 # Public concourse: rectangles (x0, x1, z0, z1) traced from the station plan; the rest of the box is back of house,
 # closed off by walls round their union (shell.py boundary_walls). They must not overlap and must form one

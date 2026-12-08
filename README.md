@@ -103,7 +103,9 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   platform (STR-P) and 10.0 m to the street (STR-C and the plain `street_stairs` of entrances C, E and F).
 - Realism parts (decision 86, positions `assumption`): `SHELL-rails` (two rails per track, head + web, rail top
   at -`track.bed_depth`, whole box length) on a slab track (slot 1 `mat.track-slab` of `SHELL-trackbed-n`; the
-  trackbed sits `rail_height + slab_thickness` lower). glass railings (1.1 m, stainless top rail)
+  trackbed sits `rail_height + slab_thickness` lower). Scissors crossing (`track.scissors`, `assumption`): two
+  1:8 crossover legs in `SHELL-rails` crossing at x -128 (x -180.8..-75.2), leg rail tops 2 / 4 mm below the
+  main rail top; one full-width slab under the crossing; 4 point machines in `SHELL-steel`. Glass railings (1.1 m, stainless top rail)
   round every ESC-P / STR-P void in the concourse floor, open at the void's local +X end (upper landing); the
   setback shrinks to half the gap where a STR-C stair block stands beside the void. Static glass and stainless are
   merged by material: `SHELL-glass` (railings, paid-area fences, ticket office windows, shopfronts) and
