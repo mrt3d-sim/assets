@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 23942573,
+  "payloadBytes": 25233409,
   "assets": [
     {
       "id": "shell",
@@ -15,8 +15,8 @@
         {
           "level": 0,
           "path": "shell.glb",
-          "bytes": 3737064,
-          "triangles": 32992,
+          "bytes": 5007220,
+          "triangles": 38748,
           "simplifier": {
             "mode": "none",
             "error": null,
@@ -71,6 +71,7 @@
         "SHELL-stairs",
         "SHELL-steel",
         "SHELL-street",
+        "SHELL-tactile",
         "SHELL-trackbed-1",
         "SHELL-trackbed-2",
         "SHELL-wells",
@@ -101,8 +102,8 @@
         {
           "level": 0,
           "path": "signage.glb",
-          "bytes": 209072,
-          "triangles": 108,
+          "bytes": 229752,
+          "triangles": 120,
           "simplifier": {
             "mode": "none",
             "error": null,
@@ -120,6 +121,7 @@
         "SIGN-entrance-F",
         "SIGN-escalator-1",
         "SIGN-escalator-2",
+        "SIGN-escalator-3",
         "SIGN-exit-1",
         "SIGN-exit-2",
         "SIGN-exit-3",
@@ -127,6 +129,7 @@
         "SIGN-info-1",
         "SIGN-info-2",
         "SIGN-lift-1",
+        "SIGN-lift-2",
         "SIGN-nursing",
         "SIGN-platform-1",
         "SIGN-platform-2",
@@ -134,6 +137,7 @@
         "SIGN-stair-1",
         "SIGN-stair-2",
         "SIGN-stair-3",
+        "SIGN-stair-4",
         "SIGN-station-code-1",
         "SIGN-station-code-2",
         "SIGN-toilets-1",
@@ -1611,6 +1615,7 @@
     "EXT_meshopt_compression",
     "KHR_materials_emissive_strength",
     "KHR_mesh_quantization",
-    "KHR_texture_basisu"
+    "KHR_texture_basisu",
+    "KHR_texture_transform"
   ]
 }
