@@ -12,7 +12,7 @@ const root = join(import.meta.dirname, "..");
 const blender = process.env.BLENDER ?? "blender";
 const hasBlender = spawnSync(blender, ["--version"]).status === 0;
 
-const BUILD_TIMEOUT_MS = 1_800_000;
+const BUILD_TIMEOUT_MS = 5_400_000; // shell bake ~45 min since the owner review 2026-12-15 (256 spp concourse, denser lightmap atlas)
 
 test("two clean builds produce matching manifests", { skip: !hasBlender && "blender not available", timeout: 2 * BUILD_TIMEOUT_MS + 60_000 }, async () => {
   const runs = ["a", "b"].map((n) => ({ dist: mkdtempSync(join(tmpdir(), `dist-${n}-`)), work: mkdtempSync(join(tmpdir(), `work-${n}-`)) }));

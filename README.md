@@ -131,7 +131,11 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   via `KHR_materials_emissive_strength`). 6500 K converts to sRGB `#FFFEFA`, the DESIGN "cool-white" (owner
   decision 2026-11-20, `params/shell.yaml`); the lightmap bake uses the same colour. Floors, walls, ceilings and trackbeds carry a baked lightmap per level (`lightmap-platform`,
   `lightmap-concourse`): Cycles diffuse irradiance without albedo (128 spp, fixed seed), denoised with OIDN on
-  the float bake (`lightmap.denoise`), linear, multiplied by `lightmap.exposure` (16) and clamped to 1. glTF has no lightmap slot, so it is stored as `occlusionTexture` on `TEXCOORD_1`, with
+  the float bake (`lightmap.denoise`), linear, multiplied by `lightmap.exposure` (16) and clamped to 1. Texel
+  density (owner review 2026-12-15, cloudy walls): the meshes are split at `lightmap.island_cuts_x` (hall end walls,
+  platform ends) so no UV island spans the 390 m box, faces that are flush against other geometry or look out of
+  the model get no atlas area, and the islands are repacked to fill it: >= 7 px/m on every visible face (was 5.1;
+  tests/shell.test.ts also bounds grain and mottle on the passage and concourse walls). glTF has no lightmap slot, so it is stored as `occlusionTexture` on `TEXCOORD_1`, with
   material extras `{ "lightMap": "<image>", "lightMapTexCoord": 1, "lightMapExposure": 16 }`. Lightmapped
   materials are per-level copies named `<token>@<level>` with the token in extras `materialToken`. Stairs,
   baffles, PSD rails, LED strips, rails and railings are not lightmapped.

@@ -137,6 +137,39 @@ def smart_project(objects: list[bpy.types.Object], uv_layer: str, angle_limit_de
         raise RuntimeError(f"smart_project failed: {result}")
 
 
+def pack_islands(objects: list[bpy.types.Object], uv_layer: str, island_margin: float) -> None:
+    """Repack the islands of `uv_layer` of all `objects` into one 0..1 atlas, scaled to fill it; overlapping
+    islands (the collapsed hidden faces) merge into one."""
+    for obj in objects:
+        obj.data.uv_layers.active = obj.data.uv_layers[uv_layer]
+    _select_only(objects)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.select_all(action="SELECT")
+    result = bpy.ops.uv.pack_islands(
+        udim_source="CLOSEST_UDIM",
+        rotate=True,
+        rotate_method="CARDINAL",
+        scale=True,
+        merge_overlap=True,
+        margin_method="FRACTION",
+        margin=island_margin,
+        pin=False,
+        shape_method="CONCAVE",
+    )
+    bpy.ops.object.mode_set(mode="OBJECT")
+    if result != {"FINISHED"}:
+        raise RuntimeError(f"pack_islands failed: {result}")
+
+
+def ray_hit(origin: tuple[float, float, float], direction: tuple[float, float, float], limit: float) -> tuple[float, float, float] | None:
+    """Normal of the first surface of the evaluated scene along the ray, or None if it escapes within `limit`."""
+    hit, _location, normal, _index, _obj, _matrix = bpy.context.scene.ray_cast(
+        bpy.context.evaluated_depsgraph_get(), origin, direction, distance=limit
+    )
+    return (normal.x, normal.y, normal.z) if hit else None
+
+
 def bake_diffuse_light(objects: list[bpy.types.Object], uv_layer: str, margin_px: int) -> None:
     """Bake diffuse direct + indirect light (no albedo) into each material's active image node."""
     _select_only(objects)

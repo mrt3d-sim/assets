@@ -76,9 +76,9 @@ const params = loadSourced(join(root, "params/shell.yaml")).plain as Params;
 const budget = loadSourced(join(root, "config/budget.yaml")).plain as { shell_triangles: number; props: Record<string, { size: number[] }> };
 const props = loadSourced(join(root, "params/props.yaml")).plain as { props: Record<string, Record<string, unknown>> };
 
-const BUILD_TIMEOUT_MS = 1_800_000;
+const BUILD_TIMEOUT_MS = 5_400_000; // shell bake ~45 min since the owner review 2026-12-15 (256 spp concourse, denser lightmap atlas)
 
-// One Blender build (with the ~8 min lightmap bake) shared by every test in this file. A failed build
+// One Blender build (with the lightmap bake) shared by every test in this file. A failed build
 // rejects here, so each test fails with the build output. Determinism of two full builds is covered
 // by tests/reproducible.test.ts.
 let shared: Promise<string> | null = null;
@@ -653,6 +653,110 @@ function grainRms(pngPath: string): number {
   assert.ok(n > 10_000, `${pngPath}: too few flat lit texels (${n})`);
   return Math.sqrt(sq / n);
 }
+
+// Lightmap texels of the wall faces (|normal y| < 0.5, UV area > 0) of the named nodes: texel centre inside a triangle.
+function wallTexels(doc: Document, names: string[], w: number, h: number): Uint8Array {
+  const mask = new Uint8Array(w * h);
+  for (const name of names) {
+    for (const prim of node(doc, name).getMesh()!.listPrimitives()) {
+      const uv = prim.getAttribute("TEXCOORD_1")!;
+      const nor = prim.getAttribute("NORMAL")!;
+      const idx = prim.getIndices()!;
+      for (let i = 0; i < idx.getCount(); i += 3) {
+        const ids = [0, 1, 2].map((k) => idx.getScalar(i + k));
+        if (Math.abs(nor.getElement(ids[0]!, [0, 0, 0])[1]!) > 0.5) continue;
+        const [a, b, c] = ids.map((j) => { const [u, v] = uv.getElement(j, [0, 0]); return [u! * w, v! * h] as const; }) as [readonly [number, number], readonly [number, number], readonly [number, number]];
+        const area = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
+        if (Math.abs(area) < 1) continue;
+        const edge = (p: readonly [number, number], q: readonly [number, number], x: number, y: number): number => ((q[0] - p[0]) * (y - p[1]) - (x - p[0]) * (q[1] - p[1])) * Math.sign(area);
+        for (let y = Math.max(0, Math.floor(Math.min(a[1], b[1], c[1]))); y <= Math.min(h - 1, Math.max(a[1], b[1], c[1])); y++) {
+          for (let x = Math.max(0, Math.floor(Math.min(a[0], b[0], c[0]))); x <= Math.min(w - 1, Math.max(a[0], b[0], c[0])); x++) {
+            if (edge(a, b, x + 0.5, y + 0.5) >= 0 && edge(b, c, x + 0.5, y + 0.5) >= 0 && edge(c, a, x + 0.5, y + 0.5) >= 0) mask[y * w + x] = 1;
+          }
+        }
+      }
+    }
+  }
+  return mask;
+}
+
+// Grain (texel minus its 3x3 mean) and mottle (5x5 mean minus 13x13 mean: the cloudy patches OIDN leaves) RMS (8-bit)
+// over lit wall texels whose neighbourhood lies on wall texels. The layout v2 bake (5.1 px/m, 128 spp) measured
+// passage walls grain 3.18 / mottle 3.26, concourse walls 3.24 / 4.64.
+function wallNoise(png: PNG, mask: Uint8Array): { grain: number; mottle: number } {
+  const { width: w, height: h } = png;
+  const g = (x: number, y: number): number => png.data[(y * w + x) * 4] ?? 0;
+  const on = (x: number, y: number, r: number): boolean => {
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      const X = x + dx, Y = y + dy;
+      if (X < 0 || Y < 0 || X >= w || Y >= h || !mask[Y * w + X]) return false;
+    }
+    return true;
+  };
+  const mean = (x: number, y: number, r: number): number => {
+    let s = 0;
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) s += g(x + dx, y + dy);
+    return s / (2 * r + 1) ** 2;
+  };
+  let gs = 0, gn = 0, ms = 0, mn = 0;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (!mask[y * w + x] || g(x, y) <= 8 || !on(x, y, 1)) continue;
+      gs += (g(x, y) - mean(x, y, 1)) ** 2;
+      gn++;
+      if (!on(x, y, 6)) continue;
+      ms += (mean(x, y, 2) - mean(x, y, 6)) ** 2;
+      mn++;
+    }
+  }
+  assert.ok(mn > 10_000, `too few interior wall texels (${mn})`);
+  return { grain: Math.sqrt(gs / gn), mottle: Math.sqrt(ms / mn) };
+}
+
+// Owner review 2026-12-15 (cloudy walls): the texel density the atlas gives every visible lightmapped face.
+function lightmapPxPerMetre(doc: Document, name: string, size: number): number[] {
+  const out: number[] = [];
+  for (const prim of node(doc, name).getMesh()!.listPrimitives()) {
+    const pos = prim.getAttribute("POSITION")!;
+    const uv = prim.getAttribute("TEXCOORD_1")!;
+    const idx = prim.getIndices()!;
+    for (let i = 0; i < idx.getCount(); i += 3) {
+      const ids = [0, 1, 2].map((k) => idx.getScalar(i + k));
+      const [a, b, c] = ids.map((j) => pos.getElement(j, [0, 0, 0])) as [number[], number[], number[]];
+      const [ta, tb, tc] = ids.map((j) => uv.getElement(j, [0, 0])) as [number[], number[], number[]];
+      const u = [0, 1, 2].map((k) => b[k]! - a[k]!), v = [0, 1, 2].map((k) => c[k]! - a[k]!);
+      const world = Math.hypot(u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!) / 2;
+      const px = (Math.abs((tb[0]! - ta[0]!) * (tc[1]! - ta[1]!) - (tc[0]! - ta[0]!) * (tb[1]! - ta[1]!)) / 2) * size * size;
+      if (px < 1e-3 || world < 1e-4) continue; // hidden faces carry no lightmap area (scripts/blender/bake.py)
+      out.push(Math.sqrt(px / world));
+    }
+  }
+  return out;
+}
+
+const MIN_PX_PER_M = 7;
+// The owner-review bake (7.7 px/m, 256 spp concourse) measures passage walls 2.59 / 3.18, concourse walls 3.01 / 4.08;
+// the layout v2 bake fails both bounds on its concourse walls. Mottle also counts real light falloff, so the density
+// bound above is the guard on the cause; these two catch a regression of the bake itself.
+const WALL_GRAIN_MAX = 3.1;
+const WALL_MOTTLE_MAX = 4.3;
+
+test("lightmap: >= 7 px/m on every visible face; passage and concourse walls without grain or mottle", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
+  const out = await sharedShell();
+  const doc = await readGlb(out);
+  for (const [name, level] of Object.entries(LIGHTMAPPED)) {
+    const d = lightmapPxPerMetre(doc, name, 2048);
+    assert.ok(d.length > 0, `${name}: no visible lightmapped faces`);
+    const min = Math.min(...d);
+    assert.ok(min >= MIN_PX_PER_M, `${name} (${level}): ${min.toFixed(2)} px/m < ${MIN_PX_PER_M}`);
+  }
+  const png = PNG.sync.read(readFileSync(join(out, "..", "lightmap-concourse.png")));
+  for (const name of ["SHELL-passage-walls", "SHELL-concourse-walls"]) {
+    const { grain, mottle } = wallNoise(png, wallTexels(doc, [name], png.width, png.height));
+    assert.ok(grain <= WALL_GRAIN_MAX, `${name}: grain RMS ${grain.toFixed(2)} > ${WALL_GRAIN_MAX}`);
+    assert.ok(mottle <= WALL_MOTTLE_MAX, `${name}: mottle RMS ${mottle.toFixed(2)} > ${WALL_MOTTLE_MAX}`);
+  }
+});
 
 function lightmapTextures(doc: Document): string[] {
   return doc

@@ -546,8 +546,8 @@ lightmap:
     value: 2048
     assumption: "one 2048 px lightmap per level (controller ruling; optimize caps shell textures at 2048)"
   samples:
-    value: 128
-    assumption: "Cycles bake samples per texel; rendering choice. 64 spp alone left visible grain (seed-to-seed RMS 31/255 concourse), so the bake is denoised; layout v2 (light through the 3 m deep platform voids) left platform grain 3.59 /255 after denoise at 64 spp, 2.34 at 128 spp"
+    value: {concourse: 256, platform: 128}
+    assumption: "Cycles bake samples per texel and level; rendering choice. 64 spp alone left visible grain (seed-to-seed RMS 31/255 concourse), so the bake is denoised; layout v2 (light through the 3 m deep platform voids) left platform grain 3.59 /255 after denoise at 64 spp, 2.34 at 128 spp. Owner review 2026-12-15: at 128 spp the denoised passage walls kept cloudy patches (mottle RMS 3.1 /255 at 7.7 px/m), so the concourse bakes at 256"
   denoise:
     value: true
     assumption: "OIDN (compositor Denoise, HDR, CPU) on the float bake before quantising: grain RMS 16.9 -> 1.3 /255 concourse, island-edge brightness unchanged; two runs byte-identical on macOS arm64 (2026-12-04); rendering choice"
@@ -560,6 +560,14 @@ lightmap:
   margin_px:
     value: 4
     assumption: "bake margin (EXTEND); UV islands are spaced 2 x margin so texels never bleed; rendering choice"
+  island_cuts_x:
+    value: {concourse: [-69.0, 68.96], platform: [-70.0, 70.0]}
+    unit: m-coord
+    assumption: "owner review 2026-12-15 (wall blotches): the lightmap UV islands are cut at these x planes so no island spans the ~390 m box; one uniform-scale atlas otherwise caps every texel at 2048 px / 390 m = 5.1 px/m. Cuts on the hall's end wall lines (concourse) and the platform ends (platform), where a seam falls on a natural break; rendering choice"
+  hidden_face_eps:
+    value: 0.01
+    unit: m
+    assumption: "a face gets no lightmap area when every probe point this far in front of it (centre and near each corner) lies inside a closed solid (flush against a floor, ceiling or wall) or looks out of the model along its normal (faces the ground or the void); rendering choice"
   uv_angle_limit_deg:
     value: 66
     assumption: "Blender smart-project default angle limit for the lightmap UV unwrap"

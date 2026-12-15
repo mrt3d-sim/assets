@@ -1,7 +1,9 @@
 """Baked lightmaps for the static shell (DESIGN "3D look" Lighting, ASSET-01).
 
 Per level: a box-projected `UVMap` (TEXCOORD_0, metres) and a smart-projected `UVMap_lightmap`
-(TEXCOORD_1) shared by every lightmapped mesh of the level, one Cycles DIFFUSE (direct + indirect,
+(TEXCOORD_1) shared by every lightmapped mesh of the level. The meshes are first split at `lightmap.island_cuts_x`
+(no island spans the box, which would cap the texel density), and hidden faces (flush against geometry or facing
+out of the model) are collapsed to no area before the islands are repacked to fill the atlas. Then one Cycles DIFFUSE (direct + indirect,
 no albedo) bake into a float image, scaled by `lightmap.exposure`, quantised to 8 bit and saved as
 `lightmap-<level>.png` (linear, Non-Color). With `lightmap.denoise`, OIDN runs on the float bake first. scripts/lightmap.ts embeds it as occlusionTexture.
 Material extras: lightMap (image name), lightMapTexCoord (1), lightMapExposure (the scale applied).
@@ -15,8 +17,10 @@ import time
 from pathlib import Path
 from typing import Any
 
+import bmesh
 import bpy
 import numpy as np
+from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import compat  # noqa: E402
@@ -53,6 +57,45 @@ def add_uv_layers(objects: list[bpy.types.Object]) -> None:
         box_project(mesh)
 
 
+def cut_islands(objects: list[bpy.types.Object], cuts_x: list[float]) -> None:
+    """Cut every face crossing a plane x = c and split the mesh there, so no lightmap UV island spans it."""
+    for obj in objects:
+        bm = bmesh.new()
+        bm.from_mesh(obj.data)
+        for c in cuts_x:
+            bmesh.ops.bisect_plane(bm, geom=[*bm.verts, *bm.edges, *bm.faces], plane_co=(c, 0.0, 0.0), plane_no=(1.0, 0.0, 0.0))
+            bmesh.ops.split(bm, geom=[f for f in bm.faces if f.calc_center_median().x > c])
+        bm.to_mesh(obj.data)
+        bm.free()
+        obj.data.update()
+
+
+def hidden(poly: bpy.types.MeshPolygon, mesh: bpy.types.Mesh, eps: float) -> bool:
+    """True if every probe point eps in front of the face (centre, and 90 % of the way to each corner) lies inside
+    a closed solid (the first surface along the normal is a back face: flush against a floor, ceiling or wall) or
+    its ray along the normal escapes the model (faces the ground or the void)."""
+    centre, normal = Vector(poly.center), Vector(poly.normal)
+    probes = [centre] + [centre.lerp(mesh.vertices[i].co, 0.9) for i in poly.vertices]
+    for p in probes:
+        n = compat.ray_hit(tuple(p + normal * eps), tuple(normal), 1e4)
+        if n is not None and Vector(n).dot(normal) < 0:
+            return False
+    return True
+
+
+def collapse_hidden(objects: list[bpy.types.Object], eps: float) -> int:
+    """Map the lightmap UVs of every hidden face onto one tiny shared square: packing merges them into a single
+    island, so they take no atlas area. Returns the number of hidden faces."""
+    corners = ((0.0, 0.0), (1e-4, 0.0), (1e-4, 1e-4), (0.0, 1e-4))
+    faces = [(obj, [poly for poly in obj.data.polygons if hidden(poly, obj.data, eps)]) for obj in objects]
+    for obj, polys in faces:
+        layer = obj.data.uv_layers[LIGHTMAP_UV]
+        for poly in polys:
+            for k, li in enumerate(poly.loop_indices):
+                layer.data[li].uv = corners[k % 4]
+    return sum(len(polys) for _, polys in faces)
+
+
 def attach_bake_target(objects: list[bpy.types.Object], image: bpy.types.Image) -> list[tuple[bpy.types.Material, bpy.types.Node]]:
     added: list[tuple[bpy.types.Material, bpy.types.Node]] = []
     for mat in {m for obj in objects for m in obj.data.materials}:
@@ -80,6 +123,9 @@ def write_png(src: bpy.types.Image, exposure: float, path: Path) -> None:
 def bake_level(level: str, objects: list[bpy.types.Object], lm: Params, out_dir: Path) -> Path:
     size, margin = lm["size"], lm["margin_px"]
     compat.smart_project(objects, LIGHTMAP_UV, lm["uv_angle_limit_deg"], 2 * margin / size)
+    n = collapse_hidden(objects, lm["hidden_face_eps"])
+    compat.pack_islands(objects, LIGHTMAP_UV, 2 * margin / size)
+    print(f"shell: {level}: {n} hidden faces without lightmap area", flush=True)
     image = bpy.data.images.new(image_name(level), size, size, alpha=False, float_buffer=True)
     image.colorspace_settings.name = "Non-Color"
     added = attach_bake_target(objects, image)
@@ -105,10 +151,11 @@ def bake_lightmaps(p: Params, levels: dict[str, list[bpy.types.Object]], out_dir
     lm = p["lightmap"]
     world = p["lighting"]["world"]
     compat.set_world(hex_to_linear(world["colour"]), world["strength"])
-    compat.configure_cycles_bake(lm["seed"], lm["samples"], lm["bounces"])
-    for objects in levels.values():
+    for level, objects in levels.items():
+        cut_islands(objects, lm["island_cuts_x"][level])
         add_uv_layers(objects)
     for level in sorted(levels):
+        compat.configure_cycles_bake(lm["seed"], lm["samples"][level], lm["bounces"])
         start = time.monotonic()
         path = bake_level(level, levels[level], lm, out_dir)
         print(f"shell: baked {path} in {time.monotonic() - start:.1f} s", flush=True)
