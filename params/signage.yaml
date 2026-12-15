@@ -59,6 +59,14 @@ signs:
      assumption: "hung over the east half of the D/E connector mouth, Entrance E runs east, facing +Z; size unpublished"}
   - {id: SIGN-entrance-F, kind: entrance, badge: "F", width_m: 1.6, height_m: 0.6, position: [59.28, 11.0, -9.4], arrow: right, rotation_deg: 0,
      assumption: "hung over the Entrance F mouth (F-drop x 55.04..63.52) in the hall, facing +Z; size unpublished"}
+  # Entrance B forecourt (owner review 2026-12-15: the hall felt empty): pictograms hung just inside the neck, facing
+  # people arriving from the concourse (-Z), and over the street lift recess.
+  - {id: SIGN-stair-4, kind: stair, badge: "", width_m: 1.2, height_m: 0.6, position: [54.0, 11.0, 18.5], arrow: right, rotation_deg: 180,
+     assumption: "hung in the B forecourt past the neck, pointing west (-X) to STR-C2 (x 33.64); size and position unpublished"}
+  - {id: SIGN-escalator-3, kind: escalator, badge: "", width_m: 1.2, height_m: 0.6, position: [60.8, 11.0, 18.5], arrow: left, rotation_deg: 180,
+     assumption: "hung in the B forecourt past the neck, pointing east (+X) to ESC-C2 (x 63.22); size and position unpublished"}
+  - {id: SIGN-lift-2, kind: lift, badge: "", width_m: 1.2, height_m: 0.6, position: [48.66, 11.0, 25.6], arrow: ahead, rotation_deg: 180,
+     assumption: "hung at the B street lift recess mouth (z 25.83), over LIFT-STREET-B; size and position unpublished"}
   # Amenity pictograms on the room fronts over their doors (params/shell.yaml amenities; door top at y 10.1).
   - {id: SIGN-toilets-1, kind: toilets, badge: "", width_m: 0.6, height_m: 0.6, position: [-13.5, 10.5, -5.98], rotation_deg: 0,
      assumption: "over the toilets door at local x -6 (front face z -6.0); size unpublished"}
