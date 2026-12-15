@@ -25,7 +25,7 @@ MATERIALS: dict[str, tuple[str, float, float, float]] = {
     "mat.wall-white": ("#EEF0F2", 0.0, 0.6, 1.0),
     "mat.ceiling-baffle": ("#D7DADF", 0.8, 0.3, 1.0),
     "mat.ceiling-panel": ("#E3E5E8", 0.5, 0.4, 1.0),
-    "mat.floor-concourse": ("#7A6A60", 0.0, 0.55, 1.0),
+    "mat.floor-concourse": ("#C4BEB6", 0.0, 0.45, 1.0),
     "mat.floor-platform": ("#B9BCC4", 0.0, 0.5, 1.0),
     "mat.queue-line": ("#E8C25A", 0.0, 0.6, 1.0),
     "mat.psd-glass": ("#DDE6EC", 0.0, 0.05, 0.25),
@@ -36,6 +36,10 @@ MATERIALS: dict[str, tuple[str, float, float, float]] = {
     "mat.rail-steel": ("#6B6F75", 1.0, 0.45, 1.0),
     "mat.track-slab": ("#8C8E91", 0.0, 0.85, 1.0),
     "mat.mirror": ("#E6EAEE", 1.0, 0.04, 1.0),
+    # Owner review 2026-12-15: light warm-grey granite concourse floor (was #7A6A60 brown; its tile pattern is
+    # shell.py granite_pixels), grey stone stair treads with a dark anti-slip nosing. Assumption colours.
+    "mat.stair-stone": ("#A4A6A9", 0.0, 0.6, 1.0),
+    "mat.stair-nosing": ("#2A2C2F", 0.0, 0.8, 1.0),
 }
 
 
@@ -48,11 +52,12 @@ class MeshData:
     faces: list[tuple[int, ...]] = field(default_factory=list)
     slots: list[int] = field(default_factory=list)
 
-    def extend(self, other: "MeshData", slot: int = 0) -> None:
+    def extend(self, other: "MeshData", slot: int | None = 0) -> None:
+        """Append `other` with every face in `slot`, or keeping other's own slots when slot is None."""
         base = len(self.verts)
         self.verts.extend(other.verts)
         self.faces.extend(tuple(base + i for i in f) for f in other.faces)
-        self.slots.extend([slot] * len(other.faces))
+        self.slots.extend(list(other.slots) if slot is None else [slot] * len(other.faces))
 
 
 

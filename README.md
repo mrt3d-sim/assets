@@ -100,7 +100,13 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   `SHELL-wells`: walls round each well and street lift from the passage ceiling top (15.5) to the plinth underside.
   `SHELL-street`: plinths over the passages (top = street datum 18, 0.3 m thick, open over wells and lifts) and the
   canopies (corner posts and roof, top at 21.0). Stairs (`SHELL-stairs`, 0.15 m max riser) rise 8.0 m on the
-  platform (STR-P) and 10.0 m to the street (STR-C and the plain `street_stairs` of entrances C, E and F).
+  platform (STR-P) and 10.0 m to the street (STR-C and the plain `street_stairs` of entrances C, E and F): grey stone
+  treads (`mat.stair-stone`) with a flush dark nosing strip on every tread (`mat.stair-nosing`, 50 mm). The
+  Entrance C stair stands against the channel's west wall, enclosed by a wall on its open side (`enclosed`).
+  `SHELL-tactile` (`mat.queue-line` yellow): a 0.6 m tactile warning strip across every stair and escalator,
+  0.3 m beyond its bottom and top end, 10 mm proud of the floor. Concourse and passage floors
+  (`mat.floor-concourse`): light warm-grey granite base-colour texture (`floor_texture`, 4 x 4 tiles of 0.6 m with
+  subtle joints) on the metre box projection `TEXCOORD_0`, repeating every 2.4 m via `KHR_texture_transform`.
 - Realism parts (decision 86, positions `assumption`): `SHELL-rails` (two rails per track, head + web, rail top
   at -`track.bed_depth`, whole box length) on a slab track (slot 1 `mat.track-slab` of `SHELL-trackbed-n`; the
   trackbed sits `rail_height + slab_thickness` lower). Scissors crossing (`track.scissors`, `assumption`): two

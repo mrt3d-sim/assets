@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 import bpy
+import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import compat  # noqa: E402
@@ -685,15 +686,81 @@ def stair_rise(p: Params, level: str) -> float:
 
 
 def stair(p: Params, f: Params) -> MeshData:
-    """Solid stepped block rising towards local +X over the footprint length."""
+    """Solid stepped block rising towards local +X over the footprint length: stone (slot 0) with a flush anti-slip
+    nosing strip (slot 1) along the front edge of every tread."""
     rise = stair_rise(p, f["level"])
     n = math.ceil(rise / p["finishes"]["stair_riser_max"] - 1e-9)
     riser, tread = rise / n, f["length"] / n
+    nose = p["finishes"]["stair_nosing_depth"]
+    if not nose < tread:
+        raise RuntimeError(f"{f.get('id', 'street stair')}: stair_nosing_depth must be less than the tread {tread:.3f} m")
     hl, hw = f["length"] / 2, f["width"] / 2
     local = MeshData()
     for i in range(n):
-        local.extend(box(-hl + i * tread, -hl + (i + 1) * tread, 0.0, (i + 1) * riser, -hw, hw))
+        x0 = -hl + i * tread
+        local.extend(slab((x0, x0 + tread, -hw, hw), 0.0, (i + 1) * riser, inlays=[(x0, x0 + nose, -hw, hw)]), slot=None)
     return transformed(local, f["x"], level_ffl(p, f["level"]), f["z"], f["rotation_deg"])
+
+
+def circulation(p: Params) -> list[Params]:
+    """Every escalator and stair (facilities and plain street stairs), as facility-like dicts with a level."""
+    out = [f for f in sorted(p["facilities"], key=lambda f: f["id"]) if f["kind"] in ("escalator", "stair")]
+    return out + [{**s, "kind": "stair", "level": "concourse"} for s in p["street_stairs"]]
+
+
+def tactile_strips(p: Params) -> MeshData:
+    """Yellow tactile warning strips across the full width, gap beyond the bottom and top end of every stair and
+    escalator footprint: on the lower floor and on the upper floor (or the street plinth)."""
+    t = p["tactile"]
+    out = MeshData()
+    for f in circulation(p):
+        hl, hw, rise = f["length"] / 2, f["width"] / 2, stair_rise(p, f["level"])
+        local = MeshData()
+        local.extend(box(-hl - t["gap"] - t["depth"], -hl - t["gap"], 0.0, t["height"], -hw, hw))
+        local.extend(box(hl + t["gap"], hl + t["gap"] + t["depth"], rise, rise + t["height"], -hw, hw))
+        out.extend(transformed(local, f["x"], level_ffl(p, f["level"]), f["z"], f["rotation_deg"]))
+    return out
+
+
+def shaft_walls(p: Params) -> list[Rect]:
+    """Plan rects of the walls along the long sides of every `enclosed` street stair, floor to ceiling, wall_thickness
+    outside its footprint; a side whose strip is not inside the entrance's passages (the passage wall) gets none."""
+    t = p["finishes"]["wall_thickness"]
+    out: list[Rect] = []
+    for s in p["street_stairs"]:
+        if not s.get("enclosed"):
+            continue
+        x0, x1, z0, z1 = footprint(s)
+        along_z = z1 - z0 > x1 - x0
+        sides = [(x0 - t, x0, z0, z1), (x1, x1 + t, z0, z1)] if along_z else [(x0, x1, z0 - t, z0), (x0, x1, z1, z1 + t)]
+        out += [r for r in sides if covered(r, passage_rects(p, s["entrance"]))]
+    return out
+
+
+def granite_pixels(p: Params) -> np.ndarray:
+    """RGBA (0..1, sRGB, rows bottom-up) of the concourse floor texture: tiles_per_side x tiles_per_side granite tiles
+    of tiles.concourse with darker joints, a per-tile tone and speckle; seeded, so the same params give the same image."""
+    q = p["floor_texture"]
+    size, n = q["size_px"], q["tiles_per_side"]
+    tile_px = size / n
+    joint_px = q["joint_width"] * tile_px / p["tiles"]["concourse"]
+    rng = np.random.default_rng(q["seed"])
+    tone = 1.0 + q["tone_variation"] * rng.uniform(-1.0, 1.0, (n, n))
+    idx = np.arange(size)
+    tiles = (idx // tile_px).astype(int)
+    shade = tone[tiles[:, None], tiles[None, :]]
+    grain = rng.normal(0.0, 0.5, (size, size))
+    flecks = rng.random((size, size))
+    grain = np.where(flecks < 0.04, -2.0, np.where(flecks > 0.97, 1.5, grain))
+    grain = (grain + np.roll(grain, 1, 0) + np.roll(grain, 1, 1) + np.roll(grain, (1, 1), (0, 1))) / 4
+    base = np.array([int(q["base_colour"][i : i + 2], 16) / 255 for i in (1, 3, 5)])
+    joint = np.array([int(q["joint_colour"][i : i + 2], 16) / 255 for i in (1, 3, 5)])
+    rgb = base[None, None, :] * (shade * (1.0 + q["speckle"] * grain))[:, :, None]
+    edge = np.minimum(idx % tile_px, tile_px - idx % tile_px)
+    on_joint = (edge[:, None] < joint_px / 2) | (edge[None, :] < joint_px / 2)
+    rgb = np.where(on_joint[:, :, None], joint[None, None, :], rgb)
+    rgba = np.concatenate([np.clip(rgb, 0.0, 1.0), np.ones((size, size, 1))], axis=2)
+    return (np.round(rgba * 255) / 255).astype(np.float32)
 
 
 def railing_parts(p: Params, f: Params) -> tuple[MeshData, MeshData]:
@@ -753,11 +820,9 @@ def railings(p: Params) -> tuple[MeshData, MeshData]:
 def stairs(p: Params) -> MeshData:
     """STR-C / STR-P facilities plus the plain street stairs (concourse floor to the street, no facility ID)."""
     out = MeshData()
-    for f in sorted(p["facilities"], key=lambda f: f["id"]):
+    for f in circulation(p):
         if f["kind"] == "stair":
-            out.extend(stair(p, f))
-    for s in p["street_stairs"]:
-        out.extend(stair(p, {**s, "level": "concourse"}))
+            out.extend(stair(p, f), slot=None)
     return out
 
 
@@ -967,7 +1032,7 @@ def passage_ceiling(p: Params) -> MeshData:
 
 
 def passage_walls(p: Params) -> MeshData:
-    return wall_boxes(public_and_passage_walls(p)[1], p["levels"]["concourse_ffl"], concourse_ceiling_y(p))
+    return wall_boxes(public_and_passage_walls(p)[1] + shaft_walls(p), p["levels"]["concourse_ffl"], concourse_ceiling_y(p))
 
 
 def plinth_bottom(p: Params) -> float:
@@ -1089,7 +1154,8 @@ def build(p: Params) -> dict[str, list[bpy.types.Object]]:
     unlit: list[tuple[str, MeshData, list[str]]] = [
         ("SHELL-psd-rail-1", psd_rail(p, -1), ["mat.stainless"]),
         ("SHELL-psd-rail-2", psd_rail(p, 1), ["mat.stainless"]),
-        ("SHELL-stairs", stairs(p), ["mat.floor-concourse"]),
+        ("SHELL-stairs", stairs(p), ["mat.stair-stone", "mat.stair-nosing"]),
+        ("SHELL-tactile", tactile_strips(p), ["mat.queue-line"]),
         ("SHELL-rails", rails(p), ["mat.rail-steel"]),
         ("SHELL-mirrors", partition_mirrors(p), ["mat.mirror"]),
         ("SHELL-glass", shell_glass(p), ["mat.psd-glass"]),
@@ -1101,8 +1167,13 @@ def build(p: Params) -> dict[str, list[bpy.types.Object]]:
     ]
     levels: dict[str, list[bpy.types.Object]] = {}
     level_mats: dict[str, bpy.types.Material] = {}
+    granite = compat.packed_image("floor-granite", granite_pixels(p), p["floor_texture"]["size_px"])
+    period = p["floor_texture"]["tiles_per_side"] * p["tiles"]["concourse"]
     for level, name, data, tokens in lit:
         for t in tokens:
+            if f"{t}@{level}" not in level_mats and t == "mat.floor-concourse":
+                level_mats[f"{t}@{level}"] = level_material(t, level)
+                compat.base_colour_texture(level_mats[f"{t}@{level}"], granite, "UVMap", 1 / period)
             level_mats.setdefault(f"{t}@{level}", level_material(t, level))
         local = {t: level_mats[f"{t}@{level}"] for t in tokens}
         levels.setdefault(level, []).append(add_mesh_object(name, data, tokens, local))

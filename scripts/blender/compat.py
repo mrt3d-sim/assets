@@ -4,6 +4,7 @@ import math
 
 import bmesh
 import bpy
+import numpy as np
 
 # bmesh bevel profile 0.5 on a superellipse is a circular (quarter-round) edge.
 BEVEL_PROFILE_TYPE = "SUPERELLIPSE"
@@ -217,6 +218,33 @@ def denoise(image: bpy.types.Image, tmp_exr: str) -> bpy.types.Image:
     bpy.data.scenes.remove(scene)
     bpy.data.node_groups.remove(tree)
     return result
+
+
+def packed_image(name: str, rgba: np.ndarray, size: int) -> bpy.types.Image:
+    """Square 8-bit sRGB image from RGBA rows (bottom-up, 0..1), packed into the .blend so the exporter embeds it."""
+    image = bpy.data.images.new(name, size, size, alpha=False, float_buffer=False)
+    image.colorspace_settings.name = "sRGB"
+    image.pixels.foreach_set(rgba.ravel())
+    image.pack()
+    return image
+
+
+def base_colour_texture(material: bpy.types.Material, image: bpy.types.Image, uv_layer: str, scale: float) -> None:
+    """Base colour from `image` on `uv_layer`, repeating every 1 / scale UV units (Mapping node: the glTF exporter
+    writes it as KHR_texture_transform)."""
+    tree = material.node_tree
+    uv = tree.nodes.new("ShaderNodeUVMap")
+    uv.uv_map = uv_layer
+    mapping = tree.nodes.new("ShaderNodeMapping")
+    mapping.vector_type = "POINT"
+    mapping.inputs["Scale"].default_value = (scale, scale, 1.0)
+    tex = tree.nodes.new("ShaderNodeTexImage")
+    tex.image = image
+    tex.interpolation = "Linear"
+    tex.extension = "REPEAT"
+    tree.links.new(uv.outputs["UV"], mapping.inputs["Vector"])
+    tree.links.new(mapping.outputs["Vector"], tex.inputs["Vector"])
+    tree.links.new(tex.outputs["Color"], principled_bsdf(material).inputs["Base Color"])
 
 
 def save_png(image: bpy.types.Image, path: str) -> None:

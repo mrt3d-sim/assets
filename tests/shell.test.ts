@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { type Document, getBounds, type Material, type Node } from "@gltf-transform/core";
 import { PNG } from "pngjs";
 import { countTriangles, nodeNames, readGlb } from "../scripts/lib/gltf.ts";
-import type { EmissiveStrength } from "@gltf-transform/extensions";
+import type { EmissiveStrength, Transform } from "@gltf-transform/extensions";
 import { KTX2_MODEL, KTX2_TRANSFER, ktx2Info } from "../scripts/optimize.ts";
 import { loadSourced } from "../scripts/lib/sourced.ts";
 import { run } from "./run.ts";
@@ -53,7 +53,10 @@ type Params = {
   concourse: { public: Rect[] };
   track: { bed_depth: number; centre_offset: number; gauge: number; rail_head_width: number; slab_width: number };
   railings: { height: number };
-  finishes: { wall_thickness: number; stair_riser_max: number };
+  finishes: { wall_thickness: number; stair_riser_max: number; stair_nosing_depth: number };
+  tactile: { depth: number; gap: number; height: number };
+  tiles: { concourse: number };
+  floor_texture: { tiles_per_side: number; size_px: number };
   partition: { thickness: number; mirror_thickness: number; end_clearance: number; mirror_bottom: number; mirror_top: number };
   staff_door: { width: number; height: number; leaf_thickness: number; swing_angle_deg: number };
   staff_doors: Placed[];
@@ -65,10 +68,10 @@ type Params = {
   kiosk: { wall_gap: number; types: Record<string, { width: number; height: number; depth: number }> };
   info_counter: { width: number; height: number; depth: number };
   paid_area: { side_fence_z: number };
-  facilities: { id: string; level: string; x: number; z: number; length: number; width: number; rotation_deg: number }[];
+  facilities: { id: string; kind: string; level: string; x: number; z: number; length: number; width: number; rotation_deg: number }[];
   entrances: { id: string; x: number; z: number; rotation_deg: number; passage: Rect[]; wells: Rect[]; canopies: Rect[] }[];
   entrance: { canopy_height: number; plinth_thickness: number };
-  street_stairs: { entrance: string; x: number; z: number; length: number; width: number; rotation_deg: number }[];
+  street_stairs: { entrance: string; x: number; z: number; length: number; width: number; rotation_deg: number; enclosed?: boolean }[];
   street_lifts: { entrance: string; x: number; z: number; length: number; width: number; rotation_deg: number }[];
   lightmap: { exposure: number };
 };
@@ -558,6 +561,52 @@ test("stairs rise towards their rotation: 8 m on the platform, 10 m to the stree
     const tread = f.length / Math.ceil(rise / params.finishes.stair_riser_max - 1e-9);
     for (const [x, y, z] of inside.filter(([, y]) => y > top - 1e-4)) assert.ok((x - f.x) * dx + (z - f.z) * dz >= f.length / 2 - tread - 1e-3, `${f.id}: top step at (${x}, ${y}, ${z}) not at the high end`);
   }
+});
+
+// Owner review 2026-12-15: granite floor texture, stone stairs with a dark nosing, tactile strips, Entrance C shaft.
+test("finishes: granite floor on TEXCOORD_0, stair nosing on every tread, tactile strips at both ends of each stair and escalator", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
+  const doc = await readGlb(await sharedShell());
+  for (const name of ["SHELL-concourse-floor", "SHELL-passage-floor"]) {
+    const mat = node(doc, name).getMesh()!.listPrimitives()[0]!.getMaterial()!;
+    const info = mat.getBaseColorTextureInfo();
+    assert.equal(mat.getBaseColorTexture()?.getSize()?.[0], params.floor_texture.size_px, `${name}: granite texture`);
+    assert.equal(info?.getTexCoord(), 0, `${name}: texture on the metre box projection`);
+    const scale = info?.getExtension<Transform>("KHR_texture_transform")?.getScale();
+    const period = params.floor_texture.tiles_per_side * params.tiles.concourse;
+    assert.deepEqual(scale?.map((v) => +v.toFixed(5)), [+(1 / period).toFixed(5), +(1 / period).toFixed(5)], `${name}: repeats every ${period} m`);
+  }
+
+  const prims = node(doc, "SHELL-stairs").getMesh()!.listPrimitives();
+  assert.deepEqual(prims.map((p) => p.getMaterial()?.getName()), ["mat.stair-stone", "mat.stair-nosing"]);
+  const circulation = [
+    ...params.facilities.filter((f) => f.kind === "stair" || f.kind === "escalator"),
+    ...params.street_stairs.map((s) => ({ ...s, id: `street ${s.entrance}`, kind: "stair", level: "concourse" })),
+  ];
+  const treads = circulation.filter((f) => f.kind === "stair").reduce((n, f) => n + Math.ceil((f.level === "platform" ? 8 : 10) / params.finishes.stair_riser_max - 1e-9), 0);
+  assert.equal(prims[1]!.getIndices()!.getCount() / 3, treads * 2, "one nosing quad per tread");
+
+  const pos = node(doc, "SHELL-tactile").getMesh()!.listPrimitives()[0]!.getAttribute("POSITION")!;
+  const verts = Array.from({ length: pos.getCount() }, (_, i) => pos.getElement(i, [0, 0, 0]) as [number, number, number]);
+  const DIR: Record<number, [number, number]> = { 0: [1, 0], 180: [-1, 0], [-90]: [0, 1], 90: [0, -1] };
+  const t = params.tactile;
+  for (const f of circulation) {
+    const [dx, dz] = DIR[f.rotation_deg]!;
+    const ffl = f.level === "platform" ? params.levels.platform_ffl : params.levels.concourse_ffl;
+    const rise = f.level === "platform" ? 8 : 10;
+    for (const [along, y] of [[-(f.length / 2 + t.gap + t.depth / 2), ffl], [f.length / 2 + t.gap + t.depth / 2, ffl + rise]] as const) {
+      const cx = f.x + dx * along, cz = f.z + dz * along;
+      const hits = verts.filter(([x, vy, z]) => Math.abs(x - cx) <= t.depth / 2 + 1e-4 + (dx === 0 ? f.width / 2 : 0) && Math.abs(z - cz) <= t.depth / 2 + 1e-4 + (dz === 0 ? f.width / 2 : 0) && Math.abs(vy - y - t.height / 2) <= t.height / 2 + 1e-4);
+      assert.equal(hits.length, 8, `${f.id}: one strip ${along < 0 ? "below" : "above"} at (${cx}, ${y}, ${cz})`);
+    }
+  }
+  assert.equal(verts.length, circulation.length * 2 * 8, "two strips per stair and escalator");
+
+  const c = params.street_stairs.find((s) => s.entrance === "C")!;
+  assert.ok(c.enclosed, "Entrance C stair is enclosed");
+  const walls = node(doc, "SHELL-passage-walls").getMesh()!.listPrimitives()[0]!.getAttribute("POSITION")!;
+  const shaftX = c.x + c.width / 2 + params.finishes.wall_thickness;
+  const shaft = Array.from({ length: walls.getCount() }, (_, i) => walls.getElement(i, [0, 0, 0])).filter(([x, , z]) => Math.abs(x! - shaftX) < 1e-4 && z! >= c.z - c.length / 2 - 1e-4 && z! <= c.z + c.length / 2 + 1e-4);
+  assert.ok(shaft.length >= 4, "Entrance C: shaft wall along the stair's open (east) side");
 });
 
 test("partition mirrors: both faces of the centreline wall, clear of every platform facility", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {

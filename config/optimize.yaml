@@ -28,8 +28,9 @@
 # propOverrides.<id>.textures.maxSize: per-prop per-LOD texture sizes replacing the prop class list.
 # keepAttributes: keep vertex attributes no texture reads (default false). Shell only, for its
 #   lightmap TEXCOORD_1; other classes keep pruning unused attributes. The shell needs it: its
-#   TEXCOORD_0 (metre box projection) has no texture yet, and pruning it would renumber the
-#   lightmap UVs from TEXCOORD_1 to TEXCOORD_0 (scripts/blender/bake.py, scripts/lightmap.ts).
+#   TEXCOORD_0 (metre box projection) is read only by the concourse floor texture, and pruning it
+#   off the other materials would renumber their lightmap UVs from TEXCOORD_1 to TEXCOORD_0
+#   (scripts/blender/bake.py, scripts/lightmap.ts).
 # Validated against schema/optimize.schema.json.
 
 normalMode: uastc
