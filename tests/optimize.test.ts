@@ -46,7 +46,7 @@ const RAW_SCRIPTED = join(root, "work/raw/scripted/sign-frame.glb");
 
 async function ensureRaw(): Promise<boolean> {
   if (hasBlender) {
-    await run("make", ["work/raw/shell.glb", "work/raw/signage.glb", "work/raw/placeholders/bench.glb", "work/raw/scripted/sign-frame.glb", `BLENDER=${blender}`], root, 1_800_000);
+    await run("make", ["work/raw/shell.glb", "work/raw/signage.glb", "work/raw/placeholders/bench.glb", "work/raw/scripted/sign-frame.glb", `BLENDER=${blender}`], root, 5_400_000); // shell bake ~45 min (tests/shell.test.ts BUILD_TIMEOUT_MS)
   }
   return existsSync(RAW_SHELL) && existsSync(RAW_SIGNAGE) && existsSync(RAW_SENTINEL) && existsSync(RAW_SCRIPTED);
 }

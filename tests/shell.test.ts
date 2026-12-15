@@ -229,10 +229,17 @@ test("passages: walls outside every open rect, box wall open at each passage mou
   const doc = await readGlb(await sharedShell());
   const passages = params.entrances.flatMap((e) => e.passage);
   const open = [...params.concourse.public, ...passages];
+  const t = params.finishes.wall_thickness;
+  // Shaft walls of an enclosed street stair stand inside its passage by design.
+  const inShaft = (x: number, z: number) => params.street_stairs.some((s) => {
+    const [hx, hz] = Math.abs(s.rotation_deg) === 90 ? [s.width / 2, s.length / 2] : [s.length / 2, s.width / 2];
+    return s.enclosed && Math.abs(x - s.x) <= hx + t + 1e-4 && Math.abs(z - s.z) <= hz + t + 1e-4;
+  });
   for (const prim of node(doc, "SHELL-passage-walls").getMesh()!.listPrimitives()) {
     const pos = prim.getAttribute("POSITION")!;
     for (let i = 0; i < pos.getCount(); i++) {
       const [x, , z] = pos.getElement(i, [0, 0, 0]) as [number, number, number];
+      if (inShaft(x, z)) continue;
       const r = open.find((q) => q.x0 + 1e-4 < x && x < q.x1 - 1e-4 && q.z0 + 1e-4 < z && z < q.z1 - 1e-4);
       assert.equal(r, undefined, `passage wall vertex (${x}, ${z}) inside ${r?.name}`);
     }
@@ -586,7 +593,9 @@ test("finishes: granite floor on TEXCOORD_0, stair nosing on every tread, tactil
   assert.equal(prims[1]!.getIndices()!.getCount() / 3, treads * 2, "one nosing quad per tread");
 
   const pos = node(doc, "SHELL-tactile").getMesh()!.listPrimitives()[0]!.getAttribute("POSITION")!;
-  const verts = Array.from({ length: pos.getCount() }, (_, i) => pos.getElement(i, [0, 0, 0]) as [number, number, number]);
+  // Flat-shaded export splits each box corner into one vertex per face: count distinct corners.
+  const corners = new Set(Array.from({ length: pos.getCount() }, (_, i) => pos.getElement(i, [0, 0, 0]).map((v) => v.toFixed(4)).join(",")));
+  const verts = [...corners].map((k) => k.split(",").map(Number) as [number, number, number]);
   const DIR: Record<number, [number, number]> = { 0: [1, 0], 180: [-1, 0], [-90]: [0, 1], 90: [0, -1] };
   const t = params.tactile;
   for (const f of circulation) {
@@ -595,7 +604,8 @@ test("finishes: granite floor on TEXCOORD_0, stair nosing on every tread, tactil
     const rise = f.level === "platform" ? 8 : 10;
     for (const [along, y] of [[-(f.length / 2 + t.gap + t.depth / 2), ffl], [f.length / 2 + t.gap + t.depth / 2, ffl + rise]] as const) {
       const cx = f.x + dx * along, cz = f.z + dz * along;
-      const hits = verts.filter(([x, vy, z]) => Math.abs(x - cx) <= t.depth / 2 + 1e-4 + (dx === 0 ? f.width / 2 : 0) && Math.abs(z - cz) <= t.depth / 2 + 1e-4 + (dz === 0 ? f.width / 2 : 0) && Math.abs(vy - y - t.height / 2) <= t.height / 2 + 1e-4);
+      const [hx, hz] = dx === 0 ? [f.width / 2, t.depth / 2] : [t.depth / 2, f.width / 2];
+      const hits = verts.filter(([x, vy, z]) => Math.abs(x - cx) <= hx + 1e-4 && Math.abs(z - cz) <= hz + 1e-4 && Math.abs(vy - y - t.height / 2) <= t.height / 2 + 1e-4);
       assert.equal(hits.length, 8, `${f.id}: one strip ${along < 0 ? "below" : "above"} at (${cx}, ${y}, ${cz})`);
     }
   }
@@ -765,6 +775,7 @@ function wallNoise(png: PNG, mask: Uint8Array): { grain: number; mottle: number 
 // Owner review 2026-12-15 (cloudy walls): the texel density the atlas gives every visible lightmapped face.
 function lightmapPxPerMetre(doc: Document, name: string, size: number): number[] {
   const out: number[] = [];
+  const hidden: [number, number][] = [];
   for (const prim of node(doc, name).getMesh()!.listPrimitives()) {
     const pos = prim.getAttribute("POSITION")!;
     const uv = prim.getAttribute("TEXCOORD_1")!;
@@ -776,12 +787,24 @@ function lightmapPxPerMetre(doc: Document, name: string, size: number): number[]
       const u = [0, 1, 2].map((k) => b[k]! - a[k]!), v = [0, 1, 2].map((k) => c[k]! - a[k]!);
       const world = Math.hypot(u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!) / 2;
       const px = (Math.abs((tb[0]! - ta[0]!) * (tc[1]! - ta[1]!) - (tc[0]! - ta[0]!) * (tb[1]! - ta[1]!)) / 2) * size * size;
-      if (px < 1e-3 || world < 1e-4) continue; // hidden faces carry no lightmap area (scripts/blender/bake.py)
+      if (world < 1e-4) continue; // zero-area slivers from the island cuts
+      const us = [ta[0]!, tb[0]!, tc[0]!], vs = [ta[1]!, tb[1]!, tc[1]!];
+      if (Math.max(...us) - Math.min(...us) <= COLLAPSED_UV && Math.max(...vs) - Math.min(...vs) <= COLLAPSED_UV) {
+        hidden.push(...us.map((u, k) => [u, vs[k]!] as [number, number]));
+        continue;
+      }
       out.push(Math.sqrt(px / world));
     }
   }
+  // Hidden faces share one collapsed square (scripts/blender/bake.py, moved by the repack); a squashed visible face elsewhere fails here.
+  for (const k of [0, 1]) {
+    const c = hidden.map((h) => h[k]);
+    assert.ok(c.length === 0 || Math.max(...c) - Math.min(...c) <= COLLAPSED_UV, `${name}: tiny lightmap faces outside the one collapsed square`);
+  }
   return out;
 }
+
+const COLLAPSED_UV = 5e-4; // ~1 px at 2048: the 1e-4 collapse square after the pack's rescale
 
 const MIN_PX_PER_M = 7;
 // The owner-review bake (7.7 px/m, 256 spp concourse) measures passage walls 2.59 / 3.18, concourse walls 3.01 / 4.08;
