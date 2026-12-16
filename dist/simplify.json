@@ -51,37 +51,37 @@
     "mode": "none",
     "error": null,
     "target": 10000,
-    "reached": 288
+    "reached": 1848
   },
   "props/escalator.lod1.glb": {
     "mode": "standard",
     "error": 0.02,
-    "target": 144,
-    "reached": 236
+    "target": 924,
+    "reached": 976
   },
   "props/escalator.lod2.glb": {
     "mode": "standard",
     "error": 0.02,
-    "target": 57,
-    "reached": 236
+    "target": 369,
+    "reached": 498
   },
   "props/escalator-concourse.lod0.glb": {
     "mode": "none",
     "error": null,
     "target": 10000,
-    "reached": 288
+    "reached": 1848
   },
   "props/escalator-concourse.lod1.glb": {
     "mode": "standard",
     "error": 0.02,
-    "target": 144,
-    "reached": 236
+    "target": 924,
+    "reached": 976
   },
   "props/escalator-concourse.lod2.glb": {
     "mode": "standard",
     "error": 0.02,
-    "target": 57,
-    "reached": 236
+    "target": 369,
+    "reached": 498
   },
   "props/lift.lod0.glb": {
     "mode": "none",
@@ -355,7 +355,7 @@
   },
   "props/crowd-wheelchair.lod0.glb": {
     "mode": "standard",
-    "error": 0.005,
+    "error": 0.01,
     "target": 1500,
     "reached": 1499
   },
@@ -363,13 +363,13 @@
     "mode": "standard",
     "error": 0.02,
     "target": 599,
-    "reached": 596
+    "reached": 629
   },
   "props/crowd-wheelchair.lod2.glb": {
     "mode": "permissive",
     "error": 0.02,
     "target": 199,
-    "reached": 323
+    "reached": 350
   },
   "props/planter.lod0.glb": {
     "mode": "standard",

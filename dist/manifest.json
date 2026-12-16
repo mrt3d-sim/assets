@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "generatedBy": {
     "blender": "5.3.0",
-    "node": "26.13.1",
+    "node": "24.9.0",
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 25233409,
+  "payloadBytes": 25279465,
   "assets": [
     {
       "id": "shell",
@@ -536,11 +536,11 @@
         {
           "level": 0,
           "path": "props/crowd-wheelchair.lod0.glb",
-          "bytes": 499872,
+          "bytes": 496880,
           "triangles": 1499,
           "simplifier": {
             "mode": "standard",
-            "error": 0.005,
+            "error": 0.01,
             "target": 1500,
             "reached": 1499
           }
@@ -548,25 +548,25 @@
         {
           "level": 1,
           "path": "props/crowd-wheelchair.lod1.glb",
-          "bytes": 147364,
-          "triangles": 596,
+          "bytes": 145756,
+          "triangles": 629,
           "simplifier": {
             "mode": "standard",
             "error": 0.02,
             "target": 599,
-            "reached": 596
+            "reached": 629
           }
         },
         {
           "level": 2,
           "path": "props/crowd-wheelchair.lod2.glb",
-          "bytes": 46512,
-          "triangles": 323,
+          "bytes": 45792,
+          "triangles": 350,
           "simplifier": {
             "mode": "permissive",
             "error": 0.02,
             "target": 199,
-            "reached": 323
+            "reached": 350
           }
         }
       ],
@@ -589,7 +589,10 @@
           "attribution": [],
           "channel": "studio",
           "license": "CC BY 4.0"
-        }
+        },
+        "modifications": [
+          "rear wheels and push rims closed into 30 mm slabs (mirrored inner face + tyre band), visible from both sides"
+        ]
       }
     },
     {
@@ -662,37 +665,37 @@
         {
           "level": 0,
           "path": "props/escalator.lod0.glb",
-          "bytes": 9776,
-          "triangles": 288,
+          "bytes": 22640,
+          "triangles": 1848,
           "simplifier": {
             "mode": "none",
             "error": null,
             "target": 10000,
-            "reached": 288
+            "reached": 1848
           }
         },
         {
           "level": 1,
           "path": "props/escalator.lod1.glb",
-          "bytes": 9460,
-          "triangles": 236,
+          "bytes": 17704,
+          "triangles": 976,
           "simplifier": {
             "mode": "standard",
             "error": 0.02,
-            "target": 144,
-            "reached": 236
+            "target": 924,
+            "reached": 976
           }
         },
         {
           "level": 2,
           "path": "props/escalator.lod2.glb",
-          "bytes": 9460,
-          "triangles": 236,
+          "bytes": 14060,
+          "triangles": 498,
           "simplifier": {
             "mode": "standard",
             "error": 0.02,
-            "target": 57,
-            "reached": 236
+            "target": 369,
+            "reached": 498
           }
         }
       ],
@@ -712,37 +715,37 @@
         {
           "level": 0,
           "path": "props/escalator-concourse.lod0.glb",
-          "bytes": 9864,
-          "triangles": 288,
+          "bytes": 22660,
+          "triangles": 1848,
           "simplifier": {
             "mode": "none",
             "error": null,
             "target": 10000,
-            "reached": 288
+            "reached": 1848
           }
         },
         {
           "level": 1,
           "path": "props/escalator-concourse.lod1.glb",
-          "bytes": 9568,
-          "triangles": 236,
+          "bytes": 17808,
+          "triangles": 976,
           "simplifier": {
             "mode": "standard",
             "error": 0.02,
-            "target": 144,
-            "reached": 236
+            "target": 924,
+            "reached": 976
           }
         },
         {
           "level": 2,
           "path": "props/escalator-concourse.lod2.glb",
-          "bytes": 9568,
-          "triangles": 236,
+          "bytes": 14200,
+          "triangles": 498,
           "simplifier": {
             "mode": "standard",
             "error": 0.02,
-            "target": 57,
-            "reached": 236
+            "target": 369,
+            "reached": 498
           }
         }
       ],
