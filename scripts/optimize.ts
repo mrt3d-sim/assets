@@ -12,6 +12,7 @@ import { uniformFit } from "./lib/fit.ts";
 import { scriptedPropIds } from "./lib/scripted.ts";
 import { loadSourced } from "./lib/sourced.ts";
 import type { Orientation, RawFront } from "./tripo/estimate.ts";
+import { type MeshEdits, thickenX } from "./mesh-edit.ts";
 import { type TextureEdits, applyTextureEdits } from "./texture-edit.ts";
 import { loadPropSource } from "./tripo/studio.ts";
 
@@ -511,7 +512,7 @@ export async function optimizeAsset(
   out: string,
   cls: AssetClass,
   lod: number,
-  opts: { orientation?: Orientation; fit?: boolean; scripted?: boolean; textureEdits?: TextureEdits } = {},
+  opts: { orientation?: Orientation; fit?: boolean; scripted?: boolean; textureEdits?: TextureEdits; meshEdits?: MeshEdits } = {},
 ): Promise<Omit<OutputRow, "path">> {
   const config = loadOptimizeConfig(join(root, "config/optimize.yaml"));
   const c = config.classes[cls];
@@ -544,6 +545,11 @@ export async function optimizeAsset(
       scale = o.scale;
       const scaled = scale === null ? "" : `, uniform scale ${scale.toFixed(6)}`;
       if (lod === 0) console.log(`${id} orientation: rawFront ${opts.orientation.rawFront} -> +Z${scaled}, ${o.size.map((v) => v.toFixed(3)).join(" x ")} m (X x Y x Z), base y = 0`);
+    }
+    if (opts.meshEdits?.thicken_x) {
+      const added = thickenX(doc, opts.meshEdits.thicken_x);
+      if (added === 0) throw new Error(`${id}: mesh_edits.thicken_x matched no triangles`);
+      if (lod === 0) console.log(`${id} mesh edit: thicken_x added ${added} triangles`);
     }
     const before = countTriangles(doc);
     const fitted = await simplifyTo(doc, faces, c.simplify.budgetErrors ?? [c.simplify.error]);
@@ -602,9 +608,9 @@ export async function buildAll(base: string, dist: string): Promise<OutputRow[]>
   const unknown = Object.keys(config.propOverrides ?? {}).filter((id) => !(id in budget.props));
   if (unknown.length > 0) throw new Error(`config/optimize.yaml propOverrides for unknown props: ${unknown.join(", ")}`);
   const rows: OutputRow[] = [];
-  const run = async (input: string, path: string, cls: AssetClass, lod: number, orientation?: Orientation, scripted = false, textureEdits?: TextureEdits): Promise<OutputRow> => {
+  const run = async (input: string, path: string, cls: AssetClass, lod: number, orientation?: Orientation, scripted = false, textureEdits?: TextureEdits, meshEdits?: MeshEdits): Promise<OutputRow> => {
     if (!existsSync(input)) throw new Error(`missing raw input ${input}`);
-    const row = { path, ...(await optimizeAsset(input, join(dist, path), cls, lod, { orientation, fit: orientation !== undefined, scripted, textureEdits })) };
+    const row = { path, ...(await optimizeAsset(input, join(dist, path), cls, lod, { orientation, fit: orientation !== undefined, scripted, textureEdits, meshEdits })) };
     rows.push(row);
     return row;
   };
@@ -623,7 +629,7 @@ export async function buildAll(base: string, dist: string): Promise<OutputRow[]>
     const orientation = raw ? sources.get(id)?.orientation : undefined;
     if (raw && !orientation) throw new Error(`props/${id}.yaml needs orientation (front, rawFront) to optimize raw/props/${id}.glb`);
     for (let lod = 0; lod < config.classes.prop.simplify.ratios.length; lod++) {
-      tris.push((await run(src, `props/${id}.lod${lod}.glb`, "prop", lod, orientation, scripted.includes(id), raw ? sources.get(id)?.textureEdits : undefined)).triangles);
+      tris.push((await run(src, `props/${id}.lod${lod}.glb`, "prop", lod, orientation, scripted.includes(id), raw ? sources.get(id)?.textureEdits : undefined, raw ? sources.get(id)?.meshEdits : undefined)).triangles);
     }
     assertLodsDecrease(id, tris, scripted.includes(id));
   }

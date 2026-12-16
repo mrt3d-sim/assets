@@ -29,3 +29,14 @@ orientation:
   rawFront: "+z"
   longAxis: z
   assumption: "a wheelchair is longer front to back (1.1 m) than wide (0.65 m), so the long side stays along Z, the facing direction"
+# Post-processing only (scripts/mesh-edit.ts, applied by optimize after the uniform fit; not in the config hash). Owner
+# review 2026-12-16: the rear wheels and push rims are single-sided zero-thickness discs at |x| 0.351..0.363 m (raw
+# |x| 0.270..0.279), normals outward, so back-face culling hides the far wheel from every three-quarter view and both
+# wheels are edge-on lines from the front. Both sides were already mirror images, so mirroring could not fix it.
+mesh_edits:
+  note: "rear wheels and push rims closed into 30 mm slabs (mirrored inner face + tyre band), visible from both sides"
+  thicken_x:
+    # assumption: only the wheel/push-rim discs reach |x| >= 0.345 m (the frame and hands stop at 0.27 m)
+    min_abs_x: 0.345
+    # assumption: manual wheelchair rear tyre width about 30 mm; not a measured figure
+    depth: 0.03

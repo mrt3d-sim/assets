@@ -170,7 +170,7 @@ function tripoProvenance(base: string, id: string): Provenance & { generator: "t
     references: [...new Set([cfg.channel === "studio" ? STUDIO_URL : "https://developers.tripo3d.ai", ...pages])],
     params: `props/${id}.yaml`,
     tripo: { ...readTripoLedger(base, id), attribution, ...(cfg.channel === "studio" ? { channel: "studio" as const, license: "CC BY 4.0" } : {}) },
-    ...(cfg.textureEdits ? { modifications: [cfg.textureEdits.note] } : {}),
+    ...(cfg.textureEdits || cfg.meshEdits ? { modifications: [cfg.textureEdits?.note, cfg.meshEdits?.note].filter((n): n is string => n !== undefined) } : {}),
   };
 }
 
