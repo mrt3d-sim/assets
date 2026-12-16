@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 25279465,
+  "payloadBytes": 25283845,
   "assets": [
     {
       "id": "shell",
@@ -102,7 +102,7 @@
         {
           "level": 0,
           "path": "signage.glb",
-          "bytes": 229752,
+          "bytes": 230800,
           "triangles": 120,
           "simplifier": {
             "mode": "none",
@@ -1580,8 +1580,12 @@
     }
   ],
   "splash": {
-    "path": "splash.lottie",
-    "bytes": 4601,
+    "path": "splash-light.lottie",
+    "bytes": 3969,
+    "dark": {
+      "path": "splash-dark.lottie",
+      "bytes": 3964
+    },
     "markers": [
       {
         "name": "intro",
@@ -1603,12 +1607,12 @@
     "provenance": {
       "generator": "splash-script",
       "references": [
-        "https://raw.githubusercontent.com/google/fonts/869789e84da92782c144d83d69b64cec54905b5f/ofl/barlow/Barlow-SemiBold.ttf"
+        "https://raw.githubusercontent.com/Omnibus-Type/Archivo/211127690e8ff106c36c935f7e5e697114cff103/fonts/ttf/Archivo-SemiBold.ttf"
       ],
       "logo": {
         "mark": "original project mark",
         "script": "scripts/splash/mark.ts",
-        "sha256": "4b5acd69eb4a901a6f721927fc0201873bb084ad69c7e68f5dce462ddaa80782"
+        "sha256": "39bd03d7ef2a7cd22fc42b3db8b403b218ee5007540972d38b64a531fcb4fdb8"
       },
       "script": "scripts/splash/build.ts"
     }
