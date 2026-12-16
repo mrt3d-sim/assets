@@ -389,8 +389,8 @@ props:
       value: mat.psd-glass
       assumption: "clear glass balustrade; reuses the DESIGN glass token (alpha blend)"
     material_handrail:
-      value: mat.sign-panel
-      assumption: "black rubber handrail; reuses the DESIGN dark token"
+      value: mat.handrail-rubber
+      assumption: "black rubber handrail with its own material and texture so the viewer can scroll it (owner review 2026-12-16); colour in scripts/blender/common.py MATERIALS"
     balustrade_height:
       value: 1.0
       unit: m
@@ -447,6 +447,36 @@ props:
       value: 0.08
       unit: m
       assumption: "handrail profile width, centred on the glass"
+    # Owner review 2026-12-16: the handrail is one closed loop per side, an elliptical tube (handrail_width x
+    # handrail_height) whose top run is centred handrail_height / 2 below balustrade_height; at each landing it turns
+    # down round a semicircular newel (radius = (balustrade_height - handrail_height / 2 - deck_height / 2) / 2, 0.455 m)
+    # into a return run deck_height / 2 over the step line, hidden in the truss side panel. The glass ends follow the
+    # newel curve inside the loop.
+    handrail_segments:
+      value: 12
+      assumption: "sides of the rounded handrail cross-section"
+    handrail_arc_segments:
+      value: 12
+      assumption: "segments per semicircular newel end (even, so the glass edge meets the arc vertices)"
+    handrail_texture_repeat:
+      value: 0.25
+      unit: m
+      assumption: "handrail length per texture repeat (uPerMetre = 4); about the 0.25 m girth of an 80 mm rail, so texels stay square"
+    handrail_texture_px:
+      value: 64
+      assumption: "rubber texture size (256 px per metre of rail)"
+    handrail_texture_ribs:
+      value: 8
+      assumption: "fine ribs across the rail per repeat (about 31 mm apart), so the scrolling texture reads as movement"
+    handrail_texture_contrast:
+      value: 0.12
+      assumption: "rib brightness swing; subtle on black rubber"
+    handrail_texture_grain:
+      value: 0.05
+      assumption: "seeded grain strength of the rubber texture"
+    handrail_texture_seed:
+      value: 1
+      assumption: "fixed seed for the rubber grain (deterministic rebuild)"
     smooth_angle_deg:
       value: 30
       assumption: "flat-shaded boxes and prisms: every bend of 35 deg or more stays sharp"

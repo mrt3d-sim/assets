@@ -22,11 +22,12 @@ from pathlib import Path
 from typing import Any
 
 import bpy
+import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import compat  # noqa: E402
 import ratangga  # noqa: E402
-from common import MeshData, add_mesh_object, box, link, make_material, run_main, to_blender  # noqa: E402
+from common import MATERIALS, MeshData, add_mesh_object, box, link, make_material, run_main, to_blender  # noqa: E402
 
 Size = tuple[float, float, float]
 Params = dict[str, Any]
@@ -257,6 +258,116 @@ def profile_prism(xs: list[float], bottom: Callable[[float], float], top: Callab
     return out
 
 
+class HandrailLoop:
+    """Centre line of one closed handrail loop in the XY plane (glTF frame) and the glass outline inside it. The top
+    run is handrail_height / 2 below balustrade_height over the step line; at each landing it turns down round a
+    semicircular newel into a return run deck_height / 2 over the step line, inside the truss side panel. The loop
+    starts at the foot of the lower newel (hidden in the truss) and runs up the top run in +X, the riding direction."""
+
+    def __init__(self, path: list[tuple[float, float]], glass_xs: list[float], glass_bottom: Callable[[float], float], glass_top: Callable[[float], float]):
+        self.path, self.glass_xs, self.glass_bottom, self.glass_top = path, glass_xs, glass_bottom, glass_top
+
+
+def handrail_loop(p: Params, hx: float, xa: float, xb: float, step_line: Callable[[float], float]) -> HandrailLoop:
+    hh = p["handrail_height"] / 2
+    top, ret = p["balustrade_height"] - hh, p["deck_height"] / 2
+    radius = (top - ret) / 2
+    mid = (top + ret) / 2
+    n = p["handrail_arc_segments"]
+    # The mitred ring at the arc's outermost vertex reaches hh / cos(half the chord angle): keep it on the budget length.
+    reach = hh / math.cos(math.pi / (2 * n)) + radius
+    ends = (-hx + reach, hx - reach)
+    if not (ends[0] <= xa and xb <= ends[1]):
+        raise RuntimeError(f"newel radius {radius:.3f} m does not fit on the landings")
+
+    def arc(cx: float, start: float) -> list[tuple[float, float]]:
+        cy = step_line(cx) + mid
+        return [(cx + radius * math.cos(start - math.pi * k / n), cy + radius * math.sin(start - math.pi * k / n)) for k in range(1, n)]
+
+    path = [(ends[0], step_line(ends[0]) + ret), *arc(ends[0], -math.pi / 2)]
+    # On the incline the section is perpendicular to the rail, so its top sits hh / cos(incline) above the centre:
+    # that run is lowered to keep the top balustrade_height above the nosing line, which moves both kinks up-slope.
+    incline = math.atan2(step_line(xb) - step_line(xa), xb - xa)
+    shift = hh * (1 / math.cos(incline) - 1) / math.tan(incline)
+    path += [(ends[0], step_line(ends[0]) + top), (xa + shift, step_line(xa) + top), (xb + shift, step_line(xb) + top), (ends[1], step_line(ends[1]) + top)]
+    path += arc(ends[1], math.pi / 2)
+    path += [(x, step_line(x) + ret) for x in (ends[1], xb, xa)]
+
+    def newel(x: float) -> tuple[float, float] | None:
+        """(dx, centre y) when x is past a newel centre, outward."""
+        for cx, outward in ((ends[0], -1), (ends[1], 1)):
+            if (x - cx) * outward > 0:
+                return x - cx, step_line(cx) + mid
+        return None
+
+    def glass_top(x: float) -> float:
+        e = newel(x)
+        return step_line(x) + top if e is None else e[1] + math.sqrt(max(radius**2 - e[0] ** 2, 0.0))
+
+    def glass_bottom(x: float) -> float:
+        e = newel(x)
+        deck = step_line(x) + p["deck_height"]
+        return deck if e is None else max(deck, e[1] - math.sqrt(max(radius**2 - e[0] ** 2, 0.0)))
+
+    # Glass edge = loop centre line: sample the newel arcs where the rail does, plus where the lower arc meets the deck.
+    deck_dx = math.sqrt(max(radius**2 - (mid - p["deck_height"]) ** 2, 0.0))
+    xs = {xa, xb, *(c + s * radius * math.cos(math.pi * k / n) for c, s in ((ends[0], -1), (ends[1], 1)) for k in range(n // 2 + 1))}
+    xs |= {ends[0] - deck_dx, ends[1] + deck_dx}
+    return HandrailLoop(path, sorted(xs), glass_bottom, glass_top)
+
+
+def sweep_tube(path: list[tuple[float, float]], zc: float, ry: float, rz: float, segments: int, u_per_metre: float) -> tuple[MeshData, list[dict[int, tuple[float, float]]]]:
+    """Closed elliptical tube along the closed XY polyline `path` at z = zc: semi-axis ry in the path's plane (mitred at
+    the bends, so the thickness holds), rz across it. Returns the mesh and, per face, each corner vertex's UV:
+    U = distance along the centre line x u_per_metre, V = 0..1 round the section (seams at the loop start and V = 0)."""
+    m = len(path)
+    seg = [(path[(i + 1) % m][0] - path[i][0], path[(i + 1) % m][1] - path[i][1]) for i in range(m)]
+    lengths = [math.hypot(*d) for d in seg]
+    units = [(d[0] / l, d[1] / l) for d, l in zip(seg, lengths)]
+    out, s = MeshData(), [0.0]
+    for length in lengths:
+        s.append(s[-1] + length)
+    for i, (x, y) in enumerate(path):
+        tx, ty = units[i - 1][0] + units[i][0], units[i - 1][1] + units[i][1]
+        tl = math.hypot(tx, ty)
+        nx, ny = -ty / tl, tx / tl
+        miter = 1 / (nx * -units[i][1] + ny * units[i][0])
+        for j in range(segments):
+            a = 2 * math.pi * j / segments
+            out.verts.append((x + nx * ry * miter * math.cos(a), y + ny * ry * miter * math.cos(a), zc + rz * math.sin(a)))
+    uvs: list[dict[int, tuple[float, float]]] = []
+    for i in range(m):
+        for j in range(segments):
+            corners = [(i, j), ((i + 1) % m, j), ((i + 1) % m, (j + 1) % segments), (i, (j + 1) % segments)]
+            face = tuple(r * segments + c for r, c in corners)
+            out.faces.append(face)
+            u = (s[i] * u_per_metre, s[i + 1] * u_per_metre)
+            uvs.append({face[k]: (u[k in (1, 2)], (j + (k in (2, 3))) / segments) for k in range(4)})
+    out.slots = [0] * len(out.faces)
+    return out, uvs
+
+
+def set_corner_uvs(mesh: bpy.types.Mesh, corner_uvs: list[dict[int, tuple[float, float]]]) -> None:
+    """Per-face-corner UVs keyed by vertex index (robust to the face flips of make_mesh's normal recalculation)."""
+    layer = mesh.uv_layers.new(name="UVMap")
+    for poly in mesh.polygons:
+        for li in poly.loop_indices:
+            layer.data[li].uv = corner_uvs[poly.index][mesh.loops[li].vertex_index]
+
+
+def rubber_pixels(p: Params) -> np.ndarray:
+    """RGBA (0..1, sRGB, rows bottom-up) of one repeat of the handrail rubber: the material colour with fine ribs
+    across the rail (image x = U, along the rail, so scrolling shows) and seeded grain."""
+    size = p["handrail_texture_px"]
+    rng = np.random.default_rng(p["handrail_texture_seed"])
+    rib = np.cos(2 * np.pi * p["handrail_texture_ribs"] * np.arange(size) / size)
+    shade = 1.0 + p["handrail_texture_contrast"] * rib[None, :] + p["handrail_texture_grain"] * rng.normal(0.0, 1.0, (size, size))
+    hex_colour = MATERIALS[p["material_handrail"]][0]
+    base = np.array([int(hex_colour[i : i + 2], 16) / 255 for i in (1, 3, 5)])
+    rgba = np.concatenate([np.clip(base[None, None, :] * shade[:, :, None], 0.0, 1.0), np.ones((size, size, 1))], axis=2)
+    return (np.round(rgba * 255) / 255).astype(np.float32)
+
+
 def escalator(prop_id: str, size: Size, p: Params) -> None:
     """Platform-to-concourse escalator, travel along X: lower landing on y = 0 at -X, upper landing at +X at
     rise = size y - balustrade_height (the shell's concourse floor). Truss side panels with skirts, a centre
@@ -321,14 +432,26 @@ def escalator(prop_id: str, size: Size, p: Params) -> None:
     plates.extend(box(xb, hx, rise - riser, rise - p["plate_thickness"], -inner, inner))
     mesh_part(f"{prop_id}-landings", plates, p["material_steps"], mats, root, angle)
 
+    loop = handrail_loop(p, hx, xa, xb, step_line)
     glass, rails = MeshData(), MeshData()
-    rail_base = p["balustrade_height"] - p["handrail_height"]
+    corner_uvs: list[dict[int, tuple[float, float]]] = []
     for zc in (-hz + p["skirt_width"] / 2, hz - p["skirt_width"] / 2):
-        g, w = p["glass_thickness"] / 2, p["handrail_width"] / 2
-        glass.extend(profile_prism(xs, offset(p["deck_height"]), offset(rail_base), zc - g, zc + g))
-        rails.extend(profile_prism(xs, offset(rail_base), offset(p["balustrade_height"]), zc - w, zc + w))
+        g = p["glass_thickness"] / 2
+        glass.extend(profile_prism(loop.glass_xs, loop.glass_bottom, loop.glass_top, zc - g, zc + g))
+        tube, uvs = sweep_tube(loop.path, zc, p["handrail_height"] / 2, p["handrail_width"] / 2, p["handrail_segments"], 1 / p["handrail_texture_repeat"])
+        corner_uvs += [{len(rails.verts) + v: uv for v, uv in c.items()} for c in uvs]
+        rails.extend(tube)
     mesh_part(f"{prop_id}-balustrades", glass, p["material_glass"], mats, root, angle)
-    mesh_part(f"{prop_id}-handrails", rails, p["material_handrail"], mats, root, angle)
+    # Own material and UVs: U = metres along the loop x uPerMetre, so the viewer scrolls U at the step speed.
+    rubber = make_material(p["material_handrail"])
+    compat.base_colour_texture(rubber, compat.packed_image("handrail-rubber", rubber_pixels(p), p["handrail_texture_px"]), "UVMap", 1.0)
+    mats[p["material_handrail"]] = rubber
+    rail_obj = add_mesh_object(f"{prop_id}-handrails", rails, [p["material_handrail"]], mats, root)
+    set_corner_uvs(rail_obj.data, corner_uvs)
+    rail_obj.data.shade_smooth()
+    rail_obj["scrollAxis"] = "u"
+    rail_obj["speedMatchesSteps"] = True
+    rail_obj["uPerMetre"] = round(1 / p["handrail_texture_repeat"], 6)
 
 
 def lift(prop_id: str, size: Size, p: Params) -> None:

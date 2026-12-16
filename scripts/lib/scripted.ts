@@ -156,8 +156,11 @@ function ticketGateWide(p: Params, size: Size, shell: ShellLinks, ctx: Context):
 function escalator(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
   if (p.level !== "platform" && p.level !== "concourse") return [`level must be platform or concourse, got ${JSON.stringify(p.level)}`];
   const level = p.level;
-  const keys = ["balustrade_height", "incline_deg", "max_incline_deg", "standard_incline_deg", "max_rise_above_standard", "min_landing", "truss_depth", "deck_height", "skirt_width", "step_depth", "plate_thickness", "glass_thickness", "handrail_height", "handrail_width"];
-  const e = common(p, keys, [], ["material_truss", "material_steps", "material_glass", "material_handrail"]);
+  const keys = ["balustrade_height", "incline_deg", "max_incline_deg", "standard_incline_deg", "max_rise_above_standard", "min_landing", "truss_depth", "deck_height", "skirt_width", "step_depth", "plate_thickness", "glass_thickness", "handrail_height", "handrail_width", "handrail_texture_repeat"];
+  const e = common(p, [...keys, "handrail_texture_contrast", "handrail_texture_grain"], ["handrail_segments", "handrail_arc_segments", "handrail_texture_px", "handrail_texture_ribs", "handrail_texture_seed"], ["material_truss", "material_steps", "material_glass", "material_handrail"]);
+  if (!(num(p, "handrail_segments") >= 3)) e.push("handrail_segments must be >= 3");
+  if (num(p, "handrail_arc_segments") % 2 !== 0) e.push("handrail_arc_segments must be even (the glass edge meets the arc vertices)");
+  for (const k of ["handrail_texture_contrast", "handrail_texture_grain"]) if (!(num(p, k) >= 0 && num(p, k) < 0.5)) e.push(`${k} must be in [0, 0.5)`);
   if (keys.some((k) => !(num(p, k) > 0))) e.push(`${keys.join(", ")} must be > 0`);
   const rise = sy - num(p, "balustrade_height");
   const [shellRise, formula, tag] = level === "platform" ? [shell.levels.concourse_ffl - shell.levels.platform_ffl, "concourse_ffl - platform_ffl", "ESC-P"] : [shell.levels.street_datum - shell.levels.concourse_ffl, "street_datum - concourse_ffl", "ESC-C"];
@@ -175,6 +178,9 @@ function escalator(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
   const run = rise / slope;
   const landing = (sx - run) / 2;
   if (!(landing >= num(p, "min_landing"))) e.push(`landing length ${landing} must be >= min_landing ${num(p, "min_landing")}`);
+  // Newel end length on the landing: loop radius + half the rail (scripts/blender/props.py handrail_loop).
+  const newel = (num(p, "balustrade_height") + num(p, "handrail_height") / 2 - num(p, "deck_height") / 2) / 2;
+  if (!(newel <= landing)) e.push(`handrail newel (${newel} m long) must fit on the ${landing} m landing`);
   const steps = Math.max(1, Math.round(run / num(p, "step_depth")));
   const riser = rise / steps;
   if (!(num(p, "truss_depth") / slope < run)) e.push("truss_depth must leave an inclined truss underside");

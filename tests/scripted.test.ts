@@ -326,9 +326,23 @@ async function assertEscalatorGeometry(doc: Document, id = "escalator"): Promise
   const rails = nodeVerts(doc, `${id}-handrails`);
   const heights = rails.map(([x, y]) => y - stepLine(x));
   assert.ok(Math.abs(Math.max(...heights) - p.balustrade_height!) <= tol, `handrail top ${Math.max(...heights)} above the nosing line`);
-  assert.ok(Math.min(...heights) >= p.balustrade_height! - p.handrail_height! - tol, "handrail follows the nosing line");
+  assert.ok(Math.min(...heights) >= -tol, "handrail loop never dips below the nosing line (return run inside the truss)");
+  // Visible top run follows the nosing line over the whole incline; the newel ends turn down to the deck.
+  const mid = rails.filter(([x, y]) => Math.abs(x) < sx / 2 - 1 && y - stepLine(x) > p.deck_height!);
+  assert.ok(mid.length > 0 && mid.every(([x, y]) => y - stepLine(x) >= p.balustrade_height! - p.handrail_height! / Math.cos((p.incline_deg! * Math.PI) / 180) - tol), "top run follows the nosing line");
+  const ends = rails.filter(([x]) => Math.abs(x) > sx / 2 - 0.01);
+  assert.ok(ends.length > 0 && ends.every(([x, y]) => Math.abs(y - stepLine(x) - (p.balustrade_height! + p.deck_height! / 2) / 2) < p.handrail_height!), "newel ends: the rail turns down at both ends");
   const xs = rails.map(([x]) => x);
   assert.ok(Math.abs(Math.min(...xs) + sx / 2) <= tol && Math.abs(Math.max(...xs) - sx / 2) <= tol, "handrails run over both landings");
+  // Scrolling handrail: own material and UVs (U = metres along the loop x uPerMetre), extras for the viewer.
+  const node = doc.getRoot().listNodes().find((n) => n.getName() === `${id}-handrails`)!;
+  assert.deepEqual(node.getExtras(), { materialToken: "mat.handrail-rubber", scrollAxis: "u", speedMatchesSteps: true, uPerMetre: 1 / p.handrail_texture_repeat! });
+  const prims = node.getMesh()!.listPrimitives();
+  assert.equal(prims.length, 1, "handrail: one primitive");
+  assert.ok(prims[0]!.getMaterial()?.getBaseColorTexture(), "handrail: rubber texture");
+  const uv = prims[0]!.getAttribute("TEXCOORD_0")!;
+  const us = Array.from({ length: uv.getCount() }, (_, i) => uv.getElement(i, [0, 0])[0]!);
+  assert.ok(Math.min(...us) >= -1e-6 && Math.max(...us) > 2 * (sx - 1) / p.handrail_texture_repeat!, "U runs along the whole loop (top and return runs)");
   const lower = nodeVerts(doc, `${id}-landings`).filter(([x]) => x < 0);
   assert.ok(Math.max(...lower.map(([, y]) => y)) <= p.plate_thickness! + tol, "flat lower landing: no block at the comb");
 }
@@ -486,7 +500,7 @@ test("scripted props: exact budget size, placement convention, within face budge
     assert.deepEqual(materials(await readGlb(join(a, "ratangga-middle.glb"))).get("livery.stripe")?.getBaseColorFactor(), car.get("livery.stripe")?.getBaseColorFactor(), "same livery on both cars");
     await assertEscalatorGeometry(await readGlb(join(a, "escalator.glb")));
     const esc = materials(await readGlb(join(a, "escalator.glb")));
-    assert.deepEqual([...esc.keys()].sort(), ["mat.ceiling-baffle", "mat.psd-glass", "mat.sign-panel", "mat.stainless"]);
+    assert.deepEqual([...esc.keys()].sort(), ["mat.ceiling-baffle", "mat.handrail-rubber", "mat.psd-glass", "mat.stainless"]);
     const escC = await readGlb(join(a, "escalator-concourse.glb"));
     await assertEscalatorGeometry(escC, "escalator-concourse");
     assert.deepEqual([...materials(escC).keys()].sort(), [...esc.keys()].sort(), "ESC-C: same style as the ESC-P prop");
@@ -503,10 +517,11 @@ test("committed escalator LODs keep handrails and balustrades over both landings
     const tol = 0.005;
     for (const lod of [0, 1, 2]) {
       const doc = await readGlb(join(root, `dist/props/${id}.lod${lod}.glb`));
-      for (const part of [`${id}-handrails`, `${id}-balustrades`]) {
-        const b = boxOf(nodeVerts(doc, part));
-        assert.ok(Math.abs(b.min[0]! + sx / 2) <= tol && Math.abs(b.max[0]! - sx / 2) <= tol, `${id} LOD${lod} ${part}: x ${b.min[0]}..${b.max[0]}`);
-      }
+      const rail = boxOf(nodeVerts(doc, `${id}-handrails`));
+      assert.ok(Math.abs(rail.min[0]! + sx / 2) <= tol && Math.abs(rail.max[0]! - sx / 2) <= tol, `${id} LOD${lod} handrails: x ${rail.min[0]}..${rail.max[0]}`);
+      // The glass ends on the handrail loop's centre line, inside the newel curve.
+      const glass = boxOf(nodeVerts(doc, `${id}-balustrades`));
+      assert.ok(glass.min[0]! > -sx / 2 && glass.min[0]! < -sx / 2 + 0.1 && glass.max[0]! < sx / 2 && glass.max[0]! > sx / 2 - 0.1, `${id} LOD${lod} balustrades: x ${glass.min[0]}..${glass.max[0]}`);
       const top = boxOf(nodeVerts(doc, `${id}-handrails`)).max[1]!;
       assert.ok(Math.abs(top - sy) <= tol, `${id} LOD${lod} handrail top ${top}`);
     }

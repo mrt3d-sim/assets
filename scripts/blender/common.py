@@ -40,6 +40,8 @@ MATERIALS: dict[str, tuple[str, float, float, float]] = {
     # shell.py granite_pixels), grey stone stair treads with a dark anti-slip nosing. Assumption colours.
     "mat.stair-stone": ("#A4A6A9", 0.0, 0.6, 1.0),
     "mat.stair-nosing": ("#2A2C2F", 0.0, 0.8, 1.0),
+    # Owner review 2026-12-16: escalator handrail black rubber (scripts/blender/props.py rubber_pixels). Assumption colour.
+    "mat.handrail-rubber": ("#1A1B1E", 0.0, 0.7, 1.0),
 }
 
 
