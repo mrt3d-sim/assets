@@ -87,7 +87,7 @@ export async function fixtureDist(signTexWidth = 600): Promise<string> {
   // Tripo3D props (committed raw/props/<id>.glb) carry a uniform scale; the fixture boxes are budget-sized.
   const tripo = PROPS.filter((id) => existsSync(join(root, "raw/props", `${id}.glb`)));
   writeFileSync(join(dir, "scale.json"), `${JSON.stringify(Object.fromEntries(tripo.map((id) => [id, 1])), null, 2)}\n`);
-  cpSync(join(root, "dist/splash.lottie"), join(dir, "splash.lottie"));
+  for (const f of ["splash-light.lottie", "splash-dark.lottie"]) cpSync(join(root, "dist", f), join(dir, f));
   return dir;
 }
 

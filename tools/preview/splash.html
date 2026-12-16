@@ -5,19 +5,28 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Splash preview</title>
 <style>
-  body { margin: 0; background: #fff; font: 14px system-ui, sans-serif; color: #1c252e; display: grid; place-items: center; min-height: 100vh; }
-  canvas { width: 480px; height: 480px; outline: 1px dashed #dfe3e8; }
+  /* Grounds are the --bg tokens the apps centre the splash on (platform design/tokens.css). */
+  body { margin: 0; background: #fff; font: 14px system-ui, sans-serif; color: #161C1B; display: grid; place-items: center; min-height: 100vh; }
+  .pair { display: flex; gap: 16px; }
+  figure { margin: 0; text-align: center; }
+  canvas { width: 480px; height: 480px; display: block; }
+  .light canvas { background: #F2F4F3; }
+  .dark canvas { background: #101514; }
   .controls { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 12px; }
   output { display: block; text-align: center; margin-top: 8px; }
 </style>
 </head>
 <body>
 <main>
-  <canvas id="splash" width="480" height="480"></canvas>
+  <div class="pair">
+    <figure class="light"><canvas id="splash-light" width="480" height="480"></canvas><figcaption>splash-light.lottie</figcaption></figure>
+    <figure class="dark"><canvas id="splash-dark" width="480" height="480"></canvas><figcaption>splash-dark.lottie</figcaption></figure>
+  </div>
   <div class="controls">
     <button data-frame="0">Frame 0</button>
     <button data-frame="36">Frame 36</button>
     <button data-frame="72">Frame 72</button>
+    <button data-frame="96">Frame 96</button>
     <button data-frame="130">Frame 130</button>
     <button id="play">Play</button>
   </div>
@@ -27,20 +36,21 @@
   import { DotLottie } from "https://cdn.jsdelivr.net/npm/@lottiefiles/dotlottie-web@0.82.1/+esm";
 
   const status = document.getElementById("status");
-  const player = new DotLottie({
-    canvas: document.getElementById("splash"),
-    src: "../../dist/splash.lottie",
+  const players = ["light", "dark"].map((v) => new DotLottie({
+    canvas: document.getElementById(`splash-${v}`),
+    src: `../../dist/splash-${v}.lottie`,
     autoplay: false,
     loop: false,
-  });
-  const show = () => { status.textContent = `frame ${Math.round(player.currentFrame)} / ${player.totalFrames}`; };
-  player.addEventListener("load", show);
-  player.addEventListener("frame", show);
-  player.addEventListener("loadError", (e) => { status.textContent = `load error: ${e.error}`; });
+  }));
+  const [main] = players;
+  const show = () => { status.textContent = `frame ${Math.round(main.currentFrame)} / ${main.totalFrames}`; };
+  main.addEventListener("load", show);
+  main.addEventListener("frame", show);
+  players.forEach((p) => p.addEventListener("loadError", (e) => { status.textContent = `load error: ${e.error}`; }));
   document.querySelectorAll("button[data-frame]").forEach((b) =>
-    b.addEventListener("click", () => { player.pause(); player.setFrame(Number(b.dataset.frame)); show(); }),
+    b.addEventListener("click", () => players.forEach((p) => { p.pause(); p.setFrame(Number(b.dataset.frame)); show(); })),
   );
-  document.getElementById("play").addEventListener("click", () => { player.setFrame(0); player.play(); });
+  document.getElementById("play").addEventListener("click", () => players.forEach((p) => { p.setFrame(0); p.play(); }));
 </script>
 </body>
 </html>

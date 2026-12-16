@@ -62,7 +62,7 @@ test("tripo prop LOD0: uniform-scale ratio check, scale applied, base on the flo
 
 test("tripo longest side: relative scale_tolerance (0.5%), so a 20 m prop drifting ~5 mm passes and 2% fails", () => {
   assert.equal(budget.scale_tolerance, 0.005);
-  const m = { assets: [], splash: { bytes: 1 } } as unknown as Manifest;
+  const m = { assets: [], splash: { path: "splash-light.lottie", bytes: 1, dark: { path: "splash-dark.lottie", bytes: 1 } } } as unknown as Manifest;
   const at = (x: number) => [{ id: "ratangga-head", generator: "tripo3d" as const, min: [-x / 2, 0, -1.5] as [number, number, number], max: [x / 2, 3.7, 1.5] as [number, number, number] }];
   assert.deepEqual(checkBudget(m, budget, [], at(20.005)), [], "5 mm over 20 m (simplify + quantization) is not a breach");
   assert.deepEqual(checkBudget(m, budget, [], at(19.995)), []);
@@ -204,20 +204,20 @@ test("prop over face budget names the prop", async () => {
 });
 
 test("sign at 200 px/m is a breach", () => {
-  const m = { assets: [], splash: { bytes: 1 } } as unknown as Manifest;
+  const m = { assets: [], splash: { path: "splash-light.lottie", bytes: 1, dark: { path: "splash-dark.lottie", bytes: 1 } } } as unknown as Manifest;
   assert.deepEqual(checkBudget(m, budget, [{ id: "SIGN-x", pxPerMetre: 200 }]), ["sign SIGN-x: 200 px/m < 256"]);
 });
 
 test("splash over 300,000 bytes is a breach", () => {
-  const m = { assets: [], splash: { bytes: 300_000 + 1 } } as unknown as Manifest;
-  assert.equal(checkBudget(m, budget).length, 1);
+  const m = { assets: [], splash: { path: "splash-light.lottie", bytes: 300_000 + 1, dark: { path: "splash-dark.lottie", bytes: 300_000 + 1 } } } as unknown as Manifest;
+  assert.deepEqual(checkBudget(m, budget), ["splash splash-light.lottie 300001 bytes > 300000", "splash splash-dark.lottie 300001 bytes > 300000"]);
 });
 
 test("41 MB asset breaches payload and CLI exits 1", async () => {
   const dir = await fixtureDist();
   try {
     const m = await buildManifest(dir);
-    const others = m.assets.slice(1).flatMap((a) => a.lods).reduce((s, l) => s + l.bytes, 0) + m.splash.bytes;
+    const others = m.assets.slice(1).flatMap((a) => a.lods).reduce((s, l) => s + l.bytes, 0) + m.splash.bytes + m.splash.dark.bytes;
     (m.assets[0] as Manifest["assets"][number]).lods[0]!.bytes = 41_000_000 - others;
     truncateSync(join(dir, "shell.glb"), 41_000_000 - others);
     m.payloadBytes = 41_000_000;

@@ -85,11 +85,11 @@ test("directional arrows: entrance signs point towards their street end, others 
   assert.equal(signs.find((s) => s.id === "SIGN-entrance-D")?.arrow, "left", "Entrance D runs west (-X); the sign faces +Z");
 });
 
-test("render options never use system fonts and embed Barlow", () => {
+test("render options never use system fonts and embed Archivo semibold + condensed", () => {
   const o = renderOptions(512);
   assert.equal(o.font?.loadSystemFonts, false);
-  assert.equal(o.font?.defaultFontFamily, "Barlow");
-  assert.ok(o.font?.fontFiles?.some((f) => f.endsWith("Barlow-SemiBold.ttf")));
+  assert.equal(o.font?.defaultFontFamily, "Archivo");
+  assert.deepEqual(o.font?.fontFiles?.map((f) => f.split("/").pop()), ["Archivo-SemiBold.ttf", "ArchivoCondensed-SemiBold.ttf"]);
   assert.deepEqual(o.fitTo, { mode: "width", value: 512 });
 });
 
@@ -103,7 +103,10 @@ test("every sign meets px per metre and mod-4 width; its only SVG text is its ba
     assert.deepEqual(texts, s.badge ? [s.badge] : [], `${s.id}: text elements`);
     for (const t of texts) assert.ok(t!.length === 1 || t === "BHI", `${s.id}: text ${t}`);
     assert.ok(r.svg.includes("#111721"));
-    assert.ok(!r.svg.toUpperCase().includes("#4AAB48"), `${s.id}: brand green`);
+    for (const hex of ["#4AAB48", "#24478C", "#F5C662"]) assert.ok(!r.svg.toUpperCase().includes(hex), `${s.id}: removed brand colour ${hex}`);
+    for (const m of r.svg.matchAll(/<text\b[^>]*font-family="([^"]+)"[^>]*>([^<]*)</g)) {
+      assert.equal(m[1], m[2]!.length >= 3 ? "Archivo Condensed" : "Archivo", `${s.id}: ${m[2]} family`);
+    }
   }
   const code = renderSign(signs.find((s) => s.kind === "station-code") as Sign);
   assert.ok(code.svg.includes("#962523") && code.svg.includes("#FFFFFF"));

@@ -162,7 +162,9 @@ export function checkBudget(manifest: Manifest, budget: Budget, signs: SignPx[] 
     if (s.pxPerMetre < budget.sign_px_per_m) breaches.push(`sign ${s.id}: ${s.pxPerMetre} px/m < ${budget.sign_px_per_m}`);
   }
   for (const b of bounds) breaches.push(...checkBounds(b, budget));
-  if (manifest.splash.bytes > budget.splash_bytes) breaches.push(`splash ${manifest.splash.bytes} bytes > ${budget.splash_bytes}`);
+  for (const s of [manifest.splash, manifest.splash.dark]) {
+    if (s.bytes > budget.splash_bytes) breaches.push(`splash ${s.path} ${s.bytes} bytes > ${budget.splash_bytes}`);
+  }
   return breaches;
 }
 
@@ -286,7 +288,7 @@ export async function readSignPx(distDir: string, manifest: Manifest): Promise<S
 
 function printTable(m: Manifest): void {
   const rows = m.assets.map((a) => [a.id, a.kind, a.lods.map((l) => l.triangles).join("/"), String(a.lods.reduce((s, l) => s + l.bytes, 0))]);
-  rows.push(["splash", "splash", "-", String(m.splash.bytes)]);
+  rows.push(["splash", "splash", "-", String(m.splash.bytes)], ["splash-dark", "splash", "-", String(m.splash.dark.bytes)]);
   const head = ["asset", "kind", "tris (per LOD)", "bytes"];
   const w = head.map((h, i) => Math.max(h.length, ...rows.map((r) => (r[i] as string).length)));
   const line = (r: string[]) => r.map((c, i) => (i === 3 ? c.padStart(w[i] as number) : c.padEnd(w[i] as number))).join("  ");

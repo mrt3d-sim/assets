@@ -4,14 +4,15 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { strFromU8, unzipSync } from "fflate";
 import { FONT_URL } from "../scripts/splash/mark.ts";
-import { buildSplash, packageSplash, splashProvenance, type Lottie } from "../scripts/splash/build.ts";
+import { buildSplash, packageSplash, splashFile, splashProvenance, type Lottie } from "../scripts/splash/build.ts";
+import { MARK_COLOURS, MARK_VARIANTS } from "../scripts/splash/logo.ts";
 import { layerPose } from "../scripts/splash/sample.ts";
 
 const root = join(import.meta.dirname, "..");
-const ALLOWED = ["#24478C", "#4AAB48", "#F5C662"];
 
-const lottie: Lottie = buildSplash();
+const lottie: Lottie = buildSplash("light");
 const packed = await packageSplash(lottie);
+const dark: Lottie = buildSplash("dark");
 
 function walk(node: unknown, visit: (o: Record<string, unknown>) => void): void {
   if (Array.isArray(node)) node.forEach((n) => walk(n, visit));
@@ -67,10 +68,9 @@ test("lottie: no gradients, solid layers or effects", () => {
   });
 });
 
-test("lottie: every colour property is static and a brand colour", () => {
-  const allowed = ALLOWED.map(hexToRgb);
-  let count = 0;
-  walk(lottie, (o) => {
+function colours(l: Lottie): number[][] {
+  const out: number[][] = [];
+  walk(l, (o) => {
     const c = o.c;
     if (!c || typeof c !== "object" || Array.isArray(c) || !("k" in c)) return;
     const prop = c as { a?: unknown; k: unknown };
@@ -79,14 +79,34 @@ test("lottie: every colour property is static and a brand colour", () => {
       Array.isArray(prop.k) && (prop.k.length === 3 || prop.k.length === 4) && prop.k.every((v) => typeof v === "number"),
       `colour-shaped value expected, got ${JSON.stringify(prop.k)}`,
     );
-    const k = prop.k as number[];
-    count++;
-    assert.ok(
-      allowed.some((rgb) => rgb.every((v, j) => Math.abs(v - k[j]) <= 1 / 255)),
-      `colour ${JSON.stringify(k)} not in ${ALLOWED.join(", ")}`,
-    );
+    out.push(prop.k as number[]);
   });
-  assert.ok(count > 0);
+  return out;
+}
+
+for (const variant of MARK_VARIANTS) {
+  test(`lottie ${variant}: every colour is static and the variant's ink or accent, both used`, () => {
+    const { ink, accent } = MARK_COLOURS[variant];
+    const found = colours(buildSplash(variant));
+    const match = (hex: string) => (k: number[]) => hexToRgb(hex).every((v, j) => Math.abs(v - k[j]!) <= 1 / 255);
+    assert.ok(found.every((k) => match(ink)(k) || match(accent)(k)), `${variant}: colour outside ${ink}, ${accent}`);
+    assert.ok(found.some(match(ink)) && found.some(match(accent)), `${variant}: both colours used`);
+  });
+}
+
+test("design colour sets and no removed brand-sampled colour (decision 104)", () => {
+  assert.deepEqual(MARK_COLOURS, { light: { ink: "#161C1B", accent: "#086A71" }, dark: { ink: "#E5ECE9", accent: "#5BC4C9" } });
+  for (const l of [lottie, dark]) {
+    for (const hex of ["#24478C", "#4AAB48", "#F5C662"]) {
+      assert.ok(colours(l).every((k) => !hexToRgb(hex).every((v, j) => Math.abs(v - k[j]!) <= 1 / 255)), hex);
+    }
+  }
+});
+
+test("light and dark differ only in colour", () => {
+  const strip = (l: Lottie) => JSON.stringify(l, (k, v: unknown) => (k === "c" ? null : v));
+  assert.equal(strip(dark), strip(lottie));
+  assert.notDeepEqual(dark, lottie);
 });
 
 test("lottie: no images, no text layers, no disclaimer text", () => {
@@ -121,7 +141,7 @@ test("splash meets 60 KB target", () => {
 
 test("dotLottie packaging is byte-identical across builds", async () => {
   await new Promise((r) => setTimeout(r, 1100));
-  assert.deepEqual(Buffer.from(await packageSplash(buildSplash())), Buffer.from(packed));
+  assert.deepEqual(Buffer.from(await packageSplash(buildSplash("light"))), Buffer.from(packed));
 });
 
 test("loop is seamless: dot layer pose at frame 120 equals frame 72", () => {
@@ -141,8 +161,11 @@ test("provenance names the generator, the font and the original mark", () => {
   assert.deepEqual(splashProvenance(), p, "deterministic");
 });
 
-test("committed dist/splash.lottie matches a fresh build", () => {
-  const dist = join(root, "dist/splash.lottie");
-  assert.ok(existsSync(dist), "run make splash");
-  assert.deepEqual(readFileSync(dist), Buffer.from(packed));
+test("committed dist/splash-{light,dark}.lottie match a fresh build", async () => {
+  for (const variant of MARK_VARIANTS) {
+    const dist = join(root, "dist", splashFile(variant));
+    assert.ok(existsSync(dist), "run make splash");
+    assert.deepEqual(readFileSync(dist), Buffer.from(await packageSplash(buildSplash(variant))), variant);
+  }
+  assert.ok(!existsSync(join(root, "dist/splash.lottie")), "old single-variant splash removed");
 });

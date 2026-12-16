@@ -16,7 +16,7 @@ committed outputs.
    binary with `make shell BLENDER=/path/to/blender`.
 3. Git LFS 3.8.1: `brew install git-lfs && git lfs install`. `.gitattributes` carries the LFS patterns (including `*.ttf`, `*.otf`).
 4. Project dependencies, exact-pinned in `package.json` (no global installs): `pnpm install --frozen-lockfile`. This provides gltf-transform CLI/core/functions/extensions 4.5.1, meshoptimizer 1.3.0, ajv 8.20.0, yaml 2.9.1, @resvg/resvg-js 2.6.2, opentype.js 2.0.0, @dotlottie/dotlottie-js 1.10.0, typescript 7.0.2, @types/node 26.6.6.
-5. Barlow SemiBold font (OFL) is vendored in `vendor/fonts/`; re-fetch with `bash scripts/fetch-font.sh` (pinned google/fonts commit, sha256 verified).
+5. Archivo SemiBold and Archivo Condensed SemiBold (SIL OFL 1.1) are vendored in `vendor/fonts/`; re-fetch with `bash scripts/fetch-font.sh` (pinned Omnibus-Type/Archivo commit, sha256 verified). The mark wordmark uses SemiBold; sign lettering uses SemiBold, Condensed for text of three or more characters.
 
 ## Steps
 

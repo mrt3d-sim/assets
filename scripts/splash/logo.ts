@@ -4,6 +4,14 @@ import type { Bezier, Vec } from "./shapes.ts";
 export const TRACK = { x0: 40, x1: 440, y: 398, width: 4 } as const;
 export const TRAIN = { cx: 240, bottom: 392, width: 120, height: 122, topRadius: 30, bottomRadius: 6 } as const;
 export const DOT_RADIUS = 5;
+
+// Project mark colours (DESIGN Identity, decision 104): ink + accent per ground; no other colour in the mark or splash.
+export type MarkVariant = "light" | "dark";
+export const MARK_COLOURS: Record<MarkVariant, { ink: string; accent: string }> = {
+  light: { ink: "#161C1B", accent: "#086A71" },
+  dark: { ink: "#E5ECE9", accent: "#5BC4C9" },
+};
+export const MARK_VARIANTS = Object.keys(MARK_COLOURS) as MarkVariant[];
 export const MARK = { width: 400, centerX: 240, baseline: 196, accentGap: 16, accentHeight: 8 } as const;
 
 const KAPPA = 0.5523;

@@ -41,13 +41,16 @@ export interface Rendered {
 }
 
 const root = join(import.meta.dirname, "..", "..");
-const FONT = join(root, "vendor/fonts/Barlow-SemiBold.ttf");
+// DESIGN Signage: white Archivo semibold, condensed for long names (vendor/fonts, SIL OFL 1.1).
+const FONTS = ["Archivo-SemiBold.ttf", "ArchivoCondensed-SemiBold.ttf"].map((f) => join(root, "vendor/fonts", f));
+const FAMILY = "Archivo";
+const FAMILY_CONDENSED = "Archivo Condensed";
+const CONDENSED_FROM_CHARS = 3;
 
 const PANEL = "#111721";
 const WHITE = "#FFFFFF";
 const RING = "#962523";
-// Layout v2: no brand colours on signs (DESIGN brand green #4AAB48 dropped). Arrows are white; the first-aid square
-// uses a generic safety green (assumption: approximates the ISO 3864-4 safety green, not a brand colour).
+// No brand colours on signs (decision 104). Arrows are white; the first-aid square uses a generic safety green (assumption: approximates the ISO 3864-4 safety green, not a brand colour).
 const SAFETY_GREEN = "#00843D";
 const DARK = "#111721";
 
@@ -71,7 +74,7 @@ export function loadSigns(path: string): Sign[] {
 
 export function renderOptions(widthPx: number): ResvgRenderOptions {
   return {
-    font: { fontFiles: [FONT], loadSystemFonts: false, defaultFontFamily: "Barlow" },
+    font: { fontFiles: FONTS, loadSystemFonts: false, defaultFontFamily: FAMILY },
     fitTo: { mode: "width", value: widthPx },
   };
 }
@@ -82,7 +85,7 @@ function esc(s: string): string {
 
 function text(x: number, y: number, size: number, fill: string, body: string, anchor = "start"): string {
   return (
-    `<text x="${x}" y="${y}" font-family="Barlow" font-weight="600" font-size="${size}" ` +
+    `<text x="${x}" y="${y}" font-family="${body.length >= CONDENSED_FROM_CHARS ? FAMILY_CONDENSED : FAMILY}" font-weight="600" font-size="${size}" ` +
     `fill="${fill}" text-anchor="${anchor}">${esc(body)}</text>`
   );
 }

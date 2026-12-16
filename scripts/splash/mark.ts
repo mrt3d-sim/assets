@@ -1,13 +1,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import opentype, { type PathCommand } from "opentype.js";
+import opentype, { type Glyph, type PathCommand } from "opentype.js";
 import { groupSubpaths, type Bezier, type Shape, type Vec } from "./shapes.ts";
 
 export const MARK_TEXT = "MRT3D Sim";
-// Same pinned google/fonts commit as scripts/fetch-font.sh (vendored copy in vendor/fonts).
+// Same pinned Omnibus-Type/Archivo commit as scripts/fetch-font.sh (vendored copy in vendor/fonts, SIL OFL 1.1).
 export const FONT_URL =
-  "https://raw.githubusercontent.com/google/fonts/869789e84da92782c144d83d69b64cec54905b5f/ofl/barlow/Barlow-SemiBold.ttf";
-const FONT = join(import.meta.dirname, "../../vendor/fonts/Barlow-SemiBold.ttf");
+  "https://raw.githubusercontent.com/Omnibus-Type/Archivo/211127690e8ff106c36c935f7e5e697114cff103/fonts/ttf/Archivo-SemiBold.ttf";
+const FONT = join(import.meta.dirname, "../../vendor/fonts/Archivo-SemiBold.ttf");
 const DECIMALS = 100;
 
 export interface TextPlacement {
@@ -71,10 +71,22 @@ function toBezier(k: Contour): Bezier {
   return { c: true, v: v.map(r), i: inT.map(r), o: outT.map(r) };
 }
 
-/** Glyph outlines of `text` in Barlow SemiBold as filled shapes (counters kept as holes), sorted by x. */
+/** Glyph outlines of `text` in Archivo SemiBold as filled shapes (counters kept as holes), sorted by x. */
 export function wordmark(text: string, at: TextPlacement): Shape[] {
   const buf = readFileSync(FONT);
   const font = opentype.parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
-  const path = font.getPath(text, at.left, at.baseline, at.size, { kerning: true });
-  return groupSubpaths(contours(path.commands).filter((k) => k.v.length > 2).map(toBezier));
+  // Glyphs placed from cmap + GPOS kerning, no GSUB: opentype.js 2.0 always runs ccmp and rejects one of Archivo's
+  // contextual lookups; "MRT3D Sim" needs no substitution.
+  const scale = at.size / font.unitsPerEm;
+  const commands: PathCommand[] = [];
+  let x = at.left;
+  let prev: Glyph | null = null;
+  for (const ch of text) {
+    const glyph = font.charToGlyph(ch);
+    if (prev) x += font.getKerningValue(prev, glyph) * scale;
+    commands.push(...glyph.getPath(x, at.baseline, at.size).commands);
+    x += (glyph.advanceWidth ?? 0) * scale;
+    prev = glyph;
+  }
+  return groupSubpaths(contours(commands).filter((k) => k.v.length > 2).map(toBezier));
 }

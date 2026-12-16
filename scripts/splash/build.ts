@@ -1,9 +1,9 @@
 import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { DotLottie } from "@dotlottie/dotlottie-js";
 import { unzipSync, zipSync } from "fflate";
-import { DOT_RADIUS, MARK, TRACK, circle, roundedRect, trackLine, trainFront } from "./logo.ts";
+import { DOT_RADIUS, MARK, MARK_COLOURS, MARK_VARIANTS, TRACK, circle, roundedRect, trackLine, trainFront, type MarkVariant } from "./logo.ts";
 import { FONT_URL, MARK_TEXT, wordmark } from "./mark.ts";
 import type { Bezier, Shape } from "./shapes.ts";
 
@@ -24,9 +24,10 @@ export interface Lottie {
 const SIZE = 480;
 const FR = 30;
 const OP = 135;
-const BLUE = "#24478C";
-const GREEN = "#4AAB48";
-const HEADLIGHT = "#F5C662";
+interface Colours {
+  ink: string;
+  accent: string;
+}
 
 // Timeline in frames (DESIGN "Splash" segments and composition).
 const T = {
@@ -121,20 +122,21 @@ function revealLayer(ind: number, nm: string, shapes: Shape[], hex: string, wind
   );
 }
 
-function trackLayer(ind: number): Json {
-  const stroke = { ty: "st", c: stat(rgba(BLUE)), o: stat(100), w: stat(TRACK.width), lc: 2, lj: 2, ml: 4 };
+// DESIGN Splash composition: accent track line and bar; ink wordmark and train body; the loop dot is ink so it reads on the track.
+function trackLayer(ind: number, c: Colours): Json {
+  const stroke = { ty: "st", c: stat(rgba(c.accent)), o: stat(100), w: stat(TRACK.width), lc: 2, lj: 2, ml: 4 };
   const trim = { ty: "tm", s: stat(0), e: anim([[T.track[0], [0]], [T.track[1], [100]]]), o: stat(0), m: 1 };
   return shapeLayer(ind, "track", [{ ty: "gr", nm: "track-line", it: [path(trackLine()), trim, stroke, groupTransform()] }]);
 }
 
-function trainLayer(ind: number): Json {
+function trainLayer(ind: number, c: Colours): Json {
   const train = trainFront();
   const p = anim([[T.train[0], [TRAIN_ENTRY_OFFSET, 0, 0]], [T.train[1], [0, 0, 0]]]);
   const o = anim([[T.train[0], [0]], [T.trainVisible, [100]]], LINEAR);
-  return shapeLayer(ind, "train", [group("headlights", train.headlights, HEADLIGHT), group("body", train.body, BLUE)], transform({ o, p }));
+  return shapeLayer(ind, "train", [group("headlights", train.headlights, c.accent), group("body", train.body, c.ink)], transform({ o, p }));
 }
 
-function dotLayer(ind: number): Json {
+function dotLayer(ind: number, c: Colours): Json {
   const start = [TRACK.x0, TRACK.y, 0];
   const end = [TRACK.x1, TRACK.y, 0];
   const [l0, l1] = T.loop;
@@ -151,7 +153,7 @@ function dotLayer(ind: number): Json {
     ],
   };
   if (T.dotReset >= l1) throw new Error("dot must reset before the loop ends");
-  return shapeLayer(ind, "dot", [group("dot", [circle(0, 0, DOT_RADIUS)], GREEN)], transform({ o, p }));
+  return shapeLayer(ind, "dot", [group("dot", [circle(0, 0, DOT_RADIUS)], c.ink)], transform({ o, p }));
 }
 
 function fadeLayer(ind: number, nm: string, shapes: Shape[], hex: string, [t0, t1]: readonly [number, number]): Json {
@@ -165,7 +167,7 @@ export interface SplashMark {
   accent: Shape[];
 }
 
-/** "MRT3D Sim" centred on the artboard above the train, with a brand-green accent bar under it (`proposed`). */
+/** "MRT3D Sim" centred on the artboard above the train, with an accent bar under it (`proposed`). */
 export function splashMark(): SplashMark {
   const probe = wordmark(MARK_TEXT, { left: 0, baseline: 0, size: 100 });
   const [x0, , x1] = boundsOf(probe);
@@ -187,20 +189,23 @@ function boundsOf(shapes: Shape[]): [number, number, number, number] {
   ];
 }
 
-export function buildSplash(): Lottie {
+/** Splash for a light or dark ground (DESIGN Splash colours); both variants share geometry and timing. */
+export function buildSplash(variant: MarkVariant): Lottie {
+  const c = MARK_COLOURS[variant];
+  if (!c) throw new Error(`unknown splash variant ${String(variant)}`);
   const mark = splashMark();
   const layers = [
-    dotLayer(1),
-    fadeLayer(2, "mark-sim", mark.sim, BLUE, T.sim),
-    revealLayer(3, "mark-accent", mark.accent, GREEN, T.accent),
-    revealLayer(4, "mark-mrt3d", mark.mrt3d, BLUE, T.mrt3d),
-    trainLayer(5),
-    trackLayer(6),
+    dotLayer(1, c),
+    fadeLayer(2, "mark-sim", mark.sim, c.ink, T.sim),
+    revealLayer(3, "mark-accent", mark.accent, c.accent, T.accent),
+    revealLayer(4, "mark-mrt3d", mark.mrt3d, c.ink, T.mrt3d),
+    trainLayer(5, c),
+    trackLayer(6, c),
   ];
-  const c = SIZE / 2;
+  const mid = SIZE / 2;
   const outro = transform({
-    p: stat([c, c, 0]),
-    a: stat([c, c, 0]),
+    p: stat([mid, mid, 0]),
+    a: stat([mid, mid, 0]),
     o: anim([[T.outro[0], [100]], [T.outro[1], [0]]]),
     s: anim([[T.outro[0], [100, 100, 100]], [T.outro[1], [98, 98, 100]]]),
   });
@@ -247,14 +252,19 @@ export function splashProvenance(): Json {
   };
 }
 
+export const splashFile = (variant: MarkVariant): string => `splash-${variant}.lottie`;
+
 if (import.meta.main) {
-  const [out] = process.argv.slice(2);
-  if (!out) {
-    console.error("usage: build.ts <out.lottie>");
+  const [dir] = process.argv.slice(2);
+  if (!dir) {
+    console.error("usage: build.ts <out-dir>");
     process.exit(2);
   }
-  const bytes = await packageSplash(buildSplash());
-  mkdirSync(dirname(out), { recursive: true });
-  writeFileSync(out, bytes);
-  console.log(`OK: ${out} ${bytes.byteLength} bytes`);
+  mkdirSync(dir, { recursive: true });
+  for (const variant of MARK_VARIANTS) {
+    const out = join(dir, splashFile(variant));
+    const bytes = await packageSplash(buildSplash(variant));
+    writeFileSync(out, bytes);
+    console.log(`OK: ${out} ${bytes.byteLength} bytes`);
+  }
 }

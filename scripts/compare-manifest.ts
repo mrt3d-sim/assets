@@ -36,6 +36,7 @@ export function compareManifests(a: Manifest, b: Manifest): string[] {
     }
   }
   if (!bytesClose(a.splash.bytes, b.splash.bytes)) diffs.push(`splash: bytes ${a.splash.bytes} vs ${b.splash.bytes} (>1%)`);
+  if (!bytesClose(a.splash.dark.bytes, b.splash.dark.bytes)) diffs.push(`splash dark: bytes ${a.splash.dark.bytes} vs ${b.splash.dark.bytes} (>1%)`);
   return diffs;
 }
 

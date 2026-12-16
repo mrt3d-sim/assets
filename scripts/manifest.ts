@@ -7,7 +7,7 @@ import { countTriangles, readGlb } from "./lib/gltf.ts";
 import { CAR_PROPS, COMPOSE_SCRIPT, COMPOSITES, SCRIPTED_PARAMS, SCRIPTED_SCRIPT, noseSource, scriptedPropIds } from "./lib/scripted.ts";
 import { loadSourced } from "./lib/sourced.ts";
 import type { SimplifierRecord } from "./optimize.ts";
-import { splashProvenance } from "./splash/build.ts";
+import { splashFile, splashProvenance } from "./splash/build.ts";
 import type { LedgerFile } from "./tripo/runner.ts";
 import { STUDIO_URL, loadPropSource } from "./tripo/studio.ts";
 
@@ -83,8 +83,10 @@ export interface Manifest {
   payloadBytes: number;
   assets: Asset[];
   splash: {
+    /** Light-ground variant; `dark` is the same animation for dark grounds (DESIGN Splash colours). */
     path: string;
     bytes: number;
+    dark: { path: string; bytes: number };
     markers: { name: string; start: number; end: number }[];
     reducedMotionFrame: 72;
     provenance: {
@@ -266,9 +268,10 @@ async function probe(distDir: string, level: number, path: string, log: Record<s
   };
 }
 
-function readSplash(distDir: string, path: string): Manifest["splash"] {
-  const file = join(distDir, path);
-  const bytes = readFileSync(file);
+function readSplash(distDir: string): Manifest["splash"] {
+  const path = splashFile("light");
+  const bytes = readFileSync(join(distDir, path));
+  const dark = splashFile("dark");
   const json = JSON.parse(Buffer.from(unzipSync(new Uint8Array(bytes))["a/splash.json"] as Uint8Array).toString("utf8")) as {
     markers: { cm: string; tm: number; dr: number }[];
   };
@@ -276,6 +279,7 @@ function readSplash(distDir: string, path: string): Manifest["splash"] {
   return {
     path,
     bytes: bytes.byteLength,
+    dark: { path: dark, bytes: statSync(join(distDir, dark)).size },
     markers: json.markers.map((m) => ({ name: m.cm, start: m.tm, end: m.tm + m.dr })),
     reducedMotionFrame: 72,
     provenance: { ...prov, script: "scripts/splash/build.ts" },
@@ -331,8 +335,8 @@ export async function buildManifest(distDir: string, base: string = root): Promi
     assets.push({ id, kind: "prop", lods, ...(scale === undefined ? {} : { uniformScale: scale }), provenance });
   }
 
-  const splash = readSplash(distDir, "splash.lottie");
-  const payloadBytes = assets.reduce((s, a) => s + a.lods.reduce((t, l) => t + l.bytes, 0), 0) + splash.bytes;
+  const splash = readSplash(distDir);
+  const payloadBytes = assets.reduce((s, a) => s + a.lods.reduce((t, l) => t + l.bytes, 0), 0) + splash.bytes + splash.dark.bytes;
   return {
     schemaVersion: 1,
     generatedBy: toolchain(base),
@@ -353,7 +357,7 @@ export async function writeManifest(distDir: string, base: string = root): Promi
 }
 
 export function listPaths(m: Manifest): { path: string; bytes: number }[] {
-  return [...m.assets.flatMap((a) => a.lods.map((l) => ({ path: l.path, bytes: l.bytes }))), { path: m.splash.path, bytes: m.splash.bytes }];
+  return [...m.assets.flatMap((a) => a.lods.map((l) => ({ path: l.path, bytes: l.bytes }))), { path: m.splash.path, bytes: m.splash.bytes }, m.splash.dark];
 }
 
 export function checkFiles(distDir: string, m: Manifest): string[] {

@@ -24,8 +24,8 @@ All implemented. Props are scripted (Blender); Tripo3D is only for the head-car 
 - `make props` — run recorded Tripo3D generation configs (ASSET-03); not part of the rebuild
 - `make scripted-props` — Blender: dimension-critical props (sign-frame, psd-panel, ticket-gate, escalator, ratangga-middle, ratangga-head body + scripted nose parts) from `params/props.yaml`, then `scripts/compose.ts` joins ratangga-head = body + nose (Tripo3D nose if `raw/props/ratangga-head-nose.glb` exists)
 - `make signage` — scripted textured sign planes from text/SVG (ASSET-09)
-- `make splash` — generate the `.lottie` splash from the original project mark (ASSET-08)
-- `make logo` — render the reversed project mark `dist/brand/logo-white.png` for the apps' sign bands
+- `make splash` — generate `splash-light.lottie` + `splash-dark.lottie` from the original project mark (ASSET-08)
+- `make logo` — render the header project mark `dist/brand/logo-{light,dark}.png` (ink + accent per DESIGN Identity)
 - `make optimize` — gltf-transform stage: decimate, meshopt/Draco, KTX2, LOD (ASSET-04)
 - `make budget` — fail if initial payload > 40 MB or a prop exceeds its face budget (ASSET-05)
 - `make manifest` — write and validate the output manifest (ASSET-07)
@@ -35,7 +35,7 @@ All implemented. Props are scripted (Blender); Tripo3D is only for the head-car 
 
 ## Contracts
 
-- Output set: optimized `.glb` files, `.lottie` splash and `manifest.json` under `dist/`; the binaries are Git LFS tracked, `manifest.json` is plain text.
+- Output set: optimized `.glb` files, light + dark `.lottie` splash and `manifest.json` under `dist/`; the binaries are Git LFS tracked, `manifest.json` is plain text.
 - Manifest (ASSET-07): per asset path, bytes, triangle count, LOD levels, provenance (reference URLs, generator). `viewer` loads only from the manifest.
 - No HTTP/AMQP surface; nothing in `../platform/contracts` applies except the manifest schema, which is proposed to live there when defined.
 - Standalone/mock mode: the pipeline runs alone from committed raw inputs and needs no backend or other repo. Blender is required only to rebuild, not to run the demo.

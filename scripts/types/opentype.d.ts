@@ -8,8 +8,14 @@ declare module "opentype.js" {
   export interface Path {
     commands: PathCommand[];
   }
+  export interface Glyph {
+    advanceWidth?: number;
+    getPath(x: number, y: number, fontSize: number): Path;
+  }
   export interface Font {
-    getPath(text: string, x: number, y: number, fontSize: number, options?: { kerning?: boolean }): Path;
+    unitsPerEm: number;
+    charToGlyph(char: string): Glyph;
+    getKerningValue(left: Glyph, right: Glyph): number;
   }
   const opentype: { parse(buffer: ArrayBuffer): Font };
   export default opentype;

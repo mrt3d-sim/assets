@@ -65,10 +65,13 @@ the six crowd figures use 1,500 / 600 / 200 triangles with 512 / 256 / 128 px te
 - `props/<id>.lod0.glb`, `.lod1.glb`, `.lod2.glb`: per-prop LODs (bench (available, not placed in the preview), escalator, escalator-concourse, lift,
   lift-street, psd-panel, ratangga-head (composite: scripted body + nose), ratangga-middle, sign-frame, ticket-gate, ticket-gate-wide; Tripo Studio: tvm, waste-bin, planter, service-booth, extinguisher-cabinet, platform-bench (preview: rows on both partition faces), and the crowd figures
   crowd-office, crowd-hijab, crowd-student, crowd-elder, crowd-casual, crowd-woman-casual, crowd-wheelchair, which the viewer instances and the preview does not place).
-- `splash.lottie`: dotLottie splash, 480x480, 30 fps, drawn from the original "MRT3D Sim" project mark
-  (wordmark from Barlow SemiBold outlines plus a simplified train front; no MRT Jakarta logo).
-- `brand/logo-white.png` (+ `.svg`, `.provenance.json`): the reversed project mark for the apps' sign bands, built by
-  `make logo`; web, dashboard and viewer copy it as `src/assets/brand/logo-white.png` (not listed in the manifest).
+- `splash-light.lottie`, `splash-dark.lottie`: dotLottie splash, 480x480, 30 fps, drawn from the original "MRT3D Sim"
+  project mark (wordmark from Archivo SemiBold outlines plus a simplified train front; no MRT Jakarta logo). Same
+  geometry and timing; colours per DESIGN Identity: light ink `#161C1B` + accent `#086A71`, dark `#E5ECE9` + `#5BC4C9`.
+  The app picks the variant by resolved theme.
+- `brand/logo-light.png`, `brand/logo-dark.png` (+ `.svg`, `.provenance.json`): the header project mark for light and
+  dark grounds in the same colour sets, built by `make logo` (not listed in the manifest). Provenance records variant,
+  colours, generator, font URL, font licence and the PNG sha256.
 - `simplify.json`, `scale.json`: per-output simplifier records and per-Tripo3D-prop uniform scale (whole Tripo3D props only;
   a composite's nose scale is in its manifest `parts.nose.uniformScale`), written by
   `make optimize` and read into the manifest (not listed in it).
@@ -180,7 +183,8 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   with the `tripo` block: task ids, model, texture model, config hash, credits, attribution), `references` and
   `node` (the sub-node in the glb). The nose part also carries `uniformScale` and `residualMm` {`width`, `height`,
   `crown`, `roof`} (the fit, also in that node's extras `noseSource`, `uniformScale`, `residualMm`).
-- Splash: `splash.markers` are `intro` 0-72, `loop` 72-120, `outro` 120-135 (frames); `reducedMotionFrame` is 72
+- Splash: `splash.path` is the light variant, `splash.dark` {`path`, `bytes`} the dark one; both count towards
+  `payloadBytes` and each must stay within `splash_bytes`. `splash.markers` are `intro` 0-72, `loop` 72-120, `outro` 120-135 (frames); `reducedMotionFrame` is 72
   (show that static frame under `prefers-reduced-motion`).
 - Disclaimer: the Lottie does not contain it. Apps render the HTML disclaimer bar over the splash
   ("Concept/demo — not an official MRT Jakarta product; data simulated."); the same text is in `manifest.disclaimer`.
@@ -337,7 +341,7 @@ ASSET-01 to ASSET-12 (see `CLAUDE.md` for the list), plus NFR-21 and the asset s
 ## Licence
 
 Code and scripts: MIT (`LICENSE`). Docs, Markdown and generated assets (`dist/`): CC BY 4.0
-(`LICENSE-docs`). Third-party sources keep their own licence (Barlow: SIL OFL, `vendor/fonts/OFL.txt`).
+(`LICENSE-docs`). Third-party sources keep their own licence (Archivo: SIL OFL 1.1, `vendor/fonts/OFL.txt`).
 
 ## Links
 

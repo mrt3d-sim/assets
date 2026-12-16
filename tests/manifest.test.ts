@@ -25,6 +25,7 @@ test("fixture manifest validates, paths exist, bytes match", async () => {
     }
     assert.equal(statSync(join(dir, "shell.glb")).size, m.assets[0]?.lods[0]?.bytes);
     assert.equal(m.splash.reducedMotionFrame, 72);
+    assert.deepEqual([m.splash.path, m.splash.dark.path], ["splash-light.lottie", "splash-dark.lottie"]);
     assert.deepEqual(m.splash.markers.map((x) => x.name), ["intro", "loop", "outro"]);
   } finally {
     rmSync(dir, { recursive: true });

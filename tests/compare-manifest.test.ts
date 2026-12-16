@@ -9,7 +9,7 @@ function base(): Manifest {
     generatedBy: { blender: "5.3.0", node: "26.13.1", gltfTransform: "4.5.1" },
     payloadBytes: 0,
     assets: [{ id: "bench", kind: "prop", lods: [{ level: 0, path: "props/bench.lod0.glb", bytes: 1000, triangles: 100 }] }],
-    splash: { path: "splash.lottie", bytes: 5000 },
+    splash: { path: "splash-light.lottie", bytes: 5000, dark: { path: "splash-dark.lottie", bytes: 5000 } },
   } as unknown as Manifest;
 }
 const clone = (m: Manifest): Manifest => structuredClone(m);
@@ -34,7 +34,8 @@ test("triangle, id, path and splash differences are reported", () => {
   lod.triangles = 101;
   lod.path = "props/other.glb";
   b.splash.bytes = 6000;
-  assert.equal(compareManifests(base(), b).length, 3);
+  b.splash.dark.bytes = 6000;
+  assert.equal(compareManifests(base(), b).length, 4);
   b.assets[0]!.id = "chair";
   assert.ok(compareManifests(base(), b).some((d) => d.includes("bench")));
 });

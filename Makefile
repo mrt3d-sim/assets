@@ -63,9 +63,9 @@ signage:
 .PHONY: splash
 splash:
 	mkdir -p $(DIST)
-	$(NODE) scripts/splash/build.ts $(DIST)/splash.lottie
+	$(NODE) scripts/splash/build.ts $(DIST)
 
-# Reversed project mark for the apps' sign bands (web, dashboard, viewer copy it as logo-white.png).
+# Project mark for the apps' headers: logo-light (light grounds) and logo-dark (dark grounds), DESIGN Identity.
 .PHONY: logo
 logo:
 	$(NODE) scripts/splash/brand.ts $(DIST)/brand

@@ -23,10 +23,19 @@
     "splash": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["path", "bytes", "markers", "reducedMotionFrame", "provenance"],
+      "required": ["path", "bytes", "dark", "markers", "reducedMotionFrame", "provenance"],
       "properties": {
         "path": { "type": "string", "minLength": 1 },
         "bytes": { "type": "integer", "minimum": 0 },
+        "dark": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "bytes"],
+          "properties": {
+            "path": { "type": "string", "minLength": 1 },
+            "bytes": { "type": "integer", "minimum": 0 }
+          }
+        },
         "markers": {
           "type": "array",
           "items": {
