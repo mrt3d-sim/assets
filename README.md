@@ -53,6 +53,8 @@ date, config hash). Studio credits are a separate balance (`studioCapCredits`, 1
 API cap. A config's `texture_edits` (`scripts/texture-edit.ts`) are applied by `make optimize` to the raw textures:
 `fill` paints out marks from the surrounding texels, `panels` clamps metalness and raises roughness in texel
 rects; the raw model is never changed and the manifest records the edit under `provenance.modifications`.
+`mesh_edits` (`scripts/mesh-edit.ts`) change geometry the same way, after the uniform fit: `thicken_x` closes
+single-sided sheets at |x| >= `min_abs_x` into `depth`-deep slabs towards x = 0 (crowd-wheelchair rear wheels).
 `config/optimize.yaml` `propOverrides.<id>` may also set `simplify.ratios` (one per LOD) for a prop's own LOD targets:
 the six crowd figures use 1,500 / 600 / 200 triangles with 512 / 256 / 128 px textures.
 
@@ -220,6 +222,13 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   child `<id>-step` is a single step mesh whose node origin is the step nosing, placed at `pathStart`. Draw it at
   `pathStart + (k * stepPitch + phase) * dir`, k = 0..stepCount-1, phase in [0, stepPitch), wrapping past
   `pathEnd`. The landing plates stay in `<id>-landings`.
+- **Moving escalator handrails** (owner review 2026-12-16, both escalator props). `<id>-handrails` is one primitive
+  with its own material `mat.handrail-rubber` (a 64 px repeating rubber texture): per side one closed rounded loop
+  whose top run is 1.0 m over the nosing line and whose ends turn down round semicircular newels into a return run
+  hidden in the truss side panel. TEXCOORD_0 U = metres along the loop centre line x `uPerMetre` (U grows along the
+  top run in +X, the riding-up direction); V runs round the section. Extras `scrollAxis: "u"`,
+  `speedMatchesSteps: true`, `uPerMetre` (4): offset U by `stepSpeed * uPerMetre * t` in the steps' travel direction.
+  The glass balustrades (`<id>-balustrades`) stay still; their ends follow the newel curve inside the loop.
 - **Gates** (decision 86). Moving parts rest **open** (inside the prop's budget size) with extras `restState: "open"`:
   `ticket-gate-flap-a` (+Z lane) / `-flap-b` (-Z lane), extras `slideAxis: "z"`, `slideDistance` ±0.25 m (close =
   translate by it; two closed flaps leave 0.1 m in the 0.6 m lane at the 0.9 m cabinet pitch). `ticket-gate-wide`

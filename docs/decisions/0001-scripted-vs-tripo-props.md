@@ -200,7 +200,7 @@ Same settings; 1 task, 115 Studio credits recorded (owner to confirm the real ch
 
 | Prop | Task | Result |
 |---|---|---|
-| crowd-wheelchair | `01a255b7-43aa` | shipped; 0.73 x 1.30 x 1.15 m; crowd LOD targets (LOD2 floor 323). Bald head, no face detail |
+| crowd-wheelchair | `01a255b7-43aa` | shipped; 0.73 x 1.30 x 1.15 m; crowd LOD targets (LOD2 floor 323). Bald head, no face detail. Rear wheels were single-sided zero-thickness discs (far wheel culled): closed into 30 mm slabs by `mesh_edits` (2026-12-16) |
 
 Lesson: a figure with a vehicle is longer front to back than wide, so it needs `orientation.longAxis: z`
 (the default check expects the long side along X).
