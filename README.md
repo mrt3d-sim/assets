@@ -104,8 +104,8 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   mouth): `SHELL-passage-floor` / `-walls` / `-ceiling` (concourse level, lightmapped, ceiling at 12.5), the ceiling
   open over each well (`entrances[].wells`, which hold the street escalators and stairs) and street lift.
   `SHELL-wells`: walls round each well and street lift from the passage ceiling top (15.5) to the plinth underside.
-  `SHELL-street`: plinths over the passages (top = street datum 18, 0.3 m thick, open over wells and lifts) and the
-  canopies (corner posts and roof, top at 21.0). Stairs (`SHELL-stairs`, params `stair`) rise 8.0 m on the platform
+  `SHELL-street`: plinths over the passages (top = street datum 18, 0.6 m thick, open over wells and lifts) and the
+  canopies of the unstyled entrances C-F (corner posts and roof, top at 21.0). Stairs (`SHELL-stairs`, params `stair`) rise 8.0 m on the platform
   (STR-P, 17.1 m long) and 10.0 m to the street (STR-C and the plain Entrance C stair of `street_stairs`, 21.6 m):
   1/6 m risers, 0.3 m treads, flights of 12 risers with 1.2 m landings, solid down to the floor; grey stone treads
   (`mat.stair-stone`) with a flush dark nosing strip on every tread and landing (`mat.stair-nosing`, 50 mm). Every
@@ -116,6 +116,28 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   0.3 m beyond its bottom and top end, 10 mm proud of the floor. Concourse and passage floors
   (`mat.floor-concourse`): light warm-grey granite base-colour texture (`floor_texture`, 4 x 4 tiles of 0.6 m with
   subtle joints) on the metre box projection `TEXCOORD_0`, repeating every 2.4 m via `KHR_texture_transform`.
+- World P1 (decision 108, all positions and sizes `assumption`, generic, no lettering). **I1 floor bands:**
+  `SHELL-floor-bands` (child of `SHELL-tactile`, so the cutaway ghosts it with the floors; unlit): dark charcoal
+  wayfinding bands (`mat.floor-band`, 4 mm proud) across the south corridor at the entrance mouths and across the
+  unpaid halls, and on the platform across the floor in front of each ESC-P / STR-P group, queue line to queue line;
+  dark tactile guide strips (`mat.tactile-guide`, 0.3 m wide, 8 mm proud, under the 10 mm yellow warning strips)
+  along the corridor centre to the GATE-1 front, along the GATE-2 front to the cross corridor between the Entrance F
+  drop and the Entrance B neck, and on the platform from each group's warning strips to both PSD queue lines
+  (`params/shell.yaml` `floor_bands`; shell.py raises if one leaves its floor or crosses an obstacle). **E1
+  entrances:** entrances with a `style` get a styled street end instead of posts and a flat roof, node
+  `SHELL-entrance-<letter>` (child of `SHELL-street`, extras `entranceStyle`). `SHELL-entrance-A` (`canopy`): a white
+  flat cantilevered roof (`mat.canopy-white`, top 21.0, 1.4 m past the open front) over the whole well with soffit
+  panel joints and two rows of recessed linear lights (`mat.led-strip`), framed glass side and back walls
+  (`mat.glass-green` up to 1.1 m, `mat.psd-glass` above, 0.3 m vent gap under the roof). `SHELL-entrance-B`
+  (`portal`, both arms): a box clad in dark-grey panels (`mat.portal-cladding`, top 22.5) over a 3.2 m recessed
+  opening with a front frame and a grid of square downlights (`mat.led-strip`). Both: the plinth is a raised
+  threshold 0.45 m above the pavement, three risers of dark stone steps with nosings down to it on the street side,
+  stainless handrails on posts, yellow tactile strips (`mat.queue-line`) on the threshold and the pavement.
+  **Street:** `SHELL-pavement` (child of `SHELL-street`): pavement round A and B at y 17.55 (`mat.paving`, a grey
+  paver base-colour texture on the metre box projection `TEXCOORD_0`, repeating every 1.2 m), hedges
+  (`mat.hedge`) and yellow guide strips; `SHELL-road`: a road over the station box one kerb lower (y 17.4,
+  `mat.asphalt`) with dashed lane lines and solid edge / centre lines (`mat.road-marking`). Both hide with
+  `SHELL-street` in the cutaway.
 - Realism parts (decision 86, positions `assumption`): `SHELL-rails` (two rails per track, head + web, rail top
   at -`track.bed_depth`, whole box length) on a slab track (slot 1 `mat.track-slab` of `SHELL-trackbed-n`; the
   trackbed sits `rail_height + slab_thickness` lower). Scissors crossing (`track.scissors`, `assumption`): two
@@ -280,7 +302,7 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   (outer edge 8.15 m) is on the body, before the nose joint (8.5 m).
 - **Door leaves** (for the viewer). Each doorway is a hole in the side wall (the 20 mm outer seams stay on the wall)
   closed by two pocket leaves 20 mm inside the wall (`door_leaf_inset`, 30 mm thick), in front of a dark vestibule
-  box 80 mm in (part of the shell mesh). Nodes, per car (`<car>` = `ratangga-middle` or `ratangga-head-body`):
+  box 80 mm in (node `<car>-vestibules`, one mesh, `livery.window_band`; hide it while the interior shows). Nodes, per car (`<car>` = `ratangga-middle` or `ratangga-head-body`):
   `<car>-doors-right` (+Z) and `<car>-doors-left` (-Z), each with eight leaf children `<car>-door-<side>-<n><a|b>`:
   n = 1..4 from -X (door centres -7.5, -2.5, 2.5, 7.5 m, the PSD bays), a = the -X leaf, b = the +X leaf. Leaf
   extras `{ "slideAxis": "x", "slideDistance": -0.63 | 0.63 }` (the psd-panel convention, leaf width = door_width /
@@ -291,6 +313,24 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   per car (one per leaf). The leading car's platform side is right or left depending on the travel direction (the
   trailing head car is rotated 180° about Y). The head car's last +X leaf slides 0.28 m past the nose joint,
   hidden inside the nose.
+- **Interior** (decision 135, `ratangga.interior`, generic, Ratangga-plausible, no operator marks). Node
+  `<car>-interior` (empty, extras `{ "showWhen": "doorsOpen or cameraNear", "hideWhileShown": "<car>-vestibules" }`)
+  inside each car body, in the car frame, so it shares the car's transform and geometry clones. Show it while the
+  doors are open or the camera is near and hide `<car>-vestibules` meanwhile; hide it otherwise (decision 78).
+  Children: `<car>-interior-saloon` (one mesh, materials `interior.floor`, `interior.lining`, `interior.window`,
+  `interior.seat`, `interior.light` (emissive 2.0), `mat.stainless`): floor, side lining 80 mm inside the wall with
+  a dark window band and the doorways open (stainless reveals), cove and flat ceiling (y 3.45), end walls with a dark
+  gangway / cab door panel, longitudinal bench seats between the doors, two stanchion poles by each door, an overhead
+  grab rail per side with hanging handles over the benches, two ceiling light strips and a display housing above
+  every door. `<car>-interior-display-right` (+Z) and `-left` (-Z): the door indicator screens, ONE quad per door
+  (n = 1..4 from -X, centred over the door), material `interior.display` (a 4 x 4 blank texture as base colour and
+  emission, strength 1), `TEXCOORD_0` 0..1 per quad; extras `{ display: "door-indicator", side, doors: 4, aspect: 4 }`.
+  Screen 0.64 x 0.16 m (aspect 4:1, e.g. a 512 x 128 canvas), lower edge 0.07 m above the door head (y 3.07). UV
+  orientation: texcoord (0, 0) is the screen's top-left as seen from inside the car (the right side faces -Z, so its
+  left edge is at +X), so a `CanvasTexture` with `flipY = false` (as for glTF textures) shows upright, unmirrored.
+  Drive it with `material.map = material.emissiveMap = canvasTexture`, `material.emissive = white` (clone the
+  material per side or per car to show different text). Triangles: about 4,250 per car (seats, poles, rails,
+  handles, lights, housings); the screens are 8 triangles per side.
 - **Stopping datum.** Cars are coupled end to end at their 20 m length (no coupler gap). A stopped six-car train
   has its car origins (prop root, x = 0 of each car) at PSD bay boundaries: with the 24 bays of one platform side
   centred on the PSD anchor (`PSD-1` / `PSD-2`, x = 0) and running from -60 to +60 m, car k (k = 0 the leading head
