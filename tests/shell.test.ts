@@ -43,6 +43,11 @@ const SHELL_NODES = [
   "SHELL-passage-ceiling",
   "SHELL-wells",
   "SHELL-street",
+  "SHELL-floor-bands",
+  "SHELL-entrance-A",
+  "SHELL-entrance-B",
+  "SHELL-pavement",
+  "SHELL-road",
 ];
 
 type Rect = { name: string; x0: number; x1: number; z0: number; z1: number };
@@ -70,8 +75,11 @@ type Params = {
   info_counter: { width: number; height: number; depth: number };
   paid_area: { side_fence_z: number };
   facilities: { id: string; kind: string; level: string; x: number; z: number; length: number; width: number; rotation_deg: number }[];
-  entrances: { id: string; x: number; z: number; rotation_deg: number; passage: Rect[]; wells: Rect[]; canopies: Rect[] }[];
+  entrances: { id: string; x: number; z: number; rotation_deg: number; style?: string; passage: Rect[]; wells: Rect[]; canopies: Rect[] }[];
   entrance: { canopy_height: number; plinth_thickness: number };
+  entrance_style: { threshold_rise: number; portal: { height: number } };
+  floor_bands: { items: { level: string; kind: string; x0: number; x1: number; z0: number; z1: number }[] };
+  street: { paving: { size_px: number; tiles_per_side: number; tile: number }; hedges: Rect[]; tactile: Rect[] };
   street_stairs: { entrance: string; x: number; z: number; length: number; width: number; rotation_deg: number; enclosed?: boolean }[];
   lightmap: { exposure: number };
 };
@@ -260,7 +268,8 @@ test("passages: walls outside every open rect, box wall open at each passage mou
     assert.ok(!(Math.abs(hit) <= params.box.width / 2 + 1e-4), `box wall closed at the passage mouth x ${x} (hit z ${hit})`);
   }
   const lv = params.levels;
-  assert.equal(+nodeBounds(doc, "SHELL-street").max[1]!.toFixed(4), lv.street_datum + params.entrance.canopy_height, "canopy roof top");
+  assert.equal(+nodeBounds(doc, "SHELL-street").max[1]!.toFixed(4), lv.street_datum + params.entrance_style.portal.height, "portal top (the highest street part)");
+  assert.equal(+nodeBounds(doc, "SHELL-entrance-A").max[1]!.toFixed(4), lv.street_datum + params.entrance.canopy_height, "canopy roof top");
   assert.equal(+nodeBounds(doc, "SHELL-passage-floor").max[1]!.toFixed(4), lv.concourse_ffl);
   assert.equal(+nodeBounds(doc, "SHELL-passage-ceiling").min[1]!.toFixed(4), lv.concourse_ffl + lv.concourse_height);
   assert.equal(+nodeBounds(doc, "SHELL-wells").max[1]!.toFixed(4), +(lv.street_datum - params.entrance.plinth_thickness).toFixed(4), "well walls up to the plinth underside");
@@ -518,6 +527,53 @@ test("rooms: overlapping a void, a passage mouth, a gate or another room fails t
     ["kiosk-on-kiosk", (p) => (p.kiosks[1]!.x = -149.5), /RuntimeError: vending kiosk at \(-150, 9.7\): .* overlaps vending kiosk at \(-149.5, 9.7\)/],
     ["office-off-public", (p) => (p.ticket_offices[0]!.z = -8), /RuntimeError: window room at \(-69, -8\): .* must lie inside the public concourse rects/],
     ["door-off-wall", (p) => (p.staff_doors[0]!.x = -150), /RuntimeError: staff door opening .* must lie inside exactly one public boundary wall/],
+  ];
+  for (const [name, edit, msg] of cases) {
+    const bad = structuredClone(params);
+    edit(bad);
+    await assert.rejects(check(name, bad), msg, name);
+  }
+});
+
+// World P1 (decision 108): floor bands under SHELL-tactile, styled entrances, pavement and road under SHELL-street.
+test("world P1: floor bands, styled entrances A / B, pavement with paving texture, road", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
+  const doc = await readGlb(await sharedShell());
+  const bands = node(doc, "SHELL-floor-bands");
+  assert.equal(bands.getParentNode()?.getName(), "SHELL-tactile", "bands ghost with the tactile strips in the cutaway");
+  assert.deepEqual(bands.getMesh()!.listPrimitives().map((p) => p.getMaterial()?.getName()), ["mat.floor-band", "mat.tactile-guide"]);
+  const b = nodeBounds(doc, "SHELL-floor-bands");
+  assert.deepEqual([+b.min[1]!.toFixed(4), +b.max[1]!.toFixed(4)], [0, 8.008], "bands on the platform (0) and concourse (8) floors");
+  for (const level of ["concourse", "platform"]) for (const kind of ["band", "guide"]) assert.ok(params.floor_bands.items.some((i) => i.level === level && i.kind === kind), `${kind} on the ${level}`);
+  for (const name of ["SHELL-entrance-A", "SHELL-entrance-B", "SHELL-pavement", "SHELL-road"]) assert.equal(node(doc, name).getParentNode()?.getName(), "SHELL-street", `${name}: hidden with SHELL-street`);
+  assert.deepEqual(["A", "B"].map((l) => node(doc, `SHELL-entrance-${l}`).getExtras().entranceStyle), ["canopy", "portal"]);
+  assert.deepEqual(params.entrances.filter((e) => e.style).map((e) => [e.id, e.style]), [["ENT-A", "canopy"], ["ENT-B", "portal"]]);
+  const mats = (name: string) => node(doc, name).getMesh()!.listPrimitives().map((p) => p.getMaterial()!.getName());
+  for (const m of ["mat.canopy-white", "mat.glass-green", "mat.psd-glass", "mat.stair-stone", "mat.queue-line", "mat.stainless", "mat.led-strip"]) assert.ok(mats("SHELL-entrance-A").includes(m), `A: ${m}`);
+  for (const m of ["mat.portal-cladding", "mat.led-strip", "mat.stair-stone", "mat.queue-line"]) assert.ok(mats("SHELL-entrance-B").includes(m), `B: ${m}`);
+  const paving = node(doc, "SHELL-pavement").getMesh()!.listPrimitives()[0]!.getMaterial()!;
+  assert.equal(paving.getName(), "mat.paving");
+  assert.equal(paving.getBaseColorTexture()?.getSize()?.[0], params.street.paving.size_px, "paving texture");
+  assert.equal(paving.getBaseColorTextureInfo()?.getTexCoord(), 0, "paving on the metre box projection");
+  const top = Math.max(...doc.getRoot().listNodes().find((n) => n.getName() === "SHELL-pavement")!.getMesh()!.listPrimitives()[0]!.getAttribute("POSITION")!.getArray()!.filter((_, i) => i % 3 === 1));
+  assert.equal(+top.toFixed(4), params.levels.street_datum - params.entrance_style.threshold_rise, "pavement threshold_rise below the street datum");
+  assert.deepEqual(mats("SHELL-road"), ["mat.asphalt", "mat.road-marking"]);
+});
+
+test("floor bands and street: an item off its floor or on an obstacle fails the build", { skip: !hasBlender, timeout: 300_000 }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "shell-world-"));
+  const check = async (name: string, p: Params): Promise<string> => {
+    const json = join(dir, `${name}.json`);
+    writeFileSync(json, JSON.stringify(p));
+    const expr = ["import sys, json", "sys.path.insert(0, 'scripts/blender')", "import shell", `p = json.load(open(${JSON.stringify(json)}))`, "shell.check_floor_bands(p)", "shell.check_street(p)", "print('WORLD OK')"].join("\n");
+    return run(blender, ["-b", "--factory-startup", "--python-exit-code", "1", "--python-expr", expr], root, 240_000);
+  };
+  assert.match(await check("committed", params), /WORLD OK/);
+  const item = (p: Params, i: number) => p.floor_bands.items[i]!;
+  const cases: [string, (p: Params) => void, RegExp][] = [
+    ["band-on-partition", (p) => Object.assign(item(p, p.floor_bands.items.findIndex((i) => i.level === "platform")), { x0: -46, x1: -44.8 }), /floor band .* overlaps partition/],
+    ["guide-on-room", (p) => Object.assign(item(p, 0), { z0: 4.0, z1: 4.3 }), /floor guide .* overlaps .* room/],
+    ["band-off-floor", (p) => Object.assign(item(p, 5), { z0: 0, z1: 9.7 }), /floor band .* is not on the concourse floor/],
+    ["hedge-on-plinth", (p) => Object.assign(p.street.hedges[2]!, { z0: 24, z1: 25 }), /street hedges .* must lie on a pavement rect, clear of the plinths and steps/],
   ];
   for (const [name, edit, msg] of cases) {
     const bad = structuredClone(params);

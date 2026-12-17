@@ -42,6 +42,16 @@ MATERIALS: dict[str, tuple[str, float, float, float]] = {
     "mat.stair-nosing": ("#2A2C2F", 0.0, 0.8, 1.0),
     # Owner review 2026-12-16: escalator handrail black rubber (scripts/blender/props.py rubber_pixels). Assumption colour.
     "mat.handrail-rubber": ("#1A1B1E", 0.0, 0.7, 1.0),
+    # World P1 (decision 108; owner photos ../_research/reference/bhi-2026-12-16). Assumption colours.
+    "mat.floor-band": ("#3A3D41", 0.0, 0.55, 1.0),
+    "mat.tactile-guide": ("#4B4F55", 0.0, 0.75, 1.0),
+    "mat.canopy-white": ("#F1F2F3", 0.2, 0.35, 1.0),
+    "mat.glass-green": ("#6F9F8D", 0.0, 0.05, 0.45),
+    "mat.portal-cladding": ("#4A4E54", 0.5, 0.45, 1.0),
+    "mat.paving": ("#8F8D88", 0.0, 0.85, 1.0),
+    "mat.asphalt": ("#3C3D40", 0.0, 0.9, 1.0),
+    "mat.road-marking": ("#E6E6E1", 0.0, 0.6, 1.0),
+    "mat.hedge": ("#41693A", 0.0, 0.9, 1.0),
 }
 
 

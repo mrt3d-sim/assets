@@ -727,9 +727,9 @@ entrance:
     unit: m
     assumption: "canopy roof thickness; unpublished"
   plinth_thickness:
-    value: 0.3
+    value: 0.6
     unit: m
-    assumption: "street-level plinth over each passage (its top is the street datum, wells and street lifts cut through it); unpublished"
+    assumption: "street-level plinth over each passage (its top is the street datum, wells and street lifts cut through it); deeper than entrance_style.threshold_rise so its sides reach below the pavement (was 0.3); unpublished"
 
 entrances:
   - id: ENT-A
@@ -742,13 +742,15 @@ entrances:
       - {name: A-arm, x0: -236, x1: -207.52, z0: 19.86, z1: 24.86, assumption: "Entrance A arm, layout v2 trace; EXTENDED 12.1 m west and widened to the glyph tip so ESC-C1 / STR-C1 fit"}
     wells:
       - {x0: -231.5, x1: -209.9, z0: 20.26, z1: 24.46, assumption: "opening over ESC-C1 and STR-C1 (their joint footprint)"}
+    style: canopy
     canopies:
-      - {x0: -236, x1: -228, z0: 19.86, z1: 24.86, assumption: "canopy over the arm tip (street end); extent assumed"}
+      - {x0: -236, x1: -209.5, z0: 19.86, z1: 24.86, assumption: "canopy-style enclosure over the whole well, from the arm tip (street end) to just past the stair foot (decision 108: Entrance A canopy style); extent assumed"}
   - id: ENT-B
     x: 63.22
     z: 42.0
     rotation_deg: -90
     assumption: "Entrance B street end at the east arm, layout v2 trace (header mapping); pending owner site check"
+    style: portal
     passage:
       - {name: B-neck, x0: 51.2, x1: 63.64, z0: 9.7, z1: 17.85, assumption: "Entrance B neck through the +Z box wall, layout v2 trace"}
       - {name: B-forecourt, x0: 29.44, x1: 68.96, z0: 17.85, z1: 25.83, assumption: "Entrance B forecourt, layout v2 trace"}
@@ -816,3 +818,227 @@ entrances:
 street_stairs:
   - {entrance: C, x: -185.3, z: -21.3, length: 21.6, width: 2.4, rotation_deg: 90, enclosed: true,
      assumption: "Entrance C stair along the channel's west wall, enclosed on both sides so the ceiling opening reads as a stair shaft (owner review 2026-12-15); pending owner site check"}
+
+# World P1 (decision 108). I1: dark charcoal wayfinding bands and dark tactile guide strips (photo
+# ../_research/reference/bhi-2026-12-16/interior, owner's own) on the concourse corridors and along the platform
+# route from the escalators / stairs to the PSDs. Node SHELL-floor-bands (child of SHELL-tactile, slots
+# mat.floor-band / mat.tactile-guide), unlit. Bands lie under guides (band_height < guide_height < tactile.height,
+# so guides pass under the yellow warning strips without z-fighting). shell.py raises if an item leaves the public
+# concourse rects (concourse) or the platform (platform), or crosses a railed void, room, kiosk, counter, fence,
+# gate, platform facility or the partition.
+floor_bands:
+  band_height:
+    value: 0.004
+    unit: m
+    assumption: "wayfinding band stands proud of the floor (inlaid in reality; proud keeps it a separate cheap mesh off the lightmapped floor); rendering choice"
+  guide_height:
+    value: 0.008
+    unit: m
+    assumption: "tactile guide strip stands proud of the floor and the bands, below the 10 mm warning strips; rendering choice"
+  items:
+    - {level: concourse, kind: guide, x0: -205.5, x1: -47.3, z0: 5.95, z1: 6.25, assumption: "guide strip along the south corridor centre into the hall, to the GATE-1 approach; 0.3 m wide; positions assumption"}
+    - {level: concourse, kind: guide, x0: -47.6, x1: -47.3, z0: -5.0, z1: 5.95, assumption: "guide strip along the GATE-1 front (unpaid side); positions assumption"}
+    - {level: concourse, kind: guide, x0: 48.3, x1: 48.6, z0: -5.0, z1: 6.25, assumption: "guide strip along the GATE-2 front (unpaid side); positions assumption"}
+    - {level: concourse, kind: guide, x0: 48.6, x1: 57.3, z0: 5.95, z1: 6.25, assumption: "guide strip from GATE-2 to the north cross corridor; positions assumption"}
+    - {level: concourse, kind: guide, x0: 57.3, x1: 57.6, z0: -9.7, z1: 9.7, assumption: "guide strip across the hall between the Entrance F drop and the Entrance B neck; positions assumption"}
+    - {level: concourse, kind: band, x0: -201.0, x1: -199.8, z0: 2.5, z1: 9.7, assumption: "charcoal band across the corridor at the Entrance A mouth, two 0.6 m tiles deep; positions assumption"}
+    - {level: concourse, kind: band, x0: -180.76, x1: -179.56, z0: 2.5, z1: 9.7, assumption: "charcoal band across the corridor at the Entrance C mouth; positions assumption"}
+    - {level: concourse, kind: band, x0: -160.0, x1: -158.8, z0: 2.5, z1: 9.7, assumption: "charcoal band across the corridor; positions assumption"}
+    - {level: concourse, kind: band, x0: -108.0, x1: -106.8, z0: 2.5, z1: 9.7, assumption: "charcoal band across the corridor; positions assumption"}
+    - {level: concourse, kind: band, x0: -78.0, x1: -76.8, z0: 2.5, z1: 9.7, assumption: "charcoal band across the corridor before the hall; positions assumption"}
+    - {level: concourse, kind: band, x0: -51.0, x1: -49.8, z0: -9.7, z1: 9.7, assumption: "charcoal band across the south unpaid hall before GATE-1; positions assumption"}
+    - {level: concourse, kind: band, x0: 49.4, x1: 50.6, z0: -9.7, z1: 9.7, assumption: "charcoal band across the north unpaid hall beyond GATE-2; positions assumption"}
+    - {level: platform, kind: band, x0: -42.45, x1: -41.25, z0: -4.35, z1: 4.35, assumption: "charcoal band across the platform in front of ESC-P1 / STR-P1, queue line to queue line; positions assumption"}
+    - {level: platform, kind: guide, x0: -42.0, x1: -41.7, z0: -4.35, z1: 4.35, assumption: "guide strip from the south group to both PSD queue lines; positions assumption"}
+    - {level: platform, kind: guide, x0: -41.25, x1: -40.81, z0: -1.55, z1: -1.25, assumption: "guide strip from the band to the ESC-P1 warning strip; positions assumption"}
+    - {level: platform, kind: guide, x0: -41.25, x1: -40.41, z0: 0.85, z1: 1.15, assumption: "guide strip from the band to the STR-P1 warning strip; positions assumption"}
+    - {level: platform, kind: band, x0: -14.7, x1: -13.5, z0: -4.35, z1: 4.35, assumption: "charcoal band across the platform in front of ESC-P2 / STR-P2; positions assumption"}
+    - {level: platform, kind: guide, x0: -14.25, x1: -13.95, z0: -4.35, z1: 4.35, assumption: "guide strip from the middle group to both PSD queue lines; positions assumption"}
+    - {level: platform, kind: guide, x0: -13.5, x1: -13.03, z0: -1.55, z1: -1.25, assumption: "guide strip from the band to the ESC-P2 warning strip; positions assumption"}
+    - {level: platform, kind: guide, x0: -13.5, x1: -12.63, z0: 0.85, z1: 1.15, assumption: "guide strip from the band to the STR-P2 warning strip; positions assumption"}
+    - {level: platform, kind: band, x0: 21.6, x1: 22.8, z0: -4.35, z1: 4.35, assumption: "charcoal band across the platform between LFT-1 and STR-P3; positions assumption"}
+    - {level: platform, kind: guide, x0: 22.05, x1: 22.35, z0: -4.35, z1: 4.35, assumption: "guide strip from the north group to both PSD queue lines; positions assumption"}
+    - {level: platform, kind: guide, x0: 22.8, x1: 23.22, z0: -0.15, z1: 0.15, assumption: "guide strip from the band to the STR-P3 warning strip; positions assumption"}
+
+# E1 (decision 108): entrances with `style` get a styled street end instead of corner posts and a flat roof; all
+# assumption, generic, no lettering (owner photos ../_research/reference/bhi-2026-12-16/exterior). The styled
+# entrance's plinth (street datum) is a raised threshold: threshold_risers steps down to the pavement on the front
+# side (the entrance's rotation_deg points from the well to the street). Node SHELL-entrance-<letter>, child of
+# SHELL-street. canopy: white flat cantilevered roof with a panel soffit and recessed linear lights, framed glass
+# side and back walls with a green-tinted lower part, open front. portal: box clad in dark-grey panels over a
+# recessed opening with downlights.
+entrance_style:
+  threshold_rise:
+    value: 0.45
+    unit: m
+    assumption: "raised threshold above the pavement against flooding (owner photo: a few steps up from the pavement); unpublished"
+  threshold_risers:
+    value: 3
+    assumption: "risers from the pavement to the threshold (0.15 m each)"
+  threshold_tread:
+    value: 0.35
+    unit: m
+    assumption: "threshold step tread depth; unpublished"
+  canopy:
+    front_overhang:
+      value: 1.4
+      unit: m
+      assumption: "cantilever of the roof past the open front, over the steps; unpublished"
+    side_overhang:
+      value: 0.3
+      unit: m
+      assumption: "roof edge past the glass side walls; unpublished"
+    soffit_panel:
+      value: 1.2
+      unit: m
+      assumption: "white aluminium soffit panel grid pitch; unpublished"
+    soffit_joint:
+      value: 0.015
+      unit: m
+      assumption: "soffit panel joint width (thin strips just under the soffit); rendering choice"
+    light_length:
+      value: 1.2
+      unit: m
+      assumption: "recessed linear light length (owner photo: one per panel row); unpublished"
+    light_width:
+      value: 0.2
+      unit: m
+      assumption: "recessed linear light width; unpublished"
+    light_pitch:
+      value: 2.4
+      unit: m
+      assumption: "linear light spacing along the canopy, two rows; unpublished"
+    light_row_offset:
+      value: 1.2
+      unit: m
+      assumption: "linear light row distance from the canopy centreline; unpublished"
+    tint_height:
+      value: 1.1
+      unit: m
+      assumption: "green-tinted lower glass up to this height above the threshold (owner photo); unpublished"
+    vent_gap:
+      value: 0.3
+      unit: m
+      assumption: "ventilation gap between the glass top and the roof (research 08 section E); unpublished"
+    mullion:
+      value: 0.06
+      unit: m
+      assumption: "white glazing frame section; unpublished"
+    mullion_pitch:
+      value: 1.5
+      unit: m
+      assumption: "largest glazing bay width; unpublished"
+  portal:
+    height:
+      value: 4.5
+      unit: m
+      assumption: "portal box top above the threshold (owner photo: a tall box with large letters, letters not modelled); unpublished"
+    opening_height:
+      value: 3.2
+      unit: m
+      assumption: "clear height of the recessed opening; unpublished"
+    wall:
+      value: 0.4
+      unit: m
+      assumption: "portal side wall thickness; unpublished"
+    frame:
+      value: 0.25
+      unit: m
+      assumption: "front frame stands this far forward of and outside the box, so the opening reads recessed; unpublished"
+    downlight:
+      value: 0.2
+      unit: m
+      assumption: "square recessed downlight size in the soffit; unpublished"
+    downlight_pitch:
+      value: 1.6
+      unit: m
+      assumption: "downlight grid pitch; unpublished"
+
+# E1 street (generic, all assumption): pavement round the styled entrances at threshold_rise below the street datum
+# (paving texture on TEXCOORD_0), a road over the station box one kerb lower with lane markings, hedges and yellow
+# tactile strips on the pavement. Nodes SHELL-pavement and SHELL-road, children of SHELL-street (hidden with it in
+# the viewer's cutaway). shell.py raises if a hedge or tactile rect leaves the pavement or crosses a plinth or steps.
+street:
+  pavement:
+    - {x0: -248, x1: -195, z0: 10, z1: 32, assumption: "pavement round Entrance A (outside the box's +Z face); extent assumed"}
+    - {x0: 22, x1: 76, z0: 10, z1: 52, assumption: "pavement round Entrance B (outside the box's +Z face); extent assumed"}
+  pavement_thickness:
+    value: 0.3
+    unit: m
+    assumption: "pavement slab thickness; rendering choice"
+  road:
+    value: [-262, 150, -10, 10]
+    unit: m-coord
+    assumption: "carriageway rect (x0, x1, z0, z1) over the station box (the station lies under Jl. M.H. Thamrin); generic, no BRT lane or median modelled"
+  kerb:
+    value: 0.15
+    unit: m
+    assumption: "road surface below the pavement; typical kerb"
+  road_thickness:
+    value: 0.3
+    unit: m
+    assumption: "road slab thickness; rendering choice"
+  marking_width:
+    value: 0.15
+    unit: m
+    assumption: "lane marking width"
+  marking_height:
+    value: 0.005
+    unit: m
+    assumption: "markings stand proud of the road; rendering choice"
+  dash:
+    value: [3.0, 9.0]
+    unit: m
+    assumption: "dashed lane line: dash length and pitch"
+  lane_lines_z:
+    value: [-6.67, -3.33, 3.33, 6.67]
+    unit: m-coord
+    assumption: "dashed lane lines (three lanes each way); generic"
+  edge_lines_z:
+    value: [-9.6, -0.15, 0.15, 9.6]
+    unit: m-coord
+    assumption: "solid edge lines and the double centre line; generic"
+  hedges:
+    - {x0: -246, x1: -238.5, z0: 30.6, z1: 31.6, height: 0.9, assumption: "hedge along the pavement's back edge west of Entrance A"}
+    - {x0: -246, x1: -238.5, z0: 13.0, z1: 14.0, height: 0.9, assumption: "hedge between the road and the Entrance A forecourt"}
+    - {x0: -234.5, x1: -209, z0: 25.6, z1: 26.6, height: 0.9, assumption: "hedge along the Entrance A arm's north side"}
+    - {x0: 23, x1: 28.6, z0: 26, z1: 46, height: 0.9, assumption: "hedge west of the Entrance B west arm"}
+    - {x0: 38.6, x1: 43.6, z0: 30, z1: 46, height: 0.9, assumption: "hedge between the Entrance B arms"}
+    - {x0: 68.2, x1: 75, z0: 26, z1: 46, height: 0.9, assumption: "hedge east of the Entrance B east arm"}
+  tactile:
+    - {x0: -248, x1: -207.52, z0: 11.2, z1: 11.5, assumption: "yellow guide strip along the pavement near the kerb (owner photo), up to the Entrance A drop's plinth"}
+    - {x0: -197.32, x1: -195, z0: 11.2, z1: 11.5, assumption: "yellow guide strip along the pavement near the kerb, past the Entrance A drop's plinth"}
+    - {x0: -238.5, x1: -238.2, z0: 11.5, z1: 22.36, assumption: "yellow guide strip from the kerb strip to the Entrance A steps"}
+    - {x0: 22, x1: 51.2, z0: 11.2, z1: 11.5, assumption: "yellow guide strip along the pavement near the kerb, up to the Entrance B neck's plinth"}
+    - {x0: 63.64, x1: 76, z0: 11.2, z1: 11.5, assumption: "yellow guide strip along the pavement near the kerb, past the Entrance B neck's plinth"}
+    - {x0: 22, x1: 76, z0: 46.8, z1: 47.1, assumption: "yellow guide strip along the pavement past the Entrance B fronts"}
+  paving:
+    size_px:
+      value: 256
+      assumption: "paving texture edge in pixels (213 px/m over the 1.2 m repeat); rendering choice"
+    tiles_per_side:
+      value: 4
+      assumption: "pavers per texture edge"
+    tile:
+      value: 0.3
+      unit: m
+      assumption: "square concrete paver (owner photo: small grey pavers); unpublished"
+    base_colour:
+      value: "#8F8D88"
+      assumption: "grey concrete paver"
+    joint_colour:
+      value: "#6C6A66"
+      assumption: "paver joint"
+    joint_width:
+      value: 0.006
+      unit: m
+      assumption: "paver joint width"
+    tone_variation:
+      value: 0.06
+      assumption: "per-paver brightness spread; rendering choice"
+    speckle:
+      value: 0.05
+      assumption: "concrete grain contrast; rendering choice"
+    seed:
+      value: 7
+      assumption: "fixed seed so the texture is reproducible (NFR-21)"

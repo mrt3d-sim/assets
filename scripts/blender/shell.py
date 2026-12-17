@@ -20,7 +20,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import compat  # noqa: E402
-from bake import bake_lightmaps  # noqa: E402
+from bake import BASE_UV, bake_lightmaps, box_project  # noqa: E402
 from common import COORD_DECIMALS, MATERIALS, MeshData, Rect, add_mesh_object, box, link, make_material, make_mesh, run_main, slab, srgb_to_linear, to_blender  # noqa: E402
 
 Params = dict[str, Any]
@@ -841,12 +841,16 @@ def shaft_walls(p: Params) -> list[Rect]:
 
 
 def granite_pixels(p: Params) -> np.ndarray:
-    """RGBA (0..1, sRGB, rows bottom-up) of the concourse floor texture: tiles_per_side x tiles_per_side granite tiles
-    of tiles.concourse with darker joints, a per-tile tone and speckle; seeded, so the same params give the same image."""
-    q = p["floor_texture"]
+    return tile_pixels(p["floor_texture"], p["tiles"]["concourse"])
+
+
+def tile_pixels(q: Params, tile_m: float) -> np.ndarray:
+    """RGBA (0..1, sRGB, rows bottom-up) of a tiled finish texture (`floor_texture`, `street.paving`): tiles_per_side x
+    tiles_per_side tiles of tile_m with darker joints, a per-tile tone and speckle; seeded, so the same params give
+    the same image."""
     size, n = q["size_px"], q["tiles_per_side"]
     tile_px = size / n
-    joint_px = q["joint_width"] * tile_px / p["tiles"]["concourse"]
+    joint_px = q["joint_width"] * tile_px / tile_m
     rng = np.random.default_rng(q["seed"])
     tone = 1.0 + q["tone_variation"] * rng.uniform(-1.0, 1.0, (n, n))
     idx = np.arange(size)
@@ -1166,21 +1170,277 @@ def well_walls(p: Params) -> MeshData:
 
 def street(p: Params) -> MeshData:
     """Plinths over the passages outside the box with the wells and street lifts cut out (slot 0, top at the street
-    datum), and the canopies: corner posts and a roof (slot 1)."""
+    datum), and the canopies of the entrances without a `style`: corner posts and a roof (slot 1)."""
     e, y = p["entrance"], p["levels"]["street_datum"]
     roof = y + e["canopy_height"] - e["canopy_roof"]
     out = MeshData()
     for r in passage_rects(p):
         for q in outside_box(p, r):
             out.extend(slab(q, plinth_bottom(p), y, wells(p) + street_lift_footprints(p)))
-    for c in (rect_of(c) for ent in p["entrances"] for c in ent.get("canopies", [])):
+    for c in (rect_of(c) for ent in p["entrances"] if "style" not in ent for c in ent.get("canopies", [])):
         for x0, x1, z0, z1 in canopy_posts(p, c):
             out.extend(box(x0, x1, y, roof, z0, z1), slot=1)
         out.extend(box(c[0], c[1], roof, y + e["canopy_height"], c[2], c[3]), slot=1)
     return out
 
 
+# ---------- world P1 (decision 108): floor bands (I1), styled entrances and street (E1) ----------
+
+
+def floor_bands(p: Params) -> MeshData:
+    """Charcoal bands (slot 0) and dark tactile guide strips (slot 1) on the concourse and platform floors."""
+    q = p["floor_bands"]
+    out = MeshData()
+    for b in q["items"]:
+        y = level_ffl(p, b["level"])
+        guide = b["kind"] == "guide"
+        out.extend(box(b["x0"], b["x1"], y, y + q["guide_height" if guide else "band_height"], b["z0"], b["z1"]), slot=int(guide))
+    return out
+
+
+def check_floor_bands(p: Params) -> None:
+    """Every band / guide lies on its floor (public concourse rects or the platform) and clear of the railed concourse
+    voids, rooms, kiosks, counters, fences and gates, or of the platform facilities and the partition. Raises."""
+    m = p["railings"]["setback"] + p["railings"]["rail_width"] / 2
+    concourse = [(f"void {v}", (v[0] - m, v[1] + m, v[2] - m, v[3] + m)) for v in voids(p, "platform")]
+    concourse += item_rects(p) + [(f["id"], footprint(f)) for f in p["facilities"] if f["kind"] == "gate"]
+    t = p["partition"]["thickness"] / 2
+    platform = [(f["id"], footprint(f)) for f in p["facilities"] if f["level"] == "platform"]
+    platform += [(f"partition {a}..{b}", (a, b, -t, t)) for a, b in partition_spans(p)]
+    hl, eo = p["platform"]["length"] / 2, p["platform"]["edge_offset"]
+    for b in p["floor_bands"]["items"]:
+        r = rect_of(b)
+        if b["kind"] not in ("band", "guide") or b["level"] not in ("concourse", "platform"):
+            raise RuntimeError(f"floor band {r}: kind must be band or guide, level concourse or platform")
+        on_floor = covered(r, public_rects(p)) if b["level"] == "concourse" else contains((-hl, hl, -eo, eo), r)
+        if not on_floor:
+            raise RuntimeError(f"floor {b['kind']} {r} is not on the {b['level']} floor")
+        for name, o in concourse if b["level"] == "concourse" else platform:
+            if intersects(r, o):
+                raise RuntimeError(f"floor {b['kind']} {r} overlaps {name}")
+
+
+def pavement_y(p: Params) -> float:
+    return p["levels"]["street_datum"] - p["entrance_style"]["threshold_rise"]
+
+
+def front_frame(c: Rect, rotation_deg: float) -> tuple[float, float, float, float]:
+    """Front edge centre (x, z), depth (along the front direction) and width of canopy rect c whose open front faces
+    the entrance's rotation_deg (0 +X, 180 -X, -90 +Z, 90 -Z), for `transformed` from the local frame where the
+    building spans x -depth..0 and z -width/2..width/2 and the street lies at +x."""
+    x0, x1, z0, z1 = c
+    xc, zc = (x0 + x1) / 2, (z0 + z1) / 2
+    fronts = {0: (x1, zc, x1 - x0, z1 - z0), 180: (x0, zc, x1 - x0, z1 - z0), -90: (xc, z1, z1 - z0, x1 - x0), 90: (xc, z0, z1 - z0, x1 - x0)}
+    return fronts[int(rotation_deg)]
+
+
+def steps_length(p: Params) -> float:
+    q = p["entrance_style"]
+    return (q["threshold_risers"] - 1) * q["threshold_tread"]
+
+
+def steps_rect(p: Params, e: Params, c: Rect) -> Rect:
+    """World plan rect of the threshold steps in front of a styled entrance (full canopy width for a canopy,
+    between the portal walls for a portal)."""
+    fx, fz, _, width = front_frame(c, e["rotation_deg"])
+    half = width / 2 - (p["entrance_style"]["portal"]["wall"] if e["style"] == "portal" else 0.0)
+    a = math.radians(e["rotation_deg"])
+    dx, dz = math.cos(a), -math.sin(a)
+    ex, ez = fx + dx * steps_length(p), fz + dz * steps_length(p)
+    xs, zs = sorted((fx, ex)), sorted((fz, ez))
+    return (xs[0], xs[1], fz - half, fz + half) if abs(dx) > 0.5 else (fx - half, fx + half, zs[0], zs[1])
+
+
+def sloped_bar(x0: float, y0: float, x1: float, y1: float, z: float, s: float) -> MeshData:
+    """Square bar of section s from (x0, y0) to (x1, y1) at z (handrail run)."""
+    h = s / 2
+    verts = [(x, y + dy, z + dz) for x, y in ((x0, y0), (x1, y1)) for dy, dz in ((-h, -h), (h, -h), (h, h), (-h, h))]
+    faces = [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)]
+    return MeshData(verts, faces, [0] * len(faces))
+
+
+def threshold(p: Params, half: float, palette: dict[str, int]) -> MeshData:
+    """Local frame (street at +x): steps down from the threshold at x 0 to the pavement, nosing on each tread, a
+    yellow strip on the threshold and on the pavement, a handrail on posts at each side."""
+    q, t, st = p["entrance_style"], p["tactile"], p["stair"]
+    y, yp = p["levels"]["street_datum"], pavement_y(p)
+    riser, tread, n = q["threshold_rise"] / q["threshold_risers"], q["threshold_tread"], q["threshold_risers"]
+    run, nose = steps_length(p), st["nosing_depth"]
+    bottom = yp - p["street"]["pavement_thickness"]
+    out = MeshData()
+    for k in range(1, n):
+        top = y - k * riser
+        out.extend(box((k - 1) * tread, k * tread - nose, bottom, top, -half, half), palette["mat.stair-stone"])
+        out.extend(box(k * tread - nose, k * tread, bottom, top, -half, half), palette["mat.stair-nosing"])
+    out.extend(box(-t["gap"] - t["depth"], -t["gap"], y, y + t["height"], -half + 0.2, half - 0.2), palette["mat.queue-line"])
+    out.extend(box(run + t["gap"], run + t["gap"] + t["depth"], yp, yp + t["height"], -half, half), palette["mat.queue-line"])
+    hh, hs, ext = st["handrail_height"], st["handrail_size"], st["handrail_extension"]
+    for z in (-half + 0.35, half - 0.35):
+        out.extend(sloped_bar(-ext, y + hh, 0.0, y + hh, z, hs), palette["mat.stainless"])
+        out.extend(sloped_bar(0.0, y + hh, run, yp + hh + riser, z, hs), palette["mat.stainless"])
+        out.extend(sloped_bar(run, yp + hh + riser, run + ext, yp + hh + riser, z, hs), palette["mat.stainless"])
+        out.extend(box(-ext, -ext + hs, y, y + hh, z - hs / 2, z + hs / 2), palette["mat.stainless"])
+        out.extend(box(run + ext - hs, run + ext, yp, yp + hh + riser, z - hs / 2, z + hs / 2), palette["mat.stainless"])
+    return out
+
+
+def canopy_style(p: Params, depth: float, width: float, palette: dict[str, int]) -> MeshData:
+    """Local frame: corner frame posts, framed glass side and back walls (tinted lower part, vent gap under the roof),
+    a white cantilevered roof with soffit panel joints and two rows of recessed linear lights."""
+    q, e, y = p["entrance_style"]["canopy"], p["entrance"], p["levels"]["street_datum"]
+    roof = y + e["canopy_height"] - e["canopy_roof"]
+    glass_top, tint, mw = roof - q["vent_gap"], y + q["tint_height"], q["mullion"]
+    hw = width / 2
+    out = MeshData()
+    for x0, x1, z0, z1 in canopy_posts(p, (-depth, 0.0, -hw, hw)):
+        out.extend(box(x0, x1, y, roof, z0, z1), palette["mat.canopy-white"])
+    walls = [("x", z, -depth, 0.0) for z in (-hw + mw, hw - mw)] + [("z", -depth + mw, -hw, hw)]
+    for axis, c, a, b in walls:
+        n = max(1, math.ceil((b - a) / q["mullion_pitch"]))
+        cuts = [a + (b - a) * i / n for i in range(n + 1)]
+        for lo, hi, token in ((y, tint, "mat.glass-green"), (tint, glass_top, "mat.psd-glass")):
+            g = p["railings"]["glass_thickness"] / 2
+            out.extend(box(a, b, lo, hi, c - g, c + g) if axis == "x" else box(c - g, c + g, lo, hi, a, b), palette[token])
+        for v in cuts:
+            out.extend(box(v - mw / 2, v + mw / 2, y, glass_top, c - mw / 2, c + mw / 2) if axis == "x" else box(c - mw / 2, c + mw / 2, y, glass_top, v - mw / 2, v + mw / 2), palette["mat.canopy-white"])
+        for h in (tint, glass_top - mw):
+            out.extend(box(a, b, h, h + mw, c - mw / 2, c + mw / 2) if axis == "x" else box(c - mw / 2, c + mw / 2, h, h + mw, a, b), palette["mat.canopy-white"])
+    x0, x1, so = -depth, q["front_overhang"], q["side_overhang"]
+    out.extend(box(x0, x1, roof, y + e["canopy_height"], -hw - so, hw + so), palette["mat.canopy-white"])
+    j, pitch = q["soffit_joint"], q["soffit_panel"]
+    for i in range(1, math.ceil((x1 - x0) / pitch)):
+        out.extend(box(x0 + i * pitch - j / 2, x0 + i * pitch + j / 2, roof - 0.004, roof, -hw - so, hw + so), palette["mat.wall-panel"])
+    for zj in (-hw / 2, 0.0, hw / 2):
+        out.extend(box(x0, x1, roof - 0.004, roof, zj - j / 2, zj + j / 2), palette["mat.wall-panel"])
+    ll, lw = q["light_length"] / 2, q["light_width"] / 2
+    n = math.floor((x1 - x0) / q["light_pitch"])
+    for i in range(n):
+        xc = x0 + (x1 - x0 - (n - 1) * q["light_pitch"]) / 2 + i * q["light_pitch"]
+        for zc in (-q["light_row_offset"], q["light_row_offset"]):
+            out.extend(box(xc - ll, xc + ll, roof - 0.008, roof, zc - lw, zc + lw), palette[LED_TOKEN])
+    return out
+
+
+def portal_style(p: Params, depth: float, width: float, palette: dict[str, int]) -> MeshData:
+    """Local frame: a box clad in dark-grey panels (side walls, roof block) over the opening, a front frame standing
+    forward and outside it so the opening reads recessed, a soffit grid of square downlights."""
+    q, y, yp = p["entrance_style"]["portal"], p["levels"]["street_datum"], pavement_y(p)
+    hw, w, f = width / 2, q["wall"], q["frame"]
+    top, soffit = y + q["height"], y + q["opening_height"]
+    out = MeshData()
+    for z0, z1 in ((-hw, -hw + w), (hw - w, hw)):
+        out.extend(box(-depth, 0.0, y, soffit, z0, z1), palette["mat.portal-cladding"])
+    out.extend(box(-depth, 0.0, soffit, top, -hw, hw), palette["mat.portal-cladding"])
+    for z0, z1 in ((-hw - f, -hw + w), (hw - w, hw + f)):
+        out.extend(box(0.0, f, yp, soffit, z0, z1), palette["mat.portal-cladding"])
+    out.extend(box(0.0, f, soffit, top + f, -hw - f, hw + f), palette["mat.portal-cladding"])
+    d, pitch = q["downlight"] / 2, q["downlight_pitch"]
+    nz = max(1, math.floor((width - 2 * w) / pitch))
+    nx = max(1, math.floor(depth / pitch))
+    for i in range(nx):
+        xc = -depth + (depth - (nx - 1) * pitch) / 2 + i * pitch
+        for k in range(nz):
+            zc = -(nz - 1) * pitch / 2 + k * pitch
+            out.extend(box(xc - d, xc + d, soffit - 0.01, soffit, zc - d, zc + d), palette[LED_TOKEN])
+    return out
+
+
+ENTRANCE_TOKENS = ["mat.canopy-white", "mat.portal-cladding", "mat.psd-glass", "mat.glass-green", "mat.wall-panel", "mat.stair-stone", "mat.stair-nosing", "mat.queue-line", "mat.stainless", LED_TOKEN]
+
+
+def styled_entrance(p: Params, e: Params) -> tuple[MeshData, list[str]]:
+    """SHELL-entrance-<letter>: the style geometry and threshold steps of every canopy of a styled entrance, in world
+    coordinates; returns the mesh and its slot tokens."""
+    palette = {t: i for i, t in enumerate(ENTRANCE_TOKENS)}
+    out = MeshData()
+    for c in (rect_of(c) for c in e["canopies"]):
+        fx, fz, depth, width = front_frame(c, e["rotation_deg"])
+        local = (canopy_style if e["style"] == "canopy" else portal_style)(p, depth, width, palette)
+        half = width / 2 - (p["entrance_style"]["portal"]["wall"] if e["style"] == "portal" else 0.0)
+        local.extend(threshold(p, half, palette), None)
+        out.extend(transformed(local, fx, 0.0, fz, e["rotation_deg"]), None)
+    return out, ENTRANCE_TOKENS
+
+
+def street_holes(p: Params) -> list[Rect]:
+    """Plan rects the pavement leaves open: the plinths of the styled entrances and their threshold steps."""
+    out: list[Rect] = []
+    for e in p["entrances"]:
+        if "style" in e:
+            out += [q for r in passage_rects(p, e["id"][-1]) for q in outside_box(p, r)]
+            out += [steps_rect(p, e, rect_of(c)) for c in e["canopies"]]
+    return out
+
+
+def pavement(p: Params) -> MeshData:
+    """Pavement slabs (top threshold_rise below the street datum) with the plinths and steps cut out (slot 0), hedges
+    (slot 1) and yellow tactile strips (slot 2)."""
+    s, y = p["street"], pavement_y(p)
+    out = MeshData()
+    for r in s["pavement"]:
+        out.extend(slab(rect_of(r), y - s["pavement_thickness"], y, street_holes(p)))
+    for h in s["hedges"]:
+        out.extend(box(h["x0"], h["x1"], y, y + h["height"], h["z0"], h["z1"]), slot=1)
+    for t in s["tactile"]:
+        out.extend(box(t["x0"], t["x1"], y, y + p["tactile"]["height"], t["z0"], t["z1"]), slot=2)
+    return out
+
+
+def road(p: Params) -> MeshData:
+    """Road slab one kerb below the pavement (slot 0) with dashed lane lines and solid edge / centre lines (slot 1)."""
+    s = p["street"]
+    x0, x1, z0, z1 = s["road"]
+    y = pavement_y(p) - s["kerb"]
+    w, h = s["marking_width"] / 2, s["marking_height"]
+    dash, pitch = s["dash"]
+    out = MeshData()
+    out.extend(box(x0, x1, y - s["road_thickness"], y, z0, z1))
+    for z in s["edge_lines_z"]:
+        out.extend(box(x0, x1, y, y + h, z - w, z + w), slot=1)
+    for z in s["lane_lines_z"]:
+        for i in range(math.floor((x1 - x0) / pitch)):
+            a = x0 + i * pitch + (pitch - dash) / 2
+            out.extend(box(a, a + dash, y, y + h, z - w, z + w), slot=1)
+    return out
+
+
+def check_street(p: Params) -> None:
+    """Every hedge and tactile rect lies on a pavement rect, clear of the plinths and steps; every styled entrance has
+    a known style. Raises RuntimeError."""
+    pavements, holes = [rect_of(r) for r in p["street"]["pavement"]], street_holes(p)
+    for e in p["entrances"]:
+        if "style" in e and e["style"] not in ("canopy", "portal"):
+            raise RuntimeError(f"{e['id']}: style must be canopy or portal, got {e['style']}")
+    for kind in ("hedges", "tactile"):
+        for r in (rect_of(q) for q in p["street"][kind]):
+            if not any(contains(v, r) for v in pavements) or any(intersects(r, h) for h in holes):
+                raise RuntimeError(f"street {kind} {r} must lie on a pavement rect, clear of the plinths and steps")
+
+
 # ---------- Blender side ----------
+
+
+def add_world(p: Params, mats: dict[str, bpy.types.Material]) -> None:
+    """World P1 nodes: SHELL-floor-bands under SHELL-tactile, SHELL-entrance-<letter> / SHELL-pavement / SHELL-road
+    under SHELL-street (the viewer's cutaway ghosts / hides them with their parent). The pavement carries the paving
+    texture on a metre box projection (TEXCOORD_0)."""
+    tactile, street_node = bpy.data.objects["SHELL-tactile"], bpy.data.objects["SHELL-street"]
+    add_mesh_object("SHELL-floor-bands", floor_bands(p), ["mat.floor-band", "mat.tactile-guide"], mats, tactile)
+    for e in (e for e in p["entrances"] if "style" in e):
+        data, tokens = styled_entrance(p, e)
+        used = sorted(set(data.slots))
+        remap = {old: new for new, old in enumerate(used)}
+        data.slots = [remap[s] for s in data.slots]
+        obj = add_mesh_object(f"SHELL-entrance-{e['id'][-1]}", data, [tokens[i] for i in used], mats, street_node)
+        obj["entranceStyle"] = e["style"]
+    q = p["street"]["paving"]
+    paving = make_material("mat.paving")
+    image = compat.packed_image("street-paving", tile_pixels(q, q["tile"]), q["size_px"])
+    compat.base_colour_texture(paving, image, BASE_UV, 1 / (q["tiles_per_side"] * q["tile"]))
+    obj = add_mesh_object("SHELL-pavement", pavement(p), ["mat.paving", "mat.hedge", "mat.queue-line"], {**mats, "mat.paving": paving}, street_node)
+    obj.data.uv_layers.new(name=BASE_UV)
+    box_project(obj.data)
+    add_mesh_object("SHELL-road", road(p), ["mat.asphalt", "mat.road-marking"], mats, street_node)
 
 
 def add_baffles(p: Params, mats: dict[str, bpy.types.Material]) -> None:
@@ -1283,6 +1543,7 @@ def build(p: Params) -> dict[str, list[bpy.types.Object]]:
         levels.setdefault(level, []).append(add_mesh_object(name, data, tokens, local))
     for name, data, tokens in unlit:
         add_mesh_object(name, data, tokens, mats)
+    add_world(p, mats)
     add_baffles(p, mats)
     add_staff_doors(p, mats)
     for f in sorted(p["facilities"] + psd_anchors(p) + entrance_anchors(p), key=lambda f: f["id"]):
@@ -1303,6 +1564,8 @@ def main() -> None:
     open_rects(params)
     check_entrances(params)
     check_rooms(params)
+    check_floor_bands(params)
+    check_street(params)
     compat.reset_scene()
     levels = build(params)
     out_path.parent.mkdir(parents=True, exist_ok=True)
