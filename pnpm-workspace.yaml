@@ -3,4 +3,4 @@ allowBuilds:
   # builds from source as a fallback, which this repo never wants.
   sharp: false
 overrides:
-  cross-spawn: 7.1.0
+  cross-spawn: 7.1.1
