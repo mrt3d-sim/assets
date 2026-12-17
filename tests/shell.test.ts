@@ -641,7 +641,6 @@ test("stairs: both sides closed by glass or wall over the whole run, a handrail 
     const overhead = triangles(doc, [...SOLIDS.filter((n) => n !== "SHELL-glass"), "SHELL-led-strips"]).filter(near);
     const treads = builtTreads(doc, f);
     const ffl = f.level === "platform" ? 0 : 8;
-    // The foot and head extensions of the handrail count as level treads on the lower and upper floor.
     const spots: [number, number][] = treads.flatMap(([x, y, depth]): [number, number][] => [[x + 0.01, y], [x + depth / 2, y], [x + depth - 0.01, y]]);
     for (const [x, y] of spots) {
       for (const side of [-1, 1]) {
