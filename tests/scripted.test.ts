@@ -22,7 +22,6 @@ const shell = loadSourced(join(root, "params/shell.yaml")).plain as {
   concourse: { ceiling: { baffle_depth: number } };
   lighting: { led: { depth: number } };
   facilities: { id: string; kind: string; level: string; x: number; z: number; length: number; width: number; rotation_deg: number }[];
-  street_lifts: { entrance: string; length: number; width: number }[];
 };
 
 const IDS = ["sign-frame", "psd-panel", "ticket-gate", "ticket-gate-wide", "escalator", "escalator-concourse", "lift", "lift-street", "ratangga-middle", "ratangga-head"];
@@ -111,15 +110,16 @@ test("lift: shaft = LFT-1 footprint, upper landing = concourse floor, top below 
   assert.ok(sy < shell.levels.concourse_ffl + shell.levels.concourse_height - shell.concourse.ceiling.baffle_depth - shell.lighting.led.depth);
 });
 
-test("lift-street: street lift variant of the lift, shaft = every street_lifts footprint, upper landing = street datum (10 m)", () => {
+test("lift-street: street lift variant of the lift, shaft = the LFT-2 / LFT-3 footprints, upper landing = street datum (10 m)", () => {
   const [sx, sy, sz] = budget.props["lift-street"]?.size ?? [0, 0, 0];
   const doc = loadScriptedProps(root);
   const p = propParams(doc, "lift-street") as Record<string, number>;
   assert.equal(doc.props["lift-street"]?.variant_of, "lift");
   assert.deepEqual([sx, sy, sz], [2, 13, 2]);
   assert.equal(sy - p.shaft_head!, shell.levels.street_datum - shell.levels.concourse_ffl);
-  assert.equal(shell.street_lifts.length, 2);
-  for (const s of shell.street_lifts) assert.deepEqual([sx, sz], [s.length, s.width], s.entrance);
+  const lifts = shell.facilities.filter((f) => f.kind === "lift" && f.level === "concourse");
+  assert.deepEqual(lifts.map((f) => f.id), ["LFT-2", "LFT-3"]);
+  for (const f of lifts) assert.deepEqual([sx, sz], [f.length, f.width], f.id);
 });
 
 test("scripted builders in props.py (BUILDERS, COMPOSITES) match the TS validators", () => {
@@ -194,11 +194,11 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
     [() => {}, /lift: shaft top 11 must stay below the concourse baffles and LED strips/, (s) => ((s.levels?.concourse_height as Record<string, unknown>).value = 3)],
     [set("lift", "car_height", 3.0), /lift: car_height 3 must be < shaft_head 3/],
     [set("lift", "door_width", 1.85), /lift: door_width 1\.85 must fit the car front/],
-    [() => {}, /lift-street: budget length 2 must equal street lift DE length 2\.4 \(shell void\)/, (s) => ((s.street_lifts as unknown as Record<string, unknown>[])[1]!.length = 2.4)],
+    [() => {}, /lift-street: budget length 2 must equal LFT-2 length 2\.4 \(shell void\)/, (s) => ((s.facilities as unknown as Record<string, unknown>[]).find((f) => f.id === "LFT-2")!.length = 2.4)],
     [set("lift", "shaft_head", 2.5), /lift-street: upper landing 10\.5 \(budget height 13 - shaft_head 2\.5\) must equal params\/shell\.yaml street_datum - concourse_ffl 10/],
     [(d) => ((d.props["lift-street"] as Record<string, unknown>).level = "street"), /lift-street: level must be platform or concourse/],
-    [() => {}, /lift-street: params\/shell\.yaml has no street_lifts to fit/, (s) => (s.street_lifts = [] as unknown as Record<string, unknown>)],
-    [() => {}, /lift: params\/shell\.yaml has no LFT-1/, (s) => ((s.facilities as unknown as Record<string, unknown>[]).find((f) => f.id === "LFT-1")!.id = "LFT-9")],
+    [() => {}, /lift-street: params\/shell\.yaml has no concourse-level lift to fit/, (s) => (s.facilities = (s.facilities as unknown as Record<string, unknown>[]).filter((f) => !/^LFT-[23]$/.test(f.id as string)) as unknown as Record<string, unknown>)],
+    [() => {}, /lift: params\/shell\.yaml has no platform-level lift to fit/, (s) => (s.facilities = (s.facilities as unknown as Record<string, unknown>[]).filter((f) => f.id !== "LFT-1") as unknown as Record<string, unknown>)],
     [(d) => delete d.props["ratangga-middle"]?.front, /ratangga-middle: front missing/],
     [() => {}, /ratangga-middle: door pitch 5 \(budget length 20 \/ doors_per_side 4\) must equal params\/shell\.yaml psd\.door_pitch 4\.5/, (s) => ((s.psd?.door_pitch as Record<string, unknown>).value = 4.5)],
     [() => {}, /ratangga-head: doors_per_side 4 x track\.train_cars 6 must equal params\/shell\.yaml psd\.door_count_per_side 20/, (s) => ((s.psd?.door_count_per_side as Record<string, unknown>).value = 20)],

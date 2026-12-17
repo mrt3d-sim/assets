@@ -204,14 +204,6 @@ finishes:
     value: 0.25
     unit: m
     assumption: "depth of the PSD header beam across the platform edge; unpublished"
-  stair_riser_max:
-    value: 0.15
-    unit: m
-    assumption: "maximum stair riser; typical public-building limit, not an MRT figure"
-  stair_nosing_depth:
-    value: 0.05
-    unit: m
-    assumption: "dark anti-slip nosing strip along the front edge of every tread, flush with it (owner review 2026-12-15); unpublished"
   queue_line_width:
     value: 0.1
     unit: m
@@ -220,6 +212,56 @@ finishes:
     value: 0.6
     unit: m
     assumption: "queue line distance from the platform edge (platform photo); unpublished"
+
+# Stairs (owner decisions 117 / 119): one riser, tread and landing depth for every stair (STR-P 8 m, STR-C and the
+# street stairs 10 m). n = ceil(rise / riser_max) equal risers in flights of at most flight_risers_max, so 48 risers
+# in 4 flights and 60 in 5, all 1/6 m. A stair's footprint length must equal its run (shell.py stair_treads raises):
+# (n - flights) x tread + (flights - 1) x landing_depth + one tread flush with the upper floor = 17.1 m / 21.6 m.
+# Exposed sides carry a glass balustrade (railings dims) standing in the steps; both sides carry a handrail.
+stair:
+  riser_max:
+    value: 0.1667
+    unit: m
+    assumption: "maximum riser; 1/6 m divides both rises (8 m, 10 m) into equal flights of 2 m; typical public stair, unpublished"
+  tread:
+    value: 0.3
+    unit: m
+    assumption: "tread depth (2 x riser + tread = 0.63 m, comfortable step length); unpublished"
+  flight_risers_max:
+    value: 12
+    assumption: "risers per flight before an intermediate landing (common limits are 12 to 18); unpublished"
+  landing_depth:
+    value: 1.2
+    unit: m
+    assumption: "intermediate landing depth from its nosing to the next riser; unpublished"
+  headroom_min:
+    value: 2.1
+    unit: m
+    assumption: "clear height above every nosing and landing (asserted by tests/shell.test.ts); unpublished"
+  nosing_depth:
+    value: 0.05
+    unit: m
+    assumption: "dark anti-slip nosing strip along the front edge of every tread and landing, flush with it (owner review 2026-12-15); unpublished"
+  handrail_height:
+    value: 0.9
+    unit: m
+    assumption: "handrail top above the nosing line and the landings; unpublished"
+  handrail_size:
+    value: 0.04
+    unit: m
+    assumption: "square stainless handrail and end-post section, brackets half as thick; unpublished"
+  handrail_clearance:
+    value: 0.05
+    unit: m
+    assumption: "hand clearance between the handrail and the glass; unpublished"
+  handrail_extension:
+    value: 0.3
+    unit: m
+    assumption: "level handrail before the first riser and past the last one, ending where the tactile strip starts below (tactile.gap) and at the footprint end above; unpublished"
+  bracket_pitch:
+    value: 1.2
+    unit: m
+    assumption: "largest distance between handrail brackets; unpublished"
 
 # Yellow tactile warning strips (owner review 2026-12-15) across the full width of every stair and escalator, `gap`
 # beyond its bottom and top end on the floor it starts from and the floor (or street plinth) it reaches. The platform
@@ -267,8 +309,9 @@ floor_texture:
     value: 11
     assumption: "fixed seed so the texture is reproducible (NFR-21)"
 
-# Glass balustrades round the concourse-floor voids of the ESC-P escalators and STR-P stairs (decision 86).
-# The local +X end of each void (escalator upper landing / stair top) stays open; LFT-1 has its own shaft.
+# Glass balustrades round the concourse-floor voids of the ESC-P escalators and STR-P stairs (decision 86) and round
+# the entrance wells in the street plinths. The head end of each opening (escalator upper landing / stair top) stays
+# open, the lifts have their own shafts. The stair balustrades (stair) use the same dims above the nosing line.
 railings:
   height:
     value: 1.1
@@ -634,30 +677,30 @@ facilities:
      assumption: "layout v2 trace of the station plan (header mapping); Entrance D strip; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: ESC-C4, kind: escalator, level: concourse, x: -39.3, z: -21.0, length: 21, width: 1.6, rotation_deg: 0,
      assumption: "layout v2 trace of the station plan (header mapping); Entrance E strip; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: STR-C1, kind: stair, level: concourse, x: -220.5, z: 23.46, length: 20, width: 2.4, rotation_deg: 180,
-     assumption: "layout v2 trace of the station plan (header mapping); Entrance A arm; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: STR-C2, kind: stair, level: concourse, x: 33.64, z: 29.5, length: 20, width: 2.4, rotation_deg: -90,
+  - {id: STR-C1, kind: stair, level: concourse, x: -220.7, z: 23.26, length: 21.6, width: 2.4, rotation_deg: 180,
+     assumption: "layout v2 trace of the station plan (header mapping); Entrance A arm, head in line with ESC-C1's; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: STR-C2, kind: stair, level: concourse, x: 33.64, z: 30.8, length: 21.6, width: 2.4, rotation_deg: -90,
      assumption: "layout v2 trace of the station plan (header mapping); Entrance B west arm; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: ESC-P1, kind: escalator, level: platform, x: -31.16, z: -2.4, length: 17.5, width: 1.6, rotation_deg: 0,
-     assumption: "layout v2 trace of the station plan (header mapping); platform group 1; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: ESC-P2, kind: escalator, level: platform, x: -3.38, z: -2.4, length: 17.5, width: 1.6, rotation_deg: 0,
-     assumption: "layout v2 trace of the station plan (header mapping); platform group 2; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: ESC-P3, kind: escalator, level: platform, x: -31.16, z: -0.4, length: 17.5, width: 1.6, rotation_deg: 0,
-     assumption: "layout v2 trace of the station plan (header mapping); platform group 1; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: ESC-P4, kind: escalator, level: platform, x: -3.38, z: -0.4, length: 17.5, width: 1.6, rotation_deg: 0,
-     assumption: "layout v2 trace of the station plan (header mapping); platform group 2; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: STR-P1, kind: stair, level: platform, x: -31.16, z: 2.0, length: 16, width: 2.4, rotation_deg: 0,
-     assumption: "layout v2 trace of the station plan (header mapping); platform group 1; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: STR-P2, kind: stair, level: platform, x: -3.38, z: 2.0, length: 16, width: 2.4, rotation_deg: 0,
-     assumption: "layout v2 trace of the station plan (header mapping); platform group 2; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: STR-P3, kind: stair, level: platform, x: 33.22, z: 0, length: 16, width: 2.0, rotation_deg: 0,
-     assumption: "layout v2 trace of the station plan (header mapping); platform group 3 (stairs only); pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: STR-P4, kind: stair, level: platform, x: 33.22, z: -2.4, length: 16, width: 2.0, rotation_deg: 0,
-     assumption: "layout v2 trace of the station plan (header mapping); platform group 3 (stairs only); pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: STR-P5, kind: stair, level: platform, x: 33.22, z: 2.4, length: 16, width: 2.0, rotation_deg: 0,
-     assumption: "layout v2 trace of the station plan (header mapping); platform group 3 (stairs only); pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: STR-C3, kind: stair, level: concourse, x: -39.6, z: -23.04, length: 21.6, width: 2.4, rotation_deg: 0,
+     assumption: "layout v2 trace of the station plan (header mapping); Entrance E strip, head in line with ESC-C4's, 0.04 m beside it and inside the D/E connector's south wall line; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: STR-C4, kind: stair, level: concourse, x: 73.8, z: -20.35, length: 21.6, width: 2.4, rotation_deg: 0,
+     assumption: "layout v2 trace of the station plan (header mapping); Entrance F foot; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: ESC-P1, kind: escalator, level: platform, x: -31.16, z: -1.4, length: 17.5, width: 1.6, rotation_deg: 0,
+     assumption: "layout v2 trace of the station plan (header mapping); platform group south, escalator and stair centred together on the platform, 2.8 m clear to each platform edge; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: ESC-P2, kind: escalator, level: platform, x: -3.38, z: -1.4, length: 17.5, width: 1.6, rotation_deg: 0,
+     assumption: "layout v2 trace of the station plan (header mapping); platform group middle, escalator and stair centred together on the platform, 2.8 m clear to each platform edge; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: STR-P1, kind: stair, level: platform, x: -30.96, z: 1.0, length: 17.1, width: 2.4, rotation_deg: 0,
+     assumption: "layout v2 trace of the station plan (header mapping); platform group south beside ESC-P1, heads in line; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: STR-P2, kind: stair, level: platform, x: -3.18, z: 1.0, length: 17.1, width: 2.4, rotation_deg: 0,
+     assumption: "layout v2 trace of the station plan (header mapping); platform group middle beside ESC-P2, heads in line; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: STR-P3, kind: stair, level: platform, x: 32.67, z: 0, length: 17.1, width: 2.4, rotation_deg: 0,
+     assumption: "layout v2 trace of the station plan (header mapping); platform group north (stair only) beside LFT-1; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: LFT-1, kind: lift, level: platform, x: 19.36, z: 0, length: 2.0, width: 2.0, rotation_deg: -90,
-     assumption: "layout v2 trace of the station plan (header mapping), beside platform group 3; rotation -90 turns the lift prop's door side (+Z) to face -X along the station axis; pending owner site check (PRD Conventions, dossier Open question 7)"}
+     assumption: "layout v2 trace of the station plan (header mapping), beside platform group north; rotation -90 turns the lift prop's door side (+Z) to face -X along the station axis; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: LFT-2, kind: lift, level: concourse, x: -59.24, z: -22.16, length: 2.0, width: 2.0, rotation_deg: 0,
+     assumption: "layout v2 trace of the station plan (header mapping); Entrances D/E street lift, footprint as LFT-1, lift-street prop; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: LFT-3, kind: lift, level: concourse, x: 48.66, z: 27.15, length: 2.0, width: 2.0, rotation_deg: -90,
+     assumption: "layout v2 trace of the station plan (header mapping); Entrance B street lift, footprint as LFT-1, lift-street prop; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: GATE-1, kind: gate, level: concourse, x: -44.3, z: -1.05, length: 10.2, width: 3, rotation_deg: 90,
      assumption: "south paid-area end (plan f 0.53), layout v2 trace; gate count pending owner site check (PRD Open question 4); length 10.2 sized from the gate array with flaps and leaves closed: 9 ticket-gate cabinets at 0.9 m pitch (closed extent -0.40..+0.36 about the root) + 0.14 m flap gap + ticket-gate-wide (closed +-1.0) = 10.1 m, plus 0.05 m clear of each gate-line fence (was 9.8 from the trace; tests/placements.test.ts)"}
   - {id: GATE-2, kind: gate, level: concourse, x: 45.6, z: -1.05, length: 10.2, width: 3, rotation_deg: 90,
@@ -698,7 +741,7 @@ entrances:
       - {name: A-drop, x0: -207.52, x1: -197.32, z0: 9.7, z1: 24.86, assumption: "Entrance A passage from the corridor through the +Z box wall, layout v2 trace"}
       - {name: A-arm, x0: -236, x1: -207.52, z0: 19.86, z1: 24.86, assumption: "Entrance A arm, layout v2 trace; EXTENDED 12.1 m west and widened to the glyph tip so ESC-C1 / STR-C1 fit"}
     wells:
-      - {x0: -231.5, x1: -210.5, z0: 20.26, z1: 24.66, assumption: "opening over ESC-C1 and STR-C1 (their joint footprint)"}
+      - {x0: -231.5, x1: -209.9, z0: 20.26, z1: 24.46, assumption: "opening over ESC-C1 and STR-C1 (their joint footprint)"}
     canopies:
       - {x0: -236, x1: -228, z0: 19.86, z1: 24.86, assumption: "canopy over the arm tip (street end); extent assumed"}
   - id: ENT-B
@@ -713,7 +756,7 @@ entrances:
       - {name: B-east-arm, x0: 59.08, x1: 67.36, z0: 25.83, z1: 44.5, assumption: "Entrance B east arm, layout v2 trace; EXTENDED to the west arm's end so ESC-C2 fits"}
       - {name: B-bump, x0: 44.52, x1: 52.8, z0: 25.83, z1: 28.47, assumption: "Entrance B street lift recess, layout v2 trace"}
     wells:
-      - {x0: 32.44, x1: 34.84, z0: 19.5, z1: 39.5, assumption: "opening over STR-C2 (its footprint)"}
+      - {x0: 32.44, x1: 34.84, z0: 20.0, z1: 41.6, assumption: "opening over STR-C2 (its footprint)"}
       - {x0: 62.42, x1: 64.02, z0: 19.5, z1: 40.5, assumption: "opening over ESC-C2 (its footprint)"}
     canopies:
       - {x0: 29.44, x1: 37.84, z0: 37.5, z1: 44.5, assumption: "canopy over the west arm's street end; extent assumed"}
@@ -727,9 +770,9 @@ entrances:
       - {name: C-link, x0: -186.8, x1: -173.52, z0: -9.7, z1: 2.5, assumption: "Entrance C link from the corridor across the box through back of house (low confidence), layout v2 trace"}
       - {name: C-channel, x0: -186.8, x1: -173.52, z0: -36, z1: -9.7, assumption: "Entrance C channel through the -Z box wall (low confidence), layout v2 trace; EXTENDED 5 m so the street stair fits"}
     wells:
-      - {x0: -186.8, x1: -184.4, z0: -32, z1: -12, assumption: "opening over the Entrance C street stair (its footprint), against the channel's west wall (owner review 2026-12-15)"}
+      - {x0: -186.5, x1: -184.1, z0: -32.1, z1: -10.5, assumption: "opening over the Entrance C street stair (its footprint), one shaft wall off the channel's west wall (owner review 2026-12-15)"}
     canopies:
-      - {x0: -186.8, x1: -173.52, z0: -36, z1: -32.2, assumption: "canopy over the channel's street end and the stair head landing, its posts clear of the stair well (was z1 -29); extent assumed"}
+      - {x0: -186.8, x1: -173.52, z0: -36, z1: -32.4, assumption: "canopy over the channel's street end and the stair head landing, its posts clear of the stair well and its railing; extent assumed"}
   - id: ENT-D
     x: -109
     z: -21.46
@@ -748,9 +791,9 @@ entrances:
     rotation_deg: 0
     assumption: "Entrance E street end of the strip, layout v2 trace (header mapping); pending owner site check"
     passage:
-      - {name: E-strip, x0: -50.76, x1: -24.0, z0: -24.6, z1: -19.86, assumption: "Entrance E strip off the D/E connector, layout v2 trace; EXTENDED 4.76 m east and 0.36 m wider so ESC-C4 and the street stair fit"}
+      - {name: E-strip, x0: -50.76, x1: -24.0, z0: -24.6, z1: -19.86, assumption: "Entrance E strip off the D/E connector, layout v2 trace; EXTENDED 4.76 m east and 0.36 m wider so ESC-C4 and STR-C3 fit"}
     wells:
-      - {x0: -49.8, x1: -28.8, z0: -24.4, z1: -20.2, assumption: "opening over ESC-C4 and the Entrance E street stair (their joint footprint)"}
+      - {x0: -50.4, x1: -28.8, z0: -24.24, z1: -20.2, assumption: "opening over ESC-C4 and STR-C3 (their joint footprint)"}
     canopies:
       - {x0: -31, x1: -24, z0: -24.6, z1: -19.86, assumption: "canopy over the strip's street end; extent assumed"}
   - id: ENT-F
@@ -760,28 +803,16 @@ entrances:
     assumption: "Entrance F street end of the foot, layout v2 trace (header mapping); pending owner site check"
     passage:
       - {name: F-drop, x0: 55.04, x1: 63.52, z0: -18.68, z1: -9.7, assumption: "Entrance F drop through the -Z box wall, layout v2 trace"}
-      - {name: F-foot, x0: 55.04, x1: 87.6, z0: -22.01, z1: -18.68, assumption: "Entrance F foot, layout v2 trace; EXTENDED 14.2 m east so the street stair fits"}
+      - {name: F-foot, x0: 55.04, x1: 87.6, z0: -22.01, z1: -18.68, assumption: "Entrance F foot, layout v2 trace; EXTENDED 14.2 m east so STR-C4 fits"}
     wells:
-      - {x0: 63.6, x1: 83.6, z0: -21.55, z1: -19.15, assumption: "opening over the Entrance F street stair (its footprint)"}
+      - {x0: 63.0, x1: 84.6, z0: -21.55, z1: -19.15, assumption: "opening over STR-C4 (its footprint)"}
     canopies:
       - {x0: 80, x1: 87.6, z0: -22.01, z1: -18.68, assumption: "canopy over the foot's street end; extent assumed"}
 
 # Plain street stairs (no node, no facility ID): concourse floor to the street like STR-C, built into SHELL-stairs.
 # rotation_deg as for facilities (0 rises +X, 180 -X, -90 +Z, 90 -Z).
-# enclosed: true adds a floor-to-ceiling wall along each long side of the stair that is not already a passage wall.
+# enclosed: true puts a floor-to-ceiling wall along both long sides of the stair (it must stand wall_thickness clear
+# of the passage walls), so it has wall-mounted handrails and no glass.
 street_stairs:
-  - {entrance: C, x: -185.6, z: -22.0, length: 20, width: 2.4, rotation_deg: 90, enclosed: true,
-     assumption: "Entrance C stair against the channel's west wall, enclosed by a wall on its open side so the ceiling opening reads as a stair shaft (owner review 2026-12-15; was free-standing at x -180.16); pending owner site check"}
-  - {entrance: E, x: -39.8, z: -23.2, length: 20, width: 2.4, rotation_deg: 0,
-     assumption: "Entrance E stair, layout v2 trace (header mapping); pending owner site check"}
-  - {entrance: F, x: 73.6, z: -20.35, length: 20, width: 2.4, rotation_deg: 0,
-     assumption: "Entrance F stair, layout v2 trace (header mapping); pending owner site check"}
-
-# Street lifts (concourse to street): empty node LIFT-STREET-<entrance> at the concourse floor (extras propKind
-# "lift-street", level "concourse", no facilityKind: not a facility); the lift-street prop stands there. Footprint
-# length x width like LFT-1; the passage ceiling and the street plinth are cut open over it.
-street_lifts:
-  - {entrance: B, x: 48.66, z: 27.15, length: 2.0, width: 2.0, rotation_deg: -90,
-     assumption: "Entrance B street lift, layout v2 trace (header mapping); footprint as LFT-1; pending owner site check"}
-  - {entrance: DE, x: -59.24, z: -22.16, length: 2.0, width: 2.0, rotation_deg: 0,
-     assumption: "Entrances D/E street lift, layout v2 trace (header mapping); footprint as LFT-1; pending owner site check"}
+  - {entrance: C, x: -185.3, z: -21.3, length: 21.6, width: 2.4, rotation_deg: 90, enclosed: true,
+     assumption: "Entrance C stair along the channel's west wall, enclosed on both sides so the ceiling opening reads as a stair shaft (owner review 2026-12-15); pending owner site check"}

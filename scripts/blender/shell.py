@@ -685,21 +685,124 @@ def stair_rise(p: Params, level: str) -> float:
     return street_rise(p)
 
 
+def stair_treads(p: Params, f: Params) -> list[tuple[float, float, float]]:
+    """(x0, x1, top y) of every tread from the foot up, in the stair's local frame (x along the footprint, y from the
+    lower floor). n equal risers <= stair.riser_max split into flights of at most flight_risers_max; a flight's last
+    tread is the landing, the top one is flush with the upper floor. Raises if the footprint length does not fit."""
+    q, rise = p["stair"], stair_rise(p, f["level"])
+    n = math.ceil(rise / q["riser_max"] - 1e-9)
+    flights = math.ceil(n / q["flight_risers_max"])
+    out: list[tuple[float, float, float]] = []
+    x = -f["length"] / 2
+    for k in range(flights):
+        risers = n // flights + (k < n % flights)
+        for j in range(risers):
+            depth = q["landing_depth"] if j == risers - 1 and k < flights - 1 else q["tread"]
+            out.append((x, x + depth, (len(out) + 1) * rise / n))
+            x += depth
+    if abs(x - f["length"] / 2) > EPS:
+        raise RuntimeError(f"{stair_name(f)}: length {f['length']} must be {x + f['length'] / 2:.3f} ({n} risers in {flights} flights, params stair)")
+    return out
+
+
+def stair_name(f: Params) -> str:
+    return f.get("id") or f"street stair {f['entrance']}"
+
+
 def stair(p: Params, f: Params) -> MeshData:
     """Solid stepped block rising towards local +X over the footprint length: stone (slot 0) with a flush anti-slip
-    nosing strip (slot 1) along the front edge of every tread."""
-    rise = stair_rise(p, f["level"])
-    n = math.ceil(rise / p["finishes"]["stair_riser_max"] - 1e-9)
-    riser, tread = rise / n, f["length"] / n
-    nose = p["finishes"]["stair_nosing_depth"]
-    if not nose < tread:
-        raise RuntimeError(f"{f.get('id', 'street stair')}: stair_nosing_depth must be less than the tread {tread:.3f} m")
-    hl, hw = f["length"] / 2, f["width"] / 2
+    nosing strip (slot 1) along the front edge of every tread and landing."""
+    nose, hw = p["stair"]["nosing_depth"], f["width"] / 2
+    if not nose < p["stair"]["tread"]:
+        raise RuntimeError("stair: nosing_depth must be less than the tread")
     local = MeshData()
-    for i in range(n):
-        x0 = -hl + i * tread
-        local.extend(slab((x0, x0 + tread, -hw, hw), 0.0, (i + 1) * riser, inlays=[(x0, x0 + nose, -hw, hw)]), slot=None)
+    for x0, x1, y in stair_treads(p, f):
+        local.extend(slab((x0, x1, -hw, hw), 0.0, y, inlays=[(x0, x0 + nose, -hw, hw)]), slot=None)
     return transformed(local, f["x"], level_ffl(p, f["level"]), f["z"], f["rotation_deg"])
+
+
+Line = list[tuple[float, float]]
+
+
+def nosing_line(p: Params, f: Params) -> Line:
+    """(x, y) of the line the guards and handrails follow: along the nosings of each flight, level over the landings,
+    level for handrail_extension before the first riser and past the last one."""
+    q, treads = p["stair"], stair_treads(p, f)
+    foot, head = treads[0], treads[-1]
+    out = [(foot[0] - q["handrail_extension"], foot[2]), (foot[0], foot[2])]
+    for x0, x1, y in treads[:-1]:
+        if x1 - x0 > q["tread"] + EPS:
+            out += [(x0, y), (x1 - q["tread"], y)]
+    return [*out, (head[0], head[2]), (head[0] + q["handrail_extension"], head[2])]
+
+
+def line_below(line: Line, y: float) -> Line:
+    """The part of a rising line up to height y."""
+    for i, ((x0, y0), (x1, y1)) in enumerate(zip(line, line[1:])):
+        if y1 > y:
+            return [*line[: i + 1], (x0 + (y - y0) / (y1 - y0) * (x1 - x0), y)]
+    return line
+
+
+def band(pts: list[tuple[float, float, float]], z0: float, z1: float) -> MeshData:
+    """Closed strip z0..z1 thick between the lower and upper edge of pts (x, y low, y high)."""
+    out = MeshData([(x, y, z) for x, lo, hi in pts for z in (z0, z1) for y in (lo, hi)])
+    for i in range(0, 4 * (len(pts) - 1), 4):
+        out.faces += [(i, i + 1, i + 5, i + 4), (i + 2, i + 6, i + 7, i + 3), (i + 1, i + 3, i + 7, i + 5), (i, i + 4, i + 6, i + 2)]
+    e = 4 * (len(pts) - 1)
+    out.faces += [(0, 2, 3, 1), (e, e + 1, e + 3, e + 2)]
+    out.slots = [0] * len(out.faces)
+    return out
+
+
+def local_rect(f: Params, r: Rect) -> Rect:
+    """World plan rect r in the local frame of f."""
+    return plan_rect({"x": 0.0, "z": 0.0, "rotation_deg": -f["rotation_deg"]}, r[0] - f["x"], r[1] - f["x"], r[2] - f["z"], r[3] - f["z"])
+
+
+def opening_of(p: Params, f: Params) -> Rect:
+    """The opening a stair or escalator rises through: its own void on the platform level, its well to the street."""
+    fp = footprint(f)
+    return fp if f["level"] == "platform" else next(w for w in wells(p) if contains(w, fp))
+
+
+def stair_guards(p: Params, f: Params) -> tuple[MeshData, MeshData]:
+    """(glass, steel) of one stair: on each side a glass balustrade with a top rail (railings dims) standing in the
+    steps, up to the ceiling where the side of the opening takes over as the wall, or up to the upper floor where the
+    opening runs on beside the stair (an escalator in the same well); none along an `enclosed` stair's walls. Inside
+    it a handrail from end post to end post, on brackets to the glass or the wall."""
+    q, r = p["stair"], p["railings"]
+    hw, line = f["width"] / 2, nosing_line(p, f)
+    riser = line[0][1]
+    h, hd, half = q["handrail_height"], q["handrail_size"], q["handrail_size"] / 2
+    zg = hw - r["rail_width"]
+    zh = zg - r["glass_thickness"] / 2 - q["handrail_clearance"] - half
+    under = r["height"] - r["rail_depth"]
+    ceiling = p["levels"]["concourse_height"] if f["level"] == "concourse" else p["levels"]["platform_height"] - p["finishes"]["ceiling_panel_thickness"]
+    opening = local_rect(f, opening_of(p, f))
+    xs, ys = [x for x, _ in line], [y for _, y in line]
+    glass, steel = MeshData(), MeshData()
+    for side, edge in ((-1, -opening[2]), (1, opening[3])):
+        top = math.inf if edge > hw + EPS else ceiling
+        if not f.get("enclosed"):
+            lap = top + r["rail_depth"]
+            run = line_below(line, lap - under)
+            run += [v for v in line_below(line, lap) if v[0] > run[-1][0] + EPS]
+            g, w = r["glass_thickness"] / 2, r["rail_width"] / 2
+            glass.extend(band([(x, y - 2 * riser, min(y + under, lap)) for x, y in run], side * zg - g, side * zg + g))
+            steel.extend(band([(x, y + under, y + r["height"]) for x, y in line_below(line, top - r["height"])], side * zg - w, side * zg + w))
+        zc = side * zh
+        steel.extend(band([(x, y + h - hd, y + h) for x, y in line], zc - half, zc + half))
+        for x0, floor, y in ((xs[0], 0.0, ys[0]), (xs[-1] - hd, ys[-1], ys[-1])):
+            steel.extend(box(x0, x0 + hd, floor, y + h - hd, zc - half, zc + half))
+        n = math.ceil((xs[-1] - xs[0]) / q["bracket_pitch"])
+        for i in range(1, n):
+            x = xs[0] + i * (xs[-1] - xs[0]) / n
+            y = float(np.interp(x, xs, ys)) + h - half
+            on_glass = not f.get("enclosed") and y < top
+            steel.extend(box(x - half / 2, x + half / 2, y - half / 2, y + half / 2, *sorted((zc, side * (zg if on_glass else hw)))))
+    at = (f["x"], level_ffl(p, f["level"]), f["z"], f["rotation_deg"])
+    return transformed(glass, *at), transformed(steel, *at)
 
 
 def circulation(p: Params) -> list[Params]:
@@ -763,27 +866,29 @@ def granite_pixels(p: Params) -> np.ndarray:
     return (np.round(rgba * 255) / 255).astype(np.float32)
 
 
-def railing_parts(p: Params, f: Params) -> tuple[MeshData, MeshData]:
-    """Glass panels and top rail round one concourse-floor void, set back outside its edge: both long sides
-    and the local -X end; the local +X end (escalator upper landing / stair top) stays open."""
-    # shortcut: side clearance is computed in world Z, valid for rotation 0 only; generalise if a void turns.
-    if f["rotation_deg"] != 0:
-        raise RuntimeError(f"{f['id']}: railings support rotation_deg 0 only")
-    r = p["railings"]
-    g, w = r["glass_thickness"] / 2, r["rail_width"] / 2
-    hl, hw = f["length"] / 2, f["width"] / 2
-    ex = hl + r["setback"]
-    z_lo, z_hi = -hw - r["setback"], hw + r["setback"]
-    if r["setback"] < w:
-        raise RuntimeError(f"{f['id']}: no room for the railing rail ({r['rail_width']} m) beside the void")
+def opening_railing(p: Params, opening: Rect, units: list[Params], y: float) -> tuple[MeshData, MeshData]:
+    """Glass panels and top rail on the floor at y round one floor opening, set back outside its edge: both long sides
+    and the foot end. The head end stays open over the width of each unit (escalator landing / stair top) and is
+    closed on the edge between two units. Raises unless the units' heads lie on the opening's head edge, flush with
+    both long sides."""
+    r, f = p["railings"], units[0]
+    g, w, s = r["glass_thickness"] / 2, r["rail_width"] / 2, r["setback"]
+    if s < w:
+        raise RuntimeError(f"railings: no room for the rail ({r['rail_width']} m) beside an opening")
+    x0, x1, z0, z1 = local_rect(f, opening)
+    heads = sorted((local_rect(f, footprint(u)) for u in units), key=lambda h: h[2])
+    if any(abs(h[1] - x1) > EPS for h in heads) or abs(heads[0][2] - z0) > EPS or abs(heads[-1][3] - z1) > EPS:
+        raise RuntimeError(f"opening {opening}: the heads of {[stair_name(u) for u in units]} must lie on its head edge and fill its width")
     under, top = r["height"] - r["rail_depth"], r["height"]
     glass, rail = MeshData(), MeshData()
-    for zc in (z_lo, z_hi):
-        glass.extend(box(-ex, hl, 0.0, under, zc - g, zc + g))
-        rail.extend(box(-ex - w, hl, under, top, zc - w, zc + w))
-    glass.extend(box(-ex - g, -ex + g, 0.0, under, z_lo, z_hi))
-    rail.extend(box(-ex - w, -ex + w, under, top, z_lo + w, z_hi - w))
-    y = p["levels"]["concourse_ffl"]
+    for zc in (z0 - s, z1 + s):
+        glass.extend(box(x0 - s, x1, 0.0, under, zc - g, zc + g))
+        rail.extend(box(x0 - s - w, x1, under, top, zc - w, zc + w))
+    glass.extend(box(x0 - s - g, x0 - s + g, 0.0, under, z0 - s, z1 + s))
+    rail.extend(box(x0 - s - w, x0 - s + w, under, top, z0 - s + w, z1 + s - w))
+    for a, b in subtract((z0, z1), [(h[2], h[3]) for h in heads]):
+        glass.extend(box(x1 + w - g, x1 + w + g, 0.0, under, a, b))
+        rail.extend(box(x1, x1 + 2 * w, under, top, a, b))
     return tuple(transformed(m, f["x"], y, f["z"], f["rotation_deg"]) for m in (glass, rail))  # type: ignore[return-value]
 
 
@@ -807,13 +912,16 @@ def shell_steel(p: Params) -> MeshData:
 
 
 def railings(p: Params) -> tuple[MeshData, MeshData]:
-    """Railings round every ESC-P / STR-P void in the concourse floor (LFT-1 is enclosed by its shaft)."""
+    """Railings round every ESC-P / STR-P void in the concourse floor and every entrance well in the street plinths
+    (the lifts are enclosed by their shafts), plus the balustrades and handrails of every stair."""
     glass, rail = MeshData(), MeshData()
-    for f in sorted(p["facilities"], key=lambda f: f["id"]):
-        if f["level"] == "platform" and f["kind"] in ("escalator", "stair"):
-            g, r = railing_parts(p, f)
-            glass.extend(g)
-            rail.extend(r)
+    units = circulation(p)
+    parts = [opening_railing(p, footprint(f), [f], p["levels"]["concourse_ffl"]) for f in units if f["level"] == "platform"]
+    parts += [opening_railing(p, w, [f for f in units if f["level"] == "concourse" and contains(w, footprint(f))], p["levels"]["street_datum"]) for w in wells(p)]
+    parts += [stair_guards(p, f) for f in units if f["kind"] == "stair"]
+    for g, r in parts:
+        glass.extend(g)
+        rail.extend(r)
     return glass, rail
 
 
@@ -956,8 +1064,12 @@ def outside_box(p: Params, r: Rect) -> list[Rect]:
     return [q for q in parts if q[3] - q[2] > EPS]
 
 
+def street_lifts(p: Params) -> list[Params]:
+    return [f for f in p["facilities"] if f["kind"] == "lift" and f["level"] == "concourse"]
+
+
 def street_lift_footprints(p: Params) -> list[Rect]:
-    return [footprint(s) for s in p["street_lifts"]]
+    return [footprint(f) for f in street_lifts(p)]
 
 
 def wells(p: Params) -> list[Rect]:
@@ -986,29 +1098,32 @@ def intersects(a: Rect, b: Rect) -> bool:
 
 def check_entrances(p: Params) -> None:
     """Every concourse-level escalator / stair and street stair lies inside exactly one well, of its own entrance for
-    a street stair; every well and canopy lies inside its entrance's passage rects; every street lift inside the
-    passages of its entrances and clear of the wells; no canopy post stands in a well. Raises RuntimeError."""
+    a street stair; every canopy, and every well with the railing round it, lies inside its entrance's passage rects
+    (on the street plinth); every street lift inside the passages and clear of the wells; no canopy post stands in a
+    well or its railing. Raises RuntimeError."""
+    m = p["railings"]["setback"] + p["railings"]["rail_width"] / 2
+    railed = lambda w: (w[0] - m, w[1] + m, w[2] - m, w[3] + m)  # noqa: E731
     owner = {rect_of(w): e["id"] for e in p["entrances"] for w in e.get("wells", [])}
     for e in p["entrances"]:
         rects = passage_rects(p, e["id"][-1])
         for kind in ("wells", "canopies"):
             for r in e.get(kind, []):
-                if not covered(rect_of(r), rects):
+                if not covered(railed(rect_of(r)) if kind == "wells" else rect_of(r), rects):
                     raise RuntimeError(f"{e['id']}: {kind} rect {rect_of(r)} is not inside its passage rects")
         for c in e.get("canopies", []):
             for post in canopy_posts(p, rect_of(c)):
-                if any(intersects(post, w) for w in wells(p)):
-                    raise RuntimeError(f"{e['id']}: canopy post {post} stands in a well")
+                if any(intersects(post, railed(w)) for w in wells(p)):
+                    raise RuntimeError(f"{e['id']}: canopy post {post} stands in a well or its railing")
     circulation = [(f["id"], footprint(f), None) for f in p["facilities"] if f["level"] == "concourse" and f["kind"] in ("escalator", "stair")]
     circulation += [(f"street stair {s['entrance']}", footprint(s), f"ENT-{s['entrance']}") for s in p["street_stairs"]]
     for name, fp, entrance in circulation:
         hits = [w for w in owner if contains(w, fp)]
         if len(hits) != 1 or (entrance is not None and owner[hits[0]] != entrance):
             raise RuntimeError(f"{name}: footprint {fp} must lie inside exactly one well{' of ' + entrance if entrance else ''} (inside {len(hits)})")
-    for s in p["street_lifts"]:
-        fp = footprint(s)
-        if not covered(fp, passage_rects(p, s["entrance"])) or any(intersects(fp, w) for w in wells(p)):
-            raise RuntimeError(f"street lift {s['entrance']}: footprint {fp} must lie inside its entrances' passage rects, clear of the wells")
+    for f in street_lifts(p):
+        fp = footprint(f)
+        if not covered(fp, passage_rects(p)) or any(intersects(fp, w) for w in wells(p)):
+            raise RuntimeError(f"{f['id']}: footprint {fp} must lie inside the passage rects, clear of the wells")
 
 
 def passage_floor(p: Params) -> MeshData:
@@ -1065,11 +1180,6 @@ def street(p: Params) -> MeshData:
     return out
 
 
-def street_lift_anchors(p: Params) -> list[Params]:
-    """LIFT-STREET-<entrance> nodes on the concourse floor, where the lift-street prop stands (not facilities)."""
-    return [{"id": f"LIFT-STREET-{s['entrance']}", "x": s["x"], "z": s["z"], "rotation_deg": s["rotation_deg"]} for s in p["street_lifts"]]
-
-
 # ---------- Blender side ----------
 
 
@@ -1099,20 +1209,14 @@ def add_staff_doors(p: Params, mats: dict[str, bpy.types.Material]) -> None:
         add_mesh_object(f"SHELL-staff-door-{n}-leaf", leaf, ["mat.wall-panel"], mats, node)
 
 
-def add_street_lift_empty(p: Params, a: Params) -> None:
-    obj = link(bpy.data.objects.new(a["id"], None))
-    obj.location = to_blender((a["x"], p["levels"]["concourse_ffl"], a["z"]))
-    obj.rotation_euler = (0.0, 0.0, math.radians(a["rotation_deg"]))
-    obj["propKind"] = "lift-street"
-    obj["level"] = "concourse"
-
-
 def add_facility_empty(p: Params, f: Params) -> None:
     obj = link(bpy.data.objects.new(f["id"], None))
     obj.location = to_blender((f["x"], f["y"] if "y" in f else level_ffl(p, f["level"]), f["z"]))
     obj.rotation_euler = (0.0, 0.0, math.radians(f["rotation_deg"]))
     obj["facilityKind"] = f["kind"]
     obj["level"] = f["level"]
+    if f["kind"] == "lift" and f["level"] == "concourse":
+        obj["propKind"] = "lift-street"
 
 
 def led_material(p: Params) -> bpy.types.Material:
@@ -1183,8 +1287,6 @@ def build(p: Params) -> dict[str, list[bpy.types.Object]]:
     add_staff_doors(p, mats)
     for f in sorted(p["facilities"] + psd_anchors(p) + entrance_anchors(p), key=lambda f: f["id"]):
         add_facility_empty(p, f)
-    for a in street_lift_anchors(p):
-        add_street_lift_empty(p, a)
     return levels
 
 

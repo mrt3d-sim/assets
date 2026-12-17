@@ -155,7 +155,7 @@ test("shell: instanced baffles, meshopt, triangle count and node names preserved
   const names = new Set(nodeNames(doc));
   const expected = nodeNames(raw).filter((n) => !/^SHELL-baffle-\d+$/.test(n));
   for (const n of expected) assert.ok(names.has(n), `node ${n} lost`);
-  for (const id of ["ESC-C1", "ESC-P4", "STR-C2", "STR-P5", "LFT-1", "GATE-1", "PSD-1", "PSD-2"]) assert.ok(names.has(id), id);
+  for (const id of ["ESC-C1", "ESC-P2", "STR-C4", "STR-P3", "LFT-1", "LFT-3", "GATE-1", "PSD-1", "PSD-2"]) assert.ok(names.has(id), id);
 
   const byName = (d: Document, n: string) => d.getRoot().listNodes().find((x) => x.getName() === n);
   const lift = byName(doc, "LFT-1");

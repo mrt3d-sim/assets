@@ -9,7 +9,8 @@ import { loadSourced } from "../scripts/lib/sourced.ts";
 const root = join(import.meta.dirname, "..");
 type Placement = { id: string; anchor?: string; position: [number, number, number]; yaw: number; repeat?: { count: number; step: [number, number, number] } };
 const placements = JSON.parse(readFileSync(join(root, "tools/preview/placements.json"), "utf8")) as { props: Placement[] };
-const shell = loadSourced(join(root, "params/shell.yaml")).plain as { facilities: { id: string; z: number; length: number; rotation_deg: number }[] };
+type Footprint = { x: number; z: number; length: number; width: number; rotation_deg: number };
+const shell = loadSourced(join(root, "params/shell.yaml")).plain as { facilities: (Footprint & { id: string; kind: string; level: string })[]; street_stairs: Footprint[]; tactile: { gap: number; depth: number } };
 
 // Z extent about the prop root with every moving part closed (extras restState "open": slide by slideDistance along
 // slideAxis, or turn by swingAngleDeg about +Y), from the committed LOD0.
@@ -55,5 +56,27 @@ test("gate arrays with flaps and leaves closed fit their GATE footprint, clear o
     spans.sort((a, b) => a[0] - b[0]);
     assert.ok(spans[0]![0] >= z0 - 1e-6 && spans.at(-1)![1] <= z1 + 1e-6, `${gate}: closed z ${spans[0]![0]}..${spans.at(-1)![1]} outside footprint ${z0}..${z1}`);
     for (let i = 1; i < spans.length; i++) assert.ok(spans[i]![0] >= spans[i - 1]![1] - 1e-6, `${gate}: closed parts overlap at z ${spans[i]![0]}`);
+  }
+});
+
+// Props standing on a floor stay off every stair, escalator and lift footprint and its approach up to the end of the
+// tactile strips.
+test("placed props stand clear of every stair, escalator and lift and their approaches", async () => {
+  const reach = shell.tactile.gap + shell.tactile.depth;
+  const units = [...shell.facilities.filter((f) => ["stair", "escalator", "lift"].includes(f.kind)), ...shell.street_stairs.map((s) => ({ ...s, id: "Entrance C stair", kind: "stair", level: "concourse" }))];
+  for (const p of placements.props.filter((q) => q.position && !/^(ratangga|psd|ticket-gate|sign-frame)/.test(q.id))) {
+    const b = getBounds((await readGlb(join(root, `dist/props/${p.id}.lod0.glb`))).getRoot().listScenes()[0]!);
+    const a = (p.yaw * Math.PI) / 180, [c, s] = [Math.cos(a), Math.sin(a)];
+    const corners = [b.min[0]!, b.max[0]!].flatMap((x) => [b.min[2]!, b.max[2]!].map((z) => [x * c + z * s, -x * s + z * c] as const));
+    for (let i = 0; i < (p.repeat?.count ?? 1); i++) {
+      const [px, py, pz] = p.position.map((v, k) => v + (p.repeat?.step[k] ?? 0) * i) as [number, number, number];
+      const [x0, x1] = [Math.min(...corners.map((q) => q[0])) + px, Math.max(...corners.map((q) => q[0])) + px];
+      const [z0, z1] = [Math.min(...corners.map((q) => q[1])) + pz, Math.max(...corners.map((q) => q[1])) + pz];
+      for (const f of units.filter((u) => (u.level === "concourse") === py >= 8 || (u.level === "platform" && py >= 8))) {
+        const r = f.kind === "lift" ? 0 : reach;
+        const [hx, hz] = f.rotation_deg % 180 === 0 ? [f.length / 2 + r, f.width / 2] : [f.width / 2, f.length / 2 + r];
+        assert.ok(x1 <= f.x - hx || x0 >= f.x + hx || z1 <= f.z - hz || z0 >= f.z + hz, `${p.id} at (${px}, ${pz}) stands in ${f.id}`);
+      }
+    }
   }
 });

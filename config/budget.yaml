@@ -102,7 +102,7 @@ props:
     size:
       value: [2.0, 13.0, 2.0]
       unit: m
-      assumption: "shaft = the shell's street_lifts footprint 2.0 x 2.0 m (params/shell.yaml); 13.0 m = upper landing 10.0 m (levels.street_datum - concourse_ffl) + shaft_head 3.0 (params/props.yaml lift); asserted by scripts/lib/scripted.ts"
+      assumption: "shaft = the shell's LFT-2 / LFT-3 footprint 2.0 x 2.0 m (params/shell.yaml); 13.0 m = upper landing 10.0 m (levels.street_datum - concourse_ffl) + shaft_head 3.0 (params/props.yaml lift); asserted by scripts/lib/scripted.ts"
   ticket-gate:
     faces:
       value: 10000

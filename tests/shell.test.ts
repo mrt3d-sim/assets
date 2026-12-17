@@ -52,8 +52,9 @@ type Params = {
   levels: { platform_ffl: number; concourse_ffl: number; concourse_height: number; slab: number; street_datum: number };
   concourse: { public: Rect[] };
   track: { bed_depth: number; centre_offset: number; gauge: number; rail_head_width: number; slab_width: number };
-  railings: { height: number };
-  finishes: { wall_thickness: number; stair_riser_max: number; stair_nosing_depth: number };
+  railings: { height: number; setback: number; rail_width: number };
+  finishes: { wall_thickness: number };
+  stair: { riser_max: number; tread: number; flight_risers_max: number; landing_depth: number; headroom_min: number; handrail_height: number; handrail_size: number; handrail_extension: number };
   tactile: { depth: number; gap: number; height: number };
   tiles: { concourse: number };
   floor_texture: { tiles_per_side: number; size_px: number };
@@ -72,7 +73,6 @@ type Params = {
   entrances: { id: string; x: number; z: number; rotation_deg: number; passage: Rect[]; wells: Rect[]; canopies: Rect[] }[];
   entrance: { canopy_height: number; plinth_thickness: number };
   street_stairs: { entrance: string; x: number; z: number; length: number; width: number; rotation_deg: number; enclosed?: boolean }[];
-  street_lifts: { entrance: string; x: number; z: number; length: number; width: number; rotation_deg: number }[];
   lightmap: { exposure: number };
 };
 const params = loadSourced(join(root, "params/shell.yaml")).plain as Params;
@@ -81,12 +81,14 @@ const props = loadSourced(join(root, "params/props.yaml")).plain as { props: Rec
 
 const BUILD_TIMEOUT_MS = 5_400_000; // shell bake ~45 min since the owner review 2026-12-15 (256 spp concourse, denser lightmap atlas)
 
-// One Blender build (with the lightmap bake) shared by every test in this file. A failed build
+// One Blender build (with the lightmap bake) shared by every test in this file; SHELL_GLB=<path> tests an existing
+// `make shell` output (its lightmap PNGs beside it) instead of baking again. A failed build
 // rejects here, so each test fails with the build output. Determinism of two full builds is covered
 // by tests/reproducible.test.ts.
 let shared: Promise<string> | null = null;
 function sharedShell(): Promise<string> {
   shared ??= (async () => {
+    if (process.env.SHELL_GLB) return process.env.SHELL_GLB;
     const out = join(mkdtempSync(join(tmpdir(), "shell-")), "a.glb");
     await run("make", ["shell", `SHELL_OUT=${out}`, `BLENDER=${blender}`], root, BUILD_TIMEOUT_MS);
     if (!existsSync(out)) throw new Error(`make shell exited 0 but wrote no ${out}`);
@@ -99,9 +101,13 @@ test("headless Blender builds the station shell", { skip: !hasBlender, timeout: 
   const doc = await readGlb(await sharedShell());
   const names = new Set(nodeNames(doc));
   for (const n of SHELL_NODES) assert.ok(names.has(n), `missing node ${n}`);
-  for (const id of [...params.facilities.map((f) => f.id), "PSD-1", "PSD-2"]) {
-    assert.ok(names.has(id), `missing facility empty ${id}`);
-  }
+  // Exactly the 20 facility anchors of the registry (contract 0.2.0), each with its kind and level; street lifts name their prop.
+  const anchors = doc.getRoot().listNodes().filter((n) => n.getExtras().facilityKind !== undefined && n.getExtras().facilityKind !== "entrance");
+  const psd = ["PSD-1", "PSD-2"].map((id) => ({ id, kind: "psd", level: "platform" }));
+  const expected = [...params.facilities, ...psd].map((f) => [f.id, { facilityKind: f.kind, level: f.level, ...(f.kind === "lift" && f.level === "concourse" ? { propKind: "lift-street" } : {}) }]);
+  assert.equal(anchors.length, 20);
+  assert.deepEqual(Object.fromEntries(anchors.map((n) => [n.getName(), n.getExtras()])), Object.fromEntries(expected));
+  for (const n of names) assert.ok(!n.startsWith("LIFT-STREET-"), `${n} still present`);
   // Street entrance anchors ENT-A..F at their params position on the street datum; the v1 anchors are gone.
   assert.deepEqual(params.entrances.map((e) => e.id), ["ENT-A", "ENT-B", "ENT-C", "ENT-D", "ENT-E", "ENT-F"]);
   for (const e of params.entrances) {
@@ -212,11 +218,12 @@ test("entrances: every street circulation footprint in one well of its entrance,
   };
   assert.match(await check("committed", params), /ENTRANCES OK/);
   const cases: [string, (p: Params) => void, RegExp][] = [
-    ["stair-out", (p) => (p.street_stairs.find((s) => s.entrance === "E")!.z += 2), /street stair E: footprint .* must lie inside exactly one well of ENT-E \(inside 0\)/],
+    ["stair-out", (p) => (p.street_stairs[0]!.z += 2), /street stair C: footprint .* must lie inside exactly one well of ENT-C \(inside 0\)/],
     ["esc-out", (p) => (p.facilities.find((f) => f.id === "ESC-C3")!.x -= 1), /ESC-C3: footprint .* must lie inside exactly one well/],
-    ["wrong-entrance", (p) => (p.street_stairs.find((s) => s.entrance === "F")!.entrance = "B"), /street stair B: footprint .* must lie inside exactly one well of ENT-B/],
+    ["wrong-entrance", (p) => (p.street_stairs[0]!.entrance = "B"), /street stair B: footprint .* must lie inside exactly one well of ENT-B/],
     ["short-passage", (p) => (p.entrances.find((e) => e.id === "ENT-F")!.passage[1]!.x1 = 80), /ENT-F: wells rect .* is not inside its passage rects/],
-    ["lift-in-well", (p) => Object.assign(p.street_lifts[1]!, { x: -40, z: -22.3 }), /street lift DE: footprint .* must lie inside its entrances' passage rects, clear of the wells/],
+    ["lift-in-well", (p) => Object.assign(p.facilities.find((f) => f.id === "LFT-2")!, { x: -40, z: -22.3 }), /LFT-2: footprint .* must lie inside the passage rects, clear of the wells/],
+    ["post-on-railing", (p) => (p.entrances.find((e) => e.id === "ENT-F")!.canopies[0]!.z0 = -21.75), /ENT-F: canopy post .* stands in a well or its railing/],
   ];
   for (const [name, edit, msg] of cases) {
     const bad = structuredClone(params);
@@ -258,12 +265,6 @@ test("passages: walls outside every open rect, box wall open at each passage mou
   assert.equal(+nodeBounds(doc, "SHELL-passage-ceiling").min[1]!.toFixed(4), lv.concourse_ffl + lv.concourse_height);
   assert.equal(+nodeBounds(doc, "SHELL-wells").max[1]!.toFixed(4), +(lv.street_datum - params.entrance.plinth_thickness).toFixed(4), "well walls up to the plinth underside");
 
-  // Street lifts: prop anchors on the concourse floor, not facilities.
-  for (const s of params.street_lifts) {
-    const n = node(doc, `LIFT-STREET-${s.entrance}`);
-    assert.deepEqual(n.getTranslation().map((v) => +v.toFixed(4)), [s.x, lv.concourse_ffl, s.z]);
-    assert.deepEqual(n.getExtras(), { propKind: "lift-street", level: "concourse" });
-  }
   // ESC-C: upper landing (local +X end, budget height - balustrade_height above the anchor) on the street datum,
   // inside a well.
   const rise = budget.props["escalator-concourse"]!.size[1]! - (props.props.escalator!.balustrade_height as number);
@@ -430,7 +431,7 @@ test("railings, rooms and staff doors: one glass and one steel mesh, door leaf n
     assert.equal(prims.length, 1, `${name}: one primitive (merged by material)`);
   }
   const glass = nodeBounds(doc, "SHELL-glass");
-  assert.equal(+glass.min[1]!.toFixed(4), levels.concourse_ffl, "railing glass stands on the concourse floor");
+  assert.equal(+glass.min[1]!.toFixed(4), +(levels.platform_ffl - 8 / 48).toFixed(4), "stair glass set one riser into the platform floor");
   const voids = params.facilities.filter((f) => /^(ESC|STR)-P/.test(f.id));
   assert.ok(glass.min[0]! < Math.min(...voids.map((f) => f.x)) && glass.max[0]! > Math.max(...voids.map((f) => f.x)));
 
@@ -539,12 +540,195 @@ test("partition spans: the centreline over the platform minus end_margin, end_cl
     if (Math.abs(Math.abs(z) - q.thickness / 2) < 1e-4) xs.add(+x.toFixed(2));
   }
   const ends = [...xs].sort((a, b) => a - b);
-  assert.deepEqual(ends, [-60, -42.91, -19.41, -15.13, 8.37, 15.36, 44.22, 60]);
+  assert.deepEqual(ends, [-60, -42.51, -19.41, -14.73, 8.37, 15.36, 44.22, 60]);
   for (let i = 0; i < ends.length; i += 2) {
     for (const f of params.facilities.filter((x) => x.level === "platform" && Math.abs(x.z) < half(x)[1] + q.thickness / 2)) {
       const [hx] = half(f);
       assert.ok(ends[i + 1]! <= f.x - hx - q.end_clearance + 0.01 || ends[i]! >= f.x + hx + q.end_clearance - 0.01, `span ${ends[i]}..${ends[i + 1]} within end_clearance of ${f.id}`);
     }
+  }
+});
+
+const STAIRS = [...params.facilities.filter((f) => f.kind === "stair"), ...params.street_stairs.map((s) => ({ ...s, id: `street ${s.entrance}`, kind: "stair", level: "concourse" }))];
+type Vec = [number, number, number];
+
+// World triangles of the named shell nodes (the shell's mesh nodes are unrotated at the origin).
+function triangles(doc: Document, names: string[]): [Vec, Vec, Vec][] {
+  return names.flatMap((name) => node(doc, name).getMesh()!.listPrimitives().flatMap((prim) => {
+    const pos = prim.getAttribute("POSITION")!, idx = prim.getIndices()!;
+    const v = (i: number) => pos.getElement(idx.getScalar(i), [0, 0, 0]) as Vec;
+    return Array.from({ length: idx.getCount() / 3 }, (_, i): [Vec, Vec, Vec] => [v(3 * i), v(3 * i + 1), v(3 * i + 2)]);
+  }));
+}
+
+const sub = (a: Vec, b: Vec): Vec => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const cross = (a: Vec, b: Vec): Vec => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const dot = (a: Vec, b: Vec): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+// Distance along unit direction d from o to the nearest triangle (Moeller-Trumbore, both sides), Infinity when none.
+function castRay(tris: [Vec, Vec, Vec][], o: Vec, d: Vec): number {
+  let best = Infinity;
+  for (const [a, b, c] of tris) {
+    const e1 = sub(b, a), e2 = sub(c, a), q = cross(d, e2), det = dot(e1, q);
+    if (Math.abs(det) < 1e-12) continue;
+    const s = sub(o, a), u = dot(s, q) / det;
+    if (u < -1e-9 || u > 1 + 1e-9) continue;
+    const r = cross(s, e1), w = dot(d, r) / det;
+    if (w < -1e-9 || u + w > 1 + 1e-9) continue;
+    const t = dot(e2, r) / det;
+    if (t > 1e-6 && t < best) best = t;
+  }
+  return best;
+}
+
+// A footprint's local frame (x up the stair, z across) to the world, as shell.py `transformed`.
+function frame(f: { x: number; z: number; rotation_deg: number }): { at: (x: number, y: number, z: number) => Vec; dir: (x: number, z: number) => Vec } {
+  const a = (f.rotation_deg * Math.PI) / 180, c = Math.round(Math.cos(a)), s = Math.round(Math.sin(a));
+  return { at: (x, y, z) => [f.x + x * c + z * s, y, f.z - x * s + z * c], dir: (x, z) => [x * c + z * s, 0, -x * s + z * c] };
+}
+
+// [local x of the nosing, top y, tread depth to the next riser] of every tread, from the nosing strips in the GLB.
+function builtTreads(doc: Document, f: (typeof STAIRS)[number]): [number, number, number][] {
+  const prim = node(doc, "SHELL-stairs").getMesh()!.listPrimitives()[1]!.getAttribute("POSITION")!;
+  const { dir } = frame(f);
+  const up = dir(1, 0), [hx, hz] = half(f);
+  const fronts = new Map<number, number>();
+  for (let i = 0; i < prim.getCount(); i++) {
+    const [x, y, z] = prim.getElement(i, [0, 0, 0]) as Vec;
+    if (Math.abs(x - f.x) > hx + 1e-4 || Math.abs(z - f.z) > hz + 1e-4) continue;
+    const key = +y.toFixed(4), along = (x - f.x) * up[0] + (z - f.z) * up[2];
+    fronts.set(key, Math.min(fronts.get(key) ?? Infinity, along));
+  }
+  const sorted = [...fronts].sort((a, b) => a[0] - b[0]);
+  return sorted.map(([y, x], i) => [x, y, (sorted[i + 1]?.[1] ?? f.length / 2) - x]);
+}
+
+// Owner decisions 117 / 119: equal risers that add up to the rise, flights within the limit, landings deep enough.
+test("stairs: equal risers add up to the rise, no flight above the maximum, landings deep enough", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
+  const doc = await readGlb(await sharedShell());
+  const q = params.stair;
+  assert.ok(q.landing_depth >= 1.2 && q.flight_risers_max <= 18 && q.headroom_min >= 2.1);
+  for (const f of STAIRS) {
+    const ffl = f.level === "platform" ? 0 : 8, rise = f.level === "platform" ? 8 : 10;
+    const treads = builtTreads(doc, f);
+    const riser = rise / treads.length;
+    assert.ok(riser >= 0.15 && riser <= q.riser_max, `${f.id}: riser ${riser}`);
+    treads.forEach(([, y], i) => assert.ok(Math.abs(y - ffl - (i + 1) * riser) < 2e-4, `${f.id}: riser ${i + 1} top y ${y}`));
+    assert.ok(Math.abs(treads[0]![0] + f.length / 2) < 1e-3, `${f.id}: first riser at the foot`);
+    const flights = [0];
+    treads.forEach(([, y, depth], i) => {
+      flights[flights.length - 1]!++;
+      if (i === treads.length - 1) return;
+      if (depth > q.tread + 1e-3) {
+        assert.ok(depth >= q.landing_depth - 1e-3, `${f.id}: landing at y ${y} only ${depth} m deep`);
+        flights.push(0);
+      } else assert.ok(Math.abs(depth - q.tread) < 1e-3, `${f.id}: tread at y ${y} ${depth} m deep`);
+    });
+    assert.ok(Math.max(...flights) <= q.flight_risers_max, `${f.id}: flights ${flights}`);
+    assert.equal(flights.length, rise / 2, `${f.id}: flights of 2 m`);
+  }
+});
+
+const SOLIDS = ["SHELL-glass", "SHELL-concourse-floor", "SHELL-platform-ceiling", "SHELL-concourse-ceiling", "SHELL-passage-ceiling", "SHELL-passage-walls", "SHELL-wells", "SHELL-street"];
+
+test("stairs: both sides closed by glass or wall over the whole run, a handrail on both sides, headroom above every tread", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
+  const doc = await readGlb(await sharedShell());
+  const q = params.stair;
+  for (const f of STAIRS) {
+    const { at, dir } = frame(f), [hx, hz] = half(f);
+    const near = ([a, b, c]: [Vec, Vec, Vec]) => Math.max(a[0], b[0], c[0]) > f.x - hx - 1 && Math.min(a[0], b[0], c[0]) < f.x + hx + 1 && Math.max(a[2], b[2], c[2]) > f.z - hz - 1 && Math.min(a[2], b[2], c[2]) < f.z + hz + 1;
+    const solids = triangles(doc, SOLIDS).filter(near), steel = triangles(doc, ["SHELL-steel"]).filter(near);
+    const overhead = triangles(doc, [...SOLIDS.filter((n) => n !== "SHELL-glass"), "SHELL-led-strips"]).filter(near);
+    const treads = builtTreads(doc, f);
+    const ffl = f.level === "platform" ? 0 : 8;
+    // The foot and head extensions of the handrail count as level treads on the lower and upper floor.
+    const spots: [number, number][] = treads.flatMap(([x, y, depth]): [number, number][] => [[x + 0.01, y], [x + depth / 2, y], [x + depth - 0.01, y]]);
+    for (const [x, y] of spots) {
+      for (const side of [-1, 1]) {
+        for (const h of [0.02, 0.45, 0.8]) {
+          const d = castRay(solids, at(x, y + h, 0), dir(0, side));
+          assert.ok(d <= f.width / 2 + params.railings.setback + 0.02, `${f.id}: open side ${side} at local x ${x.toFixed(2)}, ${h} m above y ${y.toFixed(2)} (${d.toFixed(2)} m)`);
+        }
+      }
+      for (const z of [-f.width / 2 + 0.2, 0, f.width / 2 - 0.2]) {
+        const up = castRay(overhead, at(x, y + 0.01, z), [0, 1, 0]);
+        assert.ok(up >= q.headroom_min, `${f.id}: headroom ${up.toFixed(2)} m at local x ${x.toFixed(2)}, y ${y.toFixed(2)}`);
+      }
+    }
+    // Handrail height over the line through the nosings (level over landings and at both ends).
+    const rails: [number, number][] = [
+      [-f.length / 2 - q.handrail_extension + 0.02, treads[0]![1]],
+      ...treads.flatMap(([x, y, depth], i): [number, number][] => [[x, y], ...(depth > q.tread + 1e-3 && i < treads.length - 1 ? [[x + depth - q.tread, y] as [number, number]] : [])]),
+      [f.length / 2 - 0.02, treads.at(-1)![1]],
+    ];
+    for (const [x, y] of rails) {
+      for (const side of [-1, 1]) {
+        const d = castRay(steel, at(x, y + q.handrail_height - q.handrail_size / 2, 0), dir(0, side));
+        assert.ok(d < f.width / 2 - 0.08 && d > f.width / 2 - 0.25, `${f.id}: no handrail on side ${side} at local x ${x.toFixed(2)}, y ${y.toFixed(2)} (${d})`);
+      }
+    }
+    assert.ok(castRay(steel, at(-f.length / 2 - q.handrail_extension - 0.02, ffl + 1, -f.width / 2), dir(0, 1)) > f.width, `${f.id}: handrail reaches past its extension`);
+  }
+});
+
+// The floor openings at the top: concourse-floor voids of ESC-P / STR-P, entrance wells in the street plinths.
+test("openings: railed on every edge except where a stair or escalator lands", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
+  const doc = await readGlb(await sharedShell());
+  const glass = triangles(doc, ["SHELL-glass"]);
+  const units = [...STAIRS, ...params.facilities.filter((f) => f.kind === "escalator")];
+  const rect = (f: (typeof units)[number]) => { const [hx, hz] = half(f); return { x0: f.x - hx, x1: f.x + hx, z0: f.z - hz, z1: f.z + hz }; };
+  const openings = [
+    ...units.filter((f) => f.level === "platform").map((f) => ({ ...rect(f), y: 8 })),
+    ...params.entrances.flatMap((e) => e.wells).map((w) => ({ ...w, y: 18 })),
+  ];
+  assert.equal(openings.length, 5 + 7);
+  // Head end of each unit: centre of its upper edge, half its width along that edge.
+  const heads = units.map((f) => ({ y: f.level === "platform" ? 8 : 18, p: frame(f).at(f.length / 2, 0, 0), w: f.width / 2 }));
+  for (const o of openings) {
+    const edges: [Vec, Vec, number][] = [[[o.x0, 0, o.z0], [0, 0, -1], o.x1 - o.x0], [[o.x0, 0, o.z1], [0, 0, 1], o.x1 - o.x0], [[o.x0, 0, o.z0], [-1, 0, 0], o.z1 - o.z0], [[o.x1, 0, o.z0], [1, 0, 0], o.z1 - o.z0]];
+    let landings = 0;
+    for (const [from, out, len] of edges) {
+      for (let s = 0.01; s < len; s += 0.04) {
+        const p: Vec = [from[0] + (out[2] !== 0 ? s : 0), o.y + 0.5, from[2] + (out[0] !== 0 ? s : 0)];
+        const landing = heads.some((h) => h.y === o.y && Math.abs(h.p[0] - p[0]) <= (out[2] !== 0 ? h.w : 1e-3) + 1e-6 && Math.abs(h.p[2] - p[2]) <= (out[0] !== 0 ? h.w : 1e-3) + 1e-6);
+        if (landing) landings++;
+        else assert.ok(castRay(glass, [p[0] - out[0] * 1e-3, p[1], p[2] - out[2] * 1e-3], out) <= params.railings.setback + 0.02, `opening ${JSON.stringify(o)}: no railing at (${p[0].toFixed(2)}, ${p[2].toFixed(2)})`);
+      }
+    }
+    assert.ok(landings > 0, `opening ${JSON.stringify(o)}: no landing`);
+  }
+});
+
+// Plan rect of each stair with its foot handrail extension and both tactile strips.
+test("stairs: footprints and approaches clear of facilities, walls, rooms, kiosks, fences and the partition; groups centred", { skip: !hasBlender, timeout: 300_000 }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "shell-stairs-"));
+  const json = join(dir, "p.json");
+  writeFileSync(json, JSON.stringify(params));
+  const expr = [
+    "import sys, json",
+    "sys.path.insert(0, 'scripts/blender')",
+    "import shell",
+    `p = json.load(open(${JSON.stringify(json)}))`,
+    "a, b = shell.public_and_passage_walls(p)",
+    "h = p['partition']['thickness'] / 2",
+    "print('STAIRS ' + json.dumps({'concourse': a + b + [[x0, x1, *zs] for side, zs in zip((-1, 1), shell.box_shell(p)) for x0, x1 in shell.subtract(shell.outer_x(p), [(m0, m1) for sd, m0, m1 in shell.passage_mouths(p) if sd == side])] + [r for _, r in shell.item_rects(p)], 'platform': [[s, e, -h, h] for s, e in shell.partition_spans(p)]}))",
+  ].join("\n");
+  const out = await run(blender, ["-b", "--factory-startup", "--python-exit-code", "1", "--python-expr", expr], root, 240_000);
+  const obstacles = JSON.parse(out.split("\n").find((l) => l.startsWith("STAIRS "))!.slice(7)) as Record<string, [number, number, number, number][]>;
+  const reach = params.tactile.gap + params.tactile.depth;
+  const hit = (a: number[], b: number[]) => Math.min(a[1]!, b[1]!) - Math.max(a[0]!, b[0]!) > 1e-6 && Math.min(a[3]!, b[3]!) - Math.max(a[2]!, b[2]!) > 1e-6;
+  const rectOf = (f: { x: number; z: number; length: number; width: number; rotation_deg: number }, r = 0) => { const [hx, hz] = half({ ...f, length: f.length + 2 * r }); return [f.x - hx, f.x + hx, f.z - hz, f.z + hz]; };
+  for (const f of STAIRS) {
+    for (const o of obstacles[f.level]!) assert.ok(!hit(rectOf(f, reach), o), `${f.id} reaches into ${o}`);
+    for (const g of params.facilities.filter((x) => x.id !== f.id)) {
+      if (g.level === f.level) assert.ok(!hit(rectOf(f, reach), rectOf(g)), `${f.id} reaches into ${g.id}`);
+    }
+  }
+  // Platform groups: equal strips to both platform edges, wider than the 1.8 m of layout v2 phase 1.
+  for (const ids of [["ESC-P1", "STR-P1"], ["ESC-P2", "STR-P2"], ["STR-P3"]]) {
+    const rects = ids.map((id) => rectOf(params.facilities.find((f) => f.id === id)!));
+    const strips = [5 + Math.min(...rects.map((r) => r[2]!)), 5 - Math.max(...rects.map((r) => r[3]!))];
+    assert.ok(Math.abs(strips[0]! - strips[1]!) < 1e-6 && strips[0]! >= 1.8, `${ids}: strips ${strips}`);
   }
 });
 
@@ -554,10 +738,9 @@ test("stairs rise towards their rotation: 8 m on the platform, 10 m to the stree
   const doc = await readGlb(await sharedShell());
   const pos = node(doc, "SHELL-stairs").getMesh()!.listPrimitives()[0]!.getAttribute("POSITION")!;
   const verts = Array.from({ length: pos.getCount() }, (_, i) => pos.getElement(i, [0, 0, 0]) as [number, number, number]);
-  const stairs = [...params.facilities.filter((f) => f.id.startsWith("STR-")), ...params.street_stairs.map((s) => ({ ...s, id: `street ${s.entrance}`, level: "concourse" }))];
-  assert.equal(stairs.length, 10);
+  assert.equal(STAIRS.length, 8);
   const DIR: Record<number, [number, number]> = { 0: [1, 0], 180: [-1, 0], [-90]: [0, 1], 90: [0, -1] };
-  for (const f of stairs) {
+  for (const f of STAIRS) {
     const [hx, hz] = half(f);
     const inside = verts.filter(([x, , z]) => Math.abs(x - f.x) <= hx + 1e-4 && Math.abs(z - f.z) <= hz + 1e-4);
     const ffl = f.level === "platform" ? params.levels.platform_ffl : params.levels.concourse_ffl;
@@ -565,8 +748,7 @@ test("stairs rise towards their rotation: 8 m on the platform, 10 m to the stree
     const top = Math.max(...inside.map(([, y]) => y));
     assert.equal(+top.toFixed(4), ffl + rise, `${f.id}: top`);
     const [dx, dz] = DIR[f.rotation_deg]!;
-    const tread = f.length / Math.ceil(rise / params.finishes.stair_riser_max - 1e-9);
-    for (const [x, y, z] of inside.filter(([, y]) => y > top - 1e-4)) assert.ok((x - f.x) * dx + (z - f.z) * dz >= f.length / 2 - tread - 1e-3, `${f.id}: top step at (${x}, ${y}, ${z}) not at the high end`);
+    for (const [x, y, z] of inside.filter(([, y]) => y > top - 1e-4)) assert.ok((x - f.x) * dx + (z - f.z) * dz >= f.length / 2 - params.stair.tread - 1e-3, `${f.id}: top step at (${x}, ${y}, ${z}) not at the high end`);
   }
 });
 
@@ -589,7 +771,7 @@ test("finishes: granite floor on TEXCOORD_0, stair nosing on every tread, tactil
     ...params.facilities.filter((f) => f.kind === "stair" || f.kind === "escalator"),
     ...params.street_stairs.map((s) => ({ ...s, id: `street ${s.entrance}`, kind: "stair", level: "concourse" })),
   ];
-  const treads = circulation.filter((f) => f.kind === "stair").reduce((n, f) => n + Math.ceil((f.level === "platform" ? 8 : 10) / params.finishes.stair_riser_max - 1e-9), 0);
+  const treads = STAIRS.reduce((n, f) => n + Math.ceil((f.level === "platform" ? 8 : 10) / params.stair.riser_max - 1e-9), 0);
   assert.equal(prims[1]!.getIndices()!.getCount() / 3, treads * 2, "one nosing quad per tread");
 
   const pos = node(doc, "SHELL-tactile").getMesh()!.listPrimitives()[0]!.getAttribute("POSITION")!;

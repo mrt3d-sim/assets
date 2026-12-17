@@ -101,7 +101,7 @@ export interface Manifest {
 
 const root = join(import.meta.dirname, "..");
 const LOD_COUNT = 3;
-const FACILITY = /^(ESC|STR|LFT|GATE|PSD|ENT|LIFT-STREET)-/;
+const FACILITY = /^(ESC|STR|LFT|GATE|PSD|ENT)-/;
 
 export function validateManifest(m: unknown): string[] {
   const schema = JSON.parse(readFileSync(join(root, "schema/manifest.schema.json"), "utf8")) as object;

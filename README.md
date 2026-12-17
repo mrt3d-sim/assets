@@ -28,6 +28,7 @@ make scripted-props          # Blender: scripted props and composite parts from 
 make check    # no Blender: validate dist/manifest.json (schema, files, bytes) and the budget
 make clean    # remove work/ and dist/
 make test     # node --test, one file at a time; make typecheck
+              # (SHELL_GLB=work/raw/shell.glb: tests/shell.test.ts checks that build instead of baking its own)
 make props-estimate          # credit estimate for all props/<id>.yaml plus credits spent so far (no key, no network)
 make props PROP=<id>         # dry run: prints the plan and request body, no network
 make props PROP=<id> LIVE=1  # one live Tripo3D task: needs owner-approved credits and .env; NOT part of make all
@@ -81,17 +82,17 @@ the six crowd figures use 1,500 / 600 / 200 triangles with 512 / 256 / 128 px te
 
 `viewer` loads only what `manifest.json` lists; it validates against `schema/manifest.schema.json`.
 Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path` relative to `dist/`, `bytes`,
-`triangles`, `simplifier`), `nodes` (shell: facility, `ENT-`, `LIFT-STREET-` and `SHELL-` names; signage: sorted `SIGN-*` names, required by the schema), and `provenance`. `payloadBytes` is the sum of every listed file.
+`triangles`, `simplifier`), `nodes` (shell: facility, `ENT-` and `SHELL-` names; signage: sorted `SIGN-*` names, required by the schema), and `provenance`. `payloadBytes` is the sum of every listed file.
 
 - Decoders to register: every glb requires `EXT_meshopt_compression` (meshoptimizer decoder) and
   `KHR_texture_basisu` (KTX2 / Basis transcoder). Also used: `KHR_mesh_quantization`, `EXT_mesh_gpu_instancing`, `KHR_materials_emissive_strength`.
   The list is in `requiredExtensions`.
-- Shell facility anchors are empty nodes named exactly `ESC-C1..C4`, `ESC-P1..P4`, `STR-C1..C2`, `STR-P1..P5`,
-  `LFT-1`, `GATE-1..2`, `PSD-1`, `PSD-2`. Street entrance anchors `ENT-A` .. `ENT-F` (extras `facilityKind:
+- The 20 shell facility anchors (contract 0.2.0 registry) are empty nodes named exactly `ESC-C1..C4`, `ESC-P1..P2`,
+  `STR-C1..C4`, `STR-P1..P3`, `LFT-1..3`, `GATE-1..2`, `PSD-1..2` (extras `facilityKind`, `level`). The street lifts
+  `LFT-2` (Entrances D/E) and `LFT-3` (Entrance B) stand on the concourse floor and also carry `propKind:
+  "lift-street"`, the prop that stands there. Street entrance anchors `ENT-A` .. `ENT-F` (extras `facilityKind:
   "entrance"`, `level: "street"`) sit at each entrance's street end on the street datum (y 18 =
-  `levels.street_datum`); they are not facilities (`params/shell.yaml` `entrances`). Street lift anchors
-  `LIFT-STREET-B` / `LIFT-STREET-DE` (extras `propKind: "lift-street"`, `level: "concourse"`, no `facilityKind`) sit
-  on the concourse floor where the lift-street prop stands. Geometry nodes are prefixed `SHELL-`.
+  `levels.street_datum`); they are not facilities (`params/shell.yaml` `entrances`). Geometry nodes are prefixed `SHELL-`.
 - Box and levels (layout v2, `params/shell.yaml`): the box is 400 x 20 m with its centre at x -56.8 (outer faces
   x -256.8..143.2, z -10..10); the 140 m platform stays centred on x = 0. Platform floor y 0, concourse floor y 8
   (ceiling 12.5), street datum y 18 (business-site depths 18 m / 10 m, finished floor assumed). The public concourse
@@ -104,10 +105,13 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   open over each well (`entrances[].wells`, which hold the street escalators and stairs) and street lift.
   `SHELL-wells`: walls round each well and street lift from the passage ceiling top (15.5) to the plinth underside.
   `SHELL-street`: plinths over the passages (top = street datum 18, 0.3 m thick, open over wells and lifts) and the
-  canopies (corner posts and roof, top at 21.0). Stairs (`SHELL-stairs`, 0.15 m max riser) rise 8.0 m on the
-  platform (STR-P) and 10.0 m to the street (STR-C and the plain `street_stairs` of entrances C, E and F): grey stone
-  treads (`mat.stair-stone`) with a flush dark nosing strip on every tread (`mat.stair-nosing`, 50 mm). The
-  Entrance C stair stands against the channel's west wall, enclosed by a wall on its open side (`enclosed`).
+  canopies (corner posts and roof, top at 21.0). Stairs (`SHELL-stairs`, params `stair`) rise 8.0 m on the platform
+  (STR-P, 17.1 m long) and 10.0 m to the street (STR-C and the plain Entrance C stair of `street_stairs`, 21.6 m):
+  1/6 m risers, 0.3 m treads, flights of 12 risers with 1.2 m landings, solid down to the floor; grey stone treads
+  (`mat.stair-stone`) with a flush dark nosing strip on every tread and landing (`mat.stair-nosing`, 50 mm). Every
+  exposed side carries a glass balustrade with a top rail (`SHELL-glass` / `SHELL-steel`, 1.1 m over the nosings) up
+  to the ceiling, where the side of the opening becomes the wall; every side carries a handrail (`SHELL-steel`,
+  0.9 m, level over landings and 0.3 m past both ends). The Entrance C stair runs in a walled shaft (`enclosed`).
   `SHELL-tactile` (`mat.queue-line` yellow): a 0.6 m tactile warning strip across every stair and escalator,
   0.3 m beyond its bottom and top end, 10 mm proud of the floor. Concourse and passage floors
   (`mat.floor-concourse`): light warm-grey granite base-colour texture (`floor_texture`, 4 x 4 tiles of 0.6 m with
@@ -117,8 +121,8 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   trackbed sits `rail_height + slab_thickness` lower). Scissors crossing (`track.scissors`, `assumption`): two
   1:8 crossover legs in `SHELL-rails` crossing at x -128 (x -180.8..-75.2), leg rail tops 2 / 4 mm below the
   main rail top; one full-width slab under the crossing; 4 point machines in `SHELL-steel`. Glass railings (1.1 m, stainless top rail)
-  round every ESC-P / STR-P void in the concourse floor, open at the void's local +X end (upper landing), set back
-  `railings.setback` outside the void edge. Static glass and stainless are
+  round every ESC-P / STR-P void in the concourse floor and every entrance well in the street plinths, open where an
+  escalator or stair lands, set back `railings.setback` outside the edge. Static glass and stainless are
   merged by material: `SHELL-glass` (railings, paid-area fences, ticket office windows, shopfronts) and
   `SHELL-steel` (railing and fence rails, office counters, amenity door leaves, staff door frames). Paid area: a
   glass fence (railings dims) along z 6.74 from GATE-1 to GATE-2 and at each gate x from the gate footprint to that
@@ -214,7 +218,7 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   width = the footprint shared by every ESC-P facility (17.5 x 1.6 m) and rise = `levels.concourse_ffl - platform_ffl`
   (8.0 m), so its overall height is 9.0 m (rise + 1.0 m balustrade above the step nosings), at 30 deg with 1.822 m
   landings.
-- **Two escalator props.** `escalator` fits ESC-P1..P4 (platform to concourse, 8.0 m rise). `escalator-concourse`
+- **Two escalator props.** `escalator` fits ESC-P1..P2 (platform to concourse, 8.0 m rise). `escalator-concourse`
   fits ESC-C1..C4 (concourse to street, `levels.street_datum - concourse_ffl` = 10.0 m): `variant_of: escalator` in
   `params/props.yaml`, so it has every value of the ESC-P prop (30 deg, steps, style) and only its `level`, and so its
   rise and length, differ. Overall [21, 11.0, 1.6] m with 1.840 m landings. Each prop's length and width are asserted
@@ -247,7 +251,7 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   -90, so placed by its anchor the door faces -X (`assumption`).
 - **lift-street** ([2.0, 13.0, 2.0] m, `variant_of: lift`, level concourse): the same lift from the concourse floor to
   the street (travelDistance 10, shaft top 3.0 m above the street datum); nodes `lift-street-*`. Its size is asserted
-  against every `street_lifts` footprint. Place it at the `LIFT-STREET-*` anchors.
+  against the LFT-2 and LFT-3 footprints. Place it at those anchors.
 - Street entrances have no prop: passages, wells, plinths and canopies are shell geometry around the `ENT-A` ..
   `ENT-F` anchors.
 - psd-panel: the prop's own 0.3 m header (with the dark strip) sits inside the 2.4 m, so the door glass ends at

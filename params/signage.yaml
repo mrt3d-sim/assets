@@ -29,21 +29,21 @@ signs:
      assumption: "hung over the platform on the track 2 side (z > 0); size and position unpublished"}
   # Platform groups (params/shell.yaml): facing -X 1.5 m before the lower ends, exits facing +X 1.5 m past the upper ends.
   - {id: SIGN-escalator-1, kind: escalator, badge: "", width_m: 1.2, height_m: 0.6, position: [-41.41, 4.2, -1.4], arrow: ahead, rotation_deg: -90,
-     assumption: "hung 1.5 m before the ESC-P1 / ESC-P3 lower landing (x -39.91), over their centre z -1.4; size unpublished"}
-  - {id: SIGN-stair-1, kind: stair, badge: "", width_m: 1.2, height_m: 0.6, position: [-40.66, 4.2, 2.0], arrow: ahead, rotation_deg: -90,
-     assumption: "hung 1.5 m before the STR-P1 foot (x -39.16); size unpublished"}
+     assumption: "hung 1.5 m before the ESC-P1 lower landing (x -39.91), over its centre z -1.4; size unpublished"}
+  - {id: SIGN-stair-1, kind: stair, badge: "", width_m: 1.2, height_m: 0.6, position: [-41.01, 4.2, 1.0], arrow: ahead, rotation_deg: -90,
+     assumption: "hung 1.5 m before the STR-P1 foot (x -39.51); size unpublished"}
   - {id: SIGN-exit-1, kind: exit, badge: "", width_m: 1.2, height_m: 0.6, position: [-20.91, 4.2, 0], arrow: ahead, rotation_deg: 90,
      assumption: "hung 1.5 m past the platform group 1 upper end (x -22.41), clear of the partition; size unpublished"}
   - {id: SIGN-escalator-2, kind: escalator, badge: "", width_m: 1.2, height_m: 0.6, position: [-13.63, 4.2, -1.4], arrow: ahead, rotation_deg: -90,
-     assumption: "hung 1.5 m before the ESC-P2 / ESC-P4 lower landing (x -12.13), over their centre z -1.4; size unpublished"}
-  - {id: SIGN-stair-2, kind: stair, badge: "", width_m: 1.2, height_m: 0.6, position: [-12.88, 4.2, 2.0], arrow: ahead, rotation_deg: -90,
-     assumption: "hung 1.5 m before the STR-P2 foot (x -11.38); size unpublished"}
+     assumption: "hung 1.5 m before the ESC-P2 lower landing (x -12.13), over its centre z -1.4; size unpublished"}
+  - {id: SIGN-stair-2, kind: stair, badge: "", width_m: 1.2, height_m: 0.6, position: [-13.23, 4.2, 1.0], arrow: ahead, rotation_deg: -90,
+     assumption: "hung 1.5 m before the STR-P2 foot (x -11.73); size unpublished"}
   - {id: SIGN-exit-2, kind: exit, badge: "", width_m: 1.2, height_m: 0.6, position: [6.87, 4.2, 0], arrow: ahead, rotation_deg: 90,
      assumption: "hung 1.5 m past the platform group 2 upper end (x 5.37), clear of the partition; size unpublished"}
   - {id: SIGN-lift-1, kind: lift, badge: "", width_m: 1.2, height_m: 0.6, position: [17.86, 4.2, 0], arrow: ahead, rotation_deg: -90,
      assumption: "hung 0.5 m before the LFT-1 door side (rotation -90 faces -X, shaft x 18.36..20.36); size unpublished"}
-  - {id: SIGN-stair-3, kind: stair, badge: "", width_m: 1.2, height_m: 0.6, position: [23.72, 4.2, 2.4], arrow: ahead, rotation_deg: -90,
-     assumption: "hung 1.5 m before the STR-P3..P5 feet (x 25.22), over STR-P5 so the LFT-1 shaft does not hide it; size unpublished"}
+  - {id: SIGN-stair-3, kind: stair, badge: "", width_m: 1.2, height_m: 0.6, position: [22.62, 4.2, 1.8], arrow: ahead, rotation_deg: -90,
+     assumption: "hung 1.5 m before the STR-P3 foot (x 24.12), off its centre so the LFT-1 shaft (z -1..1) does not hide it; size unpublished"}
   - {id: SIGN-exit-3, kind: exit, badge: "", width_m: 1.2, height_m: 0.6, position: [42.72, 4.2, 0], arrow: ahead, rotation_deg: 90,
      assumption: "hung 1.5 m past the platform group 3 upper end (x 41.22), clear of the partition; size unpublished"}
   # Entrance letters hung in front of each passage mouth in the concourse (D and E share the D/E connector).
@@ -66,7 +66,7 @@ signs:
   - {id: SIGN-escalator-3, kind: escalator, badge: "", width_m: 1.2, height_m: 0.6, position: [60.8, 11.0, 18.5], arrow: left, rotation_deg: 180,
      assumption: "hung in the B forecourt past the neck, pointing east (+X) to ESC-C2 (x 63.22); size and position unpublished"}
   - {id: SIGN-lift-2, kind: lift, badge: "", width_m: 1.2, height_m: 0.6, position: [48.66, 11.0, 25.6], arrow: ahead, rotation_deg: 180,
-     assumption: "hung at the B street lift recess mouth (z 25.83), over LIFT-STREET-B; size and position unpublished"}
+     assumption: "hung at the B street lift recess mouth (z 25.83), over LFT-3; size and position unpublished"}
   # Amenity pictograms on the room fronts over their doors (params/shell.yaml amenities; door top at y 10.1).
   - {id: SIGN-toilets-1, kind: toilets, badge: "", width_m: 0.6, height_m: 0.6, position: [-13.5, 10.5, -5.98], rotation_deg: 0,
      assumption: "over the toilets door at local x -6 (front face z -6.0); size unpublished"}

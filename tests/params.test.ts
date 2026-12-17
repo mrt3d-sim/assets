@@ -44,14 +44,18 @@ test("box is 400 x 20 centred on x -56.8, depths 8 / 18 m, from the business-sit
 test("facility IDs match the PRD set exactly and carry an assumption", () => {
   const ids = params.facilities.map((f) => f.id);
   assert.equal(new Set(ids).size, ids.length);
-  const count = (re: RegExp) => ids.filter((i) => re.test(i)).length;
-  assert.equal(count(/^ESC-C[1-4]$/), 4);
-  assert.equal(count(/^ESC-P[1-4]$/), 4);
-  assert.equal(count(/^STR-C[1-2]$/), 2);
-  assert.equal(count(/^STR-P[1-5]$/), 5);
-  assert.equal(count(/^LFT-1$/), 1);
-  assert.ok(count(/^GATE-\d+$/) >= 1);
-  assert.equal(ids.length, 4 + 4 + 2 + 5 + 1 + count(/^GATE-\d+$/));
+  // Contract 0.2.0 registry (decision 91): these 18 plus PSD-1 / PSD-2, which shell.py derives = 20.
+  const registry = {
+    "escalator concourse": ["ESC-C1", "ESC-C2", "ESC-C3", "ESC-C4"],
+    "escalator platform": ["ESC-P1", "ESC-P2"],
+    "gate concourse": ["GATE-1", "GATE-2"],
+    "lift concourse": ["LFT-2", "LFT-3"],
+    "lift platform": ["LFT-1"],
+    "stair concourse": ["STR-C1", "STR-C2", "STR-C3", "STR-C4"],
+    "stair platform": ["STR-P1", "STR-P2", "STR-P3"],
+  };
+  for (const [key, expected] of Object.entries(registry)) assert.deepEqual(params.facilities.filter((f) => `${f.kind} ${f.level}` === key).map((f) => f.id).sort(), expected, key);
+  assert.equal(ids.length, 18);
   for (const f of params.facilities) {
     assert.ok(typeof f.assumption === "string" && f.assumption.length > 0, `${f.id} lacks assumption`);
   }
@@ -72,7 +76,7 @@ test("every layout list item carries exactly one of source | assumption", () => 
   const lists: [string, Item[]][] = [
     ["concourse.public", raw.concourse.public],
     ...raw.entrances.flatMap((e, i) => (["passage", "wells", "canopies"] as const).map((k): [string, Item[]] => [`entrances[${i}].${k}`, e[k] ?? []])),
-    ...(["street_stairs", "street_lifts", "ticket_offices", "staff_doors", "amenities", "retail_units", "info_points", "kiosks"] as const).map((k): [string, Item[]] => [k, raw[k]!]),
+    ...(["street_stairs", "ticket_offices", "staff_doors", "amenities", "retail_units", "info_points", "kiosks"] as const).map((k): [string, Item[]] => [k, raw[k]!]),
   ];
   for (const [name, items] of lists) {
     assert.ok(items.length > 0, `${name} is empty`);

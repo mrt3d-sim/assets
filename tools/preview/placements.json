@@ -106,11 +106,9 @@
       "id": "escalator",
       "anchors": [
         "ESC-P1",
-        "ESC-P2",
-        "ESC-P3",
-        "ESC-P4"
+        "ESC-P2"
       ],
-      "_note": "ESC-P1..P4 on the platform floor (anchor y = platform_ffl 0, 17.5 x 1.6 m, rotation_deg 0): lower landing -X on the platform, upper landing +X at concourse_ffl 8.0"
+      "_note": "ESC-P1..P2 on the platform floor (anchor y = platform_ffl 0, 17.5 x 1.6 m, rotation_deg 0): lower landing -X on the platform, upper landing +X at concourse_ffl 8.0"
     },
     {
       "id": "escalator-concourse",
@@ -127,20 +125,20 @@
       "anchors": [
         "LFT-1"
       ],
-      "_note": "LFT-1 on the platform floor (x 19.36, beside platform group 3); anchor rotation -90 turns the door side (+Z) to -X"
+      "_note": "LFT-1 on the platform floor (x 19.36, beside platform group north); anchor rotation -90 turns the door side (+Z) to -X"
     },
     {
       "id": "lift-street",
       "anchors": [
-        "LIFT-STREET-B",
-        "LIFT-STREET-DE"
+        "LFT-2",
+        "LFT-3"
       ],
-      "_note": "Street lifts on the concourse floor (anchor y = concourse_ffl 8.0, params/shell.yaml street_lifts); upper landing at the street datum (18.0)"
+      "_note": "Street lifts LFT-2 / LFT-3 on the concourse floor (anchor y = concourse_ffl 8.0); upper landing at the street datum (18.0)"
     },
     {
       "id": "platform-bench",
       "position": [
-        -58.955,
+        -58.755,
         0,
         0.56
       ],
@@ -153,12 +151,12 @@
           0
         ]
       },
-      "_note": "Partition span x -60..-42.91 (shell.py partition_spans: end_clearance 3 m from every platform facility), +Z face: 6 bench(es) at 3.0 m pitch (1.8 m bench + 1.2 m gap) centred in the span, back 0.05 m off the mirror (partition half 0.15 + mirror 0.01 + 0.05 + bench half depth 0.35), facing the east track; assumption (layout v2 phase 1, not from a site survey)"
+      "_note": "Partition span x -60..-42.51 (shell.py partition_spans: end_clearance 3 m from every platform facility), +Z face: 6 bench(es) at 3.0 m pitch (1.8 m bench + 1.2 m gap) centred in the span, back 0.05 m off the mirror (partition half 0.15 + mirror 0.01 + 0.05 + bench half depth 0.35), facing the east track; assumption (layout v2 phase 1, not from a site survey)"
     },
     {
       "id": "platform-bench",
       "position": [
-        -58.955,
+        -58.755,
         0,
         -0.56
       ],
@@ -171,27 +169,27 @@
           0
         ]
       },
-      "_note": "Partition span x -60..-42.91 (shell.py partition_spans: end_clearance 3 m from every platform facility), -Z face: 6 bench(es) at 3.0 m pitch (1.8 m bench + 1.2 m gap) centred in the span, back 0.05 m off the mirror (partition half 0.15 + mirror 0.01 + 0.05 + bench half depth 0.35), facing the west track; assumption (layout v2 phase 1, not from a site survey)"
+      "_note": "Partition span x -60..-42.51 (shell.py partition_spans: end_clearance 3 m from every platform facility), -Z face: 6 bench(es) at 3.0 m pitch (1.8 m bench + 1.2 m gap) centred in the span, back 0.05 m off the mirror (partition half 0.15 + mirror 0.01 + 0.05 + bench half depth 0.35), facing the west track; assumption (layout v2 phase 1, not from a site survey)"
     },
     {
       "id": "platform-bench",
       "position": [
-        -17.27,
+        -17.07,
         0,
         0.56
       ],
       "yaw": 0,
-      "_note": "Partition span x -19.41..-15.13 (shell.py partition_spans: end_clearance 3 m from every platform facility), +Z face: 1 bench(es) at 3.0 m pitch (1.8 m bench + 1.2 m gap) centred in the span, back 0.05 m off the mirror (partition half 0.15 + mirror 0.01 + 0.05 + bench half depth 0.35), facing the east track; assumption (layout v2 phase 1, not from a site survey)"
+      "_note": "Partition span x -19.41..-14.73 (shell.py partition_spans: end_clearance 3 m from every platform facility), +Z face: 1 bench(es) at 3.0 m pitch (1.8 m bench + 1.2 m gap) centred in the span, back 0.05 m off the mirror (partition half 0.15 + mirror 0.01 + 0.05 + bench half depth 0.35), facing the east track; assumption (layout v2 phase 1, not from a site survey)"
     },
     {
       "id": "platform-bench",
       "position": [
-        -17.27,
+        -17.07,
         0,
         -0.56
       ],
       "yaw": 180,
-      "_note": "Partition span x -19.41..-15.13 (shell.py partition_spans: end_clearance 3 m from every platform facility), -Z face: 1 bench(es) at 3.0 m pitch (1.8 m bench + 1.2 m gap) centred in the span, back 0.05 m off the mirror (partition half 0.15 + mirror 0.01 + 0.05 + bench half depth 0.35), facing the west track; assumption (layout v2 phase 1, not from a site survey)"
+      "_note": "Partition span x -19.41..-14.73 (shell.py partition_spans: end_clearance 3 m from every platform facility), -Z face: 1 bench(es) at 3.0 m pitch (1.8 m bench + 1.2 m gap) centred in the span, back 0.05 m off the mirror (partition half 0.15 + mirror 0.01 + 0.05 + bench half depth 0.35), facing the west track; assumption (layout v2 phase 1, not from a site survey)"
     },
     {
       "id": "platform-bench",
@@ -433,7 +431,7 @@
           0
         ]
       },
-      "_note": "Paid area along the side fence (z 6.74): z 5.5..6.5; x -15 and 15, clear of the STR-P2 void (to z 3.2 plus railing setback) and LFT-1; assumption (layout v2 phase 1, not from a site survey)"
+      "_note": "Paid area along the side fence (z 6.74): z 5.5..6.5; x -15 and 15, clear of the STR-P2 void (to z 2.2 plus railing setback) and LFT-1; assumption (layout v2 phase 1, not from a site survey)"
     },
     {
       "id": "planter",
