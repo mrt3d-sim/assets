@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 25283845,
+  "payloadBytes": 25130109,
   "assets": [
     {
       "id": "shell",
@@ -15,8 +15,8 @@
         {
           "level": 0,
           "path": "shell.glb",
-          "bytes": 5007220,
-          "triangles": 38748,
+          "bytes": 4853484,
+          "triangles": 41620,
           "simplifier": {
             "mode": "none",
             "error": null,
@@ -38,13 +38,11 @@
         "ESC-C4",
         "ESC-P1",
         "ESC-P2",
-        "ESC-P3",
-        "ESC-P4",
         "GATE-1",
         "GATE-2",
         "LFT-1",
-        "LIFT-STREET-B",
-        "LIFT-STREET-DE",
+        "LFT-2",
+        "LFT-3",
         "PSD-1",
         "PSD-2",
         "SHELL-baffles",
@@ -77,11 +75,11 @@
         "SHELL-wells",
         "STR-C1",
         "STR-C2",
+        "STR-C3",
+        "STR-C4",
         "STR-P1",
         "STR-P2",
-        "STR-P3",
-        "STR-P4",
-        "STR-P5"
+        "STR-P3"
       ],
       "provenance": {
         "generator": "blender-script",
