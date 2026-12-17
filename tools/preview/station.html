@@ -105,6 +105,17 @@
     { label: "63 Entrance F street end: STR-C4 head", eye: [87.4, 20.2, -19], at: [78, 16.5, -20.5], fov: 70 },
     { label: "64 LFT-2 in the D/E connector", eye: [-53, 9.8, -14], at: [-59.2, 9.8, -22.2], fov: 60 },
     { label: "65 LFT-3 in the Entrance B recess", eye: [44.5, 9.8, 20], at: [48.7, 9.8, 27.2], fov: 60 },
+    // 66-75: world P1 (batch 3, decision 108) and the car interior (decision 135; ?open=1 opens doors and PSDs).
+    { label: "66 Concourse corridor: charcoal bands and tactile guide strip", eye: [-206, 9.7, 6.1], at: [-180, 8.2, 6.1], fov: 60 },
+    { label: "67 Concourse north unpaid: guide strips to GATE-2 and across the hall", eye: [44, 10.5, 8], at: [58, 8, -2], fov: 70 },
+    { label: "68 Platform: band and guide strips from ESC-P1 / STR-P1 to the PSDs", eye: [-52, 1.7, 3.5], at: [-38, 0.3, -1], fov: 65 },
+    { label: "69 Entrance A (canopy style) from the pavement", eye: [-246, 20.5, 16], at: [-232, 18.6, 22.4], fov: 60 },
+    { label: "70 Entrance A: threshold steps, tactile strips, glass walls and soffit", eye: [-242, 19.4, 22.36], at: [-230, 18.8, 22.36], fov: 65 },
+    { label: "71 Entrance B (portal style), west arm", eye: [36, 19.3, 51], at: [33.6, 19.0, 40], fov: 60 },
+    { label: "72 Entrance B: both portals from the pavement", eye: [48, 22, 60], at: [48, 19, 40], fov: 70 },
+    { label: "73 Car interior through an open door and PSD (display housing over the door)", eye: [45, 1.7, -3.2], at: [45, 2.4, -7.0], fov: 75 },
+    { label: "74 Car interior along the saloon", eye: [41.2, 2.75, -6.6], at: [54, 2.4, -6.3], fov: 75 },
+    { label: "75 Car interior: door indicator display (sample canvas text)", eye: [47.5, 2.6, -6.0], at: [47.5, 3.15, -7.95], fov: 55 },
   ];
   const only = query.get("views")?.split(",").map(Number);
 
@@ -192,6 +203,26 @@
     });
   }
 
+  // ?open=1: car doors and PSD leaves open (extras slideAxis / slideDistance), vestibules hidden, interiors shown,
+  // a sample text drawn on every door indicator screen through a CanvasTexture (flipY false, assets README).
+  function openTrains() {
+    const canvas = document.createElement("canvas"); canvas.width = 512; canvas.height = 128;
+    const g = canvas.getContext("2d");
+    g.fillStyle = "#0b1220"; g.fillRect(0, 0, 512, 128);
+    g.fillStyle = "#f4f6f8"; g.font = "600 44px system-ui"; g.fillText("Bundaran HI", 24, 60);
+    g.fillStyle = "#e8c25a"; g.font = "500 30px system-ui"; g.fillText("Pintu kanan →", 24, 104);
+    const tex = new THREE.CanvasTexture(canvas); tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace;
+    scene.traverse((o) => {
+      const e = o.userData;
+      if (e.slideAxis && /-door-(left|right)-\d[ab]$|^psd-panel-leaf/.test(o.name)) o.position[e.slideAxis] += e.slideDistance;
+      if (o.name.endsWith("-vestibules")) o.visible = false;
+      if (e.display === "door-indicator") {
+        o.material = o.material.clone();
+        o.material.map = tex; o.material.emissiveMap = tex; o.material.emissive.set(0xffffff); o.material.needsUpdate = true;
+      }
+    });
+  }
+
   try {
     const [manifest, placements] = await Promise.all([
       fetch(DIST + "manifest.json").then((r) => r.json()),
@@ -233,6 +264,7 @@
       }
     }
     for (const id of PROPS) if (!placed[id]) throw new Error(`no placement for ${id}`);
+    if (query.get("open")) openTrains();
     scene.updateMatrixWorld(true);
 
     const grid = document.getElementById("grid");
