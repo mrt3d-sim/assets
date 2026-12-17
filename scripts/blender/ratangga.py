@@ -9,8 +9,9 @@ params/shell.yaml psd.door_pitch, so a stopped train lines up with the platform 
 The body is one extrusion of the cross-section ring along X; its side faces are split on a grid of door,
 window and stripe lines and each cell takes its livery material, so windows, window band and stripe sit flush
 in the 3.0 m width. Each doorway is a hole in the side wall (the outer door seams stay on the wall as a dark
-frame) closed by two leaves, pocket doors just inside the wall, in front of a dark vestibule box (part of the
-shell mesh). Each leaf is its own node `<car>-door-<side>-<n><a|b>` under `<car>-doors-<side>` (side right =
+frame) closed by two leaves, pocket doors just inside the wall, in front of a dark vestibule box (node
+`<car>-vestibules`, hidden by the viewer while the interior shows). `<car>-interior` (decision 135) holds the car
+interior; see interior(). Each leaf is its own node `<car>-door-<side>-<n><a|b>` under `<car>-doors-<side>` (side right =
 +Z, left = -Z; n = 1..doors_per_side from -X; a = the -X leaf, b = the +X leaf) with extras slideAxis "x" /
 slideDistance (open = translate by it, into the wall pocket), the psd-panel leaf convention. A leaf is one
 primitive: material `livery.door-leaf` (the door finish) with the livery as vertex colours (COLOR_0), so a car
@@ -24,7 +25,7 @@ from dataclasses import dataclass
 import bpy
 
 import compat
-from common import MeshData, add_mesh_object, box, hex_to_linear, link, make_material
+from common import MeshData, add_mesh_object, box, hex_to_linear, link, make_material, to_blender
 
 LEAF_MATERIAL = "livery.door-leaf"
 
@@ -300,8 +301,11 @@ def car_body(part_id: str, car: Params, car_length: float, size: tuple[float, fl
     ring = full_ring(half_ring(car, sz, sy, []))
     palette = Palette()
     shell = extrude(ring, body_xs(car, doors, s0, s1, window_panes), body_cell(car, ring, doors, window_panes, hw), palette, (True, True))
-    shell.extend(vestibules(car, doors, hw, (s0, s1)), palette.slot("livery.window_band"))
     add(f"{part_id}-shell", shell, palette, mats, root, angle)
+    vest = Palette()
+    vest.slot("livery.window_band")
+    add(f"{part_id}-vestibules", vestibules(car, doors, hw, (s0, s1)), vest, mats, root, angle)
+    interior(part_id, car, doors, hw, (s0, s1), mats, root)
 
     inset = hw - num(car, "skirt_inset")
     skirt = Palette()
@@ -426,3 +430,183 @@ def ratangga_nose(part_id: str, size: tuple[float, float, float], p: Params) -> 
     s = Palette()
     s.slot("livery.cab_lower")
     add(f"{part_id}-skirt", box(xj, skirt_front, 0.0, num(car, "body_bottom"), -inset, inset), s, mats, root, angle)
+
+
+# ---------- interior (decision 135) ----------
+
+
+def prism_x(x0: float, x1: float, poly: list[tuple[float, float]]) -> MeshData:
+    """Closed prism of the convex (z, y) polygon `poly` from x0 to x1."""
+    n = len(poly)
+    verts = [(x, y, z) for x in (x0, x1) for z, y in poly]
+    faces = [*((i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)), tuple(reversed(range(n))), tuple(range(n, 2 * n))]
+    return MeshData(verts, faces, [0] * len(faces))
+
+
+def circle(cy: float, cz: float, r: float, n: int) -> list[tuple[float, float]]:
+    return [(cz + r * math.cos(2 * math.pi * i / n), cy + r * math.sin(2 * math.pi * i / n)) for i in range(n)]
+
+
+def pole_y(cx: float, cz: float, r: float, y0: float, y1: float, n: int) -> MeshData:
+    ring = [(cx + r * math.cos(2 * math.pi * i / n), cz + r * math.sin(2 * math.pi * i / n)) for i in range(n)]
+    verts = [(x, y, z) for y in (y0, y1) for x, z in ring]
+    faces = [*((i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)), tuple(reversed(range(n))), tuple(range(n, 2 * n))]
+    return MeshData(verts, faces, [0] * len(faces))
+
+
+def ring_z(cx: float, cy: float, cz: float, r_out: float, r_in: float, t: float, n: int) -> MeshData:
+    """Closed annulus in the x-y plane (hanging handle ring), `t` thick along z."""
+    verts = [(cx + r * math.cos(2 * math.pi * i / n), cy + r * math.sin(2 * math.pi * i / n), cz + dz) for dz in (-t / 2, t / 2) for r in (r_out, r_in) for i in range(n)]
+    o0, i0, o1, i1 = 0, n, 2 * n, 3 * n
+    faces: list[tuple[int, ...]] = []
+    for i in range(n):
+        j = (i + 1) % n
+        faces += [(o0 + i, o0 + j, o1 + j, o1 + i), (i0 + j, i0 + i, i1 + i, i1 + j), (o0 + j, o0 + i, i0 + i, i0 + j), (o1 + i, o1 + j, i1 + j, i1 + i)]
+    return MeshData(verts, faces, [0] * len(faces))
+
+
+def interior_materials(car: Params) -> dict[str, bpy.types.Material]:
+    """`interior.<name>` per interior colour (light: emissive, display: blank screen texture), plus mat.stainless."""
+    q: Params = car["interior"]  # type: ignore[assignment]
+    colours: dict[str, str] = q["colours"]  # type: ignore[assignment]
+    mats = {"mat.stainless": make_material("mat.stainless")}
+    for name, hex_colour in colours.items():
+        mat = bpy.data.materials.new(f"interior.{name}")
+        bsdf = compat.principled_bsdf(mat)
+        bsdf.inputs["Base Color"].default_value = (*hex_to_linear(hex_colour), 1.0)
+        bsdf.inputs["Roughness"].default_value = 0.5
+        if name == "light":
+            compat.set_emission(mat, hex_to_linear(hex_colour), num(q, "light_emission"))
+        if name == "display":
+            compat.screen_texture(mat, f"interior.{name}", tuple(int(hex_colour[i : i + 2], 16) / 255 for i in (1, 3, 5)))  # type: ignore[arg-type]
+        mats[f"interior.{name}"] = mat
+    return mats  # type: ignore[return-value]
+
+
+def spans_between(doors: Doors, s0: float, s1: float, gap: float) -> list[tuple[float, float]]:
+    """Free spans along one side between the car ends (s0, s1) and the door edges widened by `gap`."""
+    cuts = [(c - doors.width / 2 - gap, c + doors.width / 2 + gap) for c in doors.centres]
+    edges = [s0, *(v for cut in cuts for v in cut), s1]
+    return [(a, b) for a, b in zip(edges[::2], edges[1::2]) if b > a]
+
+
+def interior_shell(car: Params, doors: Doors, hw: float, ends: tuple[float, float], palette: Palette) -> MeshData:
+    """Floor, side lining (window band, door holes with reveals), cove, ceiling and the two end walls."""
+    q: Params = car["interior"]  # type: ignore[assignment]
+    s0, s1 = ends
+    t, wi = num(q, "lining_thickness"), hw - num(car, "vestibule_inset")
+    yf, door_top = num(car, "floor_height"), num(car, "floor_height") + num(car, "door_height")
+    cove, ceil, cw = num(q, "cove_bottom_y"), num(q, "ceiling_y"), num(q, "ceiling_half_width")
+    rows = [(yf, num(car, "window_bottom"), "interior.lining"), (num(car, "window_bottom"), num(car, "window_top"), "interior.window"), (num(car, "window_top"), cove, "interior.lining")]
+    leaf_back = hw - num(car, "door_leaf_inset") - num(car, "door_leaf_depth")
+    rv = num(q, "reveal")
+    out = MeshData()
+    out.extend(box(s0, s1, yf - num(q, "floor_thickness"), yf, -leaf_back, leaf_back), palette.slot("interior.floor"))
+    for sign in (1, -1):
+        z0, z1 = sorted((sign * (wi - t), sign * wi))
+        for a, b in spans_between(doors, s0, s1, 0.0):
+            for y0, y1, token in rows:
+                out.extend(box(a, b, y0, y1, z0, z1), palette.slot(token))
+        for c in doors.centres:
+            a, b = c - doors.width / 2, c + doors.width / 2
+            out.extend(box(a, b, door_top, cove, z0, z1), palette.slot("interior.lining"))
+            r0, r1 = sorted((sign * (wi - t), sign * leaf_back))
+            for x0, x1 in ((a - rv, a), (b, b + rv)):
+                out.extend(box(x0, x1, yf, door_top + rv, r0, r1), palette.slot("mat.stainless"))
+            out.extend(box(a, b, door_top, door_top + rv, r0, r1), palette.slot("mat.stainless"))
+        out.extend(prism_x(s0, s1, [(sign * wi, cove), (sign * cw, ceil), (sign * cw, ceil + t), (sign * wi, cove + t)]), palette.slot("interior.lining"))
+    out.extend(box(s0, s1, ceil, ceil + t, -cw, cw), palette.slot("interior.lining"))
+    end = [(-wi, yf), (wi, yf), (wi, cove), (cw, ceil), (-cw, ceil), (-wi, cove)]
+    gw, gh = num(car, "gangway_width") / 2, num(car, "gangway_height")
+    for x0, x1, panel in ((s0, s0 + t, s0 + t), (s1 - t, s1, s1 - t)):
+        out.extend(prism_x(x0, x1, end), palette.slot("interior.lining"))
+        out.extend(box(*sorted((panel, panel + (t if panel == x1 else -t))), yf, yf + gh, -gw, gw), palette.slot("interior.window"))
+    return out
+
+
+def interior_fittings(car: Params, doors: Doors, hw: float, ends: tuple[float, float], palette: Palette) -> MeshData:
+    """Benches between the doors, stanchion poles by every door, overhead grab rails with hanging handles over
+    the benches, ceiling light strips and the display housings above the doors."""
+    q: Params = car["interior"]  # type: ignore[assignment]
+    s0, s1 = ends
+    t, wi = num(q, "lining_thickness"), hw - num(car, "vestibule_inset")
+    face = wi - t
+    yf, door_top, ceil = num(car, "floor_height"), num(car, "floor_height") + num(car, "door_height"), num(q, "ceiling_y")
+    n = int(q["pole_segments"])  # type: ignore[arg-type]
+    seat_y = yf + num(q, "seat_height")
+    rail_y, rail_z = yf + num(q, "rail_height"), face - num(q, "rail_from_wall")
+    pitch, ring_r, ht = num(q, "handle_pitch"), num(q, "handle_ring_radius"), num(q, "handle_thickness")
+    out = MeshData()
+    benches = [(a, b) for a, b in spans_between(doors, s0 + t, s1 - t, num(q, "seat_door_gap")) if b - a >= num(q, "bench_min")]
+    for sign in (1, -1):
+        for a, b in benches:
+            out.extend(box(a, b, seat_y - num(q, "seat_thickness"), seat_y, *sorted((sign * face, sign * (face - num(q, "seat_depth"))))), palette.slot("interior.seat"))
+            out.extend(box(a, b, seat_y, yf + num(q, "back_height"), *sorted((sign * face, sign * (face - num(q, "back_thickness"))))), palette.slot("interior.seat"))
+            k = int((b - a) // pitch)
+            for i in range(k):
+                hx = a + (b - a - (k - 1) * pitch) / 2 + i * pitch
+                strap_bottom = rail_y - num(q, "handle_strap")
+                out.extend(box(hx - ht, hx + ht, strap_bottom, rail_y, sign * rail_z - ht / 2, sign * rail_z + ht / 2), palette.slot("mat.stainless"))
+                out.extend(ring_z(hx, strap_bottom - ring_r, sign * rail_z, ring_r, ring_r - 2 * ht, ht, n), palette.slot("mat.stainless"))
+        out.extend(prism_x(s0 + t, s1 - t, circle(rail_y, sign * rail_z, num(q, "rail_radius"), n)), palette.slot("mat.stainless"))
+        pz = sign * (face - num(q, "pole_from_wall"))
+        for c in doors.centres:
+            for px in (c - doors.width / 2 - num(q, "pole_from_door"), c + doors.width / 2 + num(q, "pole_from_door")):
+                out.extend(pole_y(px, pz, num(q, "pole_radius"), yf, ceil, n), palette.slot("mat.stainless"))
+            hw2 = num(q, "display_width") / 2 + num(q, "display_border")
+            y0 = door_top + num(q, "display_gap")
+            out.extend(box(c - hw2, c + hw2, y0, y0 + num(q, "display_height") + 2 * num(q, "display_border"), *sorted((sign * face, sign * (face - num(q, "display_depth"))))), palette.slot("interior.window"))
+        lz, lw = sign * num(q, "light_offset"), num(q, "light_width") / 2
+        out.extend(box(s0 + t, s1 - t, ceil - num(q, "light_depth"), ceil, lz - lw, lz + lw), palette.slot("interior.light"))
+    return out
+
+
+def display_quads(car: Params, doors: Doors, hw: float, sign: int) -> tuple[list[tuple[float, float, float]], list[tuple[int, ...]], list[tuple[float, float]]]:
+    """One screen quad per door on side `sign` (+1 right / +Z), facing the car centreline, corners BL, BR, TR, TL as
+    seen from inside, with UV 0..1 (Blender v up; glTF texcoord (0, 0) = top-left as seen)."""
+    q: Params = car["interior"]  # type: ignore[assignment]
+    w, h = num(q, "display_width"), num(q, "display_height")
+    z = sign * (hw - num(car, "vestibule_inset") - num(q, "lining_thickness") - num(q, "display_depth") - 0.002)
+    y0 = num(car, "floor_height") + num(car, "door_height") + num(q, "display_gap") + num(q, "display_border")
+    verts: list[tuple[float, float, float]] = []
+    faces: list[tuple[int, ...]] = []
+    uvs: list[tuple[float, float]] = []
+    for c in doors.centres:
+        base = len(verts)
+        left, right = c + sign * w / 2, c - sign * w / 2
+        verts += [(left, y0, z), (right, y0, z), (right, y0 + h, z), (left, y0 + h, z)]
+        faces.append((base, base + 1, base + 2, base + 3))
+        uvs += [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]
+    return verts, faces, uvs
+
+
+def interior(part_id: str, car: Params, doors: Doors, hw: float, ends: tuple[float, float], body_mats: dict[str, bpy.types.Material], root: bpy.types.Object) -> None:
+    """`<part>-interior` (extras: when the viewer shows it) with `<part>-interior-saloon` (lining, seats, poles,
+    rails, handles, lights, display housings) and `<part>-interior-display-<right|left>` (the door indicator screens,
+    material interior.display, UV 0..1 per screen; README "Ratangga cars")."""
+    q: Params = car["interior"]  # type: ignore[assignment]
+    mats = {**body_mats, **interior_materials(car)}
+    node = link(bpy.data.objects.new(f"{part_id}-interior", None), root)
+    node["showWhen"] = "doorsOpen or cameraNear"
+    node["hideWhileShown"] = f"{part_id}-vestibules"
+    palette = Palette()
+    data = interior_shell(car, doors, hw, ends, palette)
+    data.extend(interior_fittings(car, doors, hw, ends, palette), None)
+    add_mesh_object(f"{part_id}-interior-saloon", data, palette.tokens, mats, node)
+    for side, sign in (("right", 1), ("left", -1)):
+        verts, faces, uvs = display_quads(car, doors, hw, sign)
+        name = f"{part_id}-interior-display-{side}"
+        mesh = bpy.data.meshes.new(name)
+        mesh.from_pydata([to_blender(v) for v in verts], [], faces)
+        mesh.materials.append(mats["interior.display"])
+        layer = mesh.uv_layers.new(name="UVMap")
+        for poly in mesh.polygons:
+            for k, li in enumerate(poly.loop_indices):
+                layer.data[li].uv = uvs[poly.index * 4 + k]
+        mesh.update()
+        obj = link(bpy.data.objects.new(name, mesh), node)
+        obj["materialToken"] = "interior.display"
+        obj["display"] = "door-indicator"
+        obj["side"] = side
+        obj["doors"] = len(doors.centres)
+        obj["aspect"] = num(q, "display_width") / num(q, "display_height")

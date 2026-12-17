@@ -269,6 +269,10 @@ function car(p: Params, [sx, sy, sz]: Size, shell: ShellLinks, ctx: Context): st
   const endPier = pitch / 2 - width / 2;
   if (!(num(p, "gangway_depth") < endPier)) e.push(`gangway_depth must be < the end pier ${endPier} (car end to first door edge)`);
   if (!(num(p, "gangway_width") < sz && num(p, "floor_height") + num(p, "gangway_height") <= num(p, "eave_height"))) e.push("gangway must fit the cross-section (width < car width, floor_height + gangway_height <= eave_height)");
+  // Interior (decision 135): the display housing fits between the door head and the cove, under the flat ceiling.
+  const q = (p.interior ?? {}) as Params;
+  const housingTop = doorTop + num(q, "display_gap") + num(q, "display_height") + 2 * num(q, "display_border");
+  if (!(housingTop < num(q, "cove_bottom_y") && num(q, "cove_bottom_y") < num(q, "ceiling_y") && num(q, "ceiling_y") < sy)) e.push(`interior: door head + display housing ${+housingTop.toFixed(4)} < cove_bottom_y < ceiling_y < car height ${sy}`);
   return e;
 }
 

@@ -278,3 +278,20 @@ def shade_smooth_by_angle(mesh: bpy.types.Mesh, angle_deg: float) -> None:
     """Smooth shading, with edges sharper than `angle_deg` kept sharp (split normals in glTF)."""
     mesh.shade_smooth()
     mesh.set_sharp_from_angle(angle=math.radians(angle_deg))
+
+
+def screen_texture(material: bpy.types.Material, name: str, rgb: tuple[float, float, float]) -> None:
+    """Blank screen: a tiny flat-colour image as base colour and emission (strength 1) on the default UV map, so the
+    mesh keeps TEXCOORD_0 and the viewer can swap both maps for a runtime canvas."""
+    pixels = np.tile(np.array([*rgb, 1.0], dtype=np.float32), 4 * 4)
+    image = bpy.data.images.new(name, 4, 4, alpha=False, float_buffer=False)
+    image.colorspace_settings.name = "sRGB"
+    image.pixels.foreach_set(pixels)
+    image.pack()
+    tree = material.node_tree
+    tex = tree.nodes.new("ShaderNodeTexImage")
+    tex.image = image
+    bsdf = principled_bsdf(material)
+    tree.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    tree.links.new(tex.outputs["Color"], bsdf.inputs["Emission Color"])
+    bsdf.inputs["Emission Strength"].default_value = 1.0

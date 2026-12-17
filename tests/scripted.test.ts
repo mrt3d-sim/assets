@@ -395,8 +395,8 @@ const CHILDREN: Record<string, string[]> = {
   lift: ["lift-frame", "lift-glass", "lift-doors", "lift-car", "lift-car-body", "lift-car-door"],
   "lift-street": ["lift-street-frame", "lift-street-glass", "lift-street-doors", "lift-street-car", "lift-street-car-body", "lift-street-car-door"],
   "psd-panel": ["psd-panel-jambs", "psd-panel-frame", "psd-panel-fixed-glass", "psd-panel-header-strip", "psd-panel-leaf-left", "psd-panel-leaf-right"],
-  "ratangga-middle": ["ratangga-middle-shell", "ratangga-middle-skirt", "ratangga-middle-gangway"],
-  "ratangga-head": ["ratangga-head-body", "ratangga-head-body-shell", "ratangga-head-body-skirt", "ratangga-head-body-gangway", "ratangga-head-nose", "ratangga-head-nose-shell", "ratangga-head-nose-skirt"],
+  "ratangga-middle": ["ratangga-middle-shell", "ratangga-middle-skirt", "ratangga-middle-gangway", "ratangga-middle-vestibules", "ratangga-middle-interior", "ratangga-middle-interior-saloon", "ratangga-middle-interior-display-right", "ratangga-middle-interior-display-left"],
+  "ratangga-head": ["ratangga-head-body", "ratangga-head-body-shell", "ratangga-head-body-skirt", "ratangga-head-body-gangway", "ratangga-head-body-vestibules", "ratangga-head-body-interior", "ratangga-head-body-interior-saloon", "ratangga-head-body-interior-display-right", "ratangga-head-body-interior-display-left", "ratangga-head-nose", "ratangga-head-nose-shell", "ratangga-head-nose-skirt"],
 };
 
 // Door leaves (livery.door faces of the shell) of one car side: each door spans door_width minus its two edge
@@ -438,6 +438,35 @@ function assertDoorsOnPsdBays(doc: Document, car: string): void {
       }
       const inHole = wall.filter(([x, y, z]) => sign * z > 0 && Math.abs(x - centre) < leaf - 1e-4 && y > p.floor_height! + 1e-4 && y < doorTop - 1e-4);
       assert.deepEqual(inHole, [], `${car} ${side} ${n}: doorway is a hole in the side wall`);
+    }
+  }
+}
+
+// Car interior (decision 135, scripts/blender/ratangga.py interior): `<car>-interior` with its viewer extras; one
+// door indicator screen per door on each side, material interior.display, UV 0..1 per screen with texcoord (0, 0)
+// at the top-left as seen from inside (right side faces -Z, so its left edge is at +X), centred over the door.
+function assertInterior(doc: Document, car: string): void {
+  const find = (n: string) => doc.getRoot().listNodes().find((x) => x.getName() === n);
+  assert.deepEqual(find(`${car}-interior`)?.getExtras(), { showWhen: "doorsOpen or cameraNear", hideWhileShown: `${car}-vestibules` });
+  const p = loadScriptedProps(root).ratangga as Record<string, number> & { interior: Record<string, number> };
+  const [length] = budget.props["ratangga-middle"]?.size ?? [0];
+  for (const [side, sign] of [["right", 1], ["left", -1]] as const) {
+    const screen = find(`${car}-interior-display-${side}`);
+    assert.deepEqual(screen?.getExtras(), { materialToken: "interior.display", display: "door-indicator", side, doors: p.doors_per_side, aspect: p.interior.display_width! / p.interior.display_height! });
+    const prim = screen!.getMesh()!.listPrimitives()[0]!;
+    assert.equal(prim.getMaterial()?.getName(), "interior.display");
+    assert.ok(prim.getMaterial()?.getEmissiveTexture(), "screen texture drives the emission too");
+    const pos = prim.getAttribute("POSITION")!, uv = prim.getAttribute("TEXCOORD_0")!, normal = prim.getAttribute("NORMAL")!;
+    assert.equal(pos.getCount(), 4 * p.doors_per_side!, `${side}: one quad per door`);
+    for (let n = 0; n < p.doors_per_side!; n++) {
+      const centre = -length! / 2 + shell.psd.door_pitch * (n + 0.5);
+      const corners = Array.from({ length: pos.getCount() }, (_, i) => ({ p: pos.getElement(i, [0, 0, 0]), uv: uv.getElement(i, [0, 0]), n: normal.getElement(i, [0, 0, 0]) })).filter((c) => Math.abs(c.p[0]! - centre) < 1);
+      assert.equal(corners.length, 4, `${side} ${n + 1}: quad over the door`);
+      const tl = corners.find((c) => c.uv[0] === 0 && c.uv[1] === 0)!, br = corners.find((c) => c.uv[0] === 1 && c.uv[1] === 1)!;
+      assert.ok(tl.p[1]! > br.p[1]! && sign * (tl.p[0]! - br.p[0]!) > 0, `${side} ${n + 1}: texcoord (0, 0) top-left as seen from inside`);
+      assert.ok(Math.abs((tl.p[0]! + br.p[0]!) / 2 - centre) < 1e-4, `${side} ${n + 1}: centred on the door`);
+      assert.ok(Math.abs(Math.abs(tl.p[0]! - br.p[0]!) / (tl.p[1]! - br.p[1]!) - p.interior.display_width! / p.interior.display_height!) < 1e-3, `${side} ${n + 1}: aspect`);
+      assert.ok(corners.every((c) => Math.sign(c.n[2]!) === -sign), `${side} ${n + 1}: faces the car centreline`);
     }
   }
 }
@@ -485,6 +514,8 @@ test("scripted props: exact budget size, placement convention, within face budge
     await assertGateMoves(await readGlb(join(a, "ticket-gate-wide.glb")), "ticket-gate-wide");
 
     assertDoorsOnPsdBays(await readGlb(join(a, "ratangga-middle.glb")), "ratangga-middle");
+    assertInterior(await readGlb(join(a, "ratangga-middle.glb")), "ratangga-middle");
+    assertInterior(await readGlb(join(a, "ratangga-head.glb")), "ratangga-head-body");
     const head = await readGlb(join(a, "ratangga-head.glb"));
     assertDoorsOnPsdBays(head, "ratangga-head-body");
     const nose = head.getRoot().listNodes().find((n) => n.getName() === "ratangga-head-nose");

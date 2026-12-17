@@ -71,7 +71,7 @@ ratangga:
   vestibule_inset:
     value: 0.08
     unit: m
-    assumption: "dark vestibule face behind the leaves, seen through an open door (no car interior is modelled); rendering choice"
+    assumption: "dark vestibule face behind the leaves (node <car>-vestibules, hidden while the interior shows); the interior lining stands on its back plane; rendering choice"
   stripe_bottom:
     value: 1.8
     unit: m
@@ -175,6 +175,160 @@ ratangga:
   headlight_emission:
     value: 1.0
     assumption: "emissive strength of the headlight lens (KHR_materials_emissive_strength not needed at 1.0)"
+  # Car interior (decision 135): node `<car>-interior` inside each car body (README "Ratangga cars"), shown by the
+  # viewer only while the doors are open or the camera is near; `<car>-vestibules` (the dark boxes behind the doors)
+  # is hidden while it shows. The lining stands on the vestibule back plane (vestibule_inset inside the side wall).
+  # Heights above the car floor unless named `_y` (above rail). Generic, Ratangga-plausible; no operator marks.
+  interior:
+    floor_thickness:
+      value: 0.05
+      unit: m
+      assumption: "interior floor slab under the car floor line; rendering choice"
+    lining_thickness:
+      value: 0.01
+      unit: m
+      assumption: "side lining, cove, ceiling and end wall panels; rendering choice"
+    cove_bottom_y:
+      value: 3.3
+      unit: m
+      assumption: "top of the flat side lining where the ceiling cove starts, above rail; inside the 3.2 m eave + roof curve"
+    ceiling_y:
+      value: 3.45
+      unit: m
+      assumption: "flat ceiling above rail (2.3 m clear above the 1.15 m floor); unpublished"
+    ceiling_half_width:
+      value: 1.0
+      unit: m
+      assumption: "half width of the flat ceiling; the cove slopes from the lining up to it"
+    seat_height:
+      value: 0.43
+      unit: m
+      assumption: "longitudinal bench seat top above the floor; typical metro bench"
+    seat_depth:
+      value: 0.45
+      unit: m
+      assumption: "bench seat depth from the lining"
+    seat_thickness:
+      value: 0.08
+      unit: m
+      assumption: "bench seat cushion thickness"
+    back_height:
+      value: 0.85
+      unit: m
+      assumption: "backrest top above the floor"
+    back_thickness:
+      value: 0.06
+      unit: m
+      assumption: "backrest thickness off the lining"
+    seat_door_gap:
+      value: 0.25
+      unit: m
+      assumption: "bench end clear of the door edge (standing space by the door)"
+    bench_min:
+      value: 0.9
+      unit: m
+      assumption: "shorter leftover bench spans at the car ends are left out"
+    pole_radius:
+      value: 0.016
+      unit: m
+      assumption: "stainless stanchion pole radius (32 mm tube)"
+    pole_segments:
+      value: 6
+      assumption: "sides per pole, rail and handle ring; cheap at viewing distance"
+    pole_from_door:
+      value: 0.12
+      unit: m
+      assumption: "stanchion pole centre past each door edge along the car, floor to ceiling, two per door"
+    pole_from_wall:
+      value: 0.6
+      unit: m
+      assumption: "stanchion pole centre in from the lining (in front of the bench end)"
+    rail_height:
+      value: 1.9
+      unit: m
+      assumption: "overhead grab rail centre above the floor"
+    rail_radius:
+      value: 0.0125
+      unit: m
+      assumption: "overhead grab rail radius (25 mm tube)"
+    rail_from_wall:
+      value: 0.35
+      unit: m
+      assumption: "overhead grab rail centre in from the lining, over the bench fronts, one per side along the car"
+    handle_pitch:
+      value: 0.5
+      unit: m
+      assumption: "hanging handle spacing along the grab rail, over the benches only"
+    handle_strap:
+      value: 0.2
+      unit: m
+      assumption: "strap length from the rail to the ring"
+    handle_ring_radius:
+      value: 0.06
+      unit: m
+      assumption: "outer radius of the hanging handle ring"
+    handle_thickness:
+      value: 0.015
+      unit: m
+      assumption: "handle ring and strap thickness"
+    light_width:
+      value: 0.12
+      unit: m
+      assumption: "ceiling light strip width, two strips along the car"
+    light_offset:
+      value: 0.45
+      unit: m
+      assumption: "ceiling light strip centre off the car centreline"
+    light_depth:
+      value: 0.02
+      unit: m
+      assumption: "light strip depth below the ceiling"
+    light_emission:
+      value: 2.0
+      assumption: "emissive strength, as the station LED strips (params/shell.yaml lighting.led.emissive_strength)"
+    display_width:
+      value: 0.64
+      unit: m
+      assumption: "door indicator screen width above each door (4:1 with display_height); unpublished"
+    display_height:
+      value: 0.16
+      unit: m
+      assumption: "door indicator screen height; unpublished"
+    display_border:
+      value: 0.04
+      unit: m
+      assumption: "housing border round the screen"
+    display_depth:
+      value: 0.1
+      unit: m
+      assumption: "housing depth out of the lining"
+    display_gap:
+      value: 0.03
+      unit: m
+      assumption: "housing bottom above the door head"
+    reveal:
+      value: 0.02
+      unit: m
+      assumption: "stainless door reveal width round each doorway (closes the lining-to-body gap)"
+    colours:
+      lining:
+        value: "#E3E6E9"
+        assumption: "light grey melamine lining, ceiling and end walls (generic metro interior)"
+      floor:
+        value: "#5D636A"
+        assumption: "dark grey vinyl floor"
+      seat:
+        value: "#2E5F9E"
+        assumption: "blue bench seats, in the livery stripe family; seat colour unpublished"
+      window:
+        value: "#141A24"
+        assumption: "window band seen from inside (dark glass)"
+      light:
+        value: "#FFFEFA"
+        assumption: "cool-white light strip, as the station LED colour"
+      display:
+        value: "#0B1220"
+        assumption: "blank screen; the viewer draws the door indicator text on it at runtime"
 
 props:
   sign-frame:
