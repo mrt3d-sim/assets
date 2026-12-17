@@ -43,7 +43,7 @@ All implemented. Props are scripted (Blender); Tripo3D is only for the head-car 
 ## Rules
 
 - No credentials in any file, commit or prompt. Tripo3D key comes from the environment (`.env.example` lists names only).
-- Public sources only; no internal systems, no credentials. Reference data only from public https://www.jakartamrt.co.id or cited public sources, or the owner's own photos.
+- Public sources only; no internal systems, no credentials. Reference data only from public https://www.jakartamrt.co.id or https://bisnis.jakartamrt.co.id (decision 127), other cited public sources, or the owner's own photos.
 - No MRT Jakarta logo: the splash and sign-band mark are the original "MRT3D Sim" project mark.
 - Never use the defective Bundaran HI "Tentang Stasiun" or Metromini content.
 - Every parameter has a source URL or an `assumption` note (ASSET-02).
