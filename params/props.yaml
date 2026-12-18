@@ -310,6 +310,35 @@ ratangga:
       value: 0.02
       unit: m
       assumption: "stainless door reveal width round each doorway (closes the lining-to-body gap)"
+    # End screens (draft screens): a glass panel in a stainless frame at every bench end beside a door, as in modern
+    # metro cars; bench ends at the car end walls get none (the wall closes them).
+    screen_width:
+      value: 0.55
+      unit: m
+      assumption: "end screen reach from the lining, a little past the 0.45 m seat front; unpublished"
+    screen_bottom:
+      value: 0.2
+      unit: m
+      assumption: "end screen bottom above the floor (floor kept clear for cleaning); unpublished"
+    screen_top:
+      value: 1.8
+      unit: m
+      assumption: "end screen top above the floor, below the overhead grab rail (rail_height 1.9 m); unpublished"
+    screen_frame:
+      value: 0.04
+      unit: m
+      assumption: "stainless frame member width round the glass"
+    screen_depth:
+      value: 0.04
+      unit: m
+      assumption: "frame depth along the car; the screen stands at the bench end, on the door side"
+    screen_glass:
+      value: 0.01
+      unit: m
+      assumption: "glass panel thickness, centred in the frame"
+    screen_glass_alpha:
+      value: 0.35
+      assumption: "end screen glass opacity (glTF alphaMode BLEND); clear glass, rendering choice"
     colours:
       lining:
         value: "#E3E6E9"
@@ -329,6 +358,9 @@ ratangga:
       display:
         value: "#0B1220"
         assumption: "blank screen; the viewer draws the door indicator text on it at runtime"
+      screen_glass:
+        value: "#DCE8EC"
+        assumption: "end screen glass, faintly tinted clear (alpha screen_glass_alpha)"
 
 props:
   sign-frame:

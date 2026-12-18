@@ -273,6 +273,11 @@ function car(p: Params, [sx, sy, sz]: Size, shell: ShellLinks, ctx: Context): st
   const q = (p.interior ?? {}) as Params;
   const housingTop = doorTop + num(q, "display_gap") + num(q, "display_height") + 2 * num(q, "display_border");
   if (!(housingTop < num(q, "cove_bottom_y") && num(q, "cove_bottom_y") < num(q, "ceiling_y") && num(q, "ceiling_y") < sy)) e.push(`interior: door head + display housing ${+housingTop.toFixed(4)} < cove_bottom_y < ceiling_y < car height ${sy}`);
+  // End screens: under the grab rail, clear of the door pole, glass inside the frame.
+  if (!(num(q, "screen_top") < num(q, "rail_height") - num(q, "rail_radius"))) e.push("interior: screen_top must be < rail_height - rail_radius (under the grab rail)");
+  if (!(num(q, "screen_depth") < num(q, "seat_door_gap") - num(q, "pole_from_door") - num(q, "pole_radius"))) e.push("interior: screen_depth must be < seat_door_gap - pole_from_door - pole_radius (clear of the door pole)");
+  if (!(num(q, "screen_bottom") + 2 * num(q, "screen_frame") < num(q, "screen_top") && num(q, "screen_glass") < num(q, "screen_depth"))) e.push("interior: screen_bottom + 2 x screen_frame < screen_top and screen_glass < screen_depth");
+  if (!(num(q, "screen_glass_alpha") > 0 && num(q, "screen_glass_alpha") < 1)) e.push("interior: screen_glass_alpha must be in (0, 1)");
   return e;
 }
 

@@ -13,7 +13,8 @@ frame) closed by two leaves, pocket doors just inside the wall, in front of a da
 `<car>-vestibules`, hidden by the viewer while the interior shows). `<car>-interior` (decision 135) holds the car
 interior; see interior(). Each leaf is its own node `<car>-door-<side>-<n><a|b>` under `<car>-doors-<side>` (side right =
 +Z, left = -Z; n = 1..doors_per_side from -X; a = the -X leaf, b = the +X leaf) with extras slideAxis "x" /
-slideDistance (open = translate by it, into the wall pocket), the psd-panel leaf convention. A leaf is one
+slideDistance (open = translate by it, into the wall pocket, the psd-panel leaf convention) and side; the group
+carries side and sideNormal. Right / left = as seen facing +X (the head car's cab direction) with +Y up. A leaf is one
 primitive: material `livery.door-leaf` (the door finish) with the livery as vertex colours (COLOR_0), so a car
 costs one draw call per leaf.
 """
@@ -234,9 +235,19 @@ def add(name: str, data: MeshData, palette: Palette, mats: dict[str, bpy.types.M
 
 
 def leaf_ring(car: Params, z_out: float, z_in: float) -> Ring:
-    """Leaf cross-section: the outer face split on the side-wall rows between floor and door top, flat back."""
+    """Leaf cross-section: the outer face split on the side-wall rows between floor and door top, then the inside
+    face (seen from the saloon) split on the same rows, top to bottom."""
     rows = [y for y in wall_rows(car, []) if door_row(car, y)]
-    return [*((z_out, y) for y in rows), (z_in, rows[-1]), (z_in, rows[0])]
+    return [*((z_out, y) for y in rows), *((z_in, y) for y in reversed(rows))]
+
+
+def inner_material(car: Params, doors: Doors, x: float, y: float) -> str:
+    """Leaf inside face: dark centre seam, door window pane, else the stainless leaf (no exterior stripe)."""
+    c = doors.at(x)
+    if c is not None and doors.seam_at(x, c):
+        return "livery.window_band"
+    pane = num(car, "window_bottom") + num(car, "window_inset") <= y <= num(car, "window_top") - num(car, "window_inset")
+    return "livery.glass" if pane else "livery.door"
 
 
 def vestibules(car: Params, doors: Doors, hw: float, body: tuple[float, float]) -> MeshData:
@@ -258,13 +269,16 @@ def door_leaves(part_id: str, car: Params, doors: Doors, hw: float, mats: dict[s
     lw, s = doors.leaf, doors.seam
     for side, sign in (("right", 1), ("left", -1)):
         group = link(bpy.data.objects.new(f"{part_id}-doors-{side}", None), root)
+        group["side"] = side
+        group["sideNormal"] = [0, 0, sign]
         ring = [(sign * z, y) for z, y in leaf_ring(car, z_out, z_in)]
-        outer = len(ring) - 3
+        rows = len(ring) // 2
 
         def cell(x: float, k: int) -> str:
-            if 0 <= k < outer:
-                return side_material(car, doors, [], x, (ring[k][1] + ring[k + 1][1]) / 2)
-            return "livery.door"
+            if k < 0 or k in (rows - 1, len(ring) - 1):
+                return "livery.door"
+            y = (ring[k][1] + ring[k + 1][1]) / 2
+            return side_material(car, doors, [], x, y) if k < rows - 1 else inner_material(car, doors, x, y)
 
         for n, c in enumerate(doors.centres, start=1):
             for leaf, direction in (("a", -1), ("b", 1)):
@@ -272,6 +286,7 @@ def door_leaves(part_id: str, car: Params, doors: Doors, hw: float, mats: dict[s
                 node = link(bpy.data.objects.new(name, None), group)
                 node["slideAxis"] = "x"
                 node["slideDistance"] = direction * lw
+                node["side"] = side
                 xs = sorted(round(c + direction * d, 6) for d in (0.0, s / 2, lw))
                 palette = Palette()
                 data = extrude(ring, xs, cell, palette, (True, True))
@@ -477,6 +492,10 @@ def interior_materials(car: Params) -> dict[str, bpy.types.Material]:
         bsdf.inputs["Roughness"].default_value = 0.5
         if name == "light":
             compat.set_emission(mat, hex_to_linear(hex_colour), num(q, "light_emission"))
+        if name == "screen_glass":
+            bsdf.inputs["Alpha"].default_value = num(q, "screen_glass_alpha")
+            bsdf.inputs["Roughness"].default_value = 0.05
+            compat.set_alpha_blend(mat)
         if name == "display":
             compat.screen_texture(mat, f"interior.{name}", tuple(int(hex_colour[i : i + 2], 16) / 255 for i in (1, 3, 5)))  # type: ignore[arg-type]
         mats[f"interior.{name}"] = mat
@@ -540,6 +559,9 @@ def interior_fittings(car: Params, doors: Doors, hw: float, ends: tuple[float, f
     benches = [(a, b) for a, b in spans_between(doors, s0 + t, s1 - t, num(q, "seat_door_gap")) if b - a >= num(q, "bench_min")]
     for sign in (1, -1):
         for a, b in benches:
+            for x, outward in ((a, -1), (b, 1)):
+                if x not in (s0 + t, s1 - t):
+                    out.extend(end_screen(q, x, outward, sign, face, yf, palette), None)
             out.extend(box(a, b, seat_y - num(q, "seat_thickness"), seat_y, *sorted((sign * face, sign * (face - num(q, "seat_depth"))))), palette.slot("interior.seat"))
             out.extend(box(a, b, seat_y, yf + num(q, "back_height"), *sorted((sign * face, sign * (face - num(q, "back_thickness"))))), palette.slot("interior.seat"))
             k = int((b - a) // pitch)
@@ -558,6 +580,27 @@ def interior_fittings(car: Params, doors: Doors, hw: float, ends: tuple[float, f
             out.extend(box(c - hw2, c + hw2, y0, y0 + num(q, "display_height") + 2 * num(q, "display_border"), *sorted((sign * face, sign * (face - num(q, "display_depth"))))), palette.slot("interior.window"))
         lz, lw = sign * num(q, "light_offset"), num(q, "light_width") / 2
         out.extend(box(s0 + t, s1 - t, ceil - num(q, "light_depth"), ceil, lz - lw, lz + lw), palette.slot("interior.light"))
+    return out
+
+
+def end_screen(q: Params, x: float, outward: int, sign: int, face: float, yf: float, palette: Palette) -> MeshData:
+    """Draft screen at the bench end `x` on the door side (`outward` -1 / +1 along X) of side `sign`: a stainless
+    frame (wall post, front post, top and bottom rails) round a glass panel, `screen_width` out from the lining."""
+    d, f, g = num(q, "screen_depth"), num(q, "screen_frame"), num(q, "screen_glass")
+    x0, x1 = sorted((x, x + outward * d))
+    xm = (x0 + x1) / 2
+    y0, y1 = yf + num(q, "screen_bottom"), yf + num(q, "screen_top")
+    z_wall, z_front = sign * face, sign * (face - num(q, "screen_width"))
+    zf = sign * f
+
+    def zs(a: float, b: float) -> tuple[float, float]:
+        return tuple(sorted((a, b)))  # type: ignore[return-value]
+
+    steel = palette.slot("mat.stainless")
+    out = MeshData()
+    for part in (box(x0, x1, y0, y1, *zs(z_wall, z_wall - zf)), box(x0, x1, y0, y1, *zs(z_front, z_front + zf)), box(x0, x1, y1 - f, y1, *zs(z_wall - zf, z_front + zf)), box(x0, x1, y0, y0 + f, *zs(z_wall - zf, z_front + zf))):
+        out.extend(part, steel)
+    out.extend(box(xm - g / 2, xm + g / 2, y0 + f, y1 - f, *zs(z_wall - zf, z_front + zf)), palette.slot("interior.screen_glass"))
     return out
 
 

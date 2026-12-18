@@ -209,6 +209,8 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
     [setCar("window_top", 3.1), /door top 3 \(floor_height \+ door_height\) must be between window_top and eave_height/],
     [setCar("livery.stripe", "blue"), /ratangga-middle: livery\.stripe must be an sRGB hex colour/],
     [setCar("finish.glass", [0, 2]), /finish\.glass must be \[metallic, roughness\] in 0\.\.1/],
+    [setCar("interior.screen_top", 1.9), /screen_top must be < rail_height - rail_radius/],
+    [setCar("interior.screen_depth", 0.2), /screen_depth must be < seat_door_gap - pole_from_door - pole_radius/],
     [(d) => delete d.ratangga, /ratangga-middle: the shared ratangga block is missing/],
     [set("ratangga-head", "nose", "ai"), /ratangga-head: nose must be tripo or scripted, got "ai"/],
     [set("ratangga-head", "rake_deg", 40), /ratangga-head: rake_deg must be in \[0, 45\)|front setback .* must be < nose length 1\.5/],
@@ -415,13 +417,14 @@ function assertDoorsOnPsdBays(doc: Document, car: string): void {
   for (const [side, sign] of [["right", 1], ["left", -1]] as const) {
     const group = doc.getRoot().listNodes().find((n) => n.getName() === `${car}-doors-${side}`);
     assert.equal(group?.listChildren().length, 2 * p.doors_per_side!, `${car}-doors-${side}: two leaves per door`);
+    assert.deepEqual(group?.getExtras(), { side, sideNormal: [0, 0, sign] }, `${car}-doors-${side}: extras`);
     for (let n = 1; n <= p.doors_per_side!; n++) {
       const centre = -length / 2 + pitch * (n - 0.5);
       const boxes: Box[] = (["a", "b"] as const).map((l, i): Box => {
         const name = `${car}-door-${side}-${n}${l}`;
         const node = doc.getRoot().listNodes().find((x) => x.getName() === name);
         assert.equal(node?.getParentNode(), group, `${name}: under ${car}-doors-${side}`);
-        assert.deepEqual(node?.getExtras(), { slideAxis: "x", slideDistance: (i === 0 ? -1 : 1) * leaf }, `${name}: extras`);
+        assert.deepEqual(node?.getExtras(), { slideAxis: "x", slideDistance: (i === 0 ? -1 : 1) * leaf, side }, `${name}: extras`);
         const prims = node?.listChildren()[0]?.getMesh()?.listPrimitives() ?? [];
         assert.equal(prims.length, 1, `${name}: one primitive (one draw call)`);
         assert.equal(prims[0]?.getMaterial()?.getName(), "livery.door-leaf", `${name}: material`);
@@ -432,6 +435,8 @@ function assertDoorsOnPsdBays(doc: Document, car: string): void {
       assert.ok(Math.abs((a.min[0]! + b.max[0]!) / 2 - centre) < 1e-4, `${car} ${side} ${n}: door centre on PSD bay ${centre}`);
       assert.ok(Math.abs(b.max[0]! - a.min[0]! - 2 * leaf) < 1e-4 && Math.abs(a.max[0]! - b.min[0]!) < 1e-4, `${car} ${side} ${n}: two leaves meeting at the centre`);
       assert.ok(a.min[0]! - leaf > centre - pitch / 2 && b.max[0]! + leaf < centre + pitch / 2, `${car} ${side} ${n}: open leaves stay within the bay pitch`);
+      const inside = (["a", "b"] as const).flatMap((l) => nodeVerts(doc, `${car}-door-${side}-${n}${l}-panel`)).filter(([, , z]) => Math.abs(sign * z - (width / 2 - p.door_leaf_inset! - p.door_leaf_depth!)) < 1e-4);
+      assert.ok(inside.some(([, y]) => Math.abs(y - p.window_bottom! - p.window_inset!) < 1e-4), `${car} ${side} ${n}: leaf inside face split at the door window`);
       for (const bx of boxes) {
         assert.ok(sign * bx.min[2]! > 0 && sign * bx.max[2]! < width / 2, `${car} ${side} ${n}: leaf on the ${side} side, inside the wall`);
         assert.ok(Math.abs(bx.min[1]! - p.floor_height!) < 1e-4 && Math.abs(bx.max[1]! - doorTop) < 1e-4, `${car} ${side} ${n}: floor to door top`);
@@ -449,7 +454,24 @@ function assertInterior(doc: Document, car: string): void {
   const find = (n: string) => doc.getRoot().listNodes().find((x) => x.getName() === n);
   assert.deepEqual(find(`${car}-interior`)?.getExtras(), { showWhen: "doorsOpen or cameraNear", hideWhileShown: `${car}-vestibules` });
   const p = loadScriptedProps(root).ratangga as Record<string, number> & { interior: Record<string, number> };
-  const [length] = budget.props["ratangga-middle"]?.size ?? [0];
+  const [length, , width] = budget.props["ratangga-middle"]?.size ?? [0, 0, 0];
+  const q = p.interior;
+  const saloon = find(`${car}-interior-saloon`)!.getMesh()!.listPrimitives();
+  const glass = saloon.find((x) => x.getMaterial()?.getName() === "interior.screen_glass");
+  assert.equal(glass?.getMaterial()?.getAlphaMode(), "BLEND", "end screen glass blends");
+  const gpos = glass!.getAttribute("POSITION")!;
+  const gv = Array.from({ length: gpos.getCount() }, (_, i) => gpos.getElement(i, [0, 0, 0]));
+  const face = width! / 2 - p.vestibule_inset! - q.lining_thickness!;
+  const edges = Array.from({ length: p.doors_per_side! }, (_, n) => -length! / 2 + shell.psd.door_pitch * (n + 0.5)).flatMap((c) => [c - p.door_width! / 2, c + p.door_width! / 2]);
+  // Head body: the last +X door edge has no bench beyond it (the nose joint), so one screen less per side.
+  const expected = car === "ratangga-middle" ? edges.length : edges.length - 1;
+  for (const sign of [1, -1]) {
+    const mine = gv.filter(([, , z]) => sign * z > 0);
+    assert.ok(mine.every(([, , z]) => sign * z <= face + 1e-4 && sign * z >= face - q.screen_width! - 1e-4), `${car} ${sign}: screens reach screen_width from the lining`);
+    assert.ok(mine.every(([x]) => edges.some((e) => Math.abs(Math.abs(x - e) - q.seat_door_gap! + q.screen_depth! / 2) < q.screen_glass!)), `${car} ${sign}: each screen at a bench end beside a door`);
+    const key = (x: number) => { const e = edges.reduce((m, v) => (Math.abs(x - v) < Math.abs(x - m) ? v : m)); return `${e}${Math.sign(x - e)}`; };
+    assert.equal(new Set(mine.map(([x]) => key(x!))).size, expected, `${car} ${sign}: one screen per bench end at a door`);
+  }
   for (const [side, sign] of [["right", 1], ["left", -1]] as const) {
     const screen = find(`${car}-interior-display-${side}`);
     assert.deepEqual(screen?.getExtras(), { materialToken: "interior.display", display: "door-indicator", side, doors: p.doors_per_side, aspect: p.interior.display_width! / p.interior.display_height! });
