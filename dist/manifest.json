@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 25130109,
+  "payloadBytes": 25468669,
   "assets": [
     {
       "id": "shell",
@@ -15,8 +15,8 @@
         {
           "level": 0,
           "path": "shell.glb",
-          "bytes": 4853484,
-          "triangles": 41620,
+          "bytes": 4929468,
+          "triangles": 46868,
           "simplifier": {
             "mode": "none",
             "error": null,
@@ -49,6 +49,9 @@
         "SHELL-concourse-ceiling",
         "SHELL-concourse-floor",
         "SHELL-concourse-walls",
+        "SHELL-entrance-A",
+        "SHELL-entrance-B",
+        "SHELL-floor-bands",
         "SHELL-glass",
         "SHELL-kiosks",
         "SHELL-led-strips",
@@ -56,12 +59,14 @@
         "SHELL-passage-ceiling",
         "SHELL-passage-floor",
         "SHELL-passage-walls",
+        "SHELL-pavement",
         "SHELL-platform-ceiling",
         "SHELL-platform-floor",
         "SHELL-platform-walls",
         "SHELL-psd-rail-1",
         "SHELL-psd-rail-2",
         "SHELL-rails",
+        "SHELL-road",
         "SHELL-staff-door-1",
         "SHELL-staff-door-1-leaf",
         "SHELL-staff-door-2",
@@ -1106,37 +1111,37 @@
         {
           "level": 0,
           "path": "props/ratangga-head.lod0.glb",
-          "bytes": 44188,
-          "triangles": 3596,
+          "bytes": 87208,
+          "triangles": 7540,
           "simplifier": {
             "mode": "none",
             "error": null,
             "target": 50000,
-            "reached": 3596
+            "reached": 7540
           }
         },
         {
           "level": 1,
           "path": "props/ratangga-head.lod1.glb",
-          "bytes": 40924,
-          "triangles": 1998,
+          "bytes": 84068,
+          "triangles": 5958,
           "simplifier": {
             "mode": "standard",
             "error": 0.02,
-            "target": 1798,
-            "reached": 1998
+            "target": 3770,
+            "reached": 5958
           }
         },
         {
           "level": 2,
           "path": "props/ratangga-head.lod2.glb",
-          "bytes": 37216,
-          "triangles": 1213,
+          "bytes": 80308,
+          "triangles": 5146,
           "simplifier": {
             "mode": "standard",
             "error": 0.02,
-            "target": 719,
-            "reached": 1213
+            "target": 1508,
+            "reached": 5146
           }
         }
       ],
@@ -1186,37 +1191,37 @@
         {
           "level": 0,
           "path": "props/ratangga-middle.lod0.glb",
-          "bytes": 31900,
-          "triangles": 2968,
+          "bytes": 76312,
+          "triangles": 7200,
           "simplifier": {
             "mode": "none",
             "error": null,
             "target": 50000,
-            "reached": 2968
+            "reached": 7200
           }
         },
         {
           "level": 1,
           "path": "props/ratangga-middle.lod1.glb",
-          "bytes": 30196,
-          "triangles": 1688,
+          "bytes": 74688,
+          "triangles": 5936,
           "simplifier": {
             "mode": "standard",
             "error": 0.02,
-            "target": 1484,
-            "reached": 1688
+            "target": 3600,
+            "reached": 5936
           }
         },
         {
           "level": 2,
           "path": "props/ratangga-middle.lod2.glb",
-          "bytes": 27728,
-          "triangles": 1099,
+          "bytes": 72144,
+          "triangles": 5319,
           "simplifier": {
             "mode": "standard",
             "error": 0.02,
-            "target": 593,
-            "reached": 1099
+            "target": 1440,
+            "reached": 5319
           }
         }
       ],
