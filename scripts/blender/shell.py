@@ -1,4 +1,4 @@
-"""ASSET-01: build the Bundaran HI Bank Jakarta station shell headless and export GLB.
+"""ASSET-01: build the Bundaran HI station shell headless and export GLB.
 
 Usage: blender -b --factory-startup --python scripts/blender/shell.py -- <params.json> <out.glb>
 

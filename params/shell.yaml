@@ -1,4 +1,4 @@
-# Bundaran HI Bank Jakarta shell parameters (ASSET-02). Single input for scripts/blender/shell.py.
+# Bundaran HI shell parameters (ASSET-02). Single input for scripts/blender/shell.py.
 # Concept/demo, data simulated. Metres, glTF frame: origin = platform centre on the B2 platform finished
 # floor, +X north (box length), +Y up, +Z east (box width). Rotation 0 = along +X. The box is not centred on
 # x = 0: its centre is box.centre_x (the 140 m platform stays centred on x = 0).
