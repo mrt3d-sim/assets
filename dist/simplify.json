@@ -15,37 +15,37 @@
     "mode": "none",
     "error": null,
     "target": 50000,
-    "reached": 7540
+    "reached": 8860
   },
   "props/ratangga-head.lod1.glb": {
     "mode": "standard",
     "error": 0.02,
-    "target": 3770,
-    "reached": 5958
+    "target": 4430,
+    "reached": 6990
   },
   "props/ratangga-head.lod2.glb": {
     "mode": "standard",
     "error": 0.02,
-    "target": 1508,
-    "reached": 5146
+    "target": 1772,
+    "reached": 6178
   },
   "props/ratangga-middle.lod0.glb": {
     "mode": "none",
     "error": null,
     "target": 50000,
-    "reached": 7200
+    "reached": 8640
   },
   "props/ratangga-middle.lod1.glb": {
     "mode": "standard",
     "error": 0.02,
-    "target": 3600,
-    "reached": 5936
+    "target": 4320,
+    "reached": 7088
   },
   "props/ratangga-middle.lod2.glb": {
     "mode": "standard",
     "error": 0.02,
-    "target": 1440,
-    "reached": 5319
+    "target": 1728,
+    "reached": 6471
   },
   "props/escalator.lod0.glb": {
     "mode": "none",
