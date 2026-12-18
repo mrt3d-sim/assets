@@ -305,9 +305,15 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   box 80 mm in (node `<car>-vestibules`, one mesh, `livery.window_band`; hide it while the interior shows). Nodes, per car (`<car>` = `ratangga-middle` or `ratangga-head-body`):
   `<car>-doors-right` (+Z) and `<car>-doors-left` (-Z), each with eight leaf children `<car>-door-<side>-<n><a|b>`:
   n = 1..4 from -X (door centres -7.5, -2.5, 2.5, 7.5 m, the PSD bays), a = the -X leaf, b = the +X leaf. Leaf
-  extras `{ "slideAxis": "x", "slideDistance": -0.63 | 0.63 }` (the psd-panel convention, leaf width = door_width /
-  2 - door_seam): translating a leaf by it opens it into the wall pocket, a 1.26 m clear doorway; leaf transforms
-  are identity at rest. Each leaf has one child mesh `<leaf>-panel` with ONE opaque primitive: material
+  extras `{ "slideAxis": "x", "slideDistance": -0.63 | 0.63, "side": "right" | "left" }` (the psd-panel convention,
+  leaf width = door_width / 2 - door_seam): translating a leaf by it opens it into the wall pocket, a 1.26 m clear
+  doorway; leaf transforms are identity at rest. Group extras `{ "side": "right", "sideNormal": [0, 0, 1] }` /
+  `{ "side": "left", "sideNormal": [0, 0, -1] }`: the side's outward normal in the car frame.
+  **Side convention:** right / left as seen standing in the car facing +X (the head car's cab direction) with +Y up:
+  right = +Z, left = -Z, in every car's own frame (a car rotated 180° about Y swaps them in world terms). Open one
+  side only, the one facing the platform: transform `sideNormal` by the car's world rotation and open the group
+  whose world normal points at the platform. Both sides carry leaves; each leaf's inside face (seen from the
+  saloon) has the door window pane (`livery.glass`), the dark centre seam and stainless elsewhere, no stripe. Each leaf has one child mesh `<leaf>-panel` with ONE opaque primitive: material
   `livery.door-leaf` (door finish, metallic 1, roughness 0.3) with the door, dark window, seam and stripe colours
   as vertex colours (`COLOR_0`, linear); three.js `GLTFLoader` sets `vertexColors` from it. Draw calls: 16 more
   per car (one per leaf). The leading car's platform side is right or left depending on the travel direction (the
@@ -321,16 +327,20 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   `interior.seat`, `interior.light` (emissive 2.0), `mat.stainless`): floor, side lining 80 mm inside the wall with
   a dark window band and the doorways open (stainless reveals), cove and flat ceiling (y 3.45), end walls with a dark
   gangway / cab door panel, longitudinal bench seats between the doors, two stanchion poles by each door, an overhead
-  grab rail per side with hanging handles over the benches, two ceiling light strips and a display housing above
-  every door. `<car>-interior-display-right` (+Z) and `-left` (-Z): the door indicator screens, ONE quad per door
+  grab rail per side with hanging handles over the benches, two ceiling light strips, a display housing above
+  every door and an end screen (draft screen) at every bench end beside a door: a stainless frame (`mat.stainless`)
+  round a glass panel (`interior.screen_glass`, alphaMode BLEND, alpha 0.35), 0.55 m out from the lining, 0.2 to
+  1.8 m above the floor, on the door side of the bench end (bench ends at the car end walls have none). Middle car 16
+  screens, head body 14; all in the saloon mesh (one more primitive, so one more draw call per shown car). `<car>-interior-display-right` (+Z) and `-left` (-Z): the door indicator screens, ONE quad per door
   (n = 1..4 from -X, centred over the door), material `interior.display` (a 4 x 4 blank texture as base colour and
   emission, strength 1), `TEXCOORD_0` 0..1 per quad; extras `{ display: "door-indicator", side, doors: 4, aspect: 4 }`.
   Screen 0.64 x 0.16 m (aspect 4:1, e.g. a 512 x 128 canvas), lower edge 0.07 m above the door head (y 3.07). UV
   orientation: texcoord (0, 0) is the screen's top-left as seen from inside the car (the right side faces -Z, so its
   left edge is at +X), so a `CanvasTexture` with `flipY = false` (as for glTF textures) shows upright, unmirrored.
   Drive it with `material.map = material.emissiveMap = canvasTexture`, `material.emissive = white` (clone the
-  material per side or per car to show different text). Triangles: about 4,250 per car (seats, poles, rails,
-  handles, lights, housings); the screens are 8 triangles per side.
+  material per side or per car to show different text). Triangles: about 5,200 per car (seats, poles, rails,
+  handles, lights, housings, end screens: 60 each); the screens are 8 triangles per side. lod0 totals: middle 8,640,
+  head 8,860.
 - **Stopping datum.** Cars are coupled end to end at their 20 m length (no coupler gap). A stopped six-car train
   has its car origins (prop root, x = 0 of each car) at PSD bay boundaries: with the 24 bays of one platform side
   centred on the PSD anchor (`PSD-1` / `PSD-2`, x = 0) and running from -60 to +60 m, car k (k = 0 the leading head
