@@ -77,7 +77,7 @@ type Params = {
   facilities: { id: string; kind: string; level: string; x: number; z: number; length: number; width: number; rotation_deg: number }[];
   entrances: { id: string; x: number; z: number; rotation_deg: number; style?: string; passage: Rect[]; wells: Rect[]; canopies: Rect[] }[];
   entrance: { canopy_height: number; plinth_thickness: number };
-  entrance_style: { threshold_rise: number; portal: { height: number } };
+  entrance_style: { threshold_rise: number; portal: { height: number; frame: number } };
   floor_bands: { items: { level: string; kind: string; x0: number; x1: number; z0: number; z1: number }[] };
   street: { paving: { size_px: number; tiles_per_side: number; tile: number }; hedges: Rect[]; tactile: Rect[] };
   street_stairs: { entrance: string; x: number; z: number; length: number; width: number; rotation_deg: number; enclosed?: boolean }[];
@@ -268,7 +268,7 @@ test("passages: walls outside every open rect, box wall open at each passage mou
     assert.ok(!(Math.abs(hit) <= params.box.width / 2 + 1e-4), `box wall closed at the passage mouth x ${x} (hit z ${hit})`);
   }
   const lv = params.levels;
-  assert.equal(+nodeBounds(doc, "SHELL-street").max[1]!.toFixed(4), lv.street_datum + params.entrance_style.portal.height, "portal top (the highest street part)");
+  assert.equal(+nodeBounds(doc, "SHELL-street").max[1]!.toFixed(4), lv.street_datum + params.entrance_style.portal.height + params.entrance_style.portal.frame, "portal frame top (the highest street part)");
   assert.equal(+nodeBounds(doc, "SHELL-entrance-A").max[1]!.toFixed(4), lv.street_datum + params.entrance.canopy_height, "canopy roof top");
   assert.equal(+nodeBounds(doc, "SHELL-passage-floor").max[1]!.toFixed(4), lv.concourse_ffl);
   assert.equal(+nodeBounds(doc, "SHELL-passage-ceiling").min[1]!.toFixed(4), lv.concourse_ffl + lv.concourse_height);

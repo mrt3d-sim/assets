@@ -1423,7 +1423,8 @@ def check_street(p: Params) -> None:
 def add_world(p: Params, mats: dict[str, bpy.types.Material]) -> None:
     """World P1 nodes: SHELL-floor-bands under SHELL-tactile, SHELL-entrance-<letter> / SHELL-pavement / SHELL-road
     under SHELL-street (the viewer's cutaway ghosts / hides them with their parent). The pavement carries the paving
-    texture on a metre box projection (TEXCOORD_0)."""
+    texture on a metre box projection (TEXCOORD_0). Added after the bake: over the box roof they would turn its
+    hidden faces visible to the hidden-face rays and take concourse lightmap area."""
     tactile, street_node = bpy.data.objects["SHELL-tactile"], bpy.data.objects["SHELL-street"]
     add_mesh_object("SHELL-floor-bands", floor_bands(p), ["mat.floor-band", "mat.tactile-guide"], mats, tactile)
     for e in (e for e in p["entrances"] if "style" in e):
@@ -1434,10 +1435,10 @@ def add_world(p: Params, mats: dict[str, bpy.types.Material]) -> None:
         obj = add_mesh_object(f"SHELL-entrance-{e['id'][-1]}", data, [tokens[i] for i in used], mats, street_node)
         obj["entranceStyle"] = e["style"]
     q = p["street"]["paving"]
-    paving = make_material("mat.paving")
+    paving = mats["mat.paving"]
     image = compat.packed_image("street-paving", tile_pixels(q, q["tile"]), q["size_px"])
     compat.base_colour_texture(paving, image, BASE_UV, 1 / (q["tiles_per_side"] * q["tile"]))
-    obj = add_mesh_object("SHELL-pavement", pavement(p), ["mat.paving", "mat.hedge", "mat.queue-line"], {**mats, "mat.paving": paving}, street_node)
+    obj = add_mesh_object("SHELL-pavement", pavement(p), ["mat.paving", "mat.hedge", "mat.queue-line"], mats, street_node)
     obj.data.uv_layers.new(name=BASE_UV)
     box_project(obj.data)
     add_mesh_object("SHELL-road", road(p), ["mat.asphalt", "mat.road-marking"], mats, street_node)
@@ -1497,8 +1498,8 @@ def level_material(token: str, level: str) -> bpy.types.Material:
     return mat
 
 
-def build(p: Params) -> dict[str, list[bpy.types.Object]]:
-    """Builds the scene; returns the lightmapped objects per level. Stairs span both levels and the
+def build(p: Params) -> tuple[dict[str, list[bpy.types.Object]], dict[str, bpy.types.Material]]:
+    """Builds the scene but the world nodes; returns the lightmapped objects per level and the shell materials. Stairs span both levels and the
     baffles share one mesh, so neither is lightmapped (the PSD rails and LED strips neither)."""
     mats = {token: make_material(token) for token in SHELL_MATERIALS}
     mats[LED_TOKEN] = led_material(p)
@@ -1543,12 +1544,11 @@ def build(p: Params) -> dict[str, list[bpy.types.Object]]:
         levels.setdefault(level, []).append(add_mesh_object(name, data, tokens, local))
     for name, data, tokens in unlit:
         add_mesh_object(name, data, tokens, mats)
-    add_world(p, mats)
     add_baffles(p, mats)
     add_staff_doors(p, mats)
     for f in sorted(p["facilities"] + psd_anchors(p) + entrance_anchors(p), key=lambda f: f["id"]):
         add_facility_empty(p, f)
-    return levels
+    return levels, mats
 
 
 def parse_args(argv: list[str]) -> tuple[Path, Path]:
@@ -1567,9 +1567,10 @@ def main() -> None:
     check_floor_bands(params)
     check_street(params)
     compat.reset_scene()
-    levels = build(params)
+    levels, mats = build(params)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     bake_lightmaps(params, levels, out_path.parent)
+    add_world(params, mats)
     compat.export_glb(str(out_path.resolve()))
     print(f"shell: wrote {out_path} (Blender {compat.blender_version()})")
 
