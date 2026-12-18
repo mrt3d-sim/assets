@@ -13,3 +13,4 @@ tmp/
 .claude/settings.local.json
 .playwright-mcp/
 .superpowers/
+docs/superpowers/plans/
