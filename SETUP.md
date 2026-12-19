@@ -10,7 +10,7 @@ committed outputs.
 
 ## Prerequisites
 
-1. Homebrew, Node 26, pnpm 11.9.0, Python 3: `brew install node pnpm python`. Node must be >= 26.13.1 (`node --env-file-if-exists` and native TypeScript type stripping are used). `.nvmrc` — `nvm use`.
+1. Homebrew, Node, pnpm 11.9.0, Python 3: `brew install node pnpm python`. Node 24 or newer; `.nvmrc` pins 26.
 2. Blender 5.3.0, for rebuilding (headless use only): `brew install --cask blender`. Verified with
    `blender -b --version`: `Blender 5.3.0 (hash 02f0899d78e3 built 2026-11-10 01:31:21)`. Override the
    binary with `make shell BLENDER=/path/to/blender`.
@@ -40,4 +40,4 @@ make check      # validate dist/manifest.json and the budget (no Blender needed)
 
 ## Exact versions
 
-Blender 5.3.0, Node 26.13.1, pnpm 11.9.0, Git LFS 3.8.1, gltf-transform 4.5.1, ktx2-encoder 0.6.0, sharp 0.35.5.
+Blender 5.3.0, Node 26 (`.nvmrc`), pnpm 11.9.0, Git LFS 3.8.1, gltf-transform 4.5.1, ktx2-encoder 0.6.0, sharp 0.35.5.

@@ -33,7 +33,7 @@ Standalone, from a fresh clone (needs only this repo; no backend, no other repo,
 ```bash
 gh repo clone mrt3d-sim/assets && cd assets
 git lfs install && git lfs pull        # binaries: dist/, raw/, vendor/ (Git LFS 3.8)
-pnpm install --frozen-lockfile         # Node >= 26.13.1 (.nvmrc — nvm use), pnpm 11.9.0
+pnpm install --frozen-lockfile         # Node 24 or newer; `.nvmrc` pins 26. pnpm 11.9.0
 make check                             # validate the committed dist/ (manifest, budget); seconds, no Blender
 make all                               # full rebuild into dist/; needs Blender 5.3.0 on PATH (or BLENDER=/path)
 ```

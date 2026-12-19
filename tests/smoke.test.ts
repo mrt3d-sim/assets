@@ -7,8 +7,8 @@ import { existsSync, readFileSync } from "node:fs";
 const root = join(import.meta.dirname, "..");
 const script = readFileSync(join(root, "scripts/fetch-font.sh"), "utf8");
 
-test("node major >= 26", () => {
-  assert.ok(Number(process.versions.node.split(".")[0]) >= 26);
+test("node major >= 24", () => {
+  assert.ok(Number(process.versions.node.split(".")[0]) >= 24);
 });
 
 for (const [name, key] of [["Archivo-SemiBold.ttf", "SEMIBOLD_SHA256"], ["ArchivoCondensed-SemiBold.ttf", "CONDENSED_SHA256"], ["OFL.txt", "OFL_SHA256"]]) {
