@@ -1,0 +1,12 @@
+{
+  "name": "MRT3D Sim project mark",
+  "note": "original project mark, train front and accent bar without the wordmark",
+  "variant": "avatar",
+  "ground": "solid, for light and dark pages",
+  "colours": {
+    "ground": "#086A71",
+    "ink": "#FFFFFF"
+  },
+  "generator": "scripts/splash/brand.ts",
+  "sha256": "c3f6c5acb7220068a06b4ac4b42e40d2dfd22e20875a224e1a6652d6a7f73fe5"
+}

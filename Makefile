@@ -65,7 +65,7 @@ splash:
 	mkdir -p $(DIST)
 	$(NODE) scripts/splash/build.ts $(DIST)
 
-# Project mark for the apps' headers: logo-light (light grounds) and logo-dark (dark grounds), DESIGN Identity.
+# Project mark for the apps' headers: logo-light (light grounds) and logo-dark (dark grounds), DESIGN Identity; avatar-500 for the GitHub organisation.
 .PHONY: logo
 logo:
 	$(NODE) scripts/splash/brand.ts $(DIST)/brand

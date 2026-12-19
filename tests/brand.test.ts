@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PNG } from "pngjs";
-import { LOGO_HEIGHT_PX, brandProvenance, markSvg, renderMarkPng } from "../scripts/splash/brand.ts";
+import { AVATAR_COLOURS, AVATAR_PX, LOGO_HEIGHT_PX, avatarProvenance, avatarSvg, brandProvenance, markSvg, renderMarkPng } from "../scripts/splash/brand.ts";
 import { FONT_URL } from "../scripts/splash/mark.ts";
 import { MARK_COLOURS, MARK_VARIANTS } from "../scripts/splash/logo.ts";
 
@@ -50,6 +50,22 @@ for (const variant of MARK_VARIANTS) {
     assert.equal(prov.sha256, createHash("sha256").update(png).digest("hex"));
   });
 }
+
+test("avatar: 500 x 500, opaque, ground on every edge, committed file and provenance match a fresh build", () => {
+  const png = renderMarkPng(avatarSvg(), AVATAR_PX);
+  const img = PNG.sync.read(png);
+  assert.deepEqual([img.width, img.height], [AVATAR_PX, AVATAR_PX]);
+  const hex = (x: number, y: number): string => `#${img.data.subarray((y * AVATAR_PX + x) * 4, (y * AVATAR_PX + x) * 4 + 4).toString("hex").toUpperCase()}`;
+  const margin = 80;
+  for (let y = 0; y < AVATAR_PX; y++) {
+    for (let x = 0; x < AVATAR_PX; x++) {
+      if (Math.min(x, y, AVATAR_PX - 1 - x, AVATAR_PX - 1 - y) < margin) assert.equal(hex(x, y), `${AVATAR_COLOURS.ground}FF`, `${x},${y}`);
+    }
+  }
+  assert.equal(hex(250, 320), `${AVATAR_COLOURS.ink}FF`, "train body");
+  assert.deepEqual(readFileSync(join(dir, `avatar-${AVATAR_PX}.png`)), png, "run make logo");
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, `avatar-${AVATAR_PX}.provenance.json`), "utf8")), avatarProvenance(png));
+});
 
 test("old reversed sign-band mark is gone", () => {
   assert.ok(!existsSync(join(dir, "logo-white.png")) && !existsSync(join(dir, "logo-white.svg")));

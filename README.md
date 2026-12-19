@@ -138,6 +138,8 @@ the six crowd figures use 1,500 / 600 / 200 triangles with 512 / 256 / 128 px te
 - `brand/logo-light.png`, `brand/logo-dark.png` (+ `.svg`, `.provenance.json`): the header project mark for light and
   dark grounds in the same colour sets, built by `make logo` (not listed in the manifest). Provenance records variant,
   colours, generator, font URL, font licence and the PNG sha256.
+- `brand/avatar-500.png` (+ `.provenance.json`): the mark's train front on a solid accent ground, 500 x 500, for the GitHub
+  organisation avatar; built by `make logo`, not listed in the manifest.
 - `simplify.json`, `scale.json`: per-output simplifier records and per-Tripo3D-prop uniform scale (whole Tripo3D props only;
   a composite's nose scale is in its manifest `parts.nose.uniformScale`), written by
   `make optimize` and read into the manifest (not listed in it).
