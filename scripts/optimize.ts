@@ -28,6 +28,7 @@ interface ClassConfig {
   simplify: { ratios: number[]; error: number; lodErrors?: number[]; budgetErrors?: number[]; permissiveLods?: number[]; scriptedPermissiveLods?: number[] };
   compress: "meshopt";
   meshoptLevel: "medium" | "high";
+  positionBits: number;
   textures: { format: "ktx2"; mode: TextureMode; maxSize: MaxSize | number[] };
 }
 
@@ -577,7 +578,7 @@ export async function optimizeAsset(
 
   await doc.transform(prune({ keepLeaves: true, keepExtras: true, keepSolidTextures: true, keepAttributes: c.keepAttributes ?? false }));
   await doc.transform(ktx2(c.textures, textureMaxSize(config, cls, id, lod), config.normalMode, config.dataMode));
-  await doc.transform(meshopt({ encoder: MeshoptEncoder, level: c.meshoptLevel }));
+  await doc.transform(meshopt({ encoder: MeshoptEncoder, level: c.meshoptLevel, quantizePosition: c.positionBits }));
   assertNamesSurvive(names, doc, match, input);
 
   const triangles = countTriangles(doc);

@@ -15,7 +15,7 @@
     },
     "class": {
       "type": "object",
-      "required": ["dedup", "weld", "instance", "simplify", "compress", "meshoptLevel", "textures"],
+      "required": ["dedup", "weld", "instance", "simplify", "compress", "meshoptLevel", "positionBits", "textures"],
       "additionalProperties": false,
       "properties": {
         "dedup": { "type": "boolean" },
@@ -62,6 +62,7 @@
         },
         "compress": { "const": "meshopt" },
         "meshoptLevel": { "enum": ["medium", "high"] },
+        "positionBits": { "type": "integer", "minimum": 14, "maximum": 16 },
         "textures": {
           "type": "object",
           "required": ["format", "mode", "maxSize"],

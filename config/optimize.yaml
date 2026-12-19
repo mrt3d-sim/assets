@@ -19,6 +19,9 @@
 #   mesh with >= min such nodes; false disables it. Every input node name NOT matching `match`
 #   must survive optimization, or the build fails.
 # compress: meshopt = EXT_meshopt_compression (quantize + reorder + encode), level medium|high.
+# positionBits: vertex positions snap to a grid of the mesh's longest side / 2^bits. The shell has meshes up to 412 m long:
+#   14 bits is a 25 mm grid, which drops the 5 to 10 mm proud floor strips and road markings onto or under their floor
+#   (z-fighting); 16 bits is 6 mm and keeps every layer in order (tests/shell-layers.test.ts).
 # textures: KTX2 via ktx2-encoder (Basis Universal wasm). mode uastc (quality) | etc1s (size).
 #   Colour slots (baseColor, emissive, specular/sheen colour) use the class mode, sRGB.
 #   Normal maps use normalMode; all other data maps (metallicRoughness, occlusion, packed ORM,
@@ -50,6 +53,7 @@ classes:
       error: 0.001
     compress: meshopt
     meshoptLevel: high
+    positionBits: 16
     textures:
       format: ktx2
       mode: etc1s
@@ -65,6 +69,7 @@ classes:
       error: 0.001
     compress: meshopt
     meshoptLevel: high
+    positionBits: 14
     textures:
       format: ktx2
       mode: uastc
@@ -86,6 +91,7 @@ classes:
       scriptedPermissiveLods: []
     compress: meshopt
     meshoptLevel: high
+    positionBits: 14
     textures:
       format: ktx2
       mode: etc1s
