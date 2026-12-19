@@ -34,10 +34,9 @@ cabinet, platform bench and the crowd figures. The Tripo3D head-car nose was rej
 - `make all` — params, shell, placeholders, scripted-props, signage, splash, logo, optimize, manifest, budget from committed inputs (`DIST=` overrides `dist`)
 - `make check` — validate committed manifest and budget, no Blender
 - `make test` — unit tests. Heavy files: `tests/shell.test.ts`, `tests/reproducible.test.ts` (two full `make all`), `tests/optimize.test.ts`,
-  `tests/scripted.test.ts` and `tests/placeholders.test.ts` start Blender (a shell bake takes about 45 minutes);
-  `tests/compose-tripo.test.ts` runs a long texture encode. When several sessions run on one machine, run these, `make test`
-  and `make all` only while holding the shared heavy lock (`mkdir /private/tmp/claude-502/mrt3d-heavy.lock`; remove only
-  a lock you took). The other test files are light.
+  `tests/scripted.test.ts` and `tests/placeholders.test.ts` start Blender (a shell bake takes about 45 minutes). When several
+  sessions run on one machine, run these, `make test` and `make all` only while holding the shared heavy lock
+  (`mkdir /private/tmp/claude-502/mrt3d-heavy.lock`; remove only a lock you took). The other test files are light.
 - `bash ../platform/scripts/check-secrets.sh .` — run before every commit
 
 ## Contracts
