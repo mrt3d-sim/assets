@@ -127,11 +127,17 @@ test("ratangga-head-nose: front-only crop of the ratangga-head original, own bud
   assert.equal(r?.page, NOSE_PAGE);
   assert.deepEqual([r?.license, r?.author, r?.modification], ["CC BY 4.0", "VulcanSphere", "cropped"]);
   assert.equal(cfg.crop?.original, "raw/reference/ratangga-head-original.jpg");
-  assert.equal(cfg.crop?.source_sha256, sha(readFileSync(join(root, "raw/reference/ratangga-head-original.jpg"))), "the committed Wikimedia original");
+  assert.equal(cfg.crop?.source_sha256, "4f185f95bc3562d4d6401bb9d6f95e40f2cac8a2f56d0befff11d32866b13413", "the Wikimedia original");
   assert.deepEqual([cfg.crop?.left, cfg.crop?.top, cfg.crop?.width, cfg.crop?.height], [1660, 640, 1020, 1952]);
-  assert.equal(sha(readFileSync(join(root, "raw/reference/ratangga-head-nose-front.jpg"))), cfg.crop?.sha256, "committed crop matches its sha256");
+  assert.equal(cfg.crop?.sha256, "4ce874fff4b87562453fa0813b5594ec23b9f3f76470c1f3725157648daa474c", "the recorded crop");
   assert.ok(cfg.face_limit * 2 <= 20000, "face_limit counts quads: up to 2 triangles each");
   assert.deepEqual([cfg.orientation.rawFront, cfg.orientation.longAxis], ["-z", "z"]);
+});
+
+test("the ratangga-head photos (operator emblem) are git-ignored and not tracked", () => {
+  for (const f of ["raw/reference/ratangga-head-original.jpg", "raw/reference/ratangga-head-nose-front.jpg"]) {
+    assert.equal(spawnSync("git", ["check-ignore", "-q", f], { cwd: root }).status, 0, `${f} must be git-ignored and untracked`);
+  }
 });
 
 test("cropReference reads crop.original when set (shared original, no download)", async () => {

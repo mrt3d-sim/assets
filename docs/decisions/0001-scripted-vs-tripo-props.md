@@ -97,7 +97,9 @@ looked right. So:
   model, config hash, credits and attribution, or blender-script for the fallback).
 - The ledger keeps task `59600f21` under `ratangga-head` (spent, counts toward the cap). Its config
   `props/ratangga-head.yaml` and crop `raw/reference/ratangga-head-front.jpg` are removed (in git history); the
-  Wikimedia original `raw/reference/ratangga-head-original.jpg` stays as the nose crop's source.
+  Wikimedia original `raw/reference/ratangga-head-original.jpg` and the nose crop left the tree on 2026-12-19 (platform
+  decision 171: they show the operator's emblem and no build step reads them); `scripts/tripo/crop-reference.ts`
+  downloads them again into git-ignored files.
 
 Why hybrid rather than all scripted: the cab front carries the shape and surface detail that a scripted box
 nose cannot (windscreen frame, lights, curved flanks); everything that has to line up with the station (length,

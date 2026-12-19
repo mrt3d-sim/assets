@@ -5,8 +5,9 @@
 # are Blender scripts (params/props.yaml) and only this nose module is generated; scripts/compose.ts fits it to
 # the body's cross-section by one uniform scale and repaints it to the scripted livery.
 # Reference: the same Wikimedia original as before, cropped by scripts/tripo/crop-reference.ts to the cab front
-# face only (no body side, no ad; checked by eye 2026-11-21). The image shows the train's own destination
-# display and the MRT Jakarta emblem on the cab front, no third-party text.
+# face only (no body side, no ad; checked by eye 2026-11-21). Neither image is in the repo: both show the
+# operator's emblem on the cab front and nothing in the build reads them (the nose is scripted). The script
+# downloads the original again when needed, into git-ignored files, and checks both sha256 values below.
 # Triangle budget: config/budget.yaml parts.ratangga-head-nose (20,000). Tripo3D face_limit counts faces (quads, up
 # to 2 triangles each; task 47052ad2 returned 29,998 triangles for 16000), so face_limit is capped at half the budget.
 id: ratangga-head-nose

@@ -1,6 +1,7 @@
 // Crops a prop's Wikimedia reference photo by script (props/<id>.yaml `crop`, source pixels).
 // Downloads the original once to crop.original (default raw/reference/<id>-original.jpg; kept untouched, sha256 verified),
 // writes the reference's local url (fixed JPEG quality, metadata stripped) and checks its sha256.
+// The ratangga-head photos are git-ignored: they show the operator's emblem and the build does not read them.
 // Usage: node scripts/tripo/crop-reference.ts <prop-id>
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
