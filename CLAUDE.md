@@ -14,7 +14,7 @@ manifest, rebuilt entirely by script (NFR-21). `viewer` consumes the output; not
 
 Blender headless Python scripts (`blender -b --python`) + gltf-transform CLI, Git LFS for binaries.
 No app framework (spec §6, ADR 0008). Tripo3D (ADR 0001) is called by script for props only.
-Python is allowed here only as Blender/Lottie scripting; no Go, no web framework.
+Python is allowed here only as Blender/Lottie scripting; no Go, no Rust, no web framework.
 
 ## Commands
 
@@ -56,7 +56,7 @@ cabinet, platform bench and the crowd figures. The Tripo3D head-car nose was rej
 - No manual Blender or After Effects step, ever. If a step cannot be scripted, stop and ask.
 - Disclaimer "Concept/demo — not an official MRT Jakarta product; data simulated.": the apps show the
   disclaimer bar over the splash (DESIGN 'Splash'); never bake it into the .lottie (NFR-10).
-- One framework only (Blender + gltf-transform). Go never here; no frontend code.
+- One framework only (Blender + gltf-transform). Go in `simulator` and `api`; Rust in `cms` and `auth`; neither here. No frontend code.
 - Conventional Commits, one logical change each, no `Co-Authored-By`.
 - Run `bash ../platform/scripts/check-secrets.sh .` before every commit; push to `main` after each commit.
 - Do not buy Tripo3D or spend credits without owner approval in `../platform/docs/PROGRESS.md`.
