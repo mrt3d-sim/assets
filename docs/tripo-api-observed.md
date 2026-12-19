@@ -2,7 +2,7 @@
 
 Observed 2026-11-20 with `node --env-file-if-exists=.env scripts/tripo/inspect.ts b3e07384-ae5d-42be-9a0c-cdf6c6b1251e`
 (read-only GETs; task = first live prop, `bench`, text-to-model). Types only; URL queries and the
-account path segment are redacted. Concept/demo — not an official MRT Jakarta product; data simulated.
+account path segment are redacted. Concept/demo — not an official MRT Jakarta product. All operational data is simulated.
 
 ## `GET /v3/tasks/{id}`
 
