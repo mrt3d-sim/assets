@@ -12,7 +12,7 @@ committed outputs.
 
 ## Prerequisites
 
-1. Homebrew, Node, pnpm 11.9.0, Python 3: `brew install node pnpm python`. Node 24 or newer; `.nvmrc` pins 26.
+1. Homebrew, Node, pnpm 11.9.0, Python 3: `brew install node pnpm python`. Node 24.2 or newer; `.nvmrc` pins 26.
 2. Blender 5.3.0, for rebuilding (headless use only): `brew install --cask blender`. Verified with
    `blender -b --version`: `Blender 5.3.0 (hash 02f0899d78e3 built 2026-11-10 01:31:21)`. Override the
    binary with `make shell BLENDER=/path/to/blender`.
