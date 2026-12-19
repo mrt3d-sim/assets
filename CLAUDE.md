@@ -18,7 +18,9 @@ Python is allowed here only as Blender/Lottie scripting; no Go, no web framework
 
 ## Commands
 
-All implemented. Props are scripted (Blender); Tripo3D is only for the head-car nose module (rejected, unused):
+All implemented. Dimension-critical props, both train cars included, are scripted (Blender). Shape-heavy props use
+committed Tripo3D models (`raw/props/*.glb`): bench, ticket machine, waste bin, planter, service booth, extinguisher
+cabinet, platform bench and the crowd figures. The Tripo3D head-car nose was rejected; the nose is scripted.
 
 - `make shell` — run the Blender script on `params/shell.yaml`, export raw shell glTF (ASSET-01, ASSET-02)
 - `make props` — run recorded Tripo3D generation configs (ASSET-03); not part of the rebuild
@@ -31,6 +33,11 @@ All implemented. Props are scripted (Blender); Tripo3D is only for the head-car 
 - `make manifest` — write and validate the output manifest (ASSET-07)
 - `make all` — params, shell, placeholders, scripted-props, signage, splash, logo, optimize, manifest, budget from committed inputs (`DIST=` overrides `dist`)
 - `make check` — validate committed manifest and budget, no Blender
+- `make test` — unit tests. Heavy files: `tests/shell.test.ts`, `tests/reproducible.test.ts` (two full `make all`), `tests/optimize.test.ts`,
+  `tests/scripted.test.ts` and `tests/placeholders.test.ts` start Blender (a shell bake takes about 45 minutes);
+  `tests/compose-tripo.test.ts` runs a long texture encode. When several sessions run on one machine, run these, `make test`
+  and `make all` only while holding the shared heavy lock (`mkdir /private/tmp/claude-502/mrt3d-heavy.lock`; remove only
+  a lock you took). The other test files are light.
 - `bash ../platform/scripts/check-secrets.sh .` — run before every commit
 
 ## Contracts
@@ -44,7 +51,7 @@ All implemented. Props are scripted (Blender); Tripo3D is only for the head-car 
 
 - No credentials in any file, commit or prompt. Tripo3D key comes from the environment (`.env.example` lists names only).
 - Public sources only; no internal systems, no credentials. Reference data only from public https://www.jakartamrt.co.id or https://bisnis.jakartamrt.co.id (decision 127), other cited public sources, or the owner's own photos.
-- No MRT Jakarta logo: the splash and sign-band mark are the original "MRT3D Sim" project mark.
+- No MRT Jakarta logo: the splash and header marks are the original "MRT3D Sim" project mark.
 - Never use the defective Bundaran HI "Tentang Stasiun" or Metromini content.
 - Every parameter has a source URL or an `assumption` note (ASSET-02).
 - No manual Blender or After Effects step, ever. If a step cannot be scripted, stop and ask.
@@ -71,7 +78,7 @@ Docs (private companion repo `platform`, members only): `../platform/docs/PRD.md
 - ASSET-08 (P1): scripted Lottie splash packaged as dotLottie, no After Effects
 - ASSET-09 (P1): signage as scripted textured planes, not AI meshes
 - ASSET-10 (P1): provenance recorded per asset; nothing from internal MRT sources
-- ASSET-11 (P2): Dukuh Atas BNI shell and props via the same pipeline
+- ASSET-11 (P2): Dukuh Atas (interchange) shell and props via the same pipeline
 - ASSET-12 (P3): low-detail line overview assets
 
 NFRs: NFR-02 (payload ≤ 40 MB), NFR-01 (60 fps budget, with viewer), NFR-10 (disclaimer on splash),
