@@ -2,8 +2,8 @@
 
 Status: accepted (owner decision 2026-11-21); amended 2026-12-06 (Tripo Studio MCP channel)
 
-Date: 2026-11-21. Builds on [platform ADR 0001](../../../platform/docs/decisions/0001-ai-3d-tool.md)
-(Tripo3D for props) and [platform ADR 0008](../../../platform/docs/decisions/0008-headless-blender-shell.md)
+Date: 2026-11-21. Builds on platform ADR 0001
+(Tripo3D for props) and platform ADR 0008
 (headless Blender shell).
 
 ## Context

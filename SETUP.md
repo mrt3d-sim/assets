@@ -2,6 +2,8 @@
 
 > Concept/demo — not an official MRT Jakarta product; data simulated.
 
+No access to `platform`? The README's Run it steps are enough.
+
 Whole-system setup lives in the private companion repo `platform` (members only). This page covers `assets` alone.
 Clone location: `~/code/mrt3d-sim/assets` is the recommended default, but any sibling folder of `platform` works.
 
