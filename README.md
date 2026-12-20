@@ -93,7 +93,7 @@ make scripted-props          # Blender: scripted props and composite parts from 
 make check    # no Blender: validate dist/manifest.json (schema, files, bytes) and the budget
 make clean    # remove the build folder (WORK, default work) and dist/
 make test     # node --test, one file at a time. With Blender installed it bakes the station several times and takes hours;
-              # without Blender those tests are skipped and it takes about a minute. Types: make typecheck
+              # without Blender those tests are skipped and it takes a minute or two. Types: make typecheck
               # (SHELL_GLB=<built shell.glb>: tests/shell.test.ts checks that build instead of baking its own)
 make props-estimate          # credit estimate for all props/<id>.yaml plus credits spent so far (no key, no network)
 make props PROP=<id>         # dry run: prints the plan and request body, no network
