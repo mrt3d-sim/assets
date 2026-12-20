@@ -24,7 +24,7 @@ committed outputs.
 
 ```bash
 cd ~/code/mrt3d-sim        # or any folder that also holds the platform clone
-gh repo clone mrt3d-sim/assets
+GIT_LFS_SKIP_SMUDGE=1 git clone https://github.com/mrt3d-sim/assets   # the big files follow below
 cd assets
 cp .env.example .env     # optional: only for make props, after owner approves credits
 ```
