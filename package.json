@@ -9,7 +9,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "node --test --test-concurrency=1 tests/"
+    "test": "node --test --test-concurrency=1 'tests/**/*.test.ts'"
   },
   "devDependencies": {
     "@dotlottie/dotlottie-js": "1.10.0",
