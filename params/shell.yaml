@@ -819,8 +819,8 @@ street_stairs:
   - {entrance: C, x: -185.3, z: -21.3, length: 21.6, width: 2.4, rotation_deg: 90, enclosed: true,
      assumption: "Entrance C stair along the channel's west wall, enclosed on both sides so the ceiling opening reads as a stair shaft (owner review 2026-12-15); pending owner site check"}
 
-# World P1 (decision 108). I1: dark charcoal wayfinding bands and dark tactile guide strips (photo
-# ../_research/reference/bhi-2026-12-16/interior, owner's own) on the concourse corridors and along the platform
+# World P1 (decision 108). I1: dark charcoal wayfinding bands and dark tactile guide strips (the
+# owner's own photo, not in this repo) on the concourse corridors and along the platform
 # route from the escalators / stairs to the PSDs. Node SHELL-floor-bands (child of SHELL-tactile, slots
 # mat.floor-band / mat.tactile-guide), unlit. Bands lie under guides (band_height < guide_height < tactile.height,
 # so guides pass under the yellow warning strips without z-fighting). shell.py raises if an item leaves the public
@@ -861,7 +861,7 @@ floor_bands:
     - {level: platform, kind: guide, x0: 22.8, x1: 23.22, z0: -0.15, z1: 0.15, assumption: "guide strip from the band to the STR-P3 warning strip; positions assumption"}
 
 # E1 (decision 108): entrances with `style` get a styled street end instead of corner posts and a flat roof; all
-# assumption, generic, no lettering (owner photos ../_research/reference/bhi-2026-12-16/exterior). The styled
+# assumption, generic, no lettering (the owner's own photos, not in this repo). The styled
 # entrance's plinth (street datum) is a raised threshold: threshold_risers steps down to the pavement on the front
 # side (the entrance's rotation_deg points from the well to the street). Node SHELL-entrance-<letter>, child of
 # SHELL-street. canopy: white flat cantilevered roof with a panel soffit and recessed linear lights, framed glass
