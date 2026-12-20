@@ -5,7 +5,7 @@ Concept/demo — not an official MRT Jakarta product. All operational data is si
 
 ## Purpose
 
-Public repo; no deploy, no hosting.
+Public repo. Its `dist` goes into the image of `viewer`.
 
 Produce the Bundaran HI station shell, props, signage and Lottie splash as optimized glTF plus a JSON
 manifest, rebuilt entirely by script (NFR-21). `viewer` consumes the output; nothing runs at demo time.
@@ -82,5 +82,5 @@ Docs (private companion repo `platform`, members only): `../platform/docs/PRD.md
 
 NFRs: NFR-02 (payload ≤ 40 MB), NFR-01 (60 fps budget, with viewer), NFR-10 (disclaimer on splash),
 NFR-11 (splash ≤ 300 KB, reduced-motion frame), NFR-12 (data provenance), NFR-13 (no credentials),
-NFR-14 (public, no hosting), NFR-16 (one framework), NFR-17 (README + SETUP, standalone), NFR-18 (CI gates),
+NFR-14 (public, hosted), NFR-16 (one framework), NFR-17 (README + SETUP, standalone), NFR-18 (CI gates),
 NFR-21 (reproducible assets).
