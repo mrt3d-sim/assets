@@ -1,6 +1,6 @@
 # assets
 
-Scripted 3D/animation asset pipeline for the MRT Jakarta 3D station simulation.
+Scripted 3D/animation asset pipeline for a 3D simulation of an MRT Jakarta station.
 Concept/demo — not an official MRT Jakarta product. All operational data is simulated.
 
 ## Purpose
@@ -35,15 +35,15 @@ cabinet, platform bench and the crowd figures. The Tripo3D head-car nose was rej
 - `make check` — validate committed manifest and budget, no Blender
 - `make test` — unit tests. Heavy files: `tests/shell.test.ts`, `tests/reproducible.test.ts` (two full `make all`), `tests/optimize.test.ts`,
   `tests/scripted.test.ts` and `tests/placeholders.test.ts` start Blender (a shell bake takes about 45 minutes). When several
-  sessions run on one machine, run these, `make test` and `make all` only while holding the shared heavy lock
-  (`mkdir /private/tmp/claude-502/mrt3d-heavy.lock`; remove only a lock you took). The other test files are light.
+  sessions run on one machine, only one of them may run these, `make test` or `make all` at a time. The other test files
+  are light.
 - `bash ../platform/scripts/check-secrets.sh .` — run before every commit
 
 ## Contracts
 
 - Output set: optimized `.glb` files, light + dark `.lottie` splash and `manifest.json` under `dist/`; the binaries are Git LFS tracked, `manifest.json` is plain text.
 - Manifest (ASSET-07): per asset path, bytes, triangle count, LOD levels, provenance (reference URLs, generator). `viewer` loads only from the manifest.
-- No HTTP/AMQP surface; nothing in `../platform/contracts` applies except the manifest schema, which is proposed to live there when defined.
+- No HTTP/AMQP surface; nothing in `../platform/contracts` applies except the manifest schema, which lives here in `schema/`.
 - Standalone/mock mode: the pipeline runs alone from committed raw inputs and needs no backend or other repo. Blender is required only to rebuild, not to run the demo.
 
 ## Rules
@@ -51,7 +51,7 @@ cabinet, platform bench and the crowd figures. The Tripo3D head-car nose was rej
 - No credentials in any file, commit or prompt. Tripo3D key comes from the environment (`.env.example` lists names only).
 - Public sources only; no internal systems, no credentials. Reference data only from public https://www.jakartamrt.co.id or https://bisnis.jakartamrt.co.id (decision 127), other cited public sources, or the owner's own photos.
 - No MRT Jakarta logo: the splash and header marks are the original "MRT3D Sim" project mark.
-- Never use the defective Bundaran HI "Tentang Stasiun" or Metromini content.
+- The "Tentang Stasiun" description and its Metromini integration are not used for Bundaran HI.
 - Every parameter has a source URL or an `assumption` note (ASSET-02).
 - No manual Blender or After Effects step, ever. If a step cannot be scripted, stop and ask.
 - Disclaimer "Concept/demo — not an official MRT Jakarta product; data simulated.": the apps show the
