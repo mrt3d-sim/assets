@@ -19,6 +19,9 @@ import { loadPropSource } from "./tripo/studio.ts";
 export type AssetClass = "shell" | "signage" | "prop";
 type TextureMode = "uastc" | "etc1s";
 type MaxSize = number | "keep";
+type MapKind = "colour" | "normal" | "data";
+/** Caps for the maps that are not colour, at every LOD. */
+type MapMaxSize = Partial<Record<Exclude<MapKind, "colour">, number>>;
 
 interface ClassConfig {
   dedup: boolean;
@@ -36,7 +39,7 @@ export interface OptimizeConfig {
   normalMode: TextureMode;
   dataMode: TextureMode;
   classes: Record<AssetClass, ClassConfig>;
-  propOverrides?: Record<string, { textures?: { maxSize?: number[]; dataMode?: TextureMode }; simplify?: { ratios: number[] } }>;
+  propOverrides?: Record<string, { textures?: { maxSize?: number[]; mapMaxSize?: MapMaxSize; dataMode?: TextureMode }; simplify?: { ratios: number[] } }>;
 }
 
 export type SimplifierMode = "none" | "standard" | "permissive";
@@ -97,7 +100,13 @@ export function loadOptimizeConfig(path: string): OptimizeConfig {
   return config;
 }
 
-export function textureMaxSize(config: OptimizeConfig, cls: AssetClass, id: string, lod: number): MaxSize {
+export function textureMaxSize(config: OptimizeConfig, cls: AssetClass, id: string, lod: number, map: MapKind = "colour"): MaxSize {
+  const size = lodMaxSize(config, cls, id, lod);
+  const cap = cls === "prop" && map !== "colour" ? config.propOverrides?.[id]?.textures?.mapMaxSize?.[map] : undefined;
+  return cap === undefined ? size : size === "keep" ? cap : Math.min(size, cap);
+}
+
+function lodMaxSize(config: OptimizeConfig, cls: AssetClass, id: string, lod: number): MaxSize {
   const sizes = (cls === "prop" ? config.propOverrides?.[id]?.textures?.maxSize : undefined) ?? config.classes[cls].textures.maxSize;
   if (!Array.isArray(sizes)) return sizes;
   const size = sizes[lod];
@@ -252,7 +261,7 @@ async function quietly<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-function ktx2(textures: ClassConfig["textures"], maxSize: MaxSize, normalMode: TextureMode, dataMode: TextureMode): Transform {
+function ktx2(textures: ClassConfig["textures"], maxSize: (map: MapKind) => MaxSize, normalMode: TextureMode, dataMode: TextureMode): Transform {
   if (textures.format !== "ktx2") throw new Error(`unsupported texture format ${String(textures.format)}`);
   return async (doc: Document): Promise<void> => {
     let encoded = 0;
@@ -264,14 +273,14 @@ function ktx2(textures: ClassConfig["textures"], maxSize: MaxSize, normalMode: T
       }
       const image = texture.getImage();
       if (!image) throw new Error(`ktx2(${label}): no image data`);
-      const src = await decodeRgba(image);
-      const [w, h] = targetSize(src.width, src.height, maxSize);
-      if (w % 4 !== 0 || h % 4 !== 0) throw new Error(`ktx2(${label}): ${w}x${h} not a multiple of 4`);
-      const decoded = { width: w, height: h, data: resizeRgba(src.data, src.width, src.height, w, h) };
-
       const slots = textureSlots(doc, texture);
       const isNormal = slots.some((s) => NORMAL_SLOTS.has(s));
       const isColour = slots.length > 0 && slots.every((s) => COLOUR_SLOTS.has(s));
+      const src = await decodeRgba(image);
+      const [w, h] = targetSize(src.width, src.height, maxSize(isNormal ? "normal" : isColour ? "colour" : "data"));
+      if (w % 4 !== 0 || h % 4 !== 0) throw new Error(`ktx2(${label}): ${w}x${h} not a multiple of 4`);
+      const decoded = { width: w, height: h, data: resizeRgba(src.data, src.width, src.height, w, h) };
+
       const mode = isNormal ? normalMode : isColour ? textures.mode : dataMode;
       const out = await quietly(() =>
         encodeToKTX2(image, {
@@ -582,7 +591,7 @@ export async function optimizeAsset(
   const record = lodRecord(lod, fit, ratioStep);
 
   await doc.transform(prune({ keepLeaves: true, keepExtras: true, keepSolidTextures: true, keepAttributes: c.keepAttributes ?? false }));
-  await doc.transform(ktx2(c.textures, textureMaxSize(config, cls, id, lod), config.normalMode, textureDataMode(config, cls, id)));
+  await doc.transform(ktx2(c.textures, (map) => textureMaxSize(config, cls, id, lod, map), config.normalMode, textureDataMode(config, cls, id)));
   await doc.transform(meshopt({ encoder: MeshoptEncoder, level: c.meshoptLevel, quantizePosition: c.positionBits }));
   assertNamesSurvive(names, doc, match, input);
 

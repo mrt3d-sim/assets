@@ -123,7 +123,7 @@ rects; the raw model is never changed and the manifest records the edit under `p
 `mesh_edits` (`scripts/mesh-edit.ts`) change geometry the same way, after the uniform fit: `thicken_x` closes
 single-sided sheets at |x| >= `min_abs_x` into `depth`-deep slabs towards x = 0 (crowd-wheelchair rear wheels).
 `config/optimize.yaml` `propOverrides.<id>` may also set `simplify.ratios` (one per LOD) for a prop's own LOD targets:
-the seven crowd figures aim at 1,500 / 600 / 200 triangles with 512 / 256 / 128 px textures.
+the seven crowd figures aim at 1,500 / 600 / 200 triangles with textures of at most 512 / 256 / 128 px.
 
 ## Outputs (`dist/`, Git LFS except the manifest)
 

@@ -480,6 +480,12 @@ test("textureMaxSize: per LOD for props, per-prop override, scalar for other cla
   assert.equal(textureMaxSize(cfg, "shell", "shell", 0), 2048);
   assert.equal(textureMaxSize(cfg, "signage", "signage", 0), "keep");
   assert.throws(() => textureMaxSize(cfg, "prop", "bench", 3), /LOD 3/);
+  const sizes = (id: string, map: "colour" | "normal" | "data") => [0, 1, 2].map((l) => textureMaxSize(cfg, "prop", id, l, map));
+  assert.deepEqual(sizes("service-booth", "data"), [512, 512, 256], "mapMaxSize caps, it never enlarges");
+  assert.deepEqual(sizes("service-booth", "normal"), [1024, 512, 256]);
+  assert.deepEqual(sizes("planter", "normal"), [512, 512, 256]);
+  assert.deepEqual(sizes("planter", "colour"), [1024, 512, 256]);
+  assert.equal(textureMaxSize(cfg, "shell", "shell", 0, "data"), 2048);
 });
 
 test("centreOnFloor: puts the base on y = 0 and centres X/Z in the root node's children", () => {

@@ -28,7 +28,8 @@
 #   ...) use dataMode, or the textures.dataMode of the class or prop; both linear. Sources
 #   (PNG/JPEG/WebP) are downscaled to fit maxSize ("keep" = no limit; a list = one size per LOD,
 #   same length as simplify.ratios) and every edge is snapped to a multiple of 4 (deterministic resize).
-# propOverrides.<id>.textures.maxSize: per-prop per-LOD texture sizes replacing the prop class list; .dataMode: see above.
+# propOverrides.<id>.textures.maxSize: per-prop per-LOD texture sizes replacing the prop class list; .dataMode: see above;
+#   .mapMaxSize: caps for the normal maps and for the other data maps, at every LOD.
 # keepAttributes: keep vertex attributes no texture reads (default false). Shell only, for its
 #   lightmap TEXCOORD_1; other classes keep pruning unused attributes. The shell needs it: its
 #   TEXCOORD_0 (metre box projection) is read only by the concourse floor texture, and pruning it
@@ -102,14 +103,24 @@ classes:
       # carries its own copy of the maps, so this keeps Tripo3D props within the 40 MB payload.
       maxSize: [1024, 512, 256]
 
+# mapMaxSize (platform batch A3, comparison 2026-12-22, same camera from 1 m): only where no difference shows. Not smaller: normal maps of
+# platform-bench (the holes), waste-bin, tvm, extinguisher-cabinet, service-booth and of the other figures (eyes, scarf).
 propOverrides:
+  platform-bench:
+    textures:
+      mapMaxSize: { data: 512 }
+  planter:
+    textures:
+      mapMaxSize: { data: 512, normal: 512 }
   # service-booth, waste-bin (plain brushed metal) and crowd-wheelchair (tyres): with etc1s the 4 x 4 blocks show from
   # 3 to 4 m away, and a higher etc1s quality does not help (comparison 2026-12-22).
   service-booth:
     textures:
+      mapMaxSize: { data: 512 }
       dataMode: uastc
   waste-bin:
     textures:
+      mapMaxSize: { data: 512 }
       dataMode: uastc
   ratangga-head:
     textures:
@@ -122,6 +133,7 @@ propOverrides:
         value: [1.0, 0.4, 0.133]
         assumption: "crowd figure instanced many times: LOD1 600 and LOD2 200 of the 1,500-triangle LOD0 (owner 2026-12-06, platform decision 84)"
     textures:
+      mapMaxSize: { data: 256, normal: 256 }
       maxSize:
         value: [512, 256, 128]
         assumption: "crowd figure: 512 px max (owner 2026-12-06); every LOD carries its own maps (NFR-02)"
@@ -149,6 +161,7 @@ propOverrides:
         value: [1.0, 0.4, 0.133]
         assumption: "crowd figure instanced many times: LOD1 600 and LOD2 200 of the 1,500-triangle LOD0 (owner 2026-12-06, platform decision 84)"
     textures:
+      mapMaxSize: { data: 256, normal: 256 }
       maxSize:
         value: [512, 256, 128]
         assumption: "crowd figure: 512 px max (owner 2026-12-06); every LOD carries its own maps (NFR-02)"
@@ -167,6 +180,7 @@ propOverrides:
         value: [1.0, 0.4, 0.133]
         assumption: "crowd figure instanced many times: LOD1 600 and LOD2 200 of the 1,500-triangle LOD0 (owner 2026-12-06, platform decisions 84/85)"
     textures:
+      mapMaxSize: { data: 256, normal: 256 }
       maxSize:
         value: [512, 256, 128]
         assumption: "crowd figure: 512 px max (owner 2026-12-06); every LOD carries its own maps (NFR-02)"
@@ -177,6 +191,7 @@ propOverrides:
         assumption: "crowd figure instanced many times: LOD1 600 and LOD2 200 of the 1,500-triangle LOD0 (owner 2026-12-06, platform decisions 84/85)"
     textures:
       dataMode: uastc
+      mapMaxSize: { data: 384 }
       maxSize:
         value: [512, 256, 128]
         assumption: "crowd figure: 512 px max (owner 2026-12-06); every LOD carries its own maps (NFR-02)"
