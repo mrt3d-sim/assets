@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 17954893,
+  "payloadBytes": 15462461,
   "assets": [
     {
       "id": "shell",
@@ -287,7 +287,7 @@
         {
           "level": 0,
           "path": "props/crowd-elder.lod0.glb",
-          "bytes": 224176,
+          "bytes": 115584,
           "triangles": 1500,
           "simplifier": {
             "mode": "standard",
@@ -413,7 +413,7 @@
         {
           "level": 0,
           "path": "props/crowd-office.lod0.glb",
-          "bytes": 196000,
+          "bytes": 100236,
           "triangles": 1499,
           "simplifier": {
             "mode": "standard",
@@ -539,7 +539,7 @@
         {
           "level": 0,
           "path": "props/crowd-wheelchair.lod0.glb",
-          "bytes": 496880,
+          "bytes": 363512,
           "triangles": 1499,
           "simplifier": {
             "mode": "standard",
@@ -605,7 +605,7 @@
         {
           "level": 0,
           "path": "props/crowd-woman-casual.lod0.glb",
-          "bytes": 211840,
+          "bytes": 109780,
           "triangles": 1500,
           "simplifier": {
             "mode": "standard",
@@ -934,7 +934,7 @@
         {
           "level": 0,
           "path": "props/planter.lod0.glb",
-          "bytes": 577732,
+          "bytes": 282544,
           "triangles": 3000,
           "simplifier": {
             "mode": "standard",
@@ -997,7 +997,7 @@
         {
           "level": 0,
           "path": "props/platform-bench.lod0.glb",
-          "bytes": 730568,
+          "bytes": 648908,
           "triangles": 2000,
           "simplifier": {
             "mode": "standard",
@@ -1242,7 +1242,7 @@
         {
           "level": 0,
           "path": "props/service-booth.lod0.glb",
-          "bytes": 1521624,
+          "bytes": 712024,
           "triangles": 6000,
           "simplifier": {
             "mode": "standard",
@@ -1524,7 +1524,7 @@
         {
           "level": 0,
           "path": "props/waste-bin.lod0.glb",
-          "bytes": 1485644,
+          "bytes": 619444,
           "triangles": 1999,
           "simplifier": {
             "mode": "standard",
