@@ -92,9 +92,9 @@ make all      # params, shell, placeholders, scripted-props, signage, splash, lo
 make scripted-props          # Blender: scripted props and composite parts from params/props.yaml into the build folder, then scripts/compose.ts (ratangga-head = body + nose)
 make check    # no Blender: validate dist/manifest.json (schema, files, bytes) and the budget
 make clean    # remove the build folder (WORK, default work) and dist/
-make test     # node --test, one file at a time. With Blender installed it bakes the station several times and takes hours;
-              # without Blender those tests are skipped and it takes a minute or two. Types: make typecheck
-              # (SHELL_GLB=<built shell.glb>: tests/shell.test.ts checks that build instead of baking its own)
+make test     # node --test, one file at a time. Never bakes the station: the shell tests read the shell that `make shell` left in
+              # the build folder (or SHELL_GLB=<built shell.glb>) and are skipped without one. Types: make typecheck
+make reproducible            # two clean builds must match (NFR-21); bakes twice, about two hours
 make props-estimate          # credit estimate for all props/<id>.yaml plus credits spent so far (no key, no network)
 make props PROP=<id>         # dry run: prints the plan and request body, no network
 make props PROP=<id> LIVE=1  # one live Tripo3D task: needs owner-approved credits and .env; NOT part of make all

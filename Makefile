@@ -17,7 +17,7 @@ clean:
 	rm -rf $(WORK) $(DIST)
 
 help:
-	@echo "targets: all clean manifest budget check params shell placeholders scripted-props signage splash logo optimize props props-estimate test typecheck help"
+	@echo "targets: all clean manifest budget check params shell placeholders scripted-props signage splash logo optimize props props-estimate test typecheck reproducible help"
 
 typecheck:
 	pnpm typecheck
@@ -34,8 +34,10 @@ $(WORK)/shell.params.json: params/shell.yaml scripts/lib/sourced.ts
 
 # Blender + lightmap embedding write a temp GLB that replaces SHELL_OUT only when both succeed, so a
 # failed post-step never leaves an un-lightmapped shell that make treats as up to date.
+# The bake takes about 45 minutes, so nothing that a test starts may run it (tests/run.ts, node --test).
 .PHONY: shell
 shell: $(WORK)/shell.params.json
+	@test -z "$$NO_BAKE$$NODE_TEST_CONTEXT" || { echo "make shell: a test must never start a bake" >&2; exit 1; }
 	mkdir -p $(dir $(SHELL_OUT))
 	rm -f $(SHELL_OUT).tmp.glb
 	$(BLENDER) -b --factory-startup --python scripts/blender/shell.py -- $(WORK)/shell.params.json $(SHELL_OUT).tmp.glb
@@ -105,6 +107,13 @@ manifest:
 
 budget:
 	$(NODE) scripts/budget.ts $(DIST)
+
+# Two clean builds must give the same manifest (NFR-21). Bakes twice: about two hours, by hand only.
+.PHONY: reproducible
+reproducible:
+	rm -rf $(WORK)/reproducible
+	for n in a b; do $(MAKE) all DIST=$(WORK)/reproducible/$$n/dist WORK=$(WORK)/reproducible/$$n || exit 1; done
+	$(NODE) scripts/compare-manifest.ts $(WORK)/reproducible/a/dist/manifest.json $(WORK)/reproducible/b/dist/manifest.json
 
 # No Blender: validates the existing manifest (schema, paths, bytes) and the budget.
 check:

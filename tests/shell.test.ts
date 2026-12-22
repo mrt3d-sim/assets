@@ -87,26 +87,20 @@ const params = loadSourced(join(root, "params/shell.yaml")).plain as Params;
 const budget = loadSourced(join(root, "config/budget.yaml")).plain as { shell_triangles: number; props: Record<string, { size: number[] }> };
 const props = loadSourced(join(root, "params/props.yaml")).plain as { props: Record<string, Record<string, unknown>> };
 
-const BUILD_TIMEOUT_MS = 5_400_000; // shell bake ~45 min since the owner review 2026-12-15 (256 spp concourse, denser lightmap atlas)
+// The shell that `make shell` left behind; SHELL_GLB=<path> names another one (its lightmap PNGs beside it).
+// Never built here: the bake takes about 45 minutes. Two full builds: `make reproducible`.
+const SHELL = process.env.SHELL_GLB ?? join(root, "work/raw/shell.glb");
+const noShell = !process.env.SHELL_GLB && !existsSync(SHELL) && "no built shell: run `make shell` first";
 
-// One Blender build (with the lightmap bake) shared by every test in this file; SHELL_GLB=<path> tests an existing
-// `make shell` output (its lightmap PNGs beside it) instead of baking again. A failed build
-// rejects here, so each test fails with the build output. Determinism of two full builds is covered
-// by tests/reproducible.test.ts.
-let shared: Promise<string> | null = null;
-function sharedShell(): Promise<string> {
-  shared ??= (async () => {
-    if (process.env.SHELL_GLB) return process.env.SHELL_GLB;
-    const out = join(mkdtempSync(join(tmpdir(), "shell-")), "a.glb");
-    await run("make", ["shell", `SHELL_OUT=${out}`, `BLENDER=${blender}`], root, BUILD_TIMEOUT_MS);
-    if (!existsSync(out)) throw new Error(`make shell exited 0 but wrote no ${out}`);
-    return out;
-  })();
-  return shared;
-}
+test("a test cannot start a bake: make refuses before Blender", async () => {
+  const work = mkdtempSync(join(tmpdir(), "no-bake-"));
+  for (const target of ["shell", "optimize"]) {
+    await assert.rejects(run("make", [target, `WORK=${work}`, `DIST=${work}/dist`, "BLENDER=false"], root, 60_000), /a test must never start a bake/, target);
+  }
+});
 
-test("headless Blender builds the station shell", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
-  const doc = await readGlb(await sharedShell());
+test("headless Blender builds the station shell", { skip: noShell }, async () => {
+  const doc = await readGlb(SHELL);
   const names = new Set(nodeNames(doc));
   for (const n of SHELL_NODES) assert.ok(names.has(n), `missing node ${n}`);
   // Exactly the 20 facility anchors of the registry (contract 0.2.0), each with its kind and level; street lifts name their prop.
@@ -162,8 +156,8 @@ function rayZ(doc: Document, name: string, x: number, y: number, z: number, dir:
   return dir > 0 ? Math.min(...hits) : Math.max(...hits);
 }
 
-test("concourse walls close the public rects: the corridor's back wall at z 2.5, the box wall at z 9.7", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
-  const doc = await readGlb(await sharedShell());
+test("concourse walls close the public rects: the corridor's back wall at z 2.5, the box wall at z 9.7", { skip: noShell }, async () => {
+  const doc = await readGlb(SHELL);
   assert.equal(+rayZ(doc, "SHELL-concourse-walls", -100, 10, 6, -1).toFixed(4), 2.5);
   assert.equal(+rayZ(doc, "SHELL-concourse-walls", -100, 10, 6, 1).toFixed(4), 9.7);
   assert.equal(+rayZ(doc, "SHELL-concourse-walls", 20, 10, 0, -1).toFixed(4), -9.7, "hall spans the box width (x 20, clear of the rooms)");
@@ -211,7 +205,8 @@ test("open_rects: overlapping or disconnected public rects fail the build", { sk
     bad.concourse.public.push(rect);
     const json = join(dir, `${rect.name}.json`);
     writeFileSync(json, JSON.stringify(bad));
-    await assert.rejects(run(blender, ["-b", "--factory-startup", "--python", "scripts/blender/shell.py", "--", json, join(dir, `${rect.name}.glb`)], root, 240_000), msg);
+    const expr = ["import sys, json", "sys.path.insert(0, 'scripts/blender')", "import shell", `shell.open_rects(json.load(open(${JSON.stringify(json)})))`].join("\n");
+    await assert.rejects(run(blender, ["-b", "--factory-startup", "--python-exit-code", "1", "--python-expr", expr], root, 240_000), msg);
   }
 });
 
@@ -240,8 +235,8 @@ test("entrances: every street circulation footprint in one well of its entrance,
   }
 });
 
-test("passages: walls outside every open rect, box wall open at each passage mouth, street and canopies up to 21 m", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
-  const doc = await readGlb(await sharedShell());
+test("passages: walls outside every open rect, box wall open at each passage mouth, street and canopies up to 21 m", { skip: noShell }, async () => {
+  const doc = await readGlb(SHELL);
   const passages = params.entrances.flatMap((e) => e.passage);
   const open = [...params.concourse.public, ...passages];
   const t = params.finishes.wall_thickness;
@@ -287,8 +282,8 @@ test("passages: walls outside every open rect, box wall open at each passage mou
   }
 });
 
-test("baffles: one blade mesh per public rect, numbered in rect order", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
-  const doc = await readGlb(await sharedShell());
+test("baffles: one blade mesh per public rect, numbered in rect order", { skip: noShell }, async () => {
+  const doc = await readGlb(SHELL);
   const parent = doc.getRoot().listNodes().find((n) => n.getName() === "SHELL-baffles");
   assert.ok(parent);
   const children = parent.listChildren();
@@ -304,8 +299,8 @@ function nodeBounds(doc: Document, name: string): { min: number[]; max: number[]
   return getBounds(n);
 }
 
-test("rails: top at -bed_depth on both tracks, nothing above the car floor line", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
-  const doc = await readGlb(await sharedShell());
+test("rails: top at -bed_depth on both tracks, nothing above the car floor line", { skip: noShell }, async () => {
+  const doc = await readGlb(SHELL);
   const { track, levels } = params;
   const railTop = levels.platform_ffl - track.bed_depth;
   const rails = nodeBounds(doc, "SHELL-rails");
@@ -432,8 +427,8 @@ test("scissors: legs cross at x_centre, rail tops below the main rails, slab box
   assert.deepEqual(under.sort((a, b) => a[0]! - b[0]!), [[-half, 0], [0, half]], "one full-width slab under the crossing");
 });
 
-test("railings, rooms and staff doors: one glass and one steel mesh, door leaf nodes closed at their hinges", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
-  const doc = await readGlb(await sharedShell());
+test("railings, rooms and staff doors: one glass and one steel mesh, door leaf nodes closed at their hinges", { skip: noShell }, async () => {
+  const doc = await readGlb(SHELL);
   const { levels, staff_door: d } = params;
   for (const name of ["SHELL-glass", "SHELL-steel"]) {
     const prims = node(doc, name).getMesh()?.listPrimitives() ?? [];
@@ -487,8 +482,8 @@ test("rooms: two ticket offices on the unpaid side, toilets and nursing in the p
   assert.equal(params.info_points.length, 2);
 });
 
-test("kiosks and info counters: 7 + 2 boxes in SHELL-kiosks, back wall_gap off the wall", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
-  const doc = await readGlb(await sharedShell());
+test("kiosks and info counters: 7 + 2 boxes in SHELL-kiosks, back wall_gap off the wall", { skip: noShell }, async () => {
+  const doc = await readGlb(SHELL);
   const prims = node(doc, "SHELL-kiosks").getMesh()!.listPrimitives();
   assert.deepEqual(prims.map((q) => q.getMaterial()?.getName()).sort(), ["mat.sign-panel", "mat.wall-panel"]);
   const body = prims.find((q) => q.getMaterial()?.getName() === "mat.wall-panel")!.getAttribute("POSITION")!;
@@ -536,8 +531,8 @@ test("rooms: overlapping a void, a passage mouth, a gate or another room fails t
 });
 
 // World P1 (decision 108): floor bands under SHELL-tactile, styled entrances, pavement and road under SHELL-street.
-test("world P1: floor bands, styled entrances A / B, pavement with paving texture, road", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
-  const doc = await readGlb(await sharedShell());
+test("world P1: floor bands, styled entrances A / B, pavement with paving texture, road", { skip: noShell }, async () => {
+  const doc = await readGlb(SHELL);
   const bands = node(doc, "SHELL-floor-bands");
   assert.equal(bands.getParentNode()?.getName(), "SHELL-tactile", "bands ghost with the tactile strips in the cutaway");
   assert.deepEqual(bands.getMesh()!.listPrimitives().map((p) => p.getMaterial()?.getName()), ["mat.floor-band", "mat.tactile-guide"]);
@@ -585,8 +580,8 @@ test("floor bands and street: an item off its floor or on an obstacle fails the 
 // Footprint half extents along X / Z after rotation_deg (multiples of 90).
 const half = (f: { length: number; width: number; rotation_deg: number }): [number, number] => (f.rotation_deg % 180 === 0 ? [f.length / 2, f.width / 2] : [f.width / 2, f.length / 2]);
 
-test("partition spans: the centreline over the platform minus end_margin, end_clearance clear of the facilities", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
-  const doc = await readGlb(await sharedShell());
+test("partition spans: the centreline over the platform minus end_margin, end_clearance clear of the facilities", { skip: noShell }, async () => {
+  const doc = await readGlb(SHELL);
   const q = params.partition;
   const prim = node(doc, "SHELL-platform-walls").getMesh()!.listPrimitives()[0]!;
   const pos = prim.getAttribute("POSITION")!;
@@ -660,8 +655,8 @@ function builtTreads(doc: Document, f: (typeof STAIRS)[number]): [number, number
 }
 
 // Owner decisions 117 / 119: equal risers that add up to the rise, flights within the limit, landings deep enough.
-test("stairs: equal risers add up to the rise, no flight above the maximum, landings deep enough", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
-  const doc = await readGlb(await sharedShell());
+test("stairs: equal risers add up to the rise, no flight above the maximum, landings deep enough", { skip: noShell }, async () => {
+  const doc = await readGlb(SHELL);
   const q = params.stair;
   assert.ok(q.landing_depth >= 1.2 && q.flight_risers_max <= 18 && q.headroom_min >= 2.1);
   for (const f of STAIRS) {
@@ -687,8 +682,8 @@ test("stairs: equal risers add up to the rise, no flight above the maximum, land
 
 const SOLIDS = ["SHELL-glass", "SHELL-concourse-floor", "SHELL-platform-ceiling", "SHELL-concourse-ceiling", "SHELL-passage-ceiling", "SHELL-passage-walls", "SHELL-wells", "SHELL-street"];
 
-test("stairs: both sides closed by glass or wall over the whole run, a handrail on both sides, headroom above every tread", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
-  const doc = await readGlb(await sharedShell());
+test("stairs: both sides closed by glass or wall over the whole run, a handrail on both sides, headroom above every tread", { skip: noShell }, async () => {
+  const doc = await readGlb(SHELL);
   const q = params.stair;
   for (const f of STAIRS) {
     const { at, dir } = frame(f), [hx, hz] = half(f);
@@ -727,8 +722,8 @@ test("stairs: both sides closed by glass or wall over the whole run, a handrail 
 });
 
 // The floor openings at the top: concourse-floor voids of ESC-P / STR-P, entrance wells in the street plinths.
-test("openings: railed on every edge except where a stair or escalator lands", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
-  const doc = await readGlb(await sharedShell());
+test("openings: railed on every edge except where a stair or escalator lands", { skip: noShell }, async () => {
+  const doc = await readGlb(SHELL);
   const glass = triangles(doc, ["SHELL-glass"]);
   const units = [...STAIRS, ...params.facilities.filter((f) => f.kind === "escalator")];
   const rect = (f: (typeof units)[number]) => { const [hx, hz] = half(f); return { x0: f.x - hx, x1: f.x + hx, z0: f.z - hz, z1: f.z + hz }; };
@@ -789,8 +784,8 @@ test("stairs: footprints and approaches clear of facilities, walls, rooms, kiosk
 
 // stair() turns the stepped block by rotation_deg (0 rises +X, 180 -X, -90 +Z, 90 -Z): inside each footprint the
 // top step reaches ffl + rise at the footprint's high end.
-test("stairs rise towards their rotation: 8 m on the platform, 10 m to the street", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
-  const doc = await readGlb(await sharedShell());
+test("stairs rise towards their rotation: 8 m on the platform, 10 m to the street", { skip: noShell }, async () => {
+  const doc = await readGlb(SHELL);
   const pos = node(doc, "SHELL-stairs").getMesh()!.listPrimitives()[0]!.getAttribute("POSITION")!;
   const verts = Array.from({ length: pos.getCount() }, (_, i) => pos.getElement(i, [0, 0, 0]) as [number, number, number]);
   assert.equal(STAIRS.length, 8);
@@ -808,8 +803,8 @@ test("stairs rise towards their rotation: 8 m on the platform, 10 m to the stree
 });
 
 // Owner review 2026-12-15: granite floor texture, stone stairs with a dark nosing, tactile strips, Entrance C shaft.
-test("finishes: granite floor on TEXCOORD_0, stair nosing on every tread, tactile strips at both ends of each stair and escalator", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
-  const doc = await readGlb(await sharedShell());
+test("finishes: granite floor on TEXCOORD_0, stair nosing on every tread, tactile strips at both ends of each stair and escalator", { skip: noShell }, async () => {
+  const doc = await readGlb(SHELL);
   for (const name of ["SHELL-concourse-floor", "SHELL-passage-floor"]) {
     const mat = node(doc, name).getMesh()!.listPrimitives()[0]!.getMaterial()!;
     const info = mat.getBaseColorTextureInfo();
@@ -856,8 +851,8 @@ test("finishes: granite floor on TEXCOORD_0, stair nosing on every tread, tactil
   assert.ok(shaft.length >= 4, "Entrance C: shaft wall along the stair's open (east) side");
 });
 
-test("partition mirrors: both faces of the centreline wall, clear of every platform facility", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
-  const doc = await readGlb(await sharedShell());
+test("partition mirrors: both faces of the centreline wall, clear of every platform facility", { skip: noShell }, async () => {
+  const doc = await readGlb(SHELL);
   const q = params.partition;
   const m = nodeBounds(doc, "SHELL-mirrors");
   const face = q.thickness / 2 + q.mirror_thickness;
@@ -1050,8 +1045,8 @@ const MIN_PX_PER_M = 7;
 const WALL_GRAIN_MAX = 3.1;
 const WALL_MOTTLE_MAX = 4.3;
 
-test("lightmap: >= 7 px/m on every visible face; passage and concourse walls without grain or mottle", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
-  const out = await sharedShell();
+test("lightmap: >= 7 px/m on every visible face; passage and concourse walls without grain or mottle", { skip: noShell }, async () => {
+  const out = SHELL;
   const doc = await readGlb(out);
   for (const [name, level] of Object.entries(LIGHTMAPPED)) {
     const d = lightmapPxPerMetre(doc, name, 2048);
@@ -1076,8 +1071,8 @@ function lightmapTextures(doc: Document): string[] {
     .sort();
 }
 
-test("shell bakes one lightmap per level, wired as occlusion on TEXCOORD_1", { skip: !hasBlender, timeout: BUILD_TIMEOUT_MS + 60_000 }, async () => {
-  const out = await sharedShell();
+test("shell bakes one lightmap per level, wired as occlusion on TEXCOORD_1", { skip: noShell }, async () => {
+  const out = SHELL;
   const doc = await readGlb(out);
   lightmappedMaterials(doc);
   assert.deepEqual(lightmapTextures(doc), ["lightmap-concourse", "lightmap-platform"]);
