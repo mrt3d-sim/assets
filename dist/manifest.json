@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "generatedBy": {
     "blender": "5.3.0",
-    "node": "26.13.1",
+    "node": "26.15.1",
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 25542273,
+  "payloadBytes": 17954893,
   "assets": [
     {
       "id": "shell",
@@ -163,7 +163,7 @@
         {
           "level": 0,
           "path": "props/bench.lod0.glb",
-          "bytes": 1882848,
+          "bytes": 872936,
           "triangles": 1999,
           "simplifier": {
             "mode": "standard",
@@ -175,7 +175,7 @@
         {
           "level": 1,
           "path": "props/bench.lod1.glb",
-          "bytes": 553192,
+          "bytes": 297136,
           "triangles": 1721,
           "simplifier": {
             "mode": "standard",
@@ -187,7 +187,7 @@
         {
           "level": 2,
           "path": "props/bench.lod2.glb",
-          "bytes": 152632,
+          "bytes": 88564,
           "triangles": 390,
           "simplifier": {
             "mode": "permissive",
@@ -224,7 +224,7 @@
         {
           "level": 0,
           "path": "props/crowd-casual.lod0.glb",
-          "bytes": 526756,
+          "bytes": 273260,
           "triangles": 1499,
           "simplifier": {
             "mode": "standard",
@@ -236,7 +236,7 @@
         {
           "level": 1,
           "path": "props/crowd-casual.lod1.glb",
-          "bytes": 168968,
+          "bytes": 105052,
           "triangles": 1211,
           "simplifier": {
             "mode": "standard",
@@ -248,7 +248,7 @@
         {
           "level": 2,
           "path": "props/crowd-casual.lod2.glb",
-          "bytes": 47720,
+          "bytes": 31352,
           "triangles": 199,
           "simplifier": {
             "mode": "permissive",
@@ -287,7 +287,7 @@
         {
           "level": 0,
           "path": "props/crowd-elder.lod0.glb",
-          "bytes": 477052,
+          "bytes": 224176,
           "triangles": 1500,
           "simplifier": {
             "mode": "standard",
@@ -299,7 +299,7 @@
         {
           "level": 1,
           "path": "props/crowd-elder.lod1.glb",
-          "bytes": 141796,
+          "bytes": 78304,
           "triangles": 600,
           "simplifier": {
             "mode": "standard",
@@ -311,7 +311,7 @@
         {
           "level": 2,
           "path": "props/crowd-elder.lod2.glb",
-          "bytes": 44232,
+          "bytes": 27908,
           "triangles": 198,
           "simplifier": {
             "mode": "permissive",
@@ -350,7 +350,7 @@
         {
           "level": 0,
           "path": "props/crowd-hijab.lod0.glb",
-          "bytes": 481548,
+          "bytes": 240188,
           "triangles": 1499,
           "simplifier": {
             "mode": "standard",
@@ -362,7 +362,7 @@
         {
           "level": 1,
           "path": "props/crowd-hijab.lod1.glb",
-          "bytes": 142696,
+          "bytes": 81204,
           "triangles": 599,
           "simplifier": {
             "mode": "standard",
@@ -374,7 +374,7 @@
         {
           "level": 2,
           "path": "props/crowd-hijab.lod2.glb",
-          "bytes": 44420,
+          "bytes": 28600,
           "triangles": 198,
           "simplifier": {
             "mode": "permissive",
@@ -413,7 +413,7 @@
         {
           "level": 0,
           "path": "props/crowd-office.lod0.glb",
-          "bytes": 438516,
+          "bytes": 196000,
           "triangles": 1499,
           "simplifier": {
             "mode": "standard",
@@ -425,7 +425,7 @@
         {
           "level": 1,
           "path": "props/crowd-office.lod1.glb",
-          "bytes": 135060,
+          "bytes": 71972,
           "triangles": 598,
           "simplifier": {
             "mode": "standard",
@@ -437,7 +437,7 @@
         {
           "level": 2,
           "path": "props/crowd-office.lod2.glb",
-          "bytes": 43256,
+          "bytes": 27000,
           "triangles": 199,
           "simplifier": {
             "mode": "permissive",
@@ -476,7 +476,7 @@
         {
           "level": 0,
           "path": "props/crowd-student.lod0.glb",
-          "bytes": 533016,
+          "bytes": 277208,
           "triangles": 1499,
           "simplifier": {
             "mode": "standard",
@@ -488,7 +488,7 @@
         {
           "level": 1,
           "path": "props/crowd-student.lod1.glb",
-          "bytes": 167456,
+          "bytes": 102484,
           "triangles": 1027,
           "simplifier": {
             "mode": "standard",
@@ -500,7 +500,7 @@
         {
           "level": 2,
           "path": "props/crowd-student.lod2.glb",
-          "bytes": 48556,
+          "bytes": 32040,
           "triangles": 196,
           "simplifier": {
             "mode": "permissive",
@@ -605,7 +605,7 @@
         {
           "level": 0,
           "path": "props/crowd-woman-casual.lod0.glb",
-          "bytes": 460532,
+          "bytes": 211840,
           "triangles": 1500,
           "simplifier": {
             "mode": "standard",
@@ -617,7 +617,7 @@
         {
           "level": 1,
           "path": "props/crowd-woman-casual.lod1.glb",
-          "bytes": 140420,
+          "bytes": 76384,
           "triangles": 600,
           "simplifier": {
             "mode": "standard",
@@ -629,7 +629,7 @@
         {
           "level": 2,
           "path": "props/crowd-woman-casual.lod2.glb",
-          "bytes": 44440,
+          "bytes": 28064,
           "triangles": 198,
           "simplifier": {
             "mode": "permissive",
@@ -768,7 +768,7 @@
         {
           "level": 0,
           "path": "props/extinguisher-cabinet.lod0.glb",
-          "bytes": 1047808,
+          "bytes": 449432,
           "triangles": 1499,
           "simplifier": {
             "mode": "standard",
@@ -780,7 +780,7 @@
         {
           "level": 1,
           "path": "props/extinguisher-cabinet.lod1.glb",
-          "bytes": 322328,
+          "bytes": 159072,
           "triangles": 1219,
           "simplifier": {
             "mode": "standard",
@@ -792,7 +792,7 @@
         {
           "level": 2,
           "path": "props/extinguisher-cabinet.lod2.glb",
-          "bytes": 96792,
+          "bytes": 52016,
           "triangles": 299,
           "simplifier": {
             "mode": "permissive",
@@ -934,7 +934,7 @@
         {
           "level": 0,
           "path": "props/planter.lod0.glb",
-          "bytes": 1490324,
+          "bytes": 577732,
           "triangles": 3000,
           "simplifier": {
             "mode": "standard",
@@ -946,7 +946,7 @@
         {
           "level": 1,
           "path": "props/planter.lod1.glb",
-          "bytes": 442104,
+          "bytes": 199364,
           "triangles": 1500,
           "simplifier": {
             "mode": "standard",
@@ -958,7 +958,7 @@
         {
           "level": 2,
           "path": "props/planter.lod2.glb",
-          "bytes": 126296,
+          "bytes": 64440,
           "triangles": 600,
           "simplifier": {
             "mode": "permissive",
@@ -997,7 +997,7 @@
         {
           "level": 0,
           "path": "props/platform-bench.lod0.glb",
-          "bytes": 1740436,
+          "bytes": 730568,
           "triangles": 2000,
           "simplifier": {
             "mode": "standard",
@@ -1009,7 +1009,7 @@
         {
           "level": 1,
           "path": "props/platform-bench.lod1.glb",
-          "bytes": 498752,
+          "bytes": 237360,
           "triangles": 1000,
           "simplifier": {
             "mode": "standard",
@@ -1021,7 +1021,7 @@
         {
           "level": 2,
           "path": "props/platform-bench.lod2.glb",
-          "bytes": 140056,
+          "bytes": 74264,
           "triangles": 399,
           "simplifier": {
             "mode": "permissive",
@@ -1458,7 +1458,7 @@
         {
           "level": 0,
           "path": "props/tvm.lod0.glb",
-          "bytes": 1474588,
+          "bytes": 779304,
           "triangles": 9999,
           "simplifier": {
             "mode": "standard",
@@ -1470,7 +1470,7 @@
         {
           "level": 1,
           "path": "props/tvm.lod1.glb",
-          "bytes": 522468,
+          "bytes": 341232,
           "triangles": 8884,
           "simplifier": {
             "mode": "standard",
@@ -1482,7 +1482,7 @@
         {
           "level": 2,
           "path": "props/tvm.lod2.glb",
-          "bytes": 140520,
+          "bytes": 93748,
           "triangles": 1994,
           "simplifier": {
             "mode": "permissive",

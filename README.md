@@ -144,7 +144,7 @@ the seven crowd figures aim at 1,500 / 600 / 200 triangles with 512 / 256 / 128 
 - `simplify.json`, `scale.json`: per-output simplifier records and per-Tripo3D-prop uniform scale (whole Tripo3D props only;
   a composite's nose scale is in its manifest `parts.nose.uniformScale`), written by
   `make optimize` and read into the manifest (not listed in it).
-- `manifest.json`: the contract below. Current payload: see `payloadBytes` in the manifest (shell with its two lightmaps 4.9 MB, Tripo3D bench 1.9 MB).
+- `manifest.json`: the contract below. Current payload: see `payloadBytes` in the manifest (shell with its two lightmaps 4.9 MB, Tripo3D bench 0.9 MB).
 
 ## Specification
 
