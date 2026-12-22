@@ -70,6 +70,7 @@
           "properties": {
             "format": { "const": "ktx2" },
             "mode": { "$ref": "#/definitions/mode" },
+            "dataMode": { "$ref": "#/definitions/mode" },
             "maxSize": {
               "oneOf": [
                 { "const": "keep" },
@@ -105,9 +106,10 @@
         "properties": {
           "textures": {
             "type": "object",
-            "required": ["maxSize"],
+            "minProperties": 1,
             "additionalProperties": false,
             "properties": {
+              "dataMode": { "$ref": "#/definitions/mode" },
               "maxSize": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/size" } }
             }
           },

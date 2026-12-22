@@ -24,6 +24,7 @@ import {
   simplifyRatio,
   simplifyTo,
   targetSize,
+  textureDataMode,
   textureMaxSize,
 } from "../scripts/optimize.ts";
 import { buildSignage } from "../scripts/signage/build.ts";
@@ -81,7 +82,13 @@ test("optimize config: per-class settings from the brief", () => {
   assert.deepEqual(cfg.classes.shell.instance, { min: 2, match: "^SHELL-baffle-\\d+$" });
   assert.equal(cfg.classes.signage.instance, false);
   assert.equal(cfg.classes.prop.instance, false);
-  assert.equal(cfg.dataMode, "uastc");
+  assert.equal(cfg.dataMode, "etc1s");
+  assert.deepEqual(
+    (["shell", "signage", "prop"] as const).map((cls) => textureDataMode(cfg, cls, cls)),
+    ["uastc", "etc1s", "etc1s"],
+    "the shell's data maps are its lightmaps",
+  );
+  assert.deepEqual(PROP_IDS.filter((id) => textureDataMode(cfg, "prop", id) === "uastc").sort(), ["crowd-wheelchair", "service-booth", "waste-bin"]);
   for (const cls of ["shell", "signage", "prop"] as const) {
     const s = cfg.classes[cls].simplify;
     for (const e of [s.error, ...(s.lodErrors ?? []), ...(s.budgetErrors ?? [])]) assert.ok(e <= 0.05, `${cls}: error ${e}`);
@@ -411,7 +418,7 @@ test("4096x4096 JPEG baseColor → ETC1S sRGB KTX2 at <= 1024 (prop LOD0), multi
   assert.equal(info.transfer, KTX2_TRANSFER.SRGB);
 });
 
-test("metallicRoughness (WebP) and normal maps → UASTC linear; odd sizes snapped", { timeout: 300_000 }, async () => {
+test("metallicRoughness (WebP) → ETC1S, normal map → UASTC, both linear; odd sizes snapped", { timeout: 300_000 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), "opt-data-"));
   const { doc, prim } = quadDoc("bench");
   const orm = doc.createTexture("orm").setMimeType("image/webp").setImage(await noise(130, 66, "webp"));
@@ -423,9 +430,9 @@ test("metallicRoughness (WebP) and normal maps → UASTC linear; odd sizes snapp
   const out = await readGlb(join(dir, "out.glb"));
   assertKtx2(out, "data");
   const mat = out.getRoot().listMaterials()[0];
-  for (const t of [mat?.getMetallicRoughnessTexture(), mat?.getNormalTexture()]) {
+  for (const [t, model] of [[mat?.getMetallicRoughnessTexture(), KTX2_MODEL.ETC1S], [mat?.getNormalTexture(), KTX2_MODEL.UASTC]] as const) {
     const info = ktx2Info(t?.getImage() as Uint8Array);
-    assert.equal(info.colorModel, KTX2_MODEL.UASTC, t?.getName() ?? "");
+    assert.equal(info.colorModel, model, t?.getName() ?? "");
     assert.equal(info.transfer, KTX2_TRANSFER.LINEAR, t?.getName() ?? "");
   }
   const ormInfo = ktx2Info(mat?.getMetallicRoughnessTexture()?.getImage() as Uint8Array);

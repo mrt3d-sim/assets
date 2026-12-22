@@ -29,14 +29,14 @@ interface ClassConfig {
   compress: "meshopt";
   meshoptLevel: "medium" | "high";
   positionBits: number;
-  textures: { format: "ktx2"; mode: TextureMode; maxSize: MaxSize | number[] };
+  textures: { format: "ktx2"; mode: TextureMode; dataMode?: TextureMode; maxSize: MaxSize | number[] };
 }
 
 export interface OptimizeConfig {
   normalMode: TextureMode;
   dataMode: TextureMode;
   classes: Record<AssetClass, ClassConfig>;
-  propOverrides?: Record<string, { textures?: { maxSize: number[] }; simplify?: { ratios: number[] } }>;
+  propOverrides?: Record<string, { textures?: { maxSize?: number[]; dataMode?: TextureMode }; simplify?: { ratios: number[] } }>;
 }
 
 export type SimplifierMode = "none" | "standard" | "permissive";
@@ -91,7 +91,7 @@ export function loadOptimizeConfig(path: string): OptimizeConfig {
   }
   for (const [id, o] of Object.entries(config.propOverrides ?? {})) {
     const lods = config.classes.prop.simplify.ratios.length;
-    if (o.textures && o.textures.maxSize.length !== lods) throw new Error(`${path}: propOverrides.${id}.textures.maxSize needs one size per LOD (${lods})`);
+    if (o.textures?.maxSize && o.textures.maxSize.length !== lods) throw new Error(`${path}: propOverrides.${id}.textures.maxSize needs one size per LOD (${lods})`);
     if (o.simplify && o.simplify.ratios.length !== lods) throw new Error(`${path}: propOverrides.${id}.simplify.ratios needs one ratio per LOD (${lods})`);
   }
   return config;
@@ -103,6 +103,11 @@ export function textureMaxSize(config: OptimizeConfig, cls: AssetClass, id: stri
   const size = sizes[lod];
   if (size === undefined) throw new Error(`${cls} ${id}: no texture maxSize for LOD ${lod}`);
   return size;
+}
+
+/** Mode of the maps that are neither colour nor normal: the prop's own, else the class's, else the global one. */
+export function textureDataMode(config: OptimizeConfig, cls: AssetClass, id: string): TextureMode {
+  return (cls === "prop" ? config.propOverrides?.[id]?.textures?.dataMode : undefined) ?? config.classes[cls].textures.dataMode ?? config.dataMode;
 }
 
 export function simplifyRatio(config: OptimizeConfig, cls: AssetClass, id: string, lod: number): number {
@@ -577,7 +582,7 @@ export async function optimizeAsset(
   const record = lodRecord(lod, fit, ratioStep);
 
   await doc.transform(prune({ keepLeaves: true, keepExtras: true, keepSolidTextures: true, keepAttributes: c.keepAttributes ?? false }));
-  await doc.transform(ktx2(c.textures, textureMaxSize(config, cls, id, lod), config.normalMode, config.dataMode));
+  await doc.transform(ktx2(c.textures, textureMaxSize(config, cls, id, lod), config.normalMode, textureDataMode(config, cls, id)));
   await doc.transform(meshopt({ encoder: MeshoptEncoder, level: c.meshoptLevel, quantizePosition: c.positionBits }));
   assertNamesSurvive(names, doc, match, input);
 

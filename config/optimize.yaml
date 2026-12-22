@@ -25,10 +25,10 @@
 # textures: KTX2 via ktx2-encoder (Basis Universal wasm). mode uastc (quality) | etc1s (size).
 #   Colour slots (baseColor, emissive, specular/sheen colour) use the class mode, sRGB.
 #   Normal maps use normalMode; all other data maps (metallicRoughness, occlusion, packed ORM,
-#   ...) use dataMode; both linear. Sources (PNG/JPEG/WebP) are downscaled to fit maxSize
-#   ("keep" = no limit; a list = one size per LOD, same length as simplify.ratios) and every edge is
-#   snapped to a multiple of 4 (deterministic resize).
-# propOverrides.<id>.textures.maxSize: per-prop per-LOD texture sizes replacing the prop class list.
+#   ...) use dataMode, or the textures.dataMode of the class or prop; both linear. Sources
+#   (PNG/JPEG/WebP) are downscaled to fit maxSize ("keep" = no limit; a list = one size per LOD,
+#   same length as simplify.ratios) and every edge is snapped to a multiple of 4 (deterministic resize).
+# propOverrides.<id>.textures.maxSize: per-prop per-LOD texture sizes replacing the prop class list; .dataMode: see above.
 # keepAttributes: keep vertex attributes no texture reads (default false). Shell only, for its
 #   lightmap TEXCOORD_1; other classes keep pruning unused attributes. The shell needs it: its
 #   TEXCOORD_0 (metre box projection) is read only by the concourse floor texture, and pruning it
@@ -37,7 +37,8 @@
 # Validated against schema/optimize.schema.json.
 
 normalMode: uastc
-dataMode: uastc
+# Owner 2026-12-22 (platform decision 453): material maps in the small format, except where a prop below says otherwise.
+dataMode: etc1s
 
 classes:
   shell:
@@ -57,6 +58,8 @@ classes:
     textures:
       format: ktx2
       mode: etc1s
+      # The baked lightmaps sit in the occlusion slot (scripts/lightmap.ts); they keep the large format.
+      dataMode: uastc
       maxSize: 2048
 
   signage:
@@ -100,6 +103,14 @@ classes:
       maxSize: [1024, 512, 256]
 
 propOverrides:
+  # service-booth, waste-bin (plain brushed metal) and crowd-wheelchair (tyres): with etc1s the 4 x 4 blocks show from
+  # 3 to 4 m away, and a higher etc1s quality does not help (comparison 2026-12-22).
+  service-booth:
+    textures:
+      dataMode: uastc
+  waste-bin:
+    textures:
+      dataMode: uastc
   ratangga-head:
     textures:
       maxSize:
@@ -165,6 +176,7 @@ propOverrides:
         value: [1.0, 0.4, 0.133]
         assumption: "crowd figure instanced many times: LOD1 600 and LOD2 200 of the 1,500-triangle LOD0 (owner 2026-12-06, platform decisions 84/85)"
     textures:
+      dataMode: uastc
       maxSize:
         value: [512, 256, 128]
         assumption: "crowd figure: 512 px max (owner 2026-12-06); every LOD carries its own maps (NFR-02)"
