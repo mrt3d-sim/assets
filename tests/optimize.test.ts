@@ -146,7 +146,7 @@ test("signage: KTX2 UASTC textures, meshopt, names and pxPerMetre extras survive
   assert.equal(ra.triangles, signs.length * 4, "front + back quad per sign");
 });
 
-test("shell: instanced baffles, meshopt, triangle count and node names preserved", { skip: !rawReady, timeout: 600_000 }, async () => {
+test("shell: instanced baffles, meshopt, every triangle and node name kept", { skip: !rawReady, timeout: 600_000 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), "opt-shell-"));
   const out = join(dir, "shell.glb");
   const raw = await readGlb(RAW_SHELL);
@@ -156,8 +156,9 @@ test("shell: instanced baffles, meshopt, triangle count and node names preserved
   assert.ok(exts.includes("EXT_mesh_gpu_instancing"), "EXT_mesh_gpu_instancing");
   assert.ok(exts.includes("EXT_meshopt_compression"), "EXT_meshopt_compression");
   assertKtx2(doc, "shell");
-  assert.equal(countTriangles(doc), countTriangles(raw));
-  assert.equal(r.triangles, countTriangles(raw));
+  const triangles = countTriangles(raw) + 2 * 56; // scripts/mirror.ts cuts 56 of the concourse floor in three
+  assert.equal(countTriangles(doc), triangles);
+  assert.equal(r.triangles, triangles);
 
   const names = new Set(nodeNames(doc));
   const expected = nodeNames(raw).filter((n) => !/^SHELL-baffle-\d+$/.test(n));

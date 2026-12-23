@@ -159,6 +159,8 @@ sections:
 
 - [Manifest contract for `viewer`](docs/specification.md#manifest-contract-for-viewer): what `manifest.json` holds, node names,
   levels and sizes of the station, lightmaps, signs, LOD files.
+- [Traced and delivered](docs/specification.md#traced-and-delivered): above the platform the plan was traced with east and
+  west the wrong way round, so `scripts/mirror.ts` turns concourse and street over on their way to `dist/`.
 - [Prop placement convention](docs/specification.md#prop-placement-convention): axes, origin and scale of every prop, and the
   moving parts of escalators, gates and doors.
 - [Ratangga cars](docs/specification.md#ratangga-cars): the train cars, their doors and interior.

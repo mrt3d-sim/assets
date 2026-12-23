@@ -10,7 +10,16 @@ const root = join(import.meta.dirname, "..");
 type Placement = { id: string; anchor?: string; position: [number, number, number]; yaw: number; repeat?: { count: number; step: [number, number, number] } };
 const placements = JSON.parse(readFileSync(join(root, "tools/preview/placements.json"), "utf8")) as { props: Placement[] };
 type Footprint = { x: number; z: number; length: number; width: number; rotation_deg: number };
-const shell = loadSourced(join(root, "params/shell.yaml")).plain as { facilities: (Footprint & { id: string; kind: string; level: string })[]; street_stairs: Footprint[]; tactile: { gap: number; depth: number } };
+type Area = { name: string; x0: number; x1: number; z0: number; z1: number };
+const shell = loadSourced(join(root, "params/shell.yaml")).plain as {
+  facilities: (Footprint & { id: string; kind: string; level: string })[]; street_stairs: Footprint[]; tactile: { gap: number; depth: number };
+  concourse: { public: Area[] }; entrances: { passage: Area[] }[];
+};
+// Above the platform the plan is traced with east and west exchanged; props stand in the delivered frame (docs/specification.md "Traced and delivered").
+for (const f of [...shell.facilities.filter((f) => f.level !== "platform"), ...shell.street_stairs]) f.z = -f.z;
+// Where a passage opens in a long wall of the hall.
+const wall = shell.concourse.public.find((a) => a.name === "hall")!.z1;
+const mouths = shell.entrances.flatMap((e) => e.passage).filter((a) => a.z0 === wall || a.z1 === -wall).map((a) => ({ ...a, z: a.z0 === wall ? -wall : wall }));
 
 // Z extent about the prop root with every moving part closed (extras restState "open": slide by slideDistance along
 // slideAxis, or turn by swingAngleDeg about +Y), from the committed LOD0.
@@ -60,8 +69,9 @@ test("gate arrays with flaps and leaves closed fit their GATE footprint, clear o
 });
 
 // Props standing on a floor stay off every stair, escalator and lift footprint and its approach up to the end of the
-// tactile strips.
-test("placed props stand clear of every stair, escalator and lift and their approaches", async () => {
+// tactile strips, and out of the openings that lead to the entrances.
+test("placed props stand clear of every stair, escalator and lift, their approaches and the way to the entrances", async () => {
+  assert.equal(mouths.length, 5, "A, B, C, D/E and F");
   const reach = shell.tactile.gap + shell.tactile.depth;
   const units = [...shell.facilities.filter((f) => ["stair", "escalator", "lift"].includes(f.kind)), ...shell.street_stairs.map((s) => ({ ...s, id: "Entrance C stair", kind: "stair", level: "concourse" }))];
   for (const p of placements.props.filter((q) => q.position && !/^(ratangga|psd|ticket-gate|sign-frame)/.test(q.id))) {
@@ -77,6 +87,7 @@ test("placed props stand clear of every stair, escalator and lift and their appr
         const [hx, hz] = f.rotation_deg % 180 === 0 ? [f.length / 2 + r, f.width / 2] : [f.width / 2, f.length / 2 + r];
         assert.ok(x1 <= f.x - hx || x0 >= f.x + hx || z1 <= f.z - hz || z0 >= f.z + hz, `${p.id} at (${px}, ${pz}) stands in ${f.id}`);
       }
+      for (const m of py >= 8 ? mouths : []) assert.ok(x1 <= m.x0 || x0 >= m.x1 || z1 <= m.z - 1.5 || z0 >= m.z + 1.5, `${p.id} at (${px}, ${pz}) stands in the opening to ${m.name}`);
     }
   }
 });

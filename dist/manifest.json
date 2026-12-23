@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 15462461,
+  "payloadBytes": 15466185,
   "assets": [
     {
       "id": "shell",
@@ -15,8 +15,8 @@
         {
           "level": 0,
           "path": "shell.glb",
-          "bytes": 4931324,
-          "triangles": 46868,
+          "bytes": 4934940,
+          "triangles": 46980,
           "simplifier": {
             "mode": "none",
             "error": null,
@@ -105,7 +105,7 @@
         {
           "level": 0,
           "path": "signage.glb",
-          "bytes": 230800,
+          "bytes": 230908,
           "triangles": 120,
           "simplifier": {
             "mode": "none",

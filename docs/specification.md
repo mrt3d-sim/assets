@@ -22,7 +22,7 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
 - Box and levels (layout v2, `params/shell.yaml`): the box is 400 x 20 m with its centre at x -56.8 (outer faces
   x -256.8..143.2, z -10..10); the 140 m platform stays centred on x = 0. Platform floor y 0, concourse floor y 8
   (ceiling 12.5), street datum y 18 (business-site depths 18 m / 10 m, finished floor assumed). The public concourse
-  is the union of `concourse.public` rects (the hall x -69..68.96 across the full width, a corridor along the +Z wall
+  is the union of `concourse.public` rects (the hall x -69..68.96 across the full width, a corridor along the -Z wall
   to x -207.52 with a stub); walls round that union close off the back of house (no interiors). Rails, trackbed,
   platform walls and ceiling, concourse floor and ceiling span the whole box. Baffles: one blade mesh per public
   rect (`SHELL-baffle-NNNN` numbered in rect order). Concourse-level ESC-C / STR-C stand outside the box, in the
@@ -73,11 +73,11 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   escalator or stair lands, set back `railings.setback` outside the edge. Static glass and stainless are
   merged by material: `SHELL-glass` (railings, paid-area fences, ticket office windows, shopfronts) and
   `SHELL-steel` (railing and fence rails, office counters, amenity door leaves, staff door frames). Paid area: a
-  glass fence (railings dims) along z 6.74 from GATE-1 to GATE-2 and at each gate x from the gate footprint to that
-  line and from the -Z box wall to the footprint. Staff doors: nodes `SHELL-staff-door-1` (S, corridor end wall
-  x -207.52, hinge z 6.6) and `SHELL-staff-door-2` (N, hall wall x 68.96, hinge z -5.5) at the hinge on y 8,
+  glass fence (railings dims) along z -6.74 from GATE-1 to GATE-2 and at each gate x from the gate footprint to that
+  line and from the +Z box wall to the footprint. Staff doors: nodes `SHELL-staff-door-1` (S, corridor end wall
+  x -207.52, hinge z -6.6) and `SHELL-staff-door-2` (N, hall wall x 68.96, hinge z 5.5) at the hinge on y 8,
   unrotated, each with child `SHELL-staff-door-<n>-leaf` (closed, in the wall opening), extras `{ hingeAxis: "y",
-  swingAngleDeg: -90, restState: "closed" }` (open = rotate the node by swingAngleDeg about +Y, into the concourse);
+  swingAngleDeg: 90, restState: "closed" }` (open = rotate the node by swingAngleDeg about +Y, into the concourse);
   the opening is cut in the public boundary wall with a dark reveal. Rooms against a public wall (`params/shell.yaml`
   `ticket_offices`, `amenities`, `retail_units`), walls in `SHELL-concourse-walls` (lightmapped): two ticket offices
   (counter and window) on the unpaid side, toilets and nursing room (solid fronts, closed door leaves) in the paid
@@ -144,6 +144,35 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
 - Disclaimer: the Lottie does not contain it. Apps render the HTML disclaimer bar over the splash
   ("Concept/demo — not an official MRT Jakarta product; data simulated."); the same text is in `manifest.disclaimer`.
 
+## Traced and delivered
+
+`params/shell.yaml` holds the station plan as it was traced. On the concourse and the street the trace has east and west
+exchanged: its z grows to the west there. The platform level is right: the tracks (1 west, 2 east), and beside each other the
+escalator (west) and the stair (east) of ESC-P1 / STR-P1 and ESC-P2 / STR-P2. Sources: the station plan of the business site
+read from above, public maps, and photographs and films of the signs, the platform and the street.
+
+`scripts/mirror.ts` turns the concourse and the street over (z to -z) inside `make optimize`, so everything in `dist/` is right:
++X is north, +Z is east, Entrances A and B are on the west side of the street, D, E and F on the east side.
+
+- **Traced frame:** `params/shell.yaml`, `scripts/blender/shell.py`, `work/raw/shell.glb` and `tests/shell.test.ts`.
+- **Delivered frame:** `dist/`, `params/signage.yaml`, `tools/preview/`, this document and `viewer`. Signs and props are
+  placed at the right spot and never turned over, so no text reads backwards.
+- **What stays:** the platform level, and in the shared meshes every triangle with its middle within 11 m along the station of
+  the anchor of ESC-P1 or ESC-P2 and 2.35 m to each side of the middle line (z 0), up to the top of the glass on the concourse. The outer edge of both openings in the
+  concourse floor is the same from both sides, so the turned floor fits round them. The long floor pieces north of the openings are cut
+  at those 11 m, so that the yellow strips at the head of the stairs keep the floor with their own shade.
+- **Light:** the shell is not baked again. A lightmap holds the brightness of each spot and no direction, every point keeps its texture
+  coordinates, and lamps, walls and floors of a level move together. The files of the two lightmaps are the same.
+- **At the next bake** (a change of the shell needs one anyway): above the platform level give every z in `params/shell.yaml`
+  the other sign and turn the rotations. In the same change delete `scripts/mirror.ts`, its two lines in `scripts/optimize.ts` and
+  the tests of the script in `tests/mirror.test.ts`, but keep its last test, "committed shell: every entrance, track, stair and
+  escalator is on its own side". Take the sign change out of `tests/placements.test.ts` and `tests/signage.test.ts`, and turn the
+  expected z in `tests/shell.test.ts`. Until then do not edit `params/shell.yaml`, not even a comment: `make` would bake.
+- **To make `dist/` again without a bake:** `make -o work/raw/shell.glb optimize manifest`, with the baked `work/raw/shell.glb` at hand (it is not in
+  git). Without `-o`, `make optimize` also bakes when a source of the shell only has a newer date, for example after git wrote it again.
+- **To undo it:** `git revert` the commit that added `scripts/mirror.ts` here, and the commit with the same subject in `viewer`.
+  One without the other gives a station whose walls and doors do not match.
+
 ## Prop placement convention
 
 Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF metres:
@@ -194,7 +223,7 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   ([2.0, 1.0, 1.5] m) is two 2.0 m cabinets across a 0.9 m accessible lane: leaves `-leaf-a` / `-leaf-b` (origin = hinge
   on the lane face at x 0), extras `hingeAxis: "y"`, `swingAngleDeg` -90 / 90 (close = rotate about local y; open
   they lie along their cabinet towards +X); outer faces carry `-flap-a` / `-flap-b`. Place it at one end of an array
-  (preview: -Z end of GATE-1 and GATE-2, centre z -5.1); the flap at the array end closes nothing.
+  (preview: +Z end of GATE-1 and GATE-2, centre z 5.1); the flap at the array end closes nothing.
 - **lift** (LFT-1, [2.0, 11.0, 2.0] m): glazed shaft = the LFT-1 void footprint, from the platform floor to
   `shaft_head` 3.0 m above the concourse floor (below the baffles and LED strips). Closed landing doors on the front
   (+Z) at y 0 and 8.0 (`lift-doors`). The car is node `lift-car` with extras `travelAxis: "y"` and

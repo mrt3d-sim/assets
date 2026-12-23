@@ -1,7 +1,8 @@
 # Wayfinding sign parameters (ASSET-09). Concept/demo, data simulated.
-# Frame as params/shell.yaml: metres, glTF frame, origin = platform centre on the B2 platform floor, +X north, +Y up,
-# +Z east; box inner faces x -256.5..142.9, z -9.7..9.7. rotation_deg is about +Y; a sign faces (sin r, 0, cos r):
-# 0 faces +Z, 180 faces -Z, 90 faces +X, -90 faces -X.
+# Frame of dist/: metres, glTF frame, origin = platform centre on the B2 platform floor, +X north, +Y up, +Z east; box
+# inner faces x -256.5..142.9, z -9.7..9.7. On the concourse and the street z is the opposite of params/shell.yaml, which
+# has east and west exchanged there and is turned over by the build (docs/specification.md "Traced and delivered").
+# rotation_deg is about +Y; a sign faces (sin r, 0, cos r): 0 faces +Z, 180 faces -Z, 90 faces +X, -90 faces -X.
 # Letters, numerals and pictograms only, no words (layout v2): `badge` is one letter A-F, a numeral 1-2, the
 # station code "BHI", or "" for a pure pictogram; pictograms are original shapes in scripts/signage/render.ts.
 # Wall signs sit 0.02 m off the wall face; hung concourse signs at y 11.0 (concourse floor 8, baffles from 12.4),
@@ -47,41 +48,41 @@ signs:
   - {id: SIGN-exit-3, kind: exit, badge: "", width_m: 1.2, height_m: 0.6, position: [42.72, 4.2, 0], arrow: ahead, rotation_deg: 90,
      assumption: "hung 1.5 m past the platform group 3 upper end (x 41.22), clear of the partition; size unpublished"}
   # Entrance letters hung in front of each passage mouth in the concourse (D and E share the D/E connector).
-  - {id: SIGN-entrance-A, kind: entrance, badge: "A", width_m: 1.6, height_m: 0.6, position: [-202.42, 11.0, 9.4], arrow: right, rotation_deg: 180,
-     assumption: "hung over the Entrance A mouth (A-drop x -207.52..-197.32) in the corridor, facing -Z; size unpublished"}
-  - {id: SIGN-entrance-B, kind: entrance, badge: "B", width_m: 1.6, height_m: 0.6, position: [57.42, 11.0, 9.4], arrow: ahead, rotation_deg: 180,
-     assumption: "hung over the Entrance B mouth (B-neck x 51.2..63.64) in the hall, facing -Z; size unpublished"}
-  - {id: SIGN-entrance-C, kind: entrance, badge: "C", width_m: 1.6, height_m: 0.6, position: [-180.16, 11.0, 2.5], arrow: ahead, rotation_deg: 0,
-     assumption: "hung where the Entrance C link (x -186.8..-173.52) opens off the corridor, facing +Z; size unpublished"}
-  - {id: SIGN-entrance-D, kind: entrance, badge: "D", width_m: 1.6, height_m: 0.6, position: [-59.56, 11.0, -9.4], arrow: left, rotation_deg: 0,
-     assumption: "hung over the west half of the D/E connector mouth (x -64.56..-50.76), Entrance D runs west, facing +Z; size unpublished"}
-  - {id: SIGN-entrance-E, kind: entrance, badge: "E", width_m: 1.6, height_m: 0.6, position: [-55.76, 11.0, -9.4], arrow: right, rotation_deg: 0,
-     assumption: "hung over the east half of the D/E connector mouth, Entrance E runs east, facing +Z; size unpublished"}
-  - {id: SIGN-entrance-F, kind: entrance, badge: "F", width_m: 1.6, height_m: 0.6, position: [59.28, 11.0, -9.4], arrow: right, rotation_deg: 0,
-     assumption: "hung over the Entrance F mouth (F-drop x 55.04..63.52) in the hall, facing +Z; size unpublished"}
+  - {id: SIGN-entrance-A, kind: entrance, badge: "A", width_m: 1.6, height_m: 0.6, position: [-202.42, 11.0, -9.4], arrow: left, rotation_deg: 0,
+     assumption: "hung over the Entrance A mouth (A-drop x -207.52..-197.32) in the corridor, facing +Z; size unpublished"}
+  - {id: SIGN-entrance-B, kind: entrance, badge: "B", width_m: 1.6, height_m: 0.6, position: [57.42, 11.0, -9.4], arrow: ahead, rotation_deg: 0,
+     assumption: "hung over the Entrance B mouth (B-neck x 51.2..63.64) in the hall, facing +Z; size unpublished"}
+  - {id: SIGN-entrance-C, kind: entrance, badge: "C", width_m: 1.6, height_m: 0.6, position: [-180.16, 11.0, -2.5], arrow: ahead, rotation_deg: 180,
+     assumption: "hung where the Entrance C link (x -186.8..-173.52) opens off the corridor, facing -Z; size unpublished"}
+  - {id: SIGN-entrance-D, kind: entrance, badge: "D", width_m: 1.6, height_m: 0.6, position: [-59.56, 11.0, 9.4], arrow: right, rotation_deg: 180,
+     assumption: "hung over the south half of the D/E connector mouth (x -64.56..-50.76), Entrance D runs south, facing -Z; size unpublished"}
+  - {id: SIGN-entrance-E, kind: entrance, badge: "E", width_m: 1.6, height_m: 0.6, position: [-55.76, 11.0, 9.4], arrow: left, rotation_deg: 180,
+     assumption: "hung over the north half of the D/E connector mouth, Entrance E runs north, facing -Z; size unpublished"}
+  - {id: SIGN-entrance-F, kind: entrance, badge: "F", width_m: 1.6, height_m: 0.6, position: [59.28, 11.0, 9.4], arrow: left, rotation_deg: 180,
+     assumption: "hung over the Entrance F mouth (F-drop x 55.04..63.52) in the hall, facing -Z; size unpublished"}
   # Entrance B forecourt (owner review 2026-12-15: the hall felt empty): pictograms hung just inside the neck, facing
-  # people arriving from the concourse (-Z), and over the street lift recess.
-  - {id: SIGN-stair-4, kind: stair, badge: "", width_m: 1.2, height_m: 0.6, position: [54.0, 11.0, 18.5], arrow: right, rotation_deg: 180,
-     assumption: "hung in the B forecourt past the neck, pointing west (-X) to STR-C2 (x 33.64); size and position unpublished"}
-  - {id: SIGN-escalator-3, kind: escalator, badge: "", width_m: 1.2, height_m: 0.6, position: [60.8, 11.0, 18.5], arrow: left, rotation_deg: 180,
-     assumption: "hung in the B forecourt past the neck, pointing east (+X) to ESC-C2 (x 63.22); size and position unpublished"}
-  - {id: SIGN-lift-2, kind: lift, badge: "", width_m: 1.2, height_m: 0.6, position: [48.66, 11.0, 25.6], arrow: ahead, rotation_deg: 180,
-     assumption: "hung at the B street lift recess mouth (z 25.83), over LFT-3; size and position unpublished"}
+  # people arriving from the concourse (+Z), and over the street lift recess.
+  - {id: SIGN-stair-4, kind: stair, badge: "", width_m: 1.2, height_m: 0.6, position: [54.0, 11.0, -18.5], arrow: left, rotation_deg: 0,
+     assumption: "hung in the B forecourt past the neck, pointing south (-X) to STR-C2 (x 33.64); size and position unpublished"}
+  - {id: SIGN-escalator-3, kind: escalator, badge: "", width_m: 1.2, height_m: 0.6, position: [60.8, 11.0, -18.5], arrow: right, rotation_deg: 0,
+     assumption: "hung in the B forecourt past the neck, pointing north (+X) to ESC-C2 (x 63.22); size and position unpublished"}
+  - {id: SIGN-lift-2, kind: lift, badge: "", width_m: 1.2, height_m: 0.6, position: [48.66, 11.0, -25.6], arrow: ahead, rotation_deg: 0,
+     assumption: "hung at the B street lift recess mouth (z -25.83), over LFT-3; size and position unpublished"}
   # Amenity pictograms on the room fronts over their doors (params/shell.yaml amenities; door top at y 10.1).
-  - {id: SIGN-toilets-1, kind: toilets, badge: "", width_m: 0.6, height_m: 0.6, position: [-13.5, 10.5, -5.98], rotation_deg: 0,
-     assumption: "over the toilets door at local x -6 (front face z -6.0); size unpublished"}
-  - {id: SIGN-toilets-2, kind: toilets, badge: "", width_m: 0.6, height_m: 0.6, position: [-7.5, 10.5, -5.98], rotation_deg: 0,
-     assumption: "over the toilets door at local x 0 (front face z -6.0); size unpublished"}
-  - {id: SIGN-toilets-3, kind: toilets, badge: "", width_m: 0.6, height_m: 0.6, position: [-1.5, 10.5, -5.98], rotation_deg: 0,
-     assumption: "over the toilets door at local x 6 (front face z -6.0); size unpublished"}
-  - {id: SIGN-nursing, kind: nursing, badge: "", width_m: 0.6, height_m: 0.6, position: [4.5, 10.5, -5.98], rotation_deg: 0,
-     assumption: "over the nursing room door (front face z -6.0); size unpublished"}
-  - {id: SIGN-prayer, kind: prayer, badge: "", width_m: 0.6, height_m: 0.6, position: [-125, 10.5, 5.02], rotation_deg: 0,
-     assumption: "over the prayer room door (front face z 5.0); size unpublished"}
-  - {id: SIGN-health, kind: health, badge: "", width_m: 0.6, height_m: 0.6, position: [-116, 10.5, 5.02], rotation_deg: 0,
-     assumption: "over the health post door (front face z 5.0); size unpublished"}
-  # Info pictograms on the -Z box wall over the info counters (counter top y 9.1).
-  - {id: SIGN-info-1, kind: info, badge: "", width_m: 0.6, height_m: 0.6, position: [-41, 9.8, -9.68], rotation_deg: 0,
+  - {id: SIGN-toilets-1, kind: toilets, badge: "", width_m: 0.6, height_m: 0.6, position: [-13.5, 10.5, 5.98], rotation_deg: 180,
+     assumption: "over the toilets door at local x -6 (front face z 6.0); size unpublished"}
+  - {id: SIGN-toilets-2, kind: toilets, badge: "", width_m: 0.6, height_m: 0.6, position: [-7.5, 10.5, 5.98], rotation_deg: 180,
+     assumption: "over the toilets door at local x 0 (front face z 6.0); size unpublished"}
+  - {id: SIGN-toilets-3, kind: toilets, badge: "", width_m: 0.6, height_m: 0.6, position: [-1.5, 10.5, 5.98], rotation_deg: 180,
+     assumption: "over the toilets door at local x 6 (front face z 6.0); size unpublished"}
+  - {id: SIGN-nursing, kind: nursing, badge: "", width_m: 0.6, height_m: 0.6, position: [4.5, 10.5, 5.98], rotation_deg: 180,
+     assumption: "over the nursing room door (front face z 6.0); size unpublished"}
+  - {id: SIGN-prayer, kind: prayer, badge: "", width_m: 0.6, height_m: 0.6, position: [-125, 10.5, -5.02], rotation_deg: 180,
+     assumption: "over the prayer room door (front face z -5.0); size unpublished"}
+  - {id: SIGN-health, kind: health, badge: "", width_m: 0.6, height_m: 0.6, position: [-116, 10.5, -5.02], rotation_deg: 180,
+     assumption: "over the health post door (front face z -5.0); size unpublished"}
+  # Info pictograms on the +Z box wall over the info counters (counter top y 9.1).
+  - {id: SIGN-info-1, kind: info, badge: "", width_m: 0.6, height_m: 0.6, position: [-41, 9.8, 9.68], rotation_deg: 180,
      assumption: "over the S info counter (params/shell.yaml info_points); size unpublished"}
-  - {id: SIGN-info-2, kind: info, badge: "", width_m: 0.6, height_m: 0.6, position: [51.5, 9.8, -9.68], rotation_deg: 0,
+  - {id: SIGN-info-2, kind: info, badge: "", width_m: 0.6, height_m: 0.6, position: [51.5, 9.8, 9.68], rotation_deg: 180,
      assumption: "over the N info counter (params/shell.yaml info_points); size unpublished"}

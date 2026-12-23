@@ -22,7 +22,7 @@
 </head>
 <body>
 <h1>Bundaran HI station: shell plan (orthographic, top-down)</h1>
-<p class="sub">Concept/demo — not an official MRT Jakarta product. All operational data is simulated. Orientation: +X (north) right, +Z up; this is a mirror image of a true top view.</p>
+<p class="sub">Concept/demo — not an official MRT Jakarta product. All operational data is simulated. Orientation: +X (north) right, +Z (east) down: a true top view.</p>
 <div id="figs"></div>
 <pre id="log">loading…</pre>
 <script type="module">
@@ -80,9 +80,8 @@
     // Fit the extent inside W x H without distortion (MIN_H can make the canvas taller than the extent).
     const ppm = Math.min(W / (x1 - x0), H / (z1 - z0));
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, hw = W / ppm / 2, hh = H / ppm / 2;
-    // up = +Z puts world -X on screen right; the 2D copy below is flipped so +X reads right.
     const cam = new THREE.OrthographicCamera(-hw, hw, hh, -hh, 0.1, 1000);
-    cam.up.set(0, 0, 1);
+    cam.up.set(0, 0, -1);
     cam.position.set(cx, 500, cz);
     cam.lookAt(cx, 0, cz);
     cam.updateProjectionMatrix();
@@ -93,9 +92,9 @@
 
     const c = document.createElement("canvas"); c.width = W; c.height = H;
     const g = c.getContext("2d");
-    g.save(); g.translate(W, 0); g.scale(-1, 1); g.drawImage(renderer.domElement, 0, 0); g.restore();
+    g.drawImage(renderer.domElement, 0, 0);
 
-    const sx = (x) => (x - (cx - hw)) * ppm, sz = (z) => (cz + hh - z) * ppm;
+    const sx = (x) => (x - (cx - hw)) * ppm, sz = (z) => (z - cz + hh) * ppm;
     g.font = "12px ui-monospace, monospace"; g.textBaseline = "middle";
     for (const { name, p } of labels) {
       // Concourse keeps labels above its clip so street entrances (ENT-*) still show over their escalators.
@@ -114,7 +113,7 @@
     g.fillRect(bx, by - 5, 2, 9); g.fillRect(bx + bar - 2, by - 5, 2, 9);
     g.font = "bold 12px system-ui, sans-serif"; g.textBaseline = "alphabetic"; g.fillText("10 m", bx, by - 8);
     g.font = "bold 14px system-ui, sans-serif";
-    const tag = `${title}   +X (north) →   +Z ↑`;
+    const tag = `${title}   +X (north) →   +Z (east) ↓`;
     g.fillStyle = "rgba(255,255,255,0.85)"; g.fillRect(8, 8, g.measureText(tag).width + 12, 24);
     g.fillStyle = "#000"; g.fillText(tag, 14, 25);
 

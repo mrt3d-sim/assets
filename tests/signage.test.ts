@@ -23,6 +23,8 @@ const shell = loadSourced(join(root, "params/shell.yaml")).plain as {
   finishes: { wall_thickness: number };
   entrances: { id: string; x: number; passage: Rect[] }[];
 };
+// The entrances are traced with east and west exchanged; signs stand in the delivered frame (docs/specification.md "Traced and delivered").
+for (const r of shell.entrances.flatMap((e) => e.passage)) [r.z0, r.z1] = [-r.z1, -r.z0];
 
 test("signage params: letters, numerals and pictograms only, unique ids, provenance", () => {
   const raw = loadSourced(join(root, "params/signage.yaml"));
@@ -82,7 +84,7 @@ test("directional arrows: entrance signs point towards their street end, others 
     const worldX = sign * Math.cos((s.rotation_deg * Math.PI) / 180);
     assert.equal(Math.sign(worldX), Math.sign(dx), `${s.id}: arrow ${s.arrow} points ${worldX > 0 ? "+X" : "-X"}, ENT x ${ent.x}`);
   }
-  assert.equal(signs.find((s) => s.id === "SIGN-entrance-D")?.arrow, "left", "Entrance D runs west (-X); the sign faces +Z");
+  assert.equal(signs.find((s) => s.id === "SIGN-entrance-D")?.arrow, "right", "Entrance D runs south (-X); the sign faces -Z");
 });
 
 test("render options never use system fonts and embed Archivo semibold + condensed", () => {
