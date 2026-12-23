@@ -59,7 +59,8 @@ cabinet, platform bench and the crowd figures. The Tripo3D head-car nose was rej
   disclaimer bar over the splash (DESIGN 'Splash'); never bake it into the .lottie (NFR-10).
 - One framework only (Blender + gltf-transform). Go in `simulator` and `api`; Rust in `cms` and `auth`; neither here. No frontend code.
 - Conventional Commits, one logical change each, no `Co-Authored-By`.
-- Run `bash ../platform/scripts/check-secrets.sh .` before every commit; push to `main` after each commit.
+- Changes reach `main` by a pull request (owner, 2026-12-24), which replaces "push to `main`" in older rules: one branch per topic; `gh pr create --assignee @me` with what, why, evidence and before/after; an independent reviewer agent comments and its findings are mended; with green CI a merge commit, then the branch is deleted. Small useful PRs, never a force-push; on conflicts merge `main` into the branch.
+- Run `bash ../platform/scripts/check-secrets.sh .` before every commit.
 - Do not buy Tripo3D or spend credits without owner approval in `../platform/docs/PROGRESS.md`.
 
 ## Requirements
