@@ -8,6 +8,8 @@ The scripted build pipeline that makes the 3D station, trains, props, signage an
 
 *Simulation recording: a train arrives, an escalator goes out of service, and the dashboard alert leads to it in 3D.*
 
+See it live: <https://mrt3d.didapatria.com>. Watching needs no account.
+
 ## What it is
 
 MRT3D Sim is a concept demo that shows a simulated Jakarta MRT station (Bundaran HI) in 3D in the browser.
@@ -124,6 +126,9 @@ rects; the raw model is never changed and the manifest records the edit under `p
 single-sided sheets at |x| >= `min_abs_x` into `depth`-deep slabs towards x = 0 (crowd-wheelchair rear wheels).
 `config/optimize.yaml` `propOverrides.<id>` may also set `simplify.ratios` (one per LOD) for a prop's own LOD targets:
 the seven crowd figures aim at 1,500 / 600 / 200 triangles with textures of at most 512 / 256 / 128 px.
+Material maps (roughness, metalness, occlusion) use the small texture format ETC1S, except on the service booth, the waste bin, the
+wheelchair figure and the lightmaps of the shell. `textures.mapMaxSize` caps the material maps, and on some props the normal maps too,
+below the colour textures; it is set only where a comparison showed no difference.
 
 ## Outputs (`dist/`, Git LFS except the manifest)
 
@@ -135,7 +140,8 @@ the seven crowd figures aim at 1,500 / 600 / 200 triangles with textures of at m
 - `splash-light.lottie`, `splash-dark.lottie`: dotLottie splash, 480x480, 30 fps, drawn from the original "MRT3D Sim"
   project mark (wordmark from Archivo SemiBold outlines plus a simplified train front; no MRT Jakarta logo). Same
   geometry and timing; colours per the project identity: light ink `#161C1B` + accent `#086A71`, dark `#E5ECE9` + `#5BC4C9`.
-  The app picks the variant by resolved theme.
+  The app picks the variant by resolved theme. The dashboard plays it at its start and the `viewer` on its loading screen, each
+  from its own copy; the landing page has no splash.
 - `brand/logo-light.png`, `brand/logo-dark.png` (+ `.svg`, `.provenance.json`): the header project mark for light and
   dark grounds in the same colour sets, built by `make logo` (not listed in the manifest). Provenance records variant,
   colours, generator, font URL, font licence and the PNG sha256.
@@ -144,7 +150,7 @@ the seven crowd figures aim at 1,500 / 600 / 200 triangles with textures of at m
 - `simplify.json`, `scale.json`: per-output simplifier records and per-Tripo3D-prop uniform scale (whole Tripo3D props only;
   a composite's nose scale is in its manifest `parts.nose.uniformScale`), written by
   `make optimize` and read into the manifest (not listed in it).
-- `manifest.json`: the contract below. Current payload: see `payloadBytes` in the manifest (shell with its two lightmaps 4.9 MB, Tripo3D bench 0.9 MB).
+- `manifest.json`: the contract below. Current payload: 15.5 MB of the 40 MB budget, see `payloadBytes` in the manifest (shell with its two lightmaps 4.9 MB, Tripo3D bench 0.9 MB).
 
 ## Specification
 
@@ -161,6 +167,9 @@ sections:
 
 Build-time only: no runtime service, no ports, no backend. `viewer` reads the optimized output and
 manifest from the sibling `../assets` folder. Blender is needed to rebuild assets, not to run the demo.
+
+CI validates the committed `dist/` and runs the tests, about 1.5 minutes for a push to `main` (December 2026). It never bakes, it
+publishes nothing, and it runs in full also for a push that changes only documents.
 
 ## Owned requirements
 
