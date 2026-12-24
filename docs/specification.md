@@ -156,7 +156,9 @@ of the road, D, E and F on the east side. Track 1 is west, track 2 east (`platfo
 - **From the station plan of the business site**, traced ("layout v2 trace" in the file): the box, the hall, the corridor, the rooms, the gates,
   the platform with its stairs and lift, and the passages from the hall and the corridor to the entrances.
 - **From the public map** ("map of 24 December 2026" in the file, with the number of the way): where the stairs, escalators and lifts to the street stand. The map is
-  OpenStreetMap, © OpenStreetMap contributors; `platform/docs/research/street-reality.md` has the measurements.
+  OpenStreetMap, © OpenStreetMap contributors; `platform/docs/research/street-reality.md` has the measurements. Both lifts stand exactly there. The ends of
+  stairs and escalators are off by more than a metre, because every flight here is straight and 21 to 21.6 m long: up to 15.7 m at B (two flights
+  with a turn on the map), 3.9 m at A, 3.7 m at E, 2.4 m at F, 2.0 m at D, 1.7 m at C.
 - **Before batch A7.3** the file held the trace as it was drawn, with east and west exchanged above the platform, and two scripts turned the
   built file over and moved three entrances. A `work/raw/shell.glb` from before that batch is still in the old frame, so `make optimize` must
   not get it any more: it needs a bake from the new plan.
