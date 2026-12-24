@@ -675,14 +675,14 @@ facilities:
      assumption: "Entrance B, the south one of its three ways up: map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755799; the real one turns back half way, here it is one straight flight (assumed) with its head at the back of the house; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: ESC-C3, kind: escalator, level: concourse, x: -74.4, z: 21.46, length: 21, width: 1.6, rotation_deg: 180,
      assumption: "Entrance D strip, layout v2 trace of the station plan (header mapping), place along x: map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755860; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: ESC-C4, kind: escalator, level: concourse, x: -14.6, z: 21.0, length: 21, width: 1.6, rotation_deg: 0,
-     assumption: "Entrance E strip, head in line with STR-C3's; its side from the layout v2 trace of the station plan (header mapping), to be settled before the bake: the map has the stair here (z 20.5, way 1593755853) and no escalator at E; to exchange the two change only z, 23.44 here and 21.4 for STR-C3; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: ESC-C4, kind: escalator, level: concourse, x: -14.6, z: 23.44, length: 21, width: 1.6, rotation_deg: 0,
+     assumption: "Entrance E strip, head in line with STR-C3's, inside the D/E connector's east wall line; on the side of the building, because the map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755853, has the stair on the side of the road and no escalator at E; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: STR-C1, kind: stair, level: concourse, x: -153.5, z: -21.46, length: 21.6, width: 2.4, rotation_deg: 180,
      assumption: "Entrance A arm, the east side of its well, head in line with ESC-C1's; place along x and side: map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755844; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: STR-C2, kind: stair, level: concourse, x: 34.1, z: -35.7, length: 21.6, width: 2.4, rotation_deg: 90,
      assumption: "Entrance B, the north one of its three ways up, head in line with ESC-C2's: map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755863; one straight flight as ESC-C2; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: STR-C3, kind: stair, level: concourse, x: -14.9, z: 23.04, length: 21.6, width: 2.4, rotation_deg: 0,
-     assumption: "Entrance E strip, 0.04 m beside ESC-C4 and inside the D/E connector's east wall line; its head from the map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755853; its side as ESC-C4; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: STR-C3, kind: stair, level: concourse, x: -14.9, z: 21.4, length: 21.6, width: 2.4, rotation_deg: 0,
+     assumption: "Entrance E strip, 0.04 m beside ESC-C4; its head and its side, toward the road, from the map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755853; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: STR-C4, kind: stair, level: concourse, x: 54.3, z: 20.35, length: 21.6, width: 2.4, rotation_deg: 0,
      assumption: "Entrance F foot, layout v2 trace of the station plan (header mapping), place along x: map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755839; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: ESC-P1, kind: escalator, level: platform, x: -31.16, z: -1.4, length: 17.5, width: 1.6, rotation_deg: 0,

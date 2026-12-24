@@ -225,11 +225,6 @@ test("entrances: every street circulation footprint in one well of its entrance,
     return run(blender, ["-b", "--factory-startup", "--python-exit-code", "1", "--python-expr", expr], root, 240_000);
   };
   assert.match(await check("committed", params), /ENTRANCES OK/);
-  // Which side of Entrance E has the escalator is an open question until the bake: the exchange is a change of the two z only.
-  const exchanged = structuredClone(params);
-  exchanged.facilities.find((f) => f.id === "ESC-C4")!.z = 23.44;
-  exchanged.facilities.find((f) => f.id === "STR-C3")!.z = 21.4;
-  assert.match(await check("exchanged", exchanged), /ENTRANCES OK/);
   const cases: [string, (p: Params) => void, RegExp][] = [
     ["stair-out", (p) => (p.street_stairs[0]!.z += 2), /street stair C: footprint .* must lie inside exactly one well of ENT-C \(inside 0\)/],
     ["esc-out", (p) => (p.facilities.find((f) => f.id === "ESC-C3")!.x -= 1), /ESC-C3: footprint .* must lie inside exactly one well/],
