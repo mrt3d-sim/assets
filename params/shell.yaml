@@ -671,16 +671,16 @@ lightmap:
 facilities:
   - {id: ESC-C1, kind: escalator, level: concourse, x: -153.8, z: -23.66, length: 21, width: 1.6, rotation_deg: 180,
      assumption: "Entrance A arm, the west side of its well; place along x and side: map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755843; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: ESC-C2, kind: escalator, level: concourse, x: 63.22, z: -30.0, length: 21, width: 1.6, rotation_deg: 90,
-     assumption: "layout v2 trace of the station plan (header mapping); Entrance B north arm; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: ESC-C2, kind: escalator, level: concourse, x: 27.8, z: -36.0, length: 21, width: 1.6, rotation_deg: 90,
+     assumption: "Entrance B, the south one of its three ways up: map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755799; the real one turns back half way, here it is one straight flight (assumed) with its head at the back of the house; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: ESC-C3, kind: escalator, level: concourse, x: -74.4, z: 21.46, length: 21, width: 1.6, rotation_deg: 180,
      assumption: "Entrance D strip, layout v2 trace of the station plan (header mapping), place along x: map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755860; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: ESC-C4, kind: escalator, level: concourse, x: -14.6, z: 21.0, length: 21, width: 1.6, rotation_deg: 0,
      assumption: "Entrance E strip, head in line with STR-C3's; its side from the layout v2 trace of the station plan (header mapping), still open: to exchange the two change only z, 23.44 here and 21.4 for STR-C3; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: STR-C1, kind: stair, level: concourse, x: -153.5, z: -21.46, length: 21.6, width: 2.4, rotation_deg: 180,
      assumption: "Entrance A arm, the east side of its well, head in line with ESC-C1's; place along x and side: map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755844; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: STR-C2, kind: stair, level: concourse, x: 33.64, z: -30.8, length: 21.6, width: 2.4, rotation_deg: 90,
-     assumption: "layout v2 trace of the station plan (header mapping); Entrance B south arm; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: STR-C2, kind: stair, level: concourse, x: 34.1, z: -35.7, length: 21.6, width: 2.4, rotation_deg: 90,
+     assumption: "Entrance B, the north one of its three ways up, head in line with ESC-C2's: map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755863; one straight flight as ESC-C2; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: STR-C3, kind: stair, level: concourse, x: -14.9, z: 23.04, length: 21.6, width: 2.4, rotation_deg: 0,
      assumption: "Entrance E strip, 0.04 m beside ESC-C4 and inside the D/E connector's east wall line; its head from the map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755853; its side as ESC-C4; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: STR-C4, kind: stair, level: concourse, x: 73.8, z: 20.35, length: 21.6, width: 2.4, rotation_deg: 0,
@@ -699,8 +699,8 @@ facilities:
      assumption: "layout v2 trace of the station plan (header mapping), beside platform group north; rotation -90 turns the lift prop's door side (+Z) to face -X along the station axis; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: LFT-2, kind: lift, level: concourse, x: -38.8, z: 21.6, length: 2.0, width: 2.0, rotation_deg: 90,
      assumption: "Entrances D/E street lift in the Entrance E strip, place: map of 24 December 2026, platform/docs/research/street-reality.md, node 13736908074; door side assumed: to the north on both floors, footprint as LFT-1, lift-street prop; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: LFT-3, kind: lift, level: concourse, x: 48.66, z: -27.15, length: 2.0, width: 2.0, rotation_deg: -90,
-     assumption: "layout v2 trace of the station plan (header mapping); Entrance B street lift, footprint as LFT-1, lift-street prop; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: LFT-3, kind: lift, level: concourse, x: 30.4, z: -33.5, length: 2.0, width: 2.0, rotation_deg: 0,
+     assumption: "Entrance B street lift between ESC-C2 and STR-C2, its door to the road on both floors: map of 24 December 2026, platform/docs/research/street-reality.md, node 14484570313, ways 1593755807 and 1593755808; footprint as LFT-1, lift-street prop; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: GATE-1, kind: gate, level: concourse, x: -44.3, z: 1.05, length: 10.2, width: 3, rotation_deg: -90,
      assumption: "south paid-area end (plan f 0.53), layout v2 trace; gate count pending owner site check (PRD Open question 4); length 10.2 sized from the gate array with flaps and leaves closed: 9 ticket-gate cabinets at 0.9 m pitch (closed extent -0.40..+0.36 about the root) + 0.14 m flap gap + ticket-gate-wide (closed +-1.0) = 10.1 m, plus 0.05 m clear of each gate-line fence (was 9.8 from the trace; tests/placements.test.ts)"}
   - {id: GATE-2, kind: gate, level: concourse, x: 45.6, z: 1.05, length: 10.2, width: 3, rotation_deg: -90,
@@ -712,7 +712,7 @@ facilities:
 # concourse.public), wells (openings through the passage ceiling up to the street that hold its escalators and
 # stairs; shell.py raises if a circulation footprint is not inside exactly one well of its entrance or a well is
 # not inside the entrance's passage rects) and canopies over the street end. The street slab over a passage has the passage's
-# outline beyond the box; `plinth` names the slab of a stair that comes up over the box, in the road. EXTENDED = longer or
+# outline beyond the box; `plinth` names another slab instead: round the stair of C in the road, under the house of B. EXTENDED = longer or
 # wider than the traced plan so the circulation fits.
 entrance:
   canopy_height:
@@ -747,23 +747,24 @@ entrances:
     canopies:
       - {x0: -168.8, x1: -142.3, z0: -24.86, z1: -19.86, assumption: "canopy-style enclosure over the whole well, from the arm tip (street end) to just past the stair foot (decision 108: Entrance A canopy style); extent assumed"}
   - id: ENT-B
-    x: 63.22
-    z: -42.0
-    rotation_deg: 90
-    assumption: "Entrance B street end at the north arm, layout v2 trace (header mapping); pending owner site check"
+    x: 31.2
+    z: -28.3
+    rotation_deg: -90
+    assumption: "Entrance B at the middle one of its three doors to the road: map of 24 December 2026, platform/docs/research/street-reality.md, ways 1593755800, 1593755806 and 1593755867"
     style: portal
     passage:
       - {name: B-neck, x0: 51.2, x1: 63.64, z0: -17.85, z1: -9.7, assumption: "Entrance B neck through the -Z box wall, layout v2 trace"}
-      - {name: B-forecourt, x0: 29.44, x1: 68.96, z0: -25.83, z1: -17.85, assumption: "Entrance B forecourt, layout v2 trace"}
-      - {name: B-south-arm, x0: 29.44, x1: 37.84, z0: -44.5, z1: -25.83, assumption: "Entrance B south arm, layout v2 trace; EXTENDED 8.25 m so STR-C2 fits"}
-      - {name: B-north-arm, x0: 59.08, x1: 67.36, z0: -44.5, z1: -25.83, assumption: "Entrance B north arm, layout v2 trace; EXTENDED to the south arm's end so ESC-C2 fits"}
-      - {name: B-bump, x0: 44.52, x1: 52.8, z0: -28.47, z1: -25.83, assumption: "Entrance B street lift recess, layout v2 trace"}
+      - {name: B-forecourt, x0: 26.0, x1: 63.64, z0: -25.83, z1: -17.85, assumption: "Entrance B forecourt, layout v2 trace; from the neck's north side to past the escalator"}
+      - {name: B-escalator, x0: 26.0, x1: 28.65, z0: -46.9, z1: -25.83, assumption: "Entrance B finger round ESC-C2; size assumed"}
+      - {name: B-lift, x0: 29.35, x1: 31.45, z0: -34.6, z1: -25.83, assumption: "Entrance B bay to LFT-3; size assumed"}
+      - {name: B-stair, x0: 32.5, x1: 35.7, z0: -46.9, z1: -25.83, assumption: "Entrance B finger round STR-C2; size assumed"}
     wells:
-      - {x0: 32.44, x1: 34.84, z0: -41.6, z1: -20.0, assumption: "opening over STR-C2 (its footprint)"}
-      - {x0: 62.42, x1: 64.02, z0: -40.5, z1: -19.5, assumption: "opening over ESC-C2 (its footprint)"}
+      - {x0: 27.0, x1: 28.6, z0: -46.5, z1: -25.5, assumption: "opening over ESC-C2 (its footprint)"}
+      - {x0: 32.9, x1: 35.3, z0: -46.5, z1: -24.9, assumption: "opening over STR-C2 (its footprint)"}
+    plinth:
+      - {x0: 23.1, x1: 39.3, z0: -51.2, z1: -23.8, assumption: "floor of the house over both wells and the lift: outline of the house on the map of 24 December 2026, platform/docs/research/street-reality.md, way 492893119, its front 4.4 m farther out, because the straight flights begin in front of its doors"}
     canopies:
-      - {x0: 29.44, x1: 37.84, z0: -44.5, z1: -37.5, assumption: "canopy over the south arm's street end; extent assumed"}
-      - {x0: 59.08, x1: 67.36, z0: -44.5, z1: -38.5, assumption: "canopy over the north arm's street end; extent assumed"}
+      - {x0: 23.1, x1: 39.3, z0: -51.2, z1: -23.8, assumption: "the house itself, as its floor"}
   - id: ENT-C
     x: -154.2
     z: 0.55
@@ -864,8 +865,8 @@ floor_bands:
 # entrance's plinth (street datum) is a raised threshold: threshold_risers steps down to the pavement on the front
 # side (the entrance's rotation_deg points from the well to the street). Node SHELL-entrance-<letter>, child of
 # SHELL-street. canopy: white flat cantilevered roof with a panel soffit and recessed linear lights, framed glass
-# side and back walls with a green-tinted lower part, open front. portal: box clad in dark-grey panels over a
-# recessed opening with downlights.
+# side and back walls with a green-tinted lower part, open front. portal: box clad in dark-grey panels, closed on its
+# sides and at the back, over a recessed opening with downlights.
 entrance_style:
   threshold_rise:
     value: 0.45
@@ -960,7 +961,7 @@ entrance_style:
 street:
   pavement:
     - {x0: -180.8, x1: -127.8, z0: -32, z1: -10, assumption: "pavement round Entrance A (outside the box's -Z face); extent assumed"}
-    - {x0: 22, x1: 76, z0: -52, z1: -10, assumption: "pavement round Entrance B (outside the box's -Z face); extent assumed"}
+    - {x0: 16, x1: 76, z0: -55, z1: -10, assumption: "pavement round Entrance B (outside the box's -Z face); extent assumed"}
   pavement_thickness:
     value: 0.3
     unit: m
@@ -1005,16 +1006,15 @@ street:
     - {x0: -178.8, x1: -171.3, z0: -31.6, z1: -30.6, height: 0.9, assumption: "hedge along the pavement's back edge south of Entrance A"}
     - {x0: -178.8, x1: -171.3, z0: -14.0, z1: -13.0, height: 0.9, assumption: "hedge between the road and the Entrance A forecourt"}
     - {x0: -167.3, x1: -141.8, z0: -26.6, z1: -25.6, height: 0.9, assumption: "hedge along the Entrance A arm's west side"}
-    - {x0: 23, x1: 28.6, z0: -46, z1: -26, height: 0.9, assumption: "hedge south of the Entrance B south arm"}
-    - {x0: 38.6, x1: 43.6, z0: -46, z1: -30, height: 0.9, assumption: "hedge between the Entrance B arms"}
-    - {x0: 68.2, x1: 75, z0: -46, z1: -26, height: 0.9, assumption: "hedge north of the Entrance B north arm"}
+    - {x0: 16.5, x1: 21.5, z0: -46, z1: -26, height: 0.9, assumption: "hedge south of the Entrance B house"}
+    - {x0: 40.1, x1: 45.1, z0: -46, z1: -30, height: 0.9, assumption: "hedge north of the Entrance B house"}
+    - {x0: 68.2, x1: 75, z0: -46, z1: -26, height: 0.9, assumption: "hedge at the north end of the pavement round Entrance B"}
   tactile:
     - {x0: -180.8, x1: -140.32, z0: -11.5, z1: -11.2, assumption: "yellow guide strip along the pavement near the kerb (owner photo), up to the Entrance A drop's plinth"}
     - {x0: -130.12, x1: -127.8, z0: -11.5, z1: -11.2, assumption: "yellow guide strip along the pavement near the kerb, past the Entrance A drop's plinth"}
     - {x0: -171.3, x1: -171.0, z0: -22.36, z1: -11.5, assumption: "yellow guide strip from the kerb strip to the Entrance A steps"}
-    - {x0: 22, x1: 51.2, z0: -11.5, z1: -11.2, assumption: "yellow guide strip along the pavement near the kerb, up to the Entrance B neck's plinth"}
-    - {x0: 63.64, x1: 76, z0: -11.5, z1: -11.2, assumption: "yellow guide strip along the pavement near the kerb, past the Entrance B neck's plinth"}
-    - {x0: 22, x1: 76, z0: -47.1, z1: -46.8, assumption: "yellow guide strip along the pavement past the Entrance B fronts"}
+    - {x0: 16, x1: 76, z0: -11.5, z1: -11.2, assumption: "yellow guide strip along the pavement near the kerb, past Entrance B"}
+    - {x0: 31.05, x1: 31.35, z0: -22.2, z1: -11.5, assumption: "yellow guide strip from the kerb strip to the Entrance B steps"}
   paving:
     size_px:
       value: 256

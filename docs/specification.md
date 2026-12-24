@@ -30,7 +30,7 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   mouth): `SHELL-passage-floor` / `-walls` / `-ceiling` (concourse level, lightmapped, ceiling at 12.5), the ceiling
   open over each well (`entrances[].wells`, which hold the street escalators and stairs) and street lift.
   `SHELL-wells`: walls round each well and street lift from the passage ceiling top (15.5) to the plinth underside.
-  `SHELL-street` has a node for each of its parts: `SHELL-plinths` over the passages and round the stair of C in the road (`entrances[].plinth`; top = street datum 18, 0.6 m thick, open
+  `SHELL-street` has a node for each of its parts: `SHELL-plinths` over the passages, and where `entrances[].plinth` names another slab: round the stair of C in the road and under the house of B (top = street datum 18, 0.6 m thick, open
   over wells and lifts), `SHELL-canopies` of the unstyled entrances D, E and F (corner posts and roof, top at 21.0), and those
   under "World details". A viewer that draws its own street hides them by name. Stairs (`SHELL-stairs`, params `stair`) rise 8.0 m on the platform
   (STR-P, 17.1 m long) and 10.0 m to the street (STR-C and the plain Entrance C stair of `street_stairs`, 21.6 m):
@@ -57,8 +57,8 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   flat cantilevered roof (`mat.canopy-white`, top 21.0, 1.4 m past the open front) over the whole well with soffit
   panel joints and two rows of recessed linear lights (`mat.led-strip`), framed glass side and back walls
   (`mat.glass-green` up to 1.1 m, `mat.psd-glass` above, 0.3 m vent gap under the roof). `SHELL-entrance-B`
-  (`portal`, both arms): a box clad in dark-grey panels (`mat.portal-cladding`, top 22.5) over a 3.2 m recessed
-  opening with a front frame and a grid of square downlights (`mat.led-strip`). Both: the plinth is a raised
+  (`portal`, one house over both wells and the lift): a box clad in dark-grey panels (`mat.portal-cladding`, top 22.5), closed on
+  its sides and at the back, over a 3.2 m recessed opening to the road with a front frame and a grid of square downlights (`mat.led-strip`). Both: the plinth is a raised
   threshold 0.45 m above the pavement, three risers of dark stone steps with nosings down to it on the street side,
   stainless handrails on posts, yellow tactile strips (`mat.queue-line`) on the threshold and the pavement.
   **Street:** `SHELL-pavement` (child of `SHELL-street`): pavement round A and B at y 17.55 (`mat.paving`, a grey
@@ -153,8 +153,8 @@ There is one frame, for `params/shell.yaml`, `params/signage.yaml`, `work/raw/`,
 of the road, D, E and F on the east side. Track 1 is west, track 2 east (`platform/docs/research/station-mirror.md`).
 
 - **From the station plan of the business site**, traced ("layout v2 trace" in the file): the box, the hall, the corridor, the rooms, the gates,
-  the platform with its stairs and lift, and Entrances B and F.
-- **From the public map** ("map of 24 December 2026" in the file, with the number of the way): where Entrances A, C, D and E and the lift of D and E stand. The map is
+  the platform with its stairs and lift, the neck and the forecourt of Entrance B, and Entrance F.
+- **From the public map** ("map of 24 December 2026" in the file, with the number of the way): where Entrances A to E and the two street lifts stand. The map is
   OpenStreetMap, © OpenStreetMap contributors; `platform/docs/research/street-reality.md` has the measurements.
 - **Before batch A7.3** the file held the trace as it was drawn, with east and west exchanged above the platform, and two scripts turned the
   built file over and moved three entrances. A `work/raw/shell.glb` from before that batch is still in the old frame, so `make optimize` must

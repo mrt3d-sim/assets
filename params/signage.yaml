@@ -49,8 +49,8 @@ signs:
   # Entrance letters hung in front of each passage mouth in the concourse (D and E share the D/E connector).
   - {id: SIGN-entrance-A, kind: entrance, badge: "A", width_m: 1.6, height_m: 0.6, position: [-135.22, 11.0, -9.4], arrow: left, rotation_deg: 0,
      assumption: "hung over the Entrance A mouth (A-drop x -140.32..-130.12) in the corridor, facing +Z; size unpublished"}
-  - {id: SIGN-entrance-B, kind: entrance, badge: "B", width_m: 1.6, height_m: 0.6, position: [57.42, 11.0, -9.4], arrow: ahead, rotation_deg: 0,
-     assumption: "hung over the Entrance B mouth (B-neck x 51.2..63.64) in the hall, facing +Z; size unpublished"}
+  - {id: SIGN-entrance-B, kind: entrance, badge: "B", width_m: 1.6, height_m: 0.6, position: [57.42, 11.0, -9.4], arrow: left, rotation_deg: 0,
+     assumption: "hung over the Entrance B mouth (B-neck x 51.2..63.64) in the hall, facing +Z; its ways up lie south of the neck; size unpublished"}
   - {id: SIGN-entrance-C, kind: entrance, badge: "C", width_m: 1.6, height_m: 0.6, position: [-124.56, 11.0, -2.5], arrow: right, rotation_deg: 180,
      assumption: "hung where the Entrance C link (x -131.2..-117.92) opens off the corridor, facing -Z; its stair is in the south wall of the link; size unpublished"}
   - {id: SIGN-entrance-D, kind: entrance, badge: "D", width_m: 1.6, height_m: 0.6, position: [-59.56, 11.0, 9.4], arrow: right, rotation_deg: 180,
@@ -60,13 +60,13 @@ signs:
   - {id: SIGN-entrance-F, kind: entrance, badge: "F", width_m: 1.6, height_m: 0.6, position: [59.28, 11.0, 9.4], arrow: left, rotation_deg: 180,
      assumption: "hung over the Entrance F mouth (F-drop x 55.04..63.52) in the hall, facing -Z; size unpublished"}
   # Entrance B forecourt (owner review 2026-12-15: the hall felt empty): pictograms hung just inside the neck, facing
-  # people arriving from the concourse (+Z), and over the street lift recess.
+  # people arriving from the concourse (+Z), and over the mouth of the street lift's bay.
   - {id: SIGN-stair-4, kind: stair, badge: "", width_m: 1.2, height_m: 0.6, position: [54.0, 11.0, -18.5], arrow: left, rotation_deg: 0,
-     assumption: "hung in the B forecourt past the neck, pointing south (-X) to STR-C2 (x 33.64); size and position unpublished"}
-  - {id: SIGN-escalator-3, kind: escalator, badge: "", width_m: 1.2, height_m: 0.6, position: [60.8, 11.0, -18.5], arrow: right, rotation_deg: 0,
-     assumption: "hung in the B forecourt past the neck, pointing north (+X) to ESC-C2 (x 63.22); size and position unpublished"}
-  - {id: SIGN-lift-2, kind: lift, badge: "", width_m: 1.2, height_m: 0.6, position: [48.66, 11.0, -25.6], arrow: ahead, rotation_deg: 0,
-     assumption: "hung at the B street lift recess mouth (z -25.83), over LFT-3; size and position unpublished"}
+     assumption: "hung in the B forecourt past the neck, pointing south (-X) to STR-C2 (x 34.1); size and position unpublished"}
+  - {id: SIGN-escalator-3, kind: escalator, badge: "", width_m: 1.2, height_m: 0.6, position: [60.8, 11.0, -18.5], arrow: left, rotation_deg: 0,
+     assumption: "hung in the B forecourt past the neck, pointing south (-X) to ESC-C2 (x 27.8); size and position unpublished"}
+  - {id: SIGN-lift-2, kind: lift, badge: "", width_m: 1.2, height_m: 0.6, position: [30.4, 11.0, -25.6], arrow: ahead, rotation_deg: 0,
+     assumption: "hung at the mouth of the B street lift's bay (z -25.83), before LFT-3; size and position unpublished"}
   # Amenity pictograms on the room fronts over their doors (params/shell.yaml amenities; door top at y 10.1). The prayer room and the
   # health post are not modelled; their pictograms hang on the wall they lie behind.
   - {id: SIGN-toilets-1, kind: toilets, badge: "", width_m: 0.6, height_m: 0.6, position: [-13.5, 10.5, 5.98], rotation_deg: 180,

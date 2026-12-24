@@ -118,7 +118,7 @@
         "ESC-C3",
         "ESC-C4"
       ],
-      "_note": "ESC-C1..C4 on the concourse floor (anchor y = concourse_ffl 8.0) in the entrance passages (A arm, B north arm, D strip, E strip); upper landing at the street datum (18.0)"
+      "_note": "ESC-C1..C4 on the concourse floor (anchor y = concourse_ffl 8.0) in the entrance passages (A arm, B's own finger, D strip, E strip); upper landing at the street datum (18.0)"
     },
     {
       "id": "lift",
@@ -449,7 +449,7 @@
           0
         ]
       },
-      "_note": "Entrance B forecourt, west wall (z -25.83): z = -25.83 + 1.0/2 + 0.05; x 40 and 42.4, between the south arm (to x 37.84) and the street lift recess (from x 44.52); owner review 2026-12-15, assumption"
+      "_note": "Entrance B forecourt, west wall (z -25.83): z = -25.83 + 1.0/2 + 0.05; x 40 and 42.4, north of the stair's finger (to x 35.7); owner review 2026-12-15, assumption"
     },
     {
       "id": "planter",
@@ -467,7 +467,7 @@
           0
         ]
       },
-      "_note": "Entrance B forecourt, west wall: x 54.8 and 57.2, between the street lift recess (to x 52.8) and the north arm (from x 59.08); owner review 2026-12-15, assumption"
+      "_note": "Entrance B forecourt, west wall: x 54.8 and 57.2, opposite the neck; owner review 2026-12-15, assumption"
     },
     {
       "id": "waste-bin",
@@ -482,12 +482,12 @@
     {
       "id": "waste-bin",
       "position": [
-        66.5,
+        61.0,
         8.0,
-        -18.15
+        -25.53
       ],
-      "yaw": 180,
-      "_note": "Entrance B forecourt, east wall north of the neck (to x 63.64), clear of the ESC-C2 foot and its tactile strip (x 62.42..64.02, z -19.2..-18.6); owner review 2026-12-15, assumption"
+      "yaw": 0,
+      "_note": "Entrance B forecourt, west wall opposite the neck, north of the planters: z = -25.83 + 0.5/2 + 0.05; owner review 2026-12-15, assumption"
     },
     {
       "id": "extinguisher-cabinet",

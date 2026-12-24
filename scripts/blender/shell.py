@@ -1324,14 +1324,15 @@ def canopy_style(p: Params, depth: float, width: float, palette: dict[str, int])
 
 
 def portal_style(p: Params, depth: float, width: float, palette: dict[str, int]) -> MeshData:
-    """Local frame: a box clad in dark-grey panels (side walls, roof block) over the opening, a front frame standing
-    forward and outside it so the opening reads recessed, a soffit grid of square downlights."""
+    """Local frame: a box clad in dark-grey panels (side and back walls, roof block) over the opening, a front frame
+    standing forward and outside it so the opening reads recessed, a soffit grid of square downlights."""
     q, y, yp = p["entrance_style"]["portal"], p["levels"]["street_datum"], pavement_y(p)
     hw, w, f = width / 2, q["wall"], q["frame"]
     top, soffit = y + q["height"], y + q["opening_height"]
     out = MeshData()
     for z0, z1 in ((-hw, -hw + w), (hw - w, hw)):
         out.extend(box(-depth, 0.0, y, soffit, z0, z1), palette["mat.portal-cladding"])
+    out.extend(box(-depth, -depth + w, y, soffit, -hw + w, hw - w), palette["mat.portal-cladding"])
     out.extend(box(-depth, 0.0, soffit, top, -hw, hw), palette["mat.portal-cladding"])
     for z0, z1 in ((-hw - f, -hw + w), (hw - w, hw + f)):
         out.extend(box(0.0, f, yp, soffit, z0, z1), palette["mat.portal-cladding"])
