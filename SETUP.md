@@ -13,8 +13,8 @@ committed outputs.
 ## Prerequisites
 
 1. Homebrew, Node, pnpm 11.9.0, Python 3: `brew install node pnpm python`. Node 24.2 or newer; `.nvmrc` pins 26.
-2. Blender 5.3.0, for rebuilding (headless use only): `brew install --cask blender`. Verified with
-   `blender -b --version`: `Blender 5.3.0 (hash 02f0899d78e3 built 2026-11-10 01:31:21)`. Override the
+2. Blender 5.3.1, for rebuilding (headless use only): `brew install --cask blender`. Verified with
+   `blender -b --version`: `Blender 5.3.1 (hash 6dba84d904e6 built 2026-12-08 01:43:02)`. Override the
    binary with `make shell BLENDER=/path/to/blender`.
 3. Git LFS 3.8.1: `brew install git-lfs && git lfs install`. `.gitattributes` carries the LFS patterns (including `*.ttf`, `*.otf`).
 4. Project dependencies, exact-pinned in `package.json` (no global installs): `pnpm install --frozen-lockfile`. This provides gltf-transform CLI/core/functions/extensions 4.5.1, meshoptimizer 1.3.0, ajv 8.20.0, yaml 2.9.1, @resvg/resvg-js 2.6.2, opentype.js 2.0.0, @dotlottie/dotlottie-js 1.10.0, typescript 7.0.2, @types/node 26.6.6.
@@ -42,4 +42,4 @@ make check      # validate dist/manifest.json and the budget (no Blender needed)
 
 ## Exact versions
 
-Blender 5.3.0, Node 26 (`.nvmrc`), pnpm 11.9.0, Git LFS 3.8.1, gltf-transform 4.5.1, ktx2-encoder 0.6.0, sharp 0.35.5.
+Blender 5.3.1, Node 26 (`.nvmrc`), pnpm 11.9.0, Git LFS 3.8.1, gltf-transform 4.5.1, ktx2-encoder 0.6.0, sharp 0.35.5.

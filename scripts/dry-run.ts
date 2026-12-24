@@ -3,7 +3,6 @@ import { join } from "node:path";
 import { type Document, MathUtils, type mat4, type Node, type vec3, type vec4 } from "@gltf-transform/core";
 import type { InstancedMesh } from "@gltf-transform/extensions";
 import { readGlb } from "./lib/gltf.ts";
-import { deliverShell } from "./optimize.ts";
 
 type Triple = [number, number, number];
 type Corners = [Triple, Triple, Triple];
@@ -296,7 +295,6 @@ if (import.meta.main) {
     const last = existsSync(lastBake) ? await open(lastBake) : undefined;
     const stays = (level: Level): boolean => last !== undefined && lightStays(last, fresh, level, plan);
     const levels = (["concourse", "platform"] as const).map((level) => ({ level, stays: stays(level), texels: ZONES.reduce((sum, z) => sum + (report[z].level === level ? report[z].texels : 0), 0) }));
-    await fresh.transform(...deliverShell());
     const rows = compare(await open(delivered), fresh, plan);
     console.log(`\nDry run: ${join(dir, "shell.glb")} against ${delivered}. Metres in the frame of dist/: +x north, +y up, +z east.`);
     for (const zone of ZONES) {

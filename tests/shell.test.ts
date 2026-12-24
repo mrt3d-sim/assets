@@ -43,6 +43,8 @@ const SHELL_NODES = [
   "SHELL-passage-ceiling",
   "SHELL-wells",
   "SHELL-street",
+  "SHELL-plinths",
+  "SHELL-canopies",
   "SHELL-floor-bands",
   "SHELL-entrance-A",
   "SHELL-entrance-B",
@@ -53,7 +55,7 @@ const SHELL_NODES = [
 type Rect = { name: string; x0: number; x1: number; z0: number; z1: number };
 type Placed = { x: number; z: number; rotation_deg: number };
 type Params = {
-  box: { length: number; width: number; centre_x: number };
+  box: { length: number; width: number; centre_x: number; concourse_x0: number };
   levels: { platform_ffl: number; concourse_ffl: number; concourse_height: number; slab: number; street_datum: number };
   concourse: { public: Rect[] };
   track: { bed_depth: number; centre_offset: number; gauge: number; rail_head_width: number; slab_width: number };
@@ -75,7 +77,7 @@ type Params = {
   info_counter: { width: number; height: number; depth: number };
   paid_area: { side_fence_z: number };
   facilities: { id: string; kind: string; level: string; x: number; z: number; length: number; width: number; rotation_deg: number }[];
-  entrances: { id: string; x: number; z: number; rotation_deg: number; style?: string; passage: Rect[]; wells: Rect[]; canopies: Rect[] }[];
+  entrances: { id: string; x: number; z: number; rotation_deg: number; style?: string; passage: Rect[]; wells: Rect[]; canopies?: Rect[]; plinth?: Rect[] }[];
   entrance: { canopy_height: number; plinth_thickness: number };
   entrance_style: { threshold_rise: number; portal: { height: number; frame: number } };
   floor_bands: { items: { level: string; kind: string; x0: number; x1: number; z0: number; z1: number }[] };
@@ -125,10 +127,10 @@ test("headless Blender builds the station shell", { skip: noShell }, async () =>
     assert.deepEqual(node(doc, f.id).getTranslation().map((v) => +v.toFixed(4)), [f.x, y, f.z], f.id);
   }
 
-  // 400 x 20 m box centred on x -56.8: outer faces x -256.8..143.2, z -10..10, on both levels.
-  for (const name of ["SHELL-concourse-walls", "SHELL-platform-walls"]) {
+  // 400 x 20 m box centred on x -56.8: outer faces x -256.8..143.2, z -10..10; the concourse level ends at concourse_x0.
+  for (const [name, south] of [["SHELL-concourse-walls", params.box.concourse_x0], ["SHELL-platform-walls", -256.8]] as const) {
     const b = nodeBounds(doc, name);
-    assert.deepEqual([b.min[0], b.max[0], b.min[2], b.max[2]].map((v) => +v!.toFixed(2)), [-256.8, 143.2, -10, 10], name);
+    assert.deepEqual([b.min[0], b.max[0], b.min[2], b.max[2]].map((v) => +v!.toFixed(2)), [south, 143.2, -10, 10], name);
   }
   assert.equal(+nodeBounds(doc, "SHELL-concourse-floor").max[1]!.toFixed(4), 8, "concourse floor top");
   assert.equal(+nodeBounds(doc, "SHELL-concourse-ceiling").min[1]!.toFixed(4), 12.5, "concourse ceiling underside");
@@ -159,11 +161,11 @@ function rayZ(doc: Document, name: string, x: number, y: number, z: number, dir:
   return dir > 0 ? Math.min(...hits) : Math.max(...hits);
 }
 
-test("concourse walls close the public rects: the corridor's back wall at z 2.5, the box wall at z 9.7", { skip: noShell }, async () => {
+test("concourse walls close the public rects: the corridor's back wall at z -2.5, the box wall at z -9.7", { skip: noShell }, async () => {
   const doc = await readGlb(SHELL);
-  assert.equal(+rayZ(doc, "SHELL-concourse-walls", -100, 10, 6, -1).toFixed(4), 2.5);
-  assert.equal(+rayZ(doc, "SHELL-concourse-walls", -100, 10, 6, 1).toFixed(4), 9.7);
-  assert.equal(+rayZ(doc, "SHELL-concourse-walls", 20, 10, 0, -1).toFixed(4), -9.7, "hall spans the box width (x 20, clear of the rooms)");
+  assert.equal(+rayZ(doc, "SHELL-concourse-walls", -100, 10, -6, 1).toFixed(4), -2.5);
+  assert.equal(+rayZ(doc, "SHELL-concourse-walls", -100, 10, -6, -1).toFixed(4), -9.7);
+  assert.equal(+rayZ(doc, "SHELL-concourse-walls", 20, 10, 0, 1).toFixed(4), 9.7, "hall spans the box width (x 20, clear of the rooms)");
 });
 
 // shell.py wall_footprints for the committed rects: plan rects (x0, x1, z0, z1) of every boundary wall. Two walls
@@ -190,17 +192,17 @@ test("boundary walls: no two wall boxes overlap, inside corners included", { ski
       assert.ok(!(over(a[0], a[1], b[0], b[1]) > 1e-6 && over(a[2], a[3], b[2], b[3]) > 1e-6), `walls ${a} and ${b} overlap`);
     }
   }
-  // Inside corners (-69, 2.5) and (-192.32, 2.5) stay closed: the corridor back wall meets the side walls; it is
-  // open over the Entrance C link (x -186.8..-173.52), whose side walls it meets.
-  const back = walls.filter((w) => Math.abs(w[3] - 2.5) < 1e-6 && Math.abs(w[2] - 2.2) < 1e-6);
-  assert.deepEqual(back.map((w) => w.map((v) => +v.toFixed(4))), [[-192.02, -187.1, 2.2, 2.5], [-173.22, -69.3, 2.2, 2.5]]);
+  // The inside corner (-69, -2.5) stays closed: the corridor back wall meets the side walls. It is open over the
+  // Entrance C link (x -131.2..-117.92) and the stub beside it, and meets the link's north wall.
+  const back = walls.filter((w) => Math.abs(w[2] + 2.5) < 1e-6 && Math.abs(w[3] + 2.2) < 1e-6);
+  assert.deepEqual(back.map((w) => w.map((v) => +v.toFixed(4))), [[-117.62, -69.3, -2.5, -2.2]]);
 });
 
 // A broken params/concourse.public fails the shell build before the bake (shell.py open_rects).
 test("open_rects: overlapping or disconnected public rects fail the build", { skip: !hasBlender, timeout: 300_000 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), "shell-rects-"));
   const cases: [Rect, RegExp][] = [
-    [{ name: "overlap", x0: -80, x1: -60, z0: 2.5, z1: 9.7 }, /open rects .* overlap/],
+    [{ name: "overlap", x0: -80, x1: -60, z0: -9.7, z1: -2.5 }, /open rects .* overlap/],
     [{ name: "island", x0: 100, x1: 110, z0: -5, z1: 5 }, /open rects are not connected/],
   ];
   for (const [rect, msg] of cases) {
@@ -219,7 +221,7 @@ test("entrances: every street circulation footprint in one well of its entrance,
   const check = async (name: string, p: Params): Promise<string> => {
     const json = join(dir, `${name}.json`);
     writeFileSync(json, JSON.stringify(p));
-    const expr = ["import sys, json", "sys.path.insert(0, 'scripts/blender')", "import shell", `p = json.load(open(${JSON.stringify(json)}))`, "shell.open_rects(p)", "shell.check_entrances(p)", "print('ENTRANCES OK')"].join("\n");
+    const expr = ["import sys, json", "sys.path.insert(0, 'scripts/blender')", "import shell", `p = json.load(open(${JSON.stringify(json)}))`, "shell.open_rects(p)", "shell.check_entrances(p)", "shell.railings(p)", "print('ENTRANCES OK')"].join("\n");
     return run(blender, ["-b", "--factory-startup", "--python-exit-code", "1", "--python-expr", expr], root, 240_000);
   };
   assert.match(await check("committed", params), /ENTRANCES OK/);
@@ -227,9 +229,10 @@ test("entrances: every street circulation footprint in one well of its entrance,
     ["stair-out", (p) => (p.street_stairs[0]!.z += 2), /street stair C: footprint .* must lie inside exactly one well of ENT-C \(inside 0\)/],
     ["esc-out", (p) => (p.facilities.find((f) => f.id === "ESC-C3")!.x -= 1), /ESC-C3: footprint .* must lie inside exactly one well/],
     ["wrong-entrance", (p) => (p.street_stairs[0]!.entrance = "B"), /street stair B: footprint .* must lie inside exactly one well of ENT-B/],
-    ["short-passage", (p) => (p.entrances.find((e) => e.id === "ENT-F")!.passage[1]!.x1 = 80), /ENT-F: wells rect .* is not inside its passage rects/],
-    ["lift-in-well", (p) => Object.assign(p.facilities.find((f) => f.id === "LFT-2")!, { x: -40, z: -22.3 }), /LFT-2: footprint .* must lie inside the passage rects, clear of the wells/],
-    ["post-on-railing", (p) => (p.entrances.find((e) => e.id === "ENT-F")!.canopies[0]!.z0 = -21.75), /ENT-F: canopy post .* stands in a well or its railing/],
+    ["short-passage", (p) => (p.entrances.find((e) => e.id === "ENT-F")!.passage[1]!.x1 = 60), /ENT-F: well .* is not inside its passage rects/],
+    ["narrow-slab", (p) => (p.entrances.find((e) => e.id === "ENT-C")!.plinth![0]!.z1 = 1.8), /ENT-C: railed well or canopy .* is not on its street slab/],
+    ["lift-in-well", (p) => Object.assign(p.facilities.find((f) => f.id === "LFT-2")!, { x: -15, z: 22.3 }), /LFT-2: footprint .* must lie inside the passage rects, clear of the wells/],
+    ["post-on-railing", (p) => (p.entrances.find((e) => e.id === "ENT-F")!.canopies![0]!.z1 = 21.75), /ENT-F: canopy post .* stands in a well or its railing/],
   ];
   for (const [name, edit, msg] of cases) {
     const bad = structuredClone(params);
@@ -242,25 +245,18 @@ test("passages: walls outside every open rect, box wall open at each passage mou
   const doc = await readGlb(SHELL);
   const passages = params.entrances.flatMap((e) => e.passage);
   const open = [...params.concourse.public, ...passages];
-  const t = params.finishes.wall_thickness;
-  // Shaft walls of an enclosed street stair stand inside its passage by design.
-  const inShaft = (x: number, z: number) => params.street_stairs.some((s) => {
-    const [hx, hz] = Math.abs(s.rotation_deg) === 90 ? [s.width / 2, s.length / 2] : [s.length / 2, s.width / 2];
-    return s.enclosed && Math.abs(x - s.x) <= hx + t + 1e-4 && Math.abs(z - s.z) <= hz + t + 1e-4;
-  });
   for (const prim of node(doc, "SHELL-passage-walls").getMesh()!.listPrimitives()) {
     const pos = prim.getAttribute("POSITION")!;
     for (let i = 0; i < pos.getCount(); i++) {
       const [x, , z] = pos.getElement(i, [0, 0, 0]) as [number, number, number];
-      if (inShaft(x, z)) continue;
       const r = open.find((q) => q.x0 + 1e-4 < x && x < q.x1 - 1e-4 && q.z0 + 1e-4 < z && z < q.z1 - 1e-4);
       assert.equal(r, undefined, `passage wall vertex (${x}, ${z}) inside ${r?.name}`);
     }
   }
-  // A drop, B neck (+Z); C channel, D/E connector, F drop (-Z): no box wall across the mouth at mid-height.
+  // A drop, B neck (-Z); D/E connector, F drop (+Z): no box wall across the mouth at mid-height.
   const hz = params.box.width / 2 - params.finishes.wall_thickness;
   const mouths = passages.flatMap((r): [number, 1 | -1][] => [...(r.z0 <= hz && r.z1 > hz ? [[(r.x0 + r.x1) / 2, 1] as [number, 1]] : []), ...(r.z1 >= -hz && r.z0 < -hz ? [[(r.x0 + r.x1) / 2, -1] as [number, -1]] : [])]);
-  assert.equal(mouths.length, 5);
+  assert.equal(mouths.length, 4);
   for (const [x, side] of mouths) {
     const hit = rayZ(doc, "SHELL-concourse-walls", x, 10, side * (hz - 1), side);
     assert.ok(!(Math.abs(hit) <= params.box.width / 2 + 1e-4), `box wall closed at the passage mouth x ${x} (hit z ${hit})`);
@@ -314,9 +310,21 @@ test("rails: top at -bed_depth on both tracks, nothing above the car floor line"
   for (const name of ["SHELL-trackbed-1", "SHELL-trackbed-2"]) assert.ok(nodeBounds(doc, name).max[1]! < railTop, `${name} above rail top`);
 });
 
+// The stairs have no lightmap, so the side of one is a flat grey surface: a way must end at a wall in front of it.
+test("Entrance F: the way in ends at a wall, not at the side of its stair", { skip: noShell }, async () => {
+  const doc = await readGlb(SHELL);
+  for (const name of ["F-drop", "F-walk"]) {
+    const r = params.entrances.flatMap((e) => e.passage).find((q) => q.name === name)!;
+    const from = [(r.x0 + r.x1) / 2, 9.5, (r.z0 + r.z1) / 2] as const;
+    assert.equal(rayZ(doc, "SHELL-passage-walls", ...from, 1).toFixed(3), r.z1.toFixed(3), `${name}: no wall at its east side`);
+  }
+});
+
 // shell.py passage_strip: passages carry an LED row on each rect's centreline along its walking direction (along Z
 // where the rect reaches a long box wall, else its longer side; else they bake dark), cut over the wells and street lifts.
-test("led strips: one row per passage rect on its centreline, clear of the wells and street lifts", { skip: !hasBlender, timeout: 300_000 }, async () => {
+// Where a well lies on the centreline and leaves 1 m or more beside it, the row hangs there, uncut.
+const BESIDE_WELL: Record<string, number> = { "B-escalator": 26.5, "D-strip": 23.25 };
+test("led strips: one row per passage rect, clear of the wells and street lifts, on the free side of a well", { skip: !hasBlender, timeout: 300_000 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), "shell-led-"));
   const json = join(dir, "p.json");
   writeFileSync(json, JSON.stringify(params));
@@ -332,13 +340,16 @@ test("led strips: one row per passage rect on its centreline, clear of the wells
   const s = JSON.parse(out.split("\n").find((l) => l.startsWith("LED "))!.slice(4)) as { holes: number[][]; rows: [number[], [number, number, number][]][] };
   assert.equal(s.rows.length, params.entrances.flatMap((e) => e.passage).length);
   for (const [r, verts] of s.rows) {
-    assert.ok(verts.length > 0, `passage ${r}: no LED row`);
+    const underSky = s.holes.some((h) => h[0]! <= r[0]! && r[1]! <= h[1]! && h[2]! <= r[2]! && r[3]! <= h[3]!);
+    assert.equal(verts.length > 0, !underSky, `passage ${r}: ${verts.length} corners of an LED row`);
     const hz = params.box.width / 2 - params.finishes.wall_thickness;
     const atWall = [-hz, hz].some((w) => r[2]! - 1e-6 <= w && w <= r[3]! + 1e-6);
     const alongX = r[1]! - r[0]! >= r[3]! - r[2]! && !atWall;
-    const mid = alongX ? (r[2]! + r[3]!) / 2 : (r[0]! + r[1]!) / 2;
+    const { name } = params.entrances.flatMap((e) => e.passage).find((q) => q.x0 === r[0] && q.x1 === r[1] && q.z0 === r[2] && q.z1 === r[3])!;
+    const line = BESIDE_WELL[name] ?? (alongX ? (r[2]! + r[3]!) / 2 : (r[0]! + r[1]!) / 2);
+    if (name in BESIDE_WELL) assert.equal(verts.length, 8, `${name}: one row from end to end`);
     for (const [x, y, z] of verts) {
-      assert.ok(Math.abs((alongX ? z : x) - mid) <= 0.05 + 1e-6, `passage ${r}: vertex (${x}, ${z}) off the centreline`);
+      assert.ok(Math.abs((alongX ? z : x) - line) <= 0.05 + 1e-6, `passage ${r}: vertex (${x}, ${z}) off the line ${line}`);
       assert.ok(y <= 12.5 + 1e-6 && r[0]! - 1e-6 <= x && x <= r[1]! + 1e-6 && r[2]! - 1e-6 <= z && z <= r[3]! + 1e-6, `passage ${r}: vertex outside`);
       for (const h of s.holes) assert.ok(!(h[0]! + 1e-6 < x && x < h[1]! - 1e-6 && h[2]! + 1e-6 < z && z < h[3]! - 1e-6), `passage ${r}: vertex (${x}, ${z}) over ${h}`);
     }
@@ -442,28 +453,28 @@ test("railings, rooms and staff doors: one glass and one steel mesh, door leaf n
   const voids = params.facilities.filter((f) => /^(ESC|STR)-P/.test(f.id));
   assert.ok(glass.min[0]! < Math.min(...voids.map((f) => f.x)) && glass.max[0]! > Math.max(...voids.map((f) => f.x)));
 
-  // S door (rot 90) in the corridor's end wall x -207.52, hinge at its +Z jamb; N door (rot -90) in the hall's
-  // north wall x 68.96, hinge at its -Z jamb. Leaves closed: in the wall plane behind the face, door width along Z.
-  assert.deepEqual(params.staff_doors.map((s) => [s.x, s.z, s.rotation_deg]), [[-207.52, 6.1, 90], [68.96, -5.0, -90]]);
-  const hinges = [[-207.52, 6.6], [68.96, -5.5]];
+  // S door (rot 90) in the corridor's end wall x -140.32, hinge at its -Z jamb; N door (rot -90) in the hall's
+  // north wall x 68.96, hinge at its +Z jamb. Leaves closed: in the wall plane behind the face, door width along Z.
+  assert.deepEqual(params.staff_doors.map((s) => [s.x, s.z, s.rotation_deg]), [[-140.32, -6.1, 90], [68.96, 5.0, -90]]);
+  const hinges = [[-140.32, -6.6], [68.96, 5.5]];
   params.staff_doors.forEach((s, i) => {
     const door = node(doc, `SHELL-staff-door-${i + 1}`);
     assert.deepEqual(door.getTranslation().map((v) => +v.toFixed(4)), [hinges[i]![0]!, levels.concourse_ffl, hinges[i]![1]!]);
     assert.deepEqual(door.getRotation(), [0, 0, 0, 1]);
-    assert.deepEqual(door.getExtras(), { hingeAxis: "y", swingAngleDeg: -d.swing_angle_deg, restState: "closed" });
+    assert.deepEqual(door.getExtras(), { hingeAxis: "y", swingAngleDeg: d.swing_angle_deg, restState: "closed" });
     const leaf = nodeBounds(doc, `SHELL-staff-door-${i + 1}-leaf`);
     const behind = (s.rotation_deg === 90 ? [s.x - d.leaf_thickness, s.x] : [s.x, s.x + d.leaf_thickness]).map((v) => +v.toFixed(4));
     assert.deepEqual([leaf.min[0], leaf.max[0]].map((v) => +v!.toFixed(4)), behind, `door ${i + 1}: leaf in the wall`);
     assert.deepEqual([leaf.min[2], leaf.max[2], leaf.max[1]! - leaf.min[1]!].map((v) => +v!.toFixed(4)), [s.z - d.width / 2, s.z + d.width / 2, d.height].map((v) => +v.toFixed(4)));
   });
 
-  // Paid-area fence: glass along z 6.74 from GATE-1 to GATE-2, none inside a gate footprint.
+  // Paid-area fence: glass along z -6.74 from GATE-1 to GATE-2, none inside a gate footprint.
   const pos = node(doc, "SHELL-glass").getMesh()!.listPrimitives()[0]!.getAttribute("POSITION")!;
   const verts = Array.from({ length: pos.getCount() }, (_, i) => pos.getElement(i, [0, 0, 0]) as [number, number, number]);
   const gates = params.facilities.filter((f) => f.id.startsWith("GATE-"));
   const fz = params.paid_area.side_fence_z;
-  // The +Z face of the side fence glass (the gate-line glass stops at its -Z face).
-  const onFence = verts.filter(([, , z]) => z > fz + 1e-4 && z < fz + 0.01).map(([x]) => x);
+  // The -Z face of the side fence glass (the gate-line glass starts at its +Z face).
+  const onFence = verts.filter(([, , z]) => z < fz - 1e-4 && z > fz - 0.01).map(([x]) => x);
   assert.deepEqual([Math.min(...onFence), Math.max(...onFence)].map((v) => +v.toFixed(4)), [gates[0]!.x, gates[1]!.x]);
   for (const g of gates) {
     const [hx, hz] = half(g);
@@ -478,9 +489,9 @@ test("rooms: two ticket offices on the unpaid side, toilets and nursing in the p
   for (const o of params.ticket_offices) assert.ok(o.x < g1 || o.x > g2, `ticket office x ${o.x} in the paid area`);
   for (const kind of ["toilets", "nursing"]) {
     const a = params.amenities.find((r) => r.kind === kind)!;
-    assert.ok(g1 < a.x - a.width / 2 && a.x + a.width / 2 < g2 && a.z + a.depth < params.paid_area.side_fence_z, `${kind} not in the paid area`);
+    assert.ok(g1 < a.x - a.width / 2 && a.x + a.width / 2 < g2 && a.z - a.depth > params.paid_area.side_fence_z, `${kind} not in the paid area`);
   }
-  assert.deepEqual(params.amenities.map((a) => a.kind).sort(), ["health", "nursing", "prayer", "toilets"]);
+  assert.deepEqual(params.amenities.map((a) => a.kind).sort(), ["nursing", "toilets"]);
   assert.equal(params.kiosks.length, 7);
   assert.equal(params.info_points.length, 2);
 });
@@ -519,11 +530,11 @@ test("rooms: overlapping a void, a passage mouth, a gate or another room fails t
   };
   assert.match(await check("committed", params), /ROOMS OK/);
   const cases: [string, (p: Params) => void, RegExp][] = [
-    ["toilets-on-void", (p) => (p.amenities[0]!.z = -4.5), /RuntimeError: doors room at \(-7.5, -4.5\): .* overlaps void/],
-    ["retail-on-mouth", (p) => (p.retail_units[0]!.x = 57), /RuntimeError: shopfront room at \(57, 9.7\): .* overlaps passage mouth/],
-    ["counter-on-gate", (p) => Object.assign(p.info_points[0]!, { x: -44.3, z: -5.95 }), /RuntimeError: info counter at \(-44.3, -5.95\): .* overlaps GATE-1/],
-    ["kiosk-on-kiosk", (p) => (p.kiosks[1]!.x = -149.5), /RuntimeError: vending kiosk at \(-150, 9.7\): .* overlaps vending kiosk at \(-149.5, 9.7\)/],
-    ["office-off-public", (p) => (p.ticket_offices[0]!.z = -8), /RuntimeError: window room at \(-69, -8\): .* must lie inside the public concourse rects/],
+    ["toilets-on-void", (p) => (p.amenities[0]!.z = 4.5), /RuntimeError: doors room at \(-7.5, 4.5\): .* overlaps void/],
+    ["retail-on-mouth", (p) => (p.retail_units[0]!.x = 57), /RuntimeError: shopfront room at \(57, -9.7\): .* overlaps passage mouth/],
+    ["counter-on-gate", (p) => Object.assign(p.info_points[0]!, { x: -44.3, z: 5.95 }), /RuntimeError: info counter at \(-44.3, 5.95\): .* overlaps GATE-1/],
+    ["kiosk-on-kiosk", (p) => (p.kiosks[1]!.x = -125.5), /RuntimeError: vending kiosk at \(-126, -9.7\): .* overlaps vending kiosk at \(-125.5, -9.7\)/],
+    ["office-off-public", (p) => (p.ticket_offices[0]!.z = 8), /RuntimeError: window room at \(-69, 8\): .* must lie inside the public concourse rects/],
     ["door-off-wall", (p) => (p.staff_doors[0]!.x = -150), /RuntimeError: staff door opening .* must lie inside exactly one public boundary wall/],
   ];
   for (const [name, edit, msg] of cases) {
@@ -569,9 +580,9 @@ test("floor bands and street: an item off its floor or on an obstacle fails the 
   const item = (p: Params, i: number) => p.floor_bands.items[i]!;
   const cases: [string, (p: Params) => void, RegExp][] = [
     ["band-on-partition", (p) => Object.assign(item(p, p.floor_bands.items.findIndex((i) => i.level === "platform")), { x0: -46, x1: -44.8 }), /floor band .* overlaps partition/],
-    ["guide-on-room", (p) => Object.assign(item(p, 0), { z0: 4.0, z1: 4.3 }), /floor guide .* overlaps .* room/],
-    ["band-off-floor", (p) => Object.assign(item(p, 5), { z0: 0, z1: 9.7 }), /floor band .* is not on the concourse floor/],
-    ["hedge-on-plinth", (p) => Object.assign(p.street.hedges[2]!, { z0: 24, z1: 25 }), /street hedges .* must lie on a pavement rect, clear of the plinths and steps/],
+    ["guide-on-room", (p) => Object.assign(item(p, 0), { z0: -8.3, z1: -8.0 }), /floor guide .* overlaps .* room/],
+    ["band-off-floor", (p) => Object.assign(item(p, 5), { z0: -9.7, z1: 0 }), /floor band .* is not on the concourse floor/],
+    ["hedge-on-plinth", (p) => Object.assign(p.street.hedges[2]!, { z0: -25, z1: -24 }), /street hedges .* must lie on a pavement rect, clear of the plinths and steps/],
   ];
   for (const [name, edit, msg] of cases) {
     const bad = structuredClone(params);
@@ -683,7 +694,7 @@ test("stairs: equal risers add up to the rise, no flight above the maximum, land
   }
 });
 
-const SOLIDS = ["SHELL-glass", "SHELL-concourse-floor", "SHELL-platform-ceiling", "SHELL-concourse-ceiling", "SHELL-passage-ceiling", "SHELL-passage-walls", "SHELL-wells", "SHELL-street"];
+const SOLIDS = ["SHELL-glass", "SHELL-concourse-floor", "SHELL-platform-ceiling", "SHELL-concourse-ceiling", "SHELL-passage-ceiling", "SHELL-passage-walls", "SHELL-wells", "SHELL-plinths", "SHELL-canopies", "SHELL-road", "SHELL-pavement"];
 
 test("stairs: both sides closed by glass or wall over the whole run, a handrail on both sides, headroom above every tread", { skip: noShell }, async () => {
   const doc = await readGlb(SHELL);
@@ -764,15 +775,19 @@ test("stairs: footprints and approaches clear of facilities, walls, rooms, kiosk
     `p = json.load(open(${JSON.stringify(json)}))`,
     "a, b = shell.public_and_passage_walls(p)",
     "h = p['partition']['thickness'] / 2",
-    "print('STAIRS ' + json.dumps({'concourse': a + b + [[x0, x1, *zs] for side, zs in zip((-1, 1), shell.box_shell(p)) for x0, x1 in shell.subtract(shell.outer_x(p), [(m0, m1) for sd, m0, m1 in shell.passage_mouths(p) if sd == side])] + [r for _, r in shell.item_rects(p)], 'platform': [[s, e, -h, h] for s, e in shell.partition_spans(p)]}))",
+    "print('STAIRS ' + json.dumps({'concourse': a + b + [[x0, x1, *zs] for side, zs in zip((-1, 1), shell.box_shell(p)) for x0, x1 in shell.subtract(shell.outer_x(p, 'concourse'), [(m0, m1) for sd, m0, m1 in shell.passage_mouths(p) if sd == side])] + [r for _, r in shell.item_rects(p)], 'platform': [[s, e, -h, h] for s, e in shell.partition_spans(p)]}))",
   ].join("\n");
   const out = await run(blender, ["-b", "--factory-startup", "--python-exit-code", "1", "--python-expr", expr], root, 240_000);
   const obstacles = JSON.parse(out.split("\n").find((l) => l.startsWith("STAIRS "))!.slice(7)) as Record<string, [number, number, number, number][]>;
   const reach = params.tactile.gap + params.tactile.depth;
   const hit = (a: number[], b: number[]) => Math.min(a[1]!, b[1]!) - Math.max(a[0]!, b[0]!) > 1e-6 && Math.min(a[3]!, b[3]!) - Math.max(a[2]!, b[2]!) > 1e-6;
-  const rectOf = (f: { x: number; z: number; length: number; width: number; rotation_deg: number }, r = 0) => { const [hx, hz] = half({ ...f, length: f.length + 2 * r }); return [f.x - hx, f.x + hx, f.z - hz, f.z + hz]; };
+  // The floor before the foot and behind the head; the head comes up on another floor than the walls and rooms round the foot.
+  const rectOf = (f: { x: number; z: number; length: number; width: number; rotation_deg: number }, foot = 0, head = foot) => {
+    const [a, b] = [frame(f).at(-f.length / 2 - foot, 0, -f.width / 2), frame(f).at(f.length / 2 + head, 0, f.width / 2)];
+    return [Math.min(a[0], b[0]), Math.max(a[0], b[0]), Math.min(a[2], b[2]), Math.max(a[2], b[2])];
+  };
   for (const f of STAIRS) {
-    for (const o of obstacles[f.level]!) assert.ok(!hit(rectOf(f, reach), o), `${f.id} reaches into ${o}`);
+    for (const o of obstacles[f.level]!) assert.ok(!hit(rectOf(f, reach, 0), o), `${f.id} reaches into ${o}`);
     for (const g of params.facilities.filter((x) => x.id !== f.id)) {
       if (g.level === f.level) assert.ok(!hit(rectOf(f, reach), rectOf(g)), `${f.id} reaches into ${g.id}`);
     }
@@ -848,10 +863,11 @@ test("finishes: granite floor on TEXCOORD_0, stair nosing on every tread, tactil
 
   const c = params.street_stairs.find((s) => s.entrance === "C")!;
   assert.ok(c.enclosed, "Entrance C stair is enclosed");
-  const walls = node(doc, "SHELL-passage-walls").getMesh()!.listPrimitives()[0]!.getAttribute("POSITION")!;
-  const shaftX = c.x + c.width / 2 + params.finishes.wall_thickness;
-  const shaft = Array.from({ length: walls.getCount() }, (_, i) => walls.getElement(i, [0, 0, 0])).filter(([x, , z]) => Math.abs(x! - shaftX) < 1e-4 && z! >= c.z - c.length / 2 - 1e-4 && z! <= c.z + c.length / 2 + 1e-4);
-  assert.ok(shaft.length >= 4, "Entrance C: shaft wall along the stair's open (east) side");
+  for (const side of [-1, 1] as const) assert.equal(rayZ(doc, "SHELL-passage-walls", c.x, 10, c.z, side).toFixed(4), (c.z + (side * c.width) / 2).toFixed(4), `Entrance C: a wall beside the stair, side ${side}`);
+  // Seen from the stair: the box roof, the road and its lines are cut over the whole opening.
+  const lid = triangles(doc, ["SHELL-concourse-ceiling", "SHELL-road", "SHELL-plinths"]);
+  const well = params.entrances.find((e) => e.id === "ENT-C")!.wells[0]!;
+  for (let x = well.x0 + 0.05; x < well.x1; x += 1) for (let z = well.z0 + 0.05; z < well.z1; z += 0.05) assert.equal(castRay(lid, [x, 12, z], [0, 1, 0]), Infinity, `Entrance C is closed over (${x.toFixed(2)}, ${z.toFixed(2)})`);
 });
 
 test("partition mirrors: both faces of the centreline wall, clear of every platform facility", { skip: noShell }, async () => {

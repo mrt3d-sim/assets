@@ -36,10 +36,10 @@ GIT_LFS_SKIP_SMUDGE=1 git clone https://github.com/mrt3d-sim/assets && cd assets
 git lfs install && git lfs pull        # binaries: dist/, raw/, vendor/ (Git LFS 3.8)
 pnpm install --frozen-lockfile         # Node 24.2 or newer; `.nvmrc` pins 26. pnpm 11.9.0
 make check                             # validate the committed dist/ (manifest, budget); seconds, no Blender
-make all                               # full rebuild into dist/; needs Blender 5.3.0 on PATH (or BLENDER=/path)
+make all                               # full rebuild into dist/; needs Blender 5.3.1 on PATH (or BLENDER=/path)
 ```
 
-Blender is pinned to 5.3.0 (headless only, `blender -b`); other versions are not tested. Runtime: `make all`
+Blender is pinned to 5.3.1 (headless only, `blender -b`); other versions are not tested. Runtime: `make all`
 is slow because the station shell's lightmap is baked with Cycles; that bake alone takes about 45 minutes on
 the maintainer's MacBook, so plan for roughly an hour for the whole rebuild. When the bake is stopped, the same command goes on
 after its last finished zone. When a later step stops, do not run `make all` again, because it bakes anew: `work/raw/shell.glb` is there, so run
@@ -166,8 +166,8 @@ sections:
 
 - [Manifest contract for `viewer`](docs/specification.md#manifest-contract-for-viewer): what `manifest.json` holds, node names,
   levels and sizes of the station, lightmaps, signs, LOD files.
-- [Traced and delivered](docs/specification.md#traced-and-delivered): above the platform the plan was traced with east and
-  west the wrong way round, so `scripts/mirror.ts` turns concourse and street over on their way to `dist/`.
+- [Frame and sources of the plan](docs/specification.md#frame-and-sources-of-the-plan): north, east and up, and where the numbers
+  of the plan come from.
 - [Prop placement convention](docs/specification.md#prop-placement-convention): axes, origin and scale of every prop, and the
   moving parts of escalators, gates and doors.
 - [Ratangga cars](docs/specification.md#ratangga-cars): the train cars, their doors and interior.

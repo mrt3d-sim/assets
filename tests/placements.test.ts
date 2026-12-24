@@ -5,7 +5,6 @@ import { join } from "node:path";
 import { getBounds } from "@gltf-transform/core";
 import { readGlb } from "../scripts/lib/gltf.ts";
 import { loadSourced } from "../scripts/lib/sourced.ts";
-import { movedTo } from "../scripts/move.ts";
 
 const root = join(import.meta.dirname, "..");
 type Placement = { id: string; anchor?: string; position: [number, number, number]; yaw: number; repeat?: { count: number; step: [number, number, number] } };
@@ -16,16 +15,9 @@ const shell = loadSourced(join(root, "params/shell.yaml")).plain as {
   facilities: (Footprint & { id: string; kind: string; level: string })[]; street_stairs: Footprint[]; tactile: { gap: number; depth: number };
   concourse: { public: Area[] }; entrances: { passage: Area[] }[];
 };
-// Above the platform the plan is traced with east and west exchanged, and Entrances A, C and D in other places; props stand in the
-// delivered frame (docs/specification.md "Traced and delivered", "Moved without a bake").
-for (const f of [...shell.facilities.filter((f) => f.level !== "platform"), ...shell.street_stairs]) [f.x, , f.z] = movedTo([f.x, 8, -f.z])!;
-for (const s of shell.street_stairs) s.rotation_deg -= 90; // the stair of C made a quarter turn
-// Where a passage opens in a long wall of the hall. The channel of C is closed.
+// Where a passage opens in a long wall of the hall.
 const wall = shell.concourse.public.find((a) => a.name === "hall")!.z1;
-const mouths = shell.entrances.flatMap((e) => e.passage).filter((a) => a.z0 === wall || a.z1 === -wall).filter((a) => a.name !== "C-channel").map((a) => {
-  const z = a.z0 === wall ? -wall : wall;
-  return { ...a, z, x0: movedTo([a.x0, 8, z])![0], x1: movedTo([a.x1, 8, z])![0] };
-});
+const mouths = shell.entrances.flatMap((e) => e.passage).filter((a) => a.z0 === wall || a.z1 === -wall).map((a) => ({ ...a, z: a.z0 === wall ? wall : -wall }));
 
 // Z extent about the prop root with every moving part closed (extras restState "open": slide by slideDistance along
 // slideAxis, or turn by swingAngleDeg about +Y), from the committed LOD0.

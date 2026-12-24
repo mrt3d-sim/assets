@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { Document, type Node } from "@gltf-transform/core";
+import type { Document, Node } from "@gltf-transform/core";
 import { readGlb } from "../scripts/lib/gltf.ts";
+import { loadSourced } from "../scripts/lib/sourced.ts";
 import { loadSigns } from "../scripts/signage/render.ts";
-import { moveEntrances } from "../scripts/move.ts";
 
 type V3 = [number, number, number];
 type Range = [from: number, to: number];
@@ -13,8 +13,6 @@ const root = join(import.meta.dirname, "..");
 interface Face {
   node: string;
   corners: [V3, V3, V3];
-  uv: number[][];
-  normal: V3;
 }
 
 /** Every triangle in metres of the station. The optimizer may put the mesh of a node into an unnamed child. */
@@ -22,14 +20,14 @@ function facesOf(doc: Document): Face[] {
   return doc.getRoot().listNodes().flatMap((node: Node) => {
     const m = node.getWorldMatrix();
     return (node.getMesh()?.listPrimitives() ?? []).flatMap((prim) => {
-      const [position, uv, normal, index] = [prim.getAttribute("POSITION")!, prim.getAttribute("TEXCOORD_1"), prim.getAttribute("NORMAL")!, prim.getIndices()!];
+      const [position, index] = [prim.getAttribute("POSITION")!, prim.getIndices()!];
       const at = (i: number): V3 => {
         const [x, y, z] = position.getElement(i, [] as number[]) as V3;
         return [0, 1, 2].map((r) => m[r]! * x + m[4 + r]! * y + m[8 + r]! * z + m[12 + r]!) as V3;
       };
       return Array.from({ length: index.getCount() / 3 }, (_, t) => {
         const c = [0, 1, 2].map((k) => index.getScalar(t * 3 + k));
-        return { node: node.getName() || node.getParentNode()!.getName(), corners: c.map(at) as Face["corners"], uv: uv ? c.map((i) => uv.getElement(i, [] as number[])) : [], normal: normal.getElement(c[0]!, [] as number[]) as V3 };
+        return { node: node.getName() || node.getParentNode()!.getName(), corners: c.map(at) as Face["corners"] };
       });
     });
   });
@@ -60,116 +58,65 @@ function area(faces: Face[], nodes: RegExp, axis: number, at: number, sign: numb
   }, 0);
 }
 
-/** A wall on the west side of the corridor from x -200 to -100 whose second texture coordinate is its own x. */
-async function movedWall(elsewhere: Record<string, number> = {}) {
-  const doc = new Document();
-  const buffer = doc.createBuffer();
-  const scene = doc.createScene();
-  const part = (mesh: string, material: string, corners: V3[]) => {
-    const vec = (type: "VEC2" | "VEC3", a: number[]) => doc.createAccessor().setType(type).setArray(new Float32Array(a)).setBuffer(buffer);
-    const prim = doc.createPrimitive().setMaterial(doc.createMaterial(material))
-      .setAttribute("POSITION", vec("VEC3", corners.flat())).setAttribute("NORMAL", vec("VEC3", corners.flatMap(() => [0, 0, 1])))
-      .setAttribute("TEXCOORD_1", vec("VEC2", corners.flatMap(([x, y]) => [x, y])))
-      .setIndices(doc.createAccessor().setType("SCALAR").setArray(new Uint16Array([0, 1, 2, 2, 1, 3])).setBuffer(buffer));
-    const node = doc.getRoot().listNodes().find((n) => n.getName() === mesh) ?? doc.createNode(mesh).setMesh(doc.createMesh(mesh));
-    node.getMesh()!.addPrimitive(prim);
-    scene.addChild(node);
-  };
-  const wall = (z: number): V3[] => [[-200, 8, z], [-100, 8, z], [-200, 12.5, z], [-100, 12.5, z]];
-  part("SHELL-concourse-walls", "mat.wall-white", wall(-9.7));
-  for (const material of ["mat.track-slab", "mat.stainless"]) part("SHELL-street", material, wall(-30));
-  const anchors: Record<string, V3> = { "ESC-C1": [-221, 8, -21.06], "ENT-C": [-180.16, 18, 33.5], "ESC-C3": [-97, 8, 21.46] };
-  for (const [name, [x, y, z]] of Object.entries(anchors)) scene.addChild(doc.createNode(name).setTranslation([elsewhere[name] ?? x, y, z]));
-  await doc.transform(moveEntrances());
-  return facesOf(doc).filter((f) => f.node === "SHELL-concourse-walls");
-}
-
-test("move: the wall closes up over what goes out, and every spot keeps its place in the lightmap", async () => {
-  const faces = await movedWall();
-  const [wall, patch] = [faces.filter((f) => f.corners[0][2] < 0), faces.filter((f) => f.corners[0][2] > 0)];
-  for (const { corners, uv } of wall) {
-    corners.forEach(([x, y], i) => {
-      const [was, height] = uv[i] as [number, number];
-      const by = was < -190 ? 67.2 : was < -160 ? 63 : 0;
-      assert.ok(Math.abs(x - was - by) < 1e-3 && Math.abs(y - height) < 1e-3, `the spot of x ${was} is at x ${x}, not ${was + by}`);
-    });
-  }
-  for (const f of faces) assert.ok(cross(f.corners)[2] * f.normal[2] > 0, "a triangle is inside out");
-  const at = (list: Face[], sign: number, z: number, x: Range) => area(list, /./, 2, z, sign, [x, [8, 12.5]]);
-  assert.ok(Math.abs(at(wall, 1, -9.7, [-200, -100]) - 32.8 * 4.5) < 0.01, "south end at -132.8, no gap and nothing double");
-  assert.ok(Math.abs(at(patch, -1, 9.7, [-124.1, -110.22]) - 13.88 * 4.5) < 0.01, "a piece that went out looks west where the channel of C was");
-});
-
-test("move: refuses a shell in which only one entrance has moved already", async () => {
-  for (const [name, x] of [["ESC-C1", -153.8], ["ENT-C", -146.8], ["ESC-C3", -77.8]] as const) {
-    await assert.rejects(movedWall({ [name]: x }), new RegExp(`${name} is at x ${x}, .* moved already`));
-  }
-  await assert.rejects(new Document().transform(moveEntrances()), /the shell has no node ESC-C1/);
-});
-
 const shell = await readGlb(join(root, "dist/shell.glb"));
 const faces = facesOf(shell);
 
-// Source of the places: platform/docs/research/street-reality.md (OpenStreetMap); the others are where params/shell.yaml has them.
-test("committed shell: A, C and D stand where the map has them, the rest stayed", () => {
+type Area = { x0: number; x1: number; z0: number; z1: number };
+type Placed = { id: string; x: number; z: number; rotation_deg: number; length: number; width: number };
+const plan = loadSourced(join(root, "params/shell.yaml")).plain as {
+  levels: { platform_ffl: number; concourse_ffl: number; concourse_height: number; street_datum: number };
+  entrance: { plinth_thickness: number };
+  facilities: (Placed & { kind: string; level: string })[];
+  street_stairs: Omit<Placed, "id">[];
+  entrances: { id: string; x: number; z: number; style?: string; passage: Area[]; plinth?: Area[]; canopies: Area[] }[];
+};
+const { concourse_ffl: floor, street_datum: street } = plan.levels;
+
+// The plan names its sources (params/shell.yaml). These tests are red from a change of the plan until the station is baked again.
+test("committed shell: every anchor stands where the plan has it", () => {
   const at = new Map(shell.getRoot().listNodes().map((n) => [n.getName(), n.getTranslation()]));
-  const want: Record<string, V3> = {
-    "ENT-A": [-165.8, 18, -22.36], "ESC-C1": [-153.8, 8, -21.06], "STR-C1": [-153.5, 8, -23.26], "SHELL-staff-door-1": [-140.32, 8, -6.6],
-    "ENT-C": [-154, 18, 0.55], "ENT-D": [-89.8, 18, 21.46], "ESC-C3": [-77.8, 8, 21.46],
-    "ENT-B": [63.22, 18, -42], "ENT-E": [-27, 18, 22.2], "ENT-F": [85, 18, 20.35], "LFT-2": [-59.24, 8, 22.16], "LFT-3": [48.66, 8, -27.15], "GATE-1": [-44.3, 8, 1.05],
-  };
-  for (const [name, spot] of Object.entries(want)) spot.forEach((v, i) => assert.ok(Math.abs(at.get(name)![i]! - v) < 0.005, `${name} is at ${at.get(name)!.join(", ")}, not ${spot.join(", ")}`));
+  const want = [
+    ...plan.facilities.map((f) => ({ id: f.id, spot: [f.x, f.level === "platform" ? plan.levels.platform_ffl : floor, f.z] })),
+    ...plan.entrances.map((e) => ({ id: e.id, spot: [e.x, street, e.z] })),
+  ];
+  const off = want.filter(({ id, spot }) => spot.some((v, i) => Math.abs(at.get(id)![i]! - v) >= 0.005));
+  assert.deepEqual(off.map(({ id, spot }) => `${id} is at ${at.get(id)!.map((v) => v.toFixed(2)).join(", ")}, not ${spot.join(", ")}`), []);
 });
 
-/** The span of the steps in a corner of the station: x, y, z. */
-function steps(inside: (c: V3) => boolean): Range[] {
-  const corners = faces.filter((f) => f.node === "SHELL-stairs").flatMap((f) => f.corners).filter(inside);
-  return [0, 1, 2].map((k) => [corners.reduce((a, c) => Math.min(a, c[k]!), Infinity), corners.reduce((a, c) => Math.max(a, c[k]!), -Infinity)]);
-}
-
-test("committed shell: the steps of A and D went along, those of C rise south in the middle of the road", () => {
-  const near = (got: Range[], want: Range[], what: string) => want.flat().forEach((v, i) => assert.ok(Math.abs(got.flat()[i]! - v) < 0.02, `${what}: ${got.join(" | ")} is not ${want.join(" | ")}`));
-  near(steps(([x, , z]) => z < -15 && x < 0), [[-164.3, -142.7], [8, 18], [-24.46, -22.06]], "STR-C1");
-  const inRoad = ([x, y, z]: V3) => x < -100 && y > 7.5 && Math.abs(z) < 5;
-  near(steps(inRoad), [[-152.6, -131], [8, 18], [-0.65, 1.75]], "stair of C");
-  assert.ok(steps((c) => inRoad(c) && c[1] > 17.9)[0]![1] < -151, "its top step is in the south");
+test("committed shell: every stair to the street stands where the plan has it, its top step at the head", () => {
+  const steps = faces.filter((f) => f.node === "SHELL-stairs").flatMap((f) => f.corners);
+  for (const f of [...plan.facilities.filter((s) => s.kind === "stair" && s.level === "concourse"), ...plan.street_stairs.map((s) => ({ ...s, id: "the stair of C" }))]) {
+    const turn = (f.rotation_deg * Math.PI) / 180, up = [Math.round(Math.cos(turn)), -Math.round(Math.sin(turn))] as const;
+    const [hx, hz] = up[0] === 0 ? [f.width / 2, f.length / 2] : [f.length / 2, f.width / 2];
+    const inside = steps.filter(([x, y, z]) => y > floor - 0.1 && Math.abs(x - f.x) < hx + 0.02 && Math.abs(z - f.z) < hz + 0.02);
+    const span = [0, 1, 2].flatMap((k) => [inside.reduce((a, c) => Math.min(a, c[k]!), Infinity), inside.reduce((a, c) => Math.max(a, c[k]!), -Infinity)]);
+    [f.x - hx, f.x + hx, floor, street, f.z - hz, f.z + hz].forEach((v, i) => assert.ok(Math.abs(span[i]! - v) < 0.02, `${f.id}: ${span.map((w) => w.toFixed(2)).join(", ")}`));
+    for (const [x, , z] of inside.filter((c) => c[1] > street - 0.05)) assert.ok((x - f.x) * up[0] + (z - f.z) * up[1] > f.length / 2 - 0.4, `${f.id}: a top step at (${x.toFixed(2)}, ${z.toFixed(2)})`);
+  }
 });
 
-test("committed shell: floors, roofs and walls are closed at every seam, once each", () => {
-  const box = /^SHELL-concourse-/, passage = /^SHELL-passage-/, stair = /^SHELL-(passage|wells|plinths)/, slab = /^SHELL-plinths$/;
-  const high: Range = [8, 12.5];
+test("committed shell: the shaft of C is closed on its sides, open to its link and through box roof, road and slab", () => {
+  const c = plan.entrances.find((e) => e.id === "ENT-C")!;
+  const [run, slab] = [c.passage[1]!, c.plinth![0]!];
+  const [length, across, ceiling] = [run.x1 - run.x0, run.z1 - run.z0, floor + plan.levels.concourse_height];
+  const [x, z]: Range[] = [[run.x0, run.x1], [run.z0, run.z1]];
+  // The finished file rounds positions to 6 mm, so nothing may lie in the opening one centimetre from its edge.
+  const [openX, openZ]: Range[] = [[run.x0 + 0.01, run.x1 - 0.01], [run.z0 + 0.01, run.z1 - 0.01]];
+  const lining = /^SHELL-(passage|wells|plinths|concourse-ceiling)/, thick = plan.entrance.plinth_thickness;
   // node, axis, plane, side it looks to, window, square metres
   const parts: Record<string, [RegExp, number, number, number, [Range, Range], number]> = {
-    "corridor floor, south seam, with the way to C": [box, 1, 8, 1, [[-125.45, -123.45], [-9.7, 9.7]], 38.8 - 1.65 * 2.4],
-    "corridor floor, north seam": [box, 1, 8, 1, [[-104.6, -102.6], [-9.7, 9.7]], 38.8],
-    "corridor roof, south seam, with the way to C": [box, 1, 12.5, -1, [[-125.45, -123.45], [-9.7, 9.7]], 38.8 - 1.65 * 2.4],
-    "corridor roof, north seam": [box, 1, 12.5, -1, [[-104.6, -102.6], [-9.7, 9.7]], 38.8],
-    "corridor west wall, south seam": [box, 2, -9.7, 1, [[-125.45, -123.45], high], 9],
-    "corridor west wall, north seam": [box, 2, -9.7, 1, [[-104.6, -102.6], high], 9],
-    "corridor east wall, north seam": [box, 2, -2.5, -1, [[-104.6, -102.6], high], 9],
-    "box wall where the channel of C was": [box, 2, 9.7, -1, [[-125, -109.3], high], 15.7 * 4.5],
-    "south wall of the link with the opening of C": [passage, 0, -123.8, 1, [high, [-2.5, 9.7]], 9.8 * 4.5],
-    "way to C, floor": [passage, 1, 8, 1, [[-131, -123.8], [-0.65, 1.75]], 7.2 * 2.4],
-    "way to C, roof": [passage, 1, 12.5, -1, [[-131, -123.8], [-0.65, 1.75]], 7.2 * 2.4],
-    "way to C, no second floor": [box, 1, 8, 1, [[-130.99, -123.81], [-0.64, 1.74]], 0],
-    "way to C and its stair, no second roof": [box, 1, 12.5, -1, [[-152.59, -123.81], [-0.64, 1.74]], 0],
-    "way to C, west wall": [passage, 2, -0.65, 1, [[-131, -123.8], high], 7.2 * 4.5],
-    "way to C, east wall": [passage, 2, 1.75, -1, [[-131, -123.8], high], 7.2 * 4.5],
-    "stair of C, west wall": [stair, 2, -0.65, 1, [[-152.6, -131], [8, 18]], 216],
-    "stair of C, east wall": [stair, 2, 1.75, -1, [[-152.6, -131], [8, 18]], 216],
-    "stair of C, over the foot": [stair, 0, -131, -1, [[12.5, 18], [-0.65, 1.75]], 13.2],
-    "road, open over the stair of C": [/^SHELL-road$/, 1, 17.4, 1, [[-152.6, -131], [-0.65, 1.75]], 0],
-    "slab of C, top": [slab, 1, 18, 1, [[-157.2, -129.2], [-2, 3]], 26.3 * 3 - 21.6 * 2.4],
-    "slab of C, west side": [slab, 2, -0.95, -1, [[-157.2, -129.2], [17, 18]], 26.3 * 0.6],
-    "slab of C, east side": [slab, 2, 2.05, 1, [[-157.2, -129.2], [17, 18]], 26.3 * 0.6],
-    "passage of D, floor": [passage, 1, 8, 1, [[-66.3, -64.6], [19.24, 24.24]], 8.5],
-    "passage of D, roof": [passage, 1, 12.5, -1, [[-66.3, -64.6], [19.24, 24.24]], 8.5],
-    "passage of D, west wall": [passage, 2, 19.24, 1, [[-66.3, -64.6], high], 1.7 * 4.5],
-    "passage of D, east wall": [passage, 2, 24.24, -1, [[-66.3, -64.6], high], 1.7 * 4.5],
+    "west wall": [lining, 2, run.z0, 1, [x, [floor, street]], length * (street - floor)],
+    "east wall": [lining, 2, run.z1, -1, [x, [floor, street]], length * (street - floor)],
+    "over the foot": [lining, 0, run.x1, -1, [[ceiling, street], z], across * (street - ceiling)],
+    "the way in from the link": [/^SHELL-(passage|concourse)/, 0, run.x1, 1, [[floor, ceiling], openZ], 0],
+    "box roof": [/^SHELL-/, 1, ceiling, -1, [openX, openZ], 0],
+    "road": [/^SHELL-/, 1, 17.4, 1, [openX, openZ], 0],
+    "slab, top": [/^SHELL-plinths$/, 1, street, 1, [[slab.x0, slab.x1], [slab.z0, slab.z1]], (slab.x1 - slab.x0) * (slab.z1 - slab.z0) - length * across],
+    "slab, west side": [/^SHELL-plinths$/, 2, slab.z0, -1, [[slab.x0, slab.x1], [street - thick, street]], (slab.x1 - slab.x0) * thick],
+    "slab, east side": [/^SHELL-plinths$/, 2, slab.z1, 1, [[slab.x0, slab.x1], [street - thick, street]], (slab.x1 - slab.x0) * thick],
   };
   const got = Object.entries(parts).map(([what, [nodes, axis, at, sign, window, want]]) => ({ what, want, m2: area(faces, nodes, axis, at, sign, window) }));
-  // The finished file rounds positions to 6 mm (4 mm along the opening in the slab of C are 0.01 m2); a slit of 1 cm in a wall at a seam is 0.045 m2.
-  for (const { what, want, m2 } of got) assert.ok(Math.abs(m2 - want) < 0.03 + want * 0.0015, `${what}: ${m2.toFixed(3)} m2, not ${want.toFixed(3)}`);
+  for (const { what, want, m2 } of got) assert.ok(Math.abs(m2 - want) < 0.02 + want * 0.0015, `${what}: ${m2.toFixed(3)} m2, not ${want.toFixed(3)}`);
 });
 
 test("committed shell: nothing of the concourse or the street is left in the south", () => {
@@ -183,7 +130,8 @@ test("committed shell: roofs and slabs of the entrances are nodes of their own, 
     assert.equal(node?.getParentNode()?.getName(), "SHELL-street", name);
   }
   const roofs = faces.filter((f) => f.node === "SHELL-canopies").flatMap((f) => f.corners.map((c) => c[0]));
-  assert.ok(roofs.length > 0 && Math.min(...roofs) > -92.5, "the roof over the old stair of C is gone, D's is the southernmost");
+  const planned = plan.entrances.filter((e) => !e.style).flatMap((e) => e.canopies.flatMap((c) => [c.x0, c.x1]));
+  assert.deepEqual([Math.min(...roofs), Math.max(...roofs)].map((x) => x.toFixed(1)), [Math.min(...planned), Math.max(...planned)].map((x) => x.toFixed(1)), "from the southernmost roof to the northernmost");
 });
 
 test("committed signs hang where params/signage.yaml has them", async () => {

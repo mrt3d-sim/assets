@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
   "generatedBy": {
-    "blender": "5.3.0",
-    "node": "26.15.1",
+    "blender": "5.3.1",
+    "node": "24.9.0",
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 15494153,
+  "payloadBytes": 15410021,
   "assets": [
     {
       "id": "shell",
@@ -15,8 +15,8 @@
         {
           "level": 0,
           "path": "shell.glb",
-          "bytes": 4962764,
-          "triangles": 44732,
+          "bytes": 4871096,
+          "triangles": 43540,
           "simplifier": {
             "mode": "none",
             "error": null,
@@ -107,8 +107,8 @@
         {
           "level": 0,
           "path": "signage.glb",
-          "bytes": 231052,
-          "triangles": 120,
+          "bytes": 238588,
+          "triangles": 124,
           "simplifier": {
             "mode": "none",
             "error": null,
@@ -130,6 +130,7 @@
         "SIGN-exit-1",
         "SIGN-exit-2",
         "SIGN-exit-3",
+        "SIGN-exit-4",
         "SIGN-health",
         "SIGN-info-1",
         "SIGN-info-2",

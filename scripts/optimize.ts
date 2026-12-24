@@ -13,8 +13,6 @@ import { scriptedPropIds } from "./lib/scripted.ts";
 import { loadSourced } from "./lib/sourced.ts";
 import type { Orientation, RawFront } from "./tripo/estimate.ts";
 import { type MeshEdits, thickenX } from "./mesh-edit.ts";
-import { mirrorEastWest } from "./mirror.ts";
-import { moveEntrances } from "./move.ts";
 import { type TextureEdits, applyTextureEdits } from "./texture-edit.ts";
 import { loadPropSource } from "./tripo/studio.ts";
 
@@ -524,9 +522,6 @@ function assertNamesSurvive(before: string[], after: Document, match: RegExp | n
   if (lost.length > 0) throw new Error(`${label}: optimization dropped named nodes: ${lost.slice(0, 10).join(", ")}`);
 }
 
-/** From the traced station to the delivered one (docs/specification.md). `make dry-run` takes the same steps before it compares. */
-export const deliverShell = (): Transform[] => [mirrorEastWest(), moveEntrances()];
-
 export async function optimizeAsset(
   input: string,
   out: string,
@@ -548,7 +543,6 @@ export async function optimizeAsset(
 
   if (c.dedup) await doc.transform(dedup({ keepUniqueNames: true }));
   if (c.weld) await doc.transform(weld());
-  if (cls === "shell") await doc.transform(...deliverShell());
   if (c.instance && match) await doc.transform(instanceMatching(c.instance.min, match));
 
   const id = cls === "prop" ? basename(input, ".glb") : cls;

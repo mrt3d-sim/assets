@@ -194,7 +194,9 @@ def bake_diffuse_light(objects: list[bpy.types.Object], uv_layer: str, margin_px
 
 def denoise(image: bpy.types.Image, tmp_exr: str) -> bpy.types.Image:
     """OIDN (compositor Denoise node, HDR, CPU) on a linear float image; returns a new float image read back
-    from a linear EXR. Runs in its own scene so the bake scene's render settings stay untouched."""
+    from a linear EXR. Runs in its own scene so the bake scene's render settings stay untouched.
+    With the light alone OIDN takes noise for a texture here and there and leaves it in patches. So it is told that
+    there is none: wherever light falls, the same albedo and the same normal."""
     scene = bpy.data.scenes.new("denoise")
     scene.render.engine = "BLENDER_WORKBENCH"
     scene.render.resolution_x, scene.render.resolution_y = image.size
@@ -210,6 +212,19 @@ def denoise(image: bpy.types.Image, tmp_exr: str) -> bpy.types.Image:
     out = tree.nodes.new("NodeGroupOutput")
     tree.links.new(src.outputs["Image"], node.inputs["Image"])
     tree.links.new(node.outputs["Image"], out.inputs[0])
+    light = np.empty(len(image.pixels), dtype=np.float32)
+    image.pixels.foreach_get(light)
+    lit = light.reshape(-1, 4)[:, :3].max(axis=1, keepdims=True) > 0
+    guides = []
+    for socket, value in (("Albedo", (1, 1, 1, 1)), ("Normal", (0, 0, 1, 1))):
+        guide = bpy.data.images.new(f"denoise-{socket}", *image.size, alpha=False, float_buffer=True)
+        guide.colorspace_settings.name = "Non-Color"
+        guide.pixels.foreach_set((lit * np.array(value, dtype=np.float32)).ravel())
+        source = tree.nodes.new("CompositorNodeImage")
+        source.image = guide
+        tree.links.new(source.outputs["Image"], node.inputs[socket])
+        guides.append(guide)
+    node.inputs["Prefilter"].default_value = "None"
     settings = scene.render.image_settings
     settings.file_format = "OPEN_EXR"
     settings.color_depth = "32"
@@ -221,6 +236,8 @@ def denoise(image: bpy.types.Image, tmp_exr: str) -> bpy.types.Image:
     result.pixels[0]  # force load before the file goes
     bpy.data.scenes.remove(scene)
     bpy.data.node_groups.remove(tree)
+    for guide in guides:
+        bpy.data.images.remove(guide)
     return result
 
 
