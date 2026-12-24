@@ -95,7 +95,7 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   passage rect's centreline along its walking direction, cut over voids, rooms, wells and street lifts) uses the emissive `mat.led-strip` (6500 K, strength 2.0
   via `KHR_materials_emissive_strength`). 6500 K converts to sRGB `#FFFEFA`, the design "cool-white"
   (`params/shell.yaml`); the lightmap bake uses the same colour. Floors, walls, ceilings and trackbeds carry a baked lightmap per level (`lightmap-platform`,
-  `lightmap-concourse`): Cycles diffuse irradiance without albedo (128 spp, fixed seed), denoised with OIDN on
+  `lightmap-concourse`): Cycles diffuse irradiance without albedo (256 spp on the concourse, 128 on the platform, fixed seed), denoised with OIDN on
   the float bake (`lightmap.denoise`), linear, multiplied by `lightmap.exposure` (16) and clamped to 1. Texel
   density: the meshes are split at `lightmap.island_cuts_x` (hall end walls,
   platform ends) so no UV island spans the 390 m box, faces that are flush against other geometry or look out of
@@ -204,6 +204,24 @@ places than the trace. `scripts/move.ts` puts them there, inside `make optimize`
   do not edit `params/shell.yaml`.
 - **To undo it:** `git revert` the commit that added `scripts/move.ts`, and the one in `viewer` that moved `src/scene/layout.ts`. One without the
   other gives a station whose walls and paths do not match.
+
+## Dry run of the bake
+
+`make dry-run` builds the shell from `params/shell.yaml` as `make shell` does, with every check, the cuts and the layout of the lightmaps, but
+without the light: about a minute instead of 45. It writes only to `work/dry/`, and it cannot bake: it sets `NO_BAKE`, with which the one
+call of Cycles (`scripts/blender/compat.py`) refuses.
+
+- **What it prints:** for each zone what moves, what is new and what is gone against `dist/shell.glb`, in metres and in the frame of `dist/`, and how
+  long its light would take. The zones are `street` (passages, wells and all that is outside the box or above the concourse roof), `corridor` (the
+  concourse south of the hall), `hall` (the rest of the concourse) and `platform`.
+- **How it compares:** the new shell first takes the same steps as the delivered one (`deliverShell` in `scripts/optimize.ts`). Then it compares
+  surfaces, not triangles, and less than 1 cm is no move. A part that goes the same way as an anchor within 13 m is named with that anchor.
+- **Minutes:** texels x samples x the speed of the bakes of December 2026 (`SPEED` in `scripts/dry-run.ts`), so a range.
+- **Light can stay:** said of a level when all its shapes and their places in the lightmap are the same as in the raw shell of the last bake
+  (`work/raw/shell.glb`), so that its PNG still fits. One change lays out the whole lightmap of a level anew, so a single zone cannot keep its
+  light. Lamps, colours and samples are not compared: after a change of those, both levels need a bake.
+- **At the end** it runs `tests/shell.test.ts` on the new shell, without the tests of the light, and fails when one fails.
+- **In a worktree** `dist/` may hold LFS pointers and there is no `work/raw/`: name the files with `DIST=<dir>` and `LAST_BAKE=<shell.glb>`. They are only read.
 
 ## Prop placement convention
 
