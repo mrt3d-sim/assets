@@ -219,7 +219,8 @@ call of Cycles (`scripts/blender/compat.py`) refuses.
 - **Minutes:** texels x samples x the speed of the bakes of December 2026 (`SPEED` in `scripts/dry-run.ts`), so a range.
 - **Light can stay:** said of a level when all its shapes and their places in the lightmap are the same as in the raw shell of the last bake
   (`work/raw/shell.glb`), so that its PNG still fits. One change lays out the whole lightmap of a level anew, so a single zone cannot keep its
-  light. Lamps, colours and samples are not compared: after a change of those, both levels need a bake.
+  light. Lamps, colours and samples are not compared: after a change of those, both levels need a bake. Light that falls through an opening
+  from the other level is not looked at.
 - **At the end** it runs `tests/shell.test.ts` on the new shell, without the tests of the light, and fails when one fails.
 - **In a worktree** `dist/` may hold LFS pointers and there is no `work/raw/`: name the files with `DIST=<dir>` and `LAST_BAKE=<shell.glb>`. They are only read.
 
