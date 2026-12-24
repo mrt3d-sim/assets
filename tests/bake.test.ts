@@ -37,3 +37,11 @@ test("bake in zones: the image of a bake in one go, also after a stop, and a new
   const keys = /^keys: (.*)$/m.exec(await bake("keys", 4, "keys"))![1]!.split(" ");
   assert.equal(new Set(keys).size, 3, "light of other scripts or of another Blender must not count");
 });
+
+test("denoiser: the side of a pillar, three texels wide, comes out even, not in the streaks of its margin", { skip: noBlender }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "strip-"));
+  const log = await run(blender, ["-b", "--factory-startup", "--python", "tests/toy_bake.py", "--", dir, "1", "strip"], join(import.meta.dirname, ".."), 60_000);
+  const [mean, spread] = /^strip: (\S+) (\S+)$/m.exec(log)!.slice(1).map(Number) as [number, number];
+  assert.ok(Math.abs(mean - 0.5) < 0.05, `the light itself must stay: mean ${mean}, not 0.5`);
+  assert.ok(spread < 0.18, `stains: the light still spreads by ${spread}; with the margin of the bake it was 0.27`);
+});

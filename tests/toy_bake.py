@@ -1,9 +1,9 @@
 """A made-up station for tests/bake.test.ts: a floor through corridor and hall, a wall on it, the floor of a passage and a lamp.
 The code of the station bakes its lightmap of 64 px, in about a second.
 
-Usage: blender -b --factory-startup --python tests/toy_bake.py -- <out dir> <samples> zones|whole|stop|keys
+Usage: blender -b --factory-startup --python tests/toy_bake.py -- <out dir> <samples> zones|whole|stop|keys|strip
 `whole` bakes all faces in one call, `stop` ends the process while it stores the third and last zone, `keys` bakes nothing: it prints
-the key of the stored zones as it is, with another script and with another Blender.
+the key of the stored zones as it is, with another script and with another Blender. `strip` bakes nothing either: it denoises made-up light.
 """
 
 import os
@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 import bpy
+import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts/blender"))
 import bake  # noqa: E402
@@ -54,11 +55,29 @@ def print_keys(p: dict[str, Any]) -> None:
     print("keys:", *keys, bake.bake_key(p), flush=True)
 
 
+def print_strip(out_dir: Path) -> None:
+    """The side of a pillar, 3 texels wide, in noise around 0.5, with the margin of the bake: the noise of its edge in streaks. Prints the
+    mean of the denoised strip and its spread."""
+    size, margin = 64, 4
+    light = np.zeros((size, size, 4), np.float32)
+    light[30:33, 8:56] = np.random.default_rng(1).exponential(0.5, (3, 48, 1))
+    face = light[..., 0] > 0
+    light[30 - margin : 30, 8:56], light[33 : 33 + margin, 8:56] = light[30, 8:56], light[32, 8:56]
+    image = bpy.data.images.new("strip", size, size, alpha=False, float_buffer=True)
+    image.colorspace_settings.name = "Non-Color"
+    image.pixels.foreach_set(light.ravel())
+    bake.denoise(image, face, margin, 1, out_dir / "strip.exr")
+    strip = np.array(image.pixels[:], np.float32).reshape(size, size, 4)[30:33, 8:56, 0]
+    print(f"strip: {strip.mean():.3f} {strip.std():.3f}", flush=True)
+
+
 def main() -> None:
     out_dir, samples, mode = sys.argv[sys.argv.index("--") + 1 :]
     p = params(int(samples))
     if mode == "keys":
         return print_keys(p)
+    if mode == "strip":
+        return print_strip(Path(out_dir))
     compat.reset_scene()
     mats = {TOKEN: make_material(TOKEN)}
     boxes = {
