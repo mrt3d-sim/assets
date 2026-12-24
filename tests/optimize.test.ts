@@ -7,6 +7,8 @@ import { join, relative } from "node:path";
 import { Document as GltfDocument, type Document, getBounds, type Texture } from "@gltf-transform/core";
 import { countTriangles, createIO, nodeNames, readGlb } from "../scripts/lib/gltf.ts";
 import { scriptedPropIds } from "../scripts/lib/scripted.ts";
+import { mirrorEastWest } from "../scripts/mirror.ts";
+import { moveEntrances } from "../scripts/move.ts";
 import { loadSourced } from "../scripts/lib/sourced.ts";
 import sharp from "sharp";
 import {
@@ -156,7 +158,9 @@ test("shell: instanced baffles, meshopt, every triangle and node name kept", { s
   assert.ok(exts.includes("EXT_mesh_gpu_instancing"), "EXT_mesh_gpu_instancing");
   assert.ok(exts.includes("EXT_meshopt_compression"), "EXT_meshopt_compression");
   assertKtx2(doc, "shell");
-  const triangles = countTriangles(raw) + 2 * 56; // scripts/mirror.ts cuts 56 of the concourse floor in three
+  const moved = await readGlb(RAW_SHELL);
+  await moved.transform(mirrorEastWest(), moveEntrances()); // both cut triangles, and the second leaves pieces out
+  const triangles = countTriangles(moved);
   assert.equal(countTriangles(doc), triangles);
   assert.equal(r.triangles, triangles);
 
