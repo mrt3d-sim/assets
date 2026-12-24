@@ -33,7 +33,6 @@ Params = dict[str, Any]
 
 BASE_UV = "UVMap"
 LIGHTMAP_UV = "UVMap_lightmap"
-DENOISE_RUNS = 8
 # Read at the start: a script that is edited while the bake runs is not the one that makes the light.
 SCRIPTS = "".join(path.read_text(encoding="utf-8") for path in sorted(Path(__file__).resolve().parent.glob("*.py")))
 
@@ -127,7 +126,8 @@ def write_png(src: bpy.types.Image, exposure: float, path: Path) -> None:
 
 
 def face_texels(objects: list[bpy.types.Object], size: int) -> np.ndarray:
-    """The texels whose centre lies on a face; the other lit ones are the margin that the bake lays around every island."""
+    """The texels whose centre lies on a face; the other lit ones are the margin that the bake lays around every island. A face between two rows
+    of centres counts with every texel that it touches, because the bake lights those too: without them the narrow rims went black."""
     on = np.zeros((size, size), dtype=bool)
     for obj in objects:
         mesh = obj.data
@@ -139,7 +139,8 @@ def face_texels(objects: list[bpy.types.Object], size: int) -> np.ndarray:
             (x0, y0), (x1, y1) = np.floor(tri.min(0)).astype(int), np.ceil(tri.max(0)).astype(int)
             x, y = np.meshgrid(np.arange(x0, x1) + 0.5, np.arange(y0, y1) + 0.5)
             side = [(b[0] - a[0]) * (y - a[1]) - (x - a[0]) * (b[1] - a[1]) for a, b in zip(tri, np.roll(tri, -1, 0))]
-            on[y0:y1, x0:x1] |= (np.min(side, 0) >= 0) | (np.max(side, 0) <= 0)
+            inside = (np.min(side, 0) >= 0) | (np.max(side, 0) <= 0)
+            on[y0:y1, x0:x1] |= inside if inside.any() else True
     return on
 
 
@@ -166,23 +167,24 @@ def noisy_margin(light: np.ndarray, face: np.ndarray, reach: int, rng: np.random
     return light
 
 
-def denoise(image: bpy.types.Image, face: np.ndarray, margin: int, seed: int, tmp_exr: Path) -> None:
+def denoise(image: bpy.types.Image, face: np.ndarray, lm: Params, tmp_exr: Path) -> None:
     """The float bake without its noise. The margin of the bake repeats the noise at the edge of an island in streaks, and OIDN takes those for a
     pattern: they stay as stains along every edge and all over a strip of a few texels. So up to the next island (2 x margin) it gets more of
-    the same noise instead, and the light is the mean of DENOISE_RUNS times, each with another pick."""
+    the same noise instead, and the light is the mean of `lm["denoise"]` times, each with another pick."""
+    margin, runs = lm["margin_px"], lm["denoise"]
     pad = 2 * margin + 2
     inner = (slice(pad, -pad),) * 2
     baked = np.empty(len(image.pixels), dtype=np.float32)
     image.pixels.foreach_get(baked)
     baked = np.pad(baked.reshape(*face.shape, 4), ((pad, pad), (pad, pad), (0, 0)))
     face = np.pad(face, pad)
-    rng = np.random.default_rng(seed)
+    rng = np.random.default_rng(lm["seed"])
     light, once = np.zeros_like(baked[inner]), np.empty(len(image.pixels), dtype=np.float32)
-    for _ in range(DENOISE_RUNS):
+    for _ in range(runs):
         image.pixels.foreach_set(noisy_margin(baked, face, 2 * margin, rng)[inner].ravel())
         result = compat.denoise(image, str(tmp_exr.resolve()))
         result.pixels.foreach_get(once)
-        light += once.reshape(light.shape) / DENOISE_RUNS
+        light += once.reshape(light.shape) / runs
         bpy.data.images.remove(result)
     tmp_exr.unlink()
     for axis in (0, 1) * margin:
@@ -296,7 +298,7 @@ def bake_level(p: Params, level: str, objects: list[bpy.types.Object], out_dir: 
         mat["lightMapExposure"] = lm["exposure"]
     path = out_dir / f"{image_name(level)}.png"
     if lm["denoise"]:
-        denoise(image, face_texels(objects, size), lm["margin_px"], lm["seed"], out_dir / f"{image_name(level)}.denoise.exr")
+        denoise(image, face_texels(objects, size), lm, out_dir / f"{image_name(level)}.denoise.exr")
     write_png(image, lm["exposure"], path)
     bpy.data.images.remove(image)
     return path

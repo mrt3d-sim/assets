@@ -99,7 +99,7 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   `lightmap-concourse`): Cycles diffuse irradiance without albedo (256 spp on the concourse, 128 on the platform, fixed seed), denoised with OIDN on
   the float bake (`lightmap.denoise`; it gets an even albedo and normal wherever light falls, because with the light alone it takes noise for a
   texture here and there and leaves it in patches; and it gets noise like that of the face for the margin round every island, because the bake
-  repeats the noise of an edge there in streaks, which stayed as stains; the light is the mean of eight runs), linear, multiplied by `lightmap.exposure` (16) and clamped to 1. Texel
+  repeats the noise of an edge there in streaks, which stayed as stains; the light is the mean of `lightmap.denoise` runs, eight), linear, multiplied by `lightmap.exposure` (16) and clamped to 1. Texel
   density: the meshes are split at `lightmap.island_cuts_x` (hall end walls,
   platform ends) so no UV island spans the 390 m box, faces that are flush against other geometry or look out of
   the model get no atlas area, and the islands are repacked to fill it: >= 7 px/m on every visible face (was 5.1;

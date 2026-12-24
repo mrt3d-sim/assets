@@ -27,7 +27,7 @@ def params(samples: int) -> dict[str, Any]:
         "concourse": {"public": [{"name": "hall", "x0": 0.0}]},
         "lighting": {"world": {"colour": "#F4F6F8", "strength": 0.05}},
         "lightmap": {
-            "size": 64, "samples": {"concourse": samples}, "seed": 1, "bounces": 2, "margin_px": 2, "denoise": True, "exposure": 1.5,
+            "size": 64, "samples": {"concourse": samples}, "seed": 1, "bounces": 2, "margin_px": 2, "denoise": 1, "exposure": 1.5,
             "island_cuts_x": {"concourse": [0.0]}, "hidden_face_eps": 0.01, "uv_angle_limit_deg": 66,
         },
     }
@@ -56,19 +56,24 @@ def print_keys(p: dict[str, Any]) -> None:
 
 
 def print_strip(out_dir: Path) -> None:
-    """The side of a pillar, 3 texels wide, in noise around 0.5, with the margin of the bake: the noise of its edge in streaks. Prints the
-    mean of the denoised strip and its spread."""
-    size, margin = 64, 4
-    light = np.zeros((size, size, 4), np.float32)
-    light[30:33, 8:56] = np.random.default_rng(1).exponential(0.5, (3, 48, 1))
-    face = light[..., 0] > 0
-    light[30 - margin : 30, 8:56], light[33 : 33 + margin, 8:56] = light[30, 8:56], light[32, 8:56]
+    """Two faces in noise around 0.5, as the bake leaves them, each with the noise of its edge in streaks round it: the side of a pillar, 3 texels
+    wide, and a rim between two rows of texel centres. Prints how much the denoiser changes the mean of the pillar and its spread, and the mean of the rim."""
+    size, margin, across = 64, 4, slice(8, 56)
+    mesh = bpy.data.meshes.new("strip")
+    mesh.from_pydata([(x, y, 0) for lo, hi in ((30, 33), (10.55, 11)) for x, y in ((8, lo), (56, lo), (56, hi), (8, hi))], [], [(0, 1, 2, 3), (4, 5, 6, 7)])
+    for loop, corner in zip(mesh.loops, mesh.uv_layers.new(name=bake.LIGHTMAP_UV).data):
+        corner.uv = mesh.vertices[loop.vertex_index].co.xy / size
+    noise, light = np.random.default_rng(1), np.zeros((size, size, 4), np.float32)
+    for lo, hi in ((30, 33), (10, 11)):
+        light[lo:hi, across] = noise.exponential(0.5, (hi - lo, 48, 1))
+        light[lo - margin : lo, across], light[hi : hi + margin, across] = light[lo, across], light[hi - 1, across]
     image = bpy.data.images.new("strip", size, size, alpha=False, float_buffer=True)
     image.colorspace_settings.name = "Non-Color"
     image.pixels.foreach_set(light.ravel())
-    bake.denoise(image, face, margin, 1, out_dir / "strip.exr")
-    strip = np.array(image.pixels[:], np.float32).reshape(size, size, 4)[30:33, 8:56, 0]
-    print(f"strip: {strip.mean():.3f} {strip.std():.3f}", flush=True)
+    bake.denoise(image, bake.face_texels([link(bpy.data.objects.new("strip", mesh))], size), {"margin_px": margin, "seed": 1, "denoise": 8}, out_dir / "strip.exr")
+    out = np.array(image.pixels[:], np.float32).reshape(light.shape)
+    changes = [out[rows, across, 0].mean() - light[rows, across, 0].mean() for rows in (slice(30, 33), 10)]
+    print(f"strip: {changes[0]:.3f} {out[30:33, across, 0].std():.3f} {changes[1]:.3f}", flush=True)
 
 
 def main() -> None:
