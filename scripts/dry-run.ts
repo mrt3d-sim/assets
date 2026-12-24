@@ -41,9 +41,8 @@ const REACH = 13;
 /**
  * Seconds for a million samples (texels x samples per texel), fastest and slowest: the "shell: baked ... in ... s" lines of the
  * nine bakes of 15 to 17 December 2026 (work/gate2 to gate5 and work/batch-2 on the owner's M1, 256 and 128 samples).
- * Left out: the slowest of each level (3.9 and 3.8), far from the rest.
  */
-const SPEED: Record<Level, [number, number]> = { concourse: [2.4, 3.1], platform: [2.2, 3.1] };
+const SPEED: Record<Level, [number, number]> = { concourse: [2.4, 3.9], platform: [2.2, 3.8] };
 
 const sub = (a: Triple, b: Triple): Triple => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a: Triple, b: Triple): Triple => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -311,9 +310,11 @@ if (import.meta.main) {
     }
     console.log();
     for (const { level, stays, texels } of levels) {
-      const light = !last ? `nobody knows if light can stay (no ${lastBake}); a new bake` : stays ? `light can stay: 0 min (shapes and places in the lightmap as in ${lastBake}); a new bake` : "to bake";
-      console.log(`${level.padEnd(9)}  ${light}: ${range(minutes(texels, level, plan))}`);
+      const found = !last ? `no ${lastBake} to compare with` : stays ? "same shapes and layout as in the last bake (lamps and colours not compared)" : "other shapes or layout than in the last bake";
+      console.log(`${level.padEnd(10)}  ${range(minutes(texels, level, plan))} to bake; ${found}`);
     }
+    const both = levels.map(({ level, texels }) => minutes(texels, level, plan)).reduce((a, b) => [a[0] + b[0], a[1] + b[1]]);
+    console.log(`make shell  ${range(both)}: it always bakes both levels`);
   } catch (err) {
     console.error(err instanceof Error ? err.message : err);
     process.exit(1);

@@ -48,13 +48,14 @@ shell: $(WORK)/shell.params.json
 
 # Everything of `make shell` but the light, in about a minute: what moves against $(DIST), and how long the bake would take
 # (docs/specification.md "Dry run of the bake"). It writes in a folder of its own, and with NO_BAKE nothing in it can render light.
+# Without --python-exit-code Blender ends with 0 after a script that fails at import, and make goes on with the file of an earlier run.
 LAST_BAKE ?= $(SHELL_OUT)
 .PHONY: dry-run
 dry-run: export NO_BAKE = 1
 dry-run:
 	mkdir -p $(WORK)/dry
 	$(NODE) scripts/lib/sourced.ts params/shell.yaml $(WORK)/dry/shell.params.json
-	$(BLENDER) -b --factory-startup --python scripts/blender/shell.py -- --dry-run $(WORK)/dry/shell.params.json $(WORK)/dry/shell.glb
+	$(BLENDER) -b --factory-startup --python-exit-code 1 --python scripts/blender/shell.py -- --dry-run $(WORK)/dry/shell.params.json $(WORK)/dry/shell.glb
 	$(NODE) scripts/dry-run.ts $(WORK)/dry $(DIST)/shell.glb $(LAST_BAKE)
 	SHELL_GLB=$(abspath $(WORK)/dry/shell.glb) $(NODE) --test --test-skip-pattern='committed dist' tests/shell.test.ts
 
