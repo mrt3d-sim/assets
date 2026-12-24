@@ -17,11 +17,14 @@ function pngWidth(png: Buffer): number {
   return png.readUInt32BE(16);
 }
 
-type Rect = { name?: string; x0: number; x1: number; z0: number; z1: number };
+type Rect = { x0: number; x1: number; z0: number; z1: number };
+type Climb = { kind?: string; x: number; z: number; length: number; rotation_deg: number };
 const shell = loadSourced(join(root, "params/shell.yaml")).plain as {
   box: { length: number; width: number; centre_x: number };
   finishes: { wall_thickness: number };
-  entrances: { id: string; x: number; z: number; passage: Rect[] }[];
+  facilities: Climb[];
+  street_stairs: Climb[];
+  entrances: { id: string; passage: Rect[]; wells: Rect[] }[];
 };
 
 test("signage params: letters, numerals and pictograms only, unique ids, provenance", () => {
@@ -62,25 +65,18 @@ test("every sign lies inside the box or an entrance passage", () => {
 });
 
 // Image right is world (cos r, 0, -sin r) (build.ts: quad local +X = texture u 1, front +Z, rotated by r about +Y).
-test("directional arrows: entrance signs point towards their street end, others ahead", () => {
+test("directional arrows: entrance signs point to the side on which their stair or escalator starts", () => {
   const directional = new Set(["entrance", "exit", "escalator", "stair", "lift"]);
+  const climbs = [...shell.facilities.filter((f) => f.kind === "stair" || f.kind === "escalator"), ...shell.street_stairs];
   for (const s of signs) {
     assert.equal(s.arrow !== undefined, directional.has(s.kind), `${s.id}: arrow only on directional signs`);
     if (s.kind !== "entrance") continue;
-    const ent = shell.entrances.find((e) => e.id === `ENT-${s.badge}`)!;
-    const dx = ent.x - s.position[0];
-    // The mouth: the passage rect under the sign (x range) nearest to it in z (D and E share the D/E connector).
-    const [sx, , sz] = s.position;
-    const zDist = (r: Rect) => Math.max(r.z0 - sz, sz - r.z1, 0);
-    const mouth = shell.entrances.flatMap((e) => e.passage).filter((r) => r.x0 <= sx && sx <= r.x1).sort((a, b) => zDist(a) - zDist(b))[0];
-    assert.ok(mouth, `${s.id}: not over a passage`);
-    if (mouth.x0 <= ent.x && ent.x <= mouth.x1) {
-      assert.equal(s.arrow, "ahead", `${s.id}: street end through the mouth`);
-      continue;
-    }
+    const { wells } = shell.entrances.find((e) => e.id === `ENT-${s.badge}`)!;
+    const feet = climbs.filter((f) => wells.some((w) => w.x0 < f.x && f.x < w.x1 && w.z0 < f.z && f.z < w.z1)).map((f) => f.x - (Math.cos((f.rotation_deg * Math.PI) / 180) * f.length) / 2);
+    assert.ok(feet.length > 0, `${s.id}: no way up`);
     const sign = s.arrow === "right" ? 1 : s.arrow === "left" ? -1 : 0;
     const worldX = sign * Math.cos((s.rotation_deg * Math.PI) / 180);
-    assert.equal(Math.sign(worldX), Math.sign(dx), `${s.id}: arrow ${s.arrow} points ${worldX > 0 ? "+X" : "-X"}, ENT x ${ent.x}`);
+    for (const foot of feet) assert.equal(Math.sign(worldX), Math.sign(foot - s.position[0]), `${s.id}: arrow ${s.arrow} points ${worldX > 0 ? "+X" : "-X"}, a way up starts at x ${foot}`);
   }
   assert.equal(signs.find((s) => s.id === "SIGN-entrance-D")?.arrow, "right", "Entrance D runs south (-X); the sign faces -Z");
 });

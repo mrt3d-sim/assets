@@ -117,7 +117,7 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   (`entrance | exit | escalator | stair | lift | platform | station-code | toilets | nursing | prayer | health |
   info`). Signs carry letters, numerals and original pictograms only, no words: a badge letter A-F, platform 1/2,
   or the station code "BHI". Directional signs carry a white arrow (`arrow` in `params/signage.yaml`: left, right
-  or ahead); entrance signs point towards their street end. Each
+  or ahead); entrance signs point to the side on which their stair or escalator starts. Each
   sign mesh has two primitives: the textured front (`mat.sign-<id>`, facing +Z) and a plain back
   (`mat.sign-panel`, facing -Z), so it stays visible from behind with back-face culling on.
 - LOD naming: `props/<id>.lod<N>.glb`, level 0 is the most detailed. Prop textures are at most 1024 / 512 /
@@ -153,8 +153,8 @@ There is one frame, for `params/shell.yaml`, `params/signage.yaml`, `work/raw/`,
 of the road, D, E and F on the east side. Track 1 is west, track 2 east (`platform/docs/research/station-mirror.md`).
 
 - **From the station plan of the business site**, traced ("layout v2 trace" in the file): the box, the hall, the corridor, the rooms, the gates,
-  the platform with its stairs and lift, the neck and the forecourt of Entrance B, and Entrance F.
-- **From the public map** ("map of 24 December 2026" in the file, with the number of the way): where Entrances A to E and the two street lifts stand. The map is
+  the platform with its stairs and lift, and the passages from the hall and the corridor to the entrances.
+- **From the public map** ("map of 24 December 2026" in the file, with the number of the way): where the stairs, escalators and lifts to the street stand. The map is
   OpenStreetMap, © OpenStreetMap contributors; `platform/docs/research/street-reality.md` has the measurements.
 - **Before batch A7.3** the file held the trace as it was drawn, with east and west exchanged above the platform, and two scripts turned the
   built file over and moved three entrances. A `work/raw/shell.glb` from before that batch is still in the old frame, so `make optimize` must

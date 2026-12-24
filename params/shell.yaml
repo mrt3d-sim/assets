@@ -683,8 +683,8 @@ facilities:
      assumption: "Entrance B, the north one of its three ways up, head in line with ESC-C2's: map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755863; one straight flight as ESC-C2; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: STR-C3, kind: stair, level: concourse, x: -14.9, z: 23.04, length: 21.6, width: 2.4, rotation_deg: 0,
      assumption: "Entrance E strip, 0.04 m beside ESC-C4 and inside the D/E connector's east wall line; its head from the map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755853; its side as ESC-C4; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: STR-C4, kind: stair, level: concourse, x: 73.8, z: 20.35, length: 21.6, width: 2.4, rotation_deg: 0,
-     assumption: "layout v2 trace of the station plan (header mapping); Entrance F foot; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: STR-C4, kind: stair, level: concourse, x: 54.3, z: 20.35, length: 21.6, width: 2.4, rotation_deg: 0,
+     assumption: "Entrance F foot, layout v2 trace of the station plan (header mapping), place along x: map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755839; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: ESC-P1, kind: escalator, level: platform, x: -31.16, z: -1.4, length: 17.5, width: 1.6, rotation_deg: 0,
      assumption: "layout v2 trace of the station plan (header mapping); platform group south, escalator and stair centred together on the platform, 2.8 m clear to each platform edge; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: ESC-P2, kind: escalator, level: platform, x: -3.38, z: -1.4, length: 17.5, width: 1.6, rotation_deg: 0,
@@ -802,17 +802,18 @@ entrances:
     canopies:
       - {x0: -6.3, x1: 0.7, z0: 19.86, z1: 24.6, assumption: "canopy over the strip's street end; extent assumed"}
   - id: ENT-F
-    x: 85
+    x: 65.5
     z: 20.35
     rotation_deg: 0
-    assumption: "Entrance F street end of the foot, layout v2 trace (header mapping); pending owner site check"
+    assumption: "Entrance F street end of the foot, layout v2 trace (header mapping), 19.5 m farther south than the trace (map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755839); pending owner site check"
     passage:
       - {name: F-drop, x0: 55.04, x1: 63.52, z0: 9.7, z1: 18.68, assumption: "Entrance F drop through the +Z box wall, layout v2 trace"}
-      - {name: F-foot, x0: 55.04, x1: 87.6, z0: 18.68, z1: 22.01, assumption: "Entrance F foot, layout v2 trace; EXTENDED 14.2 m north so STR-C4 fits"}
+      - {name: F-foot, x0: 40.5, x1: 68.1, z0: 18.68, z1: 22.01, assumption: "Entrance F foot, layout v2 trace; EXTENDED both ways so STR-C4 fits, with 3.0 m before its foot and behind its head"}
+      - {name: F-walk, x0: 40.5, x1: 55.04, z0: 15.38, z1: 18.68, assumption: "way back from the drop along the west side of STR-C4 to its foot: GATE-2 keeps the drop from going south with the stair; width as F-foot's, assumed"}
     wells:
-      - {x0: 63.0, x1: 84.6, z0: 19.15, z1: 21.55, assumption: "opening over STR-C4 (its footprint)"}
+      - {x0: 43.5, x1: 65.1, z0: 19.15, z1: 21.55, assumption: "opening over STR-C4 (its footprint)"}
     canopies:
-      - {x0: 80, x1: 87.6, z0: 18.68, z1: 22.01, assumption: "canopy over the foot's street end; extent assumed"}
+      - {x0: 60.5, x1: 68.1, z0: 18.68, z1: 22.01, assumption: "canopy over the foot's street end; extent assumed"}
 
 # Plain street stairs (no node, no facility ID): concourse floor to the street like STR-C, built into SHELL-stairs.
 # rotation_deg as for facilities (0 rises +X, 180 -X, -90 +Z, 90 -Z).

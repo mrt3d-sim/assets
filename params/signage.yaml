@@ -9,7 +9,7 @@
 # one `assumption`.
 # Directional signs (entrance, exit, escalator, stair, lift) carry `arrow`: right / left in the sign image, or ahead
 # (up). Image right points along world (cos r, 0, -sin r) for rotation_deg r: +X at 0, -X at 180, +Z at -90, -Z at 90.
-# Entrance signs point towards their street end (ENT-<letter> x; ahead when it lies through the mouth); platform signs
+# Entrance signs point to the side on which their stair or escalator starts; platform signs
 # hang in front of their target, so they point ahead (assumption).
 
 # Public reference photos for the sign look (DESIGN 3D look Signage); listed in the manifest provenance.
@@ -57,8 +57,8 @@ signs:
      assumption: "hung over the south half of the D/E connector mouth (x -64.56..-50.76), Entrance D runs south, facing -Z; size unpublished"}
   - {id: SIGN-entrance-E, kind: entrance, badge: "E", width_m: 1.6, height_m: 0.6, position: [-55.76, 11.0, 9.4], arrow: left, rotation_deg: 180,
      assumption: "hung over the north half of the D/E connector mouth, Entrance E runs north, facing -Z; size unpublished"}
-  - {id: SIGN-entrance-F, kind: entrance, badge: "F", width_m: 1.6, height_m: 0.6, position: [59.28, 11.0, 9.4], arrow: left, rotation_deg: 180,
-     assumption: "hung over the Entrance F mouth (F-drop x 55.04..63.52) in the hall, facing -Z; size unpublished"}
+  - {id: SIGN-entrance-F, kind: entrance, badge: "F", width_m: 1.6, height_m: 0.6, position: [59.28, 11.0, 9.4], arrow: right, rotation_deg: 180,
+     assumption: "hung over the Entrance F mouth (F-drop x 55.04..63.52) in the hall, facing -Z; the foot of its stair lies south of the mouth; size unpublished"}
   # Entrance B forecourt (owner review 2026-12-15: the hall felt empty): pictograms hung just inside the neck, facing
   # people arriving from the concourse (+Z), and over the mouth of the street lift's bay.
   - {id: SIGN-stair-4, kind: stair, badge: "", width_m: 1.2, height_m: 0.6, position: [54.0, 11.0, -18.5], arrow: left, rotation_deg: 0,
