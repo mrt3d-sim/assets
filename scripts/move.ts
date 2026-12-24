@@ -33,6 +33,8 @@ const PATCH = { x: [-166.5, -152.62], z: -9.6, to: { turns: 2, x: -276.72, z: 0 
 /** The machines stood in the piece that goes out. They move along their wall. */
 const MACHINES: Move = { turns: 0, x: 24, z: 0 };
 
+/** x of an anchor of each entrance that moves, as traced. One at another place means that the file is moved already or baked anew. */
+const TRACED = { "ESC-C1": -221, "ENT-C": -180.16, "ESC-C3": -97 } as const;
 const STAY: Move = { turns: 0, x: 0, z: 0 };
 
 const within = (v: number, [from, to]: readonly [number, number]): boolean => v > from && v < to;
@@ -68,7 +70,7 @@ function moveOfPart(mesh: string, material: string, middle: Triple): Move | null
       return lining ? TO_ROAD : null;
     case "SHELL-passage-ceiling":
       return lining && within(y, [12.51, 15.49]) ? TO_ROAD : null;
-    // The flat roof goes: the viewer has a glass house there.
+    // The flat roof goes: the viewer builds a glass house there. With `?world=0` it does not, so C stands open there until the bake.
     case "SHELL-street":
       if (material !== "mat.track-slab") return null;
       return x < STAIR.side ? TO_ROAD : x > -173.6 ? SLAB_SIDE : null;
@@ -164,8 +166,10 @@ function splitStreet(doc: Document): void {
 export function moveEntrances(): Transform {
   return (doc: Document): void => {
     const nodes = doc.getRoot().listNodes();
-    const escalatorA = nodes.find((n) => n.getName() === "ESC-C1")!.getTranslation()[0];
-    if (Math.abs(escalatorA + 221) > 0.01) throw new Error(`move: ESC-C1 is at x ${escalatorA}, not -221, so this shell is moved already or baked from a new plan`);
+    for (const [name, x] of Object.entries(TRACED)) {
+      const at = nodes.find((n) => n.getName() === name)!.getTranslation()[0];
+      if (Math.abs(at - x) > 0.01) throw new Error(`move: ${name} is at x ${at}, not ${x}, so this shell is moved already or baked from a new plan`);
+    }
     for (const node of nodes) {
       const mesh = node.getMesh();
       if (node.getTranslation().some((v) => v !== 0)) moveNode(node);

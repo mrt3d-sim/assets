@@ -61,7 +61,7 @@ function area(faces: Face[], nodes: RegExp, axis: number, at: number, sign: numb
 }
 
 /** A wall on the west side of the corridor from x -200 to -100 whose second texture coordinate is its own x. */
-async function movedWall(escalatorX: number) {
+async function movedWall(elsewhere: Record<string, number> = {}) {
   const doc = new Document();
   const buffer = doc.createBuffer();
   const scene = doc.createScene();
@@ -78,13 +78,14 @@ async function movedWall(escalatorX: number) {
   const wall = (z: number): V3[] => [[-200, 8, z], [-100, 8, z], [-200, 12.5, z], [-100, 12.5, z]];
   part("SHELL-concourse-walls", "mat.wall-white", wall(-9.7));
   for (const material of ["mat.track-slab", "mat.stainless"]) part("SHELL-street", material, wall(-30));
-  scene.addChild(doc.createNode("ESC-C1").setTranslation([escalatorX, 8, -21.06]));
+  const anchors: Record<string, V3> = { "ESC-C1": [-221, 8, -21.06], "ENT-C": [-180.16, 18, 33.5], "ESC-C3": [-97, 8, 21.46] };
+  for (const [name, [x, y, z]] of Object.entries(anchors)) scene.addChild(doc.createNode(name).setTranslation([elsewhere[name] ?? x, y, z]));
   await doc.transform(moveEntrances());
   return facesOf(doc).filter((f) => f.node === "SHELL-concourse-walls");
 }
 
 test("move: the wall closes up over what goes out, and every spot keeps its place in the lightmap", async () => {
-  const faces = await movedWall(-221);
+  const faces = await movedWall();
   const [wall, patch] = [faces.filter((f) => f.corners[0][2] < 0), faces.filter((f) => f.corners[0][2] > 0)];
   for (const { corners, uv } of wall) {
     corners.forEach(([x, y], i) => {
@@ -99,8 +100,10 @@ test("move: the wall closes up over what goes out, and every spot keeps its plac
   assert.ok(Math.abs(at(patch, -1, 9.7, [-124.1, -110.22]) - 13.88 * 4.5) < 0.01, "a piece that went out looks west where the channel of C was");
 });
 
-test("move: refuses a shell that is moved already", async () => {
-  await assert.rejects(movedWall(-153.8), /moved already/);
+test("move: refuses a shell in which only one entrance has moved already", async () => {
+  for (const [name, x] of [["ESC-C1", -153.8], ["ENT-C", -146.8], ["ESC-C3", -77.8]] as const) {
+    await assert.rejects(movedWall({ [name]: x }), new RegExp(`${name} is at x ${x}, .* moved already`));
+  }
 });
 
 const shell = await readGlb(join(root, "dist/shell.glb"));

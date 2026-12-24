@@ -39,7 +39,7 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   exposed side carries a glass balustrade with a top rail (`SHELL-glass` / `SHELL-steel`, 1.1 m over the nosings) up
   to the ceiling, where the side of the opening becomes the wall; every side carries a handrail (`SHELL-steel`,
   0.9 m, level over landings and 0.3 m past both ends). The Entrance C stair runs in a walled shaft (`enclosed`), from the
-  south wall of its link up to the middle of the road; it has no roof.
+  south wall of its link up to the middle of the road. It has no roof: with `?world=0` the viewer builds no glass house, so C stands open there until the next bake.
   `SHELL-tactile` (`mat.queue-line` yellow): a 0.6 m tactile warning strip across every stair and escalator,
   0.3 m beyond its bottom and top end, 10 mm proud of the floor. Concourse and passage floors
   (`mat.floor-concourse`): light warm-grey granite base-colour texture (`floor_texture`, 4 x 4 tiles of 0.6 m with
@@ -196,7 +196,7 @@ places than the trace. `scripts/move.ts` puts them there, inside `make optimize`
 - **What went with the pieces:** the prayer room and the health post, whose pictograms now hang on the east wall of the corridor, and the roof over C.
   The five machines stand 24 m farther north along the same wall.
 - **Light:** the shell is not baked again. Every spot keeps its texture coordinates, so it keeps its light; the two lightmaps are the same files.
-- **It runs once:** the script stops at a shell whose ESC-C1 is not at x -221, so a file that is moved already is never moved again.
+- **It runs once:** the script stops when ESC-C1, ENT-C or ESC-C3 is not where it was traced (x -221, -180.16 and -97), so no entrance is moved twice.
 - **At the next bake** it is no longer needed: put the places of the table into `params/shell.yaml` (the corridor shorter, the channel of C turned),
   and in the same change delete `scripts/move.ts`, its two lines in `scripts/optimize.ts` and the first two tests of `tests/move.test.ts`. The
   other tests there read `dist/` and must still pass. Take `movedTo` out of `tests/placements.test.ts` and `tests/signage.test.ts`. Until then
