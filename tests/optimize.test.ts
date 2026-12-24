@@ -8,7 +8,7 @@ import { Document as GltfDocument, type Document, getBounds, type Texture } from
 import { countTriangles, createIO, nodeNames, readGlb } from "../scripts/lib/gltf.ts";
 import { scriptedPropIds } from "../scripts/lib/scripted.ts";
 import { mirrorEastWest } from "../scripts/mirror.ts";
-import { moveEntrances } from "../scripts/move.ts";
+import { moveEntrances, TRACED } from "../scripts/move.ts";
 import { loadSourced } from "../scripts/lib/sourced.ts";
 import sharp from "sharp";
 import {
@@ -385,6 +385,19 @@ function quadDoc(name: string): { doc: GltfDocument; node: ReturnType<GltfDocume
   return { doc, node, prim };
 }
 
+/** What scripts/move.ts asks of a shell: its entrances where they were traced, and a street of slabs and roofs. */
+function asShell(doc: GltfDocument): void {
+  const scene = doc.getRoot().listScenes()[0]!;
+  const quad = doc.getRoot().listMeshes()[0]!.listPrimitives()[0]!;
+  for (const [name, x] of Object.entries(TRACED)) {
+    const anchor = doc.getRoot().listNodes().find((n) => n.getName() === name) ?? doc.createNode(name);
+    scene.addChild(anchor.setTranslation([x, 8, 0]));
+  }
+  const street = doc.createMesh("SHELL-street");
+  for (const material of ["mat.track-slab", "mat.stainless"]) street.addPrimitive(quad.clone().setMaterial(doc.createMaterial(material)));
+  scene.addChild(doc.createNode("SHELL-street").setMesh(street));
+}
+
 async function noise(w: number, h: number, format: "jpeg" | "png" | "webp"): Promise<Uint8Array> {
   const raw = Buffer.alloc(w * h * 3);
   for (let i = 0; i < raw.length; i++) raw[i] = (i * 2654435761) >>> 24;
@@ -453,6 +466,7 @@ test("instancing never swallows named nodes outside the match pattern", async ()
   doc.getRoot().listScenes()[0]?.addChild(group);
   const baffle = doc.createMesh("SHELL-baffle").addPrimitive(node.getMesh()?.listPrimitives()[0]?.clone() as ReturnType<GltfDocument["createPrimitive"]>);
   for (let i = 0; i < 3; i++) group.addChild(doc.createNode(`SHELL-baffle-000${i}`).setMesh(baffle).setTranslation([0, 3, i]));
+  asShell(doc);
   const src = join(dir, "shell.glb");
   await (await createIO()).write(src, doc);
   const r = await optimizeAsset(src, join(dir, "out.glb"), "shell", 0);
@@ -463,7 +477,7 @@ test("instancing never swallows named nodes outside the match pattern", async ()
     assert.equal(out.getRoot().listNodes().find((x) => x.getName() === n)?.getExtension("EXT_mesh_gpu_instancing"), null, n);
   }
   assert.ok(names.includes("SHELL-baffle-instances"));
-  assert.equal(r.triangles, 5 * 2);
+  assert.equal(r.triangles, (5 + 2) * 2, "two anchors, three blades, two parts of the street");
 });
 
 test("assertLodsDecrease: LOD1 <= LOD0, LOD2 < LOD1 strictly above 500 triangles", () => {
@@ -579,6 +593,7 @@ test("shell lightmap stays on TEXCOORD_1 (occlusion texCoord 1) as UASTC linear"
   const mat = doc.createMaterial("mat.floor@platform").setOcclusionTexture(lm).setExtras({ lightMap: "lightmap-platform", lightMapTexCoord: 1, lightMapExposure: 16, materialToken: "mat.floor" });
   mat.getOcclusionTextureInfo()?.setTexCoord(1);
   prim.setMaterial(mat);
+  asShell(doc);
   const src = join(dir, "shell.glb");
   await (await createIO()).write(src, doc);
   await optimizeAsset(src, join(dir, "out.glb"), "shell", 0);

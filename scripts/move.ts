@@ -34,7 +34,7 @@ const PATCH = { x: [-166.5, -152.62], z: -9.6, to: { turns: 2, x: -276.72, z: 0 
 const MACHINES: Move = { turns: 0, x: 24, z: 0 };
 
 /** x of an anchor of each entrance that moves, as traced. One at another place means that the file is moved already or baked anew. */
-const TRACED = { "ESC-C1": -221, "ENT-C": -180.16, "ESC-C3": -97 } as const;
+export const TRACED = { "ESC-C1": -221, "ENT-C": -180.16, "ESC-C3": -97 } as const;
 const STAY: Move = { turns: 0, x: 0, z: 0 };
 
 const within = (v: number, [from, to]: readonly [number, number]): boolean => v > from && v < to;
@@ -48,7 +48,7 @@ function moveOf([x, y, z]: Triple): Move | null {
   return { turns: 0, x: out.reduce((sum, [from, to]) => sum + (x <= from ? to - from : 0), 0), z: 0 };
 }
 
-function moveOfPart(mesh: string, material: string, middle: Triple): Move | null {
+function moveOfPart(mesh: string, material: string | undefined, middle: Triple): Move | null {
   const [x, y, z] = middle;
   // The edge of the box's floor and roof runs along the channel.
   const move = moveOf(/concourse-(floor|ceiling)/.test(mesh) ? [x, y, Math.min(z, CHANNEL.z)] : middle);
@@ -130,6 +130,12 @@ const OPENINGS: Record<string, [x: [number, number], z: [number, number]]> = {
   "SHELL-road": [[FOOT.x - 25.2, FOOT.x + 0.5], around(1.4)],
 };
 
+function nodeOf(doc: Document, name: string): Node {
+  const node = doc.getRoot().listNodes().find((n) => n.getName() === name);
+  if (!node) throw new Error(`move: the shell has no node ${name}`);
+  return node;
+}
+
 function moveNode(node: Node): void {
   // Its place in the traced plan is the middle of the wide channel; now it is the top of the stair, seen by one who walks up.
   if (node.getName() === "ENT-C") {
@@ -147,7 +153,7 @@ function moveNode(node: Node): void {
 
 /** Flat roofs and floor slabs of the entrances get nodes of their own: the viewer hides them while its streets show, with glass houses and floors in their place. */
 function splitStreet(doc: Document): void {
-  const street = doc.getRoot().listNodes().find((n) => n.getName() === "SHELL-street")!;
+  const street = nodeOf(doc, "SHELL-street");
   const mesh = street.getMesh()!;
   for (const [name, material] of [["SHELL-canopies", "mat.stainless"], ["SHELL-plinths", "mat.track-slab"]] as const) {
     const part = mesh.listPrimitives().find((p) => p.getMaterial()?.getName() === material)!;
@@ -167,7 +173,7 @@ export function moveEntrances(): Transform {
   return (doc: Document): void => {
     const nodes = doc.getRoot().listNodes();
     for (const [name, x] of Object.entries(TRACED)) {
-      const at = nodes.find((n) => n.getName() === name)!.getTranslation()[0];
+      const at = nodeOf(doc, name).getTranslation()[0];
       if (Math.abs(at - x) > 0.01) throw new Error(`move: ${name} is at x ${at}, not ${x}, so this shell is moved already or baked from a new plan`);
     }
     for (const node of nodes) {
@@ -182,7 +188,7 @@ export function moveEntrances(): Transform {
           for (const at of OUT.passageD.flat()) cut(prim, 0, at, (m) => above(m) && m[2] > EAST);
           if (name === "SHELL-street") cut(prim, 0, STAIR.side, ([x, , z]) => within(x, CHANNEL.x) && z > CHANNEL.z);
           if (name === "SHELL-concourse-walls") for (const at of PATCH.x) cut(prim, 0, at, ([, , z]) => z < PATCH.z);
-          place(prim, (middle) => moveOfPart(name, prim.getMaterial()!.getName(), middle));
+          place(prim, (middle) => moveOfPart(name, prim.getMaterial()?.getName(), middle));
         }
         const opening = OPENINGS[name];
         if (opening) open(prim, ...opening);

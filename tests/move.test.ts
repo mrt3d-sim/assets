@@ -104,6 +104,7 @@ test("move: refuses a shell in which only one entrance has moved already", async
   for (const [name, x] of [["ESC-C1", -153.8], ["ENT-C", -146.8], ["ESC-C3", -77.8]] as const) {
     await assert.rejects(movedWall({ [name]: x }), new RegExp(`${name} is at x ${x}, .* moved already`));
   }
+  await assert.rejects(new Document().transform(moveEntrances()), /the shell has no node ESC-C1/);
 });
 
 const shell = await readGlb(join(root, "dist/shell.glb"));

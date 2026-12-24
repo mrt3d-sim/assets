@@ -199,7 +199,8 @@ places than the trace. `scripts/move.ts` puts them there, inside `make optimize`
 - **It runs once:** the script stops when ESC-C1, ENT-C or ESC-C3 is not where it was traced (x -221, -180.16 and -97), so no entrance is moved twice.
 - **At the next bake** it is no longer needed: put the places of the table into `params/shell.yaml` (the corridor shorter, the channel of C turned),
   and in the same change delete `scripts/move.ts`, its two lines in `scripts/optimize.ts` and the first two tests of `tests/move.test.ts`. The
-  other tests there read `dist/` and must still pass. Take `movedTo` out of `tests/placements.test.ts` and `tests/signage.test.ts`. Until then
+  other tests there read `dist/` and must still pass. Take `movedTo` out of `tests/placements.test.ts` and `tests/signage.test.ts`, and `asShell` and
+  `moveEntrances` out of `tests/optimize.test.ts`. Until then
   do not edit `params/shell.yaml`.
 - **To undo it:** `git revert` the commit that added `scripts/move.ts`, and the one in `viewer` that moved `src/scene/layout.ts`. One without the
   other gives a station whose walls and paths do not match.
