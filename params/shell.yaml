@@ -625,7 +625,7 @@ lighting:
     concourse_rows_z:
       value: [-6.5, 0, 6.5]
       unit: m-coord
-      assumption: "three strip rows along the concourse under the baffles (DESIGN 3D look), each clipped to the public rects that contain it and cut over rooms; positions unpublished. Each entrance passage rect also gets one row on its centreline along its walking direction (along Z where the rect reaches a long box wall, else along its longer side), under the passage ceiling, cut over wells and street lifts (else passages bake dark)"
+      assumption: "three strip rows along the concourse under the baffles (DESIGN 3D look), each clipped to the public rects that contain it and cut over rooms; positions unpublished. Each entrance passage rect also gets one row along its walking direction (along Z where the rect reaches a long box wall, else along its longer side), on its centreline, or in the middle of the wider free side where a well lies on that line and leaves 1 m or more (D, B's escalator), under the passage ceiling, cut over wells and street lifts (else passages bake dark)"
   world:
     colour:
       value: "#F4F6F8"
@@ -694,7 +694,7 @@ facilities:
   - {id: STR-P2, kind: stair, level: platform, x: -3.18, z: 1.0, length: 17.1, width: 2.4, rotation_deg: 0,
      assumption: "layout v2 trace of the station plan (header mapping); platform group middle beside ESC-P2, heads in line; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: STR-P3, kind: stair, level: platform, x: 32.67, z: 0, length: 17.1, width: 2.4, rotation_deg: 180,
-     assumption: "layout v2 trace of the station plan (header mapping), platform group north (stair only); rises south as on the map of 24 December 2026, platform/docs/research/street-reality.md; pending owner site check (PRD Conventions, dossier Open question 7)"}
+     assumption: "layout v2 trace of the station plan (header mapping), platform group north (stair only); rises south as on the map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755827; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: LFT-1, kind: lift, level: platform, x: 19.36, z: 0, length: 2.0, width: 2.0, rotation_deg: -90,
      assumption: "layout v2 trace of the station plan (header mapping), beside platform group north; rotation -90 turns the lift prop's door side (+Z) to face -X along the station axis; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: LFT-2, kind: lift, level: concourse, x: -38.8, z: 21.6, length: 2.0, width: 2.0, rotation_deg: 90,
