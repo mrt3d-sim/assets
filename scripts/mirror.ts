@@ -2,11 +2,11 @@ import type { Document, Node, Primitive, Transform } from "@gltf-transform/core"
 import { joinPrimitives } from "@gltf-transform/functions";
 
 /** The platform level was traced on its right sides, so it stays: these parts of the shell and every anchor of that level. */
-const PLATFORM_LEVEL = /^SHELL-(platform|trackbed|psd-rail|rails|mirrors)/;
+export const PLATFORM_LEVEL = /^SHELL-(platform|trackbed|psd-rail|rails|mirrors)/;
 
 /** So do its stairs and escalators. All parts of such a pair, the opening above it and the floor under its yellow strips lie within these metres: x from its escalator's anchor, z from the middle line. */
 const PAIR = { x: 11, y: 9.2, z: 2.35 };
-type Triple = [number, number, number];
+export type Triple = [number, number, number];
 
 function mirrorNode(node: Node): void {
   const extras = node.getExtras() as { level?: string; swingAngleDeg?: number };
@@ -20,7 +20,7 @@ function mirrorNode(node: Node): void {
 }
 
 /** The triangles of a part, each as the numbers of its corners and the point in its middle. */
-function trianglesOf(prim: Primitive): { corners: Triple; middle: Triple }[] {
+export function trianglesOf(prim: Primitive): { corners: Triple; middle: Triple }[] {
   const index = prim.getIndices()!;
   const position = prim.getAttribute("POSITION")!;
   return Array.from({ length: index.getCount() / 3 }, (_, t) => {
@@ -30,24 +30,21 @@ function trianglesOf(prim: Primitive): { corners: Triple; middle: Triple }[] {
   });
 }
 
-/**
- * Cuts the triangles that cross x = `at`. The floor north of a pair is one long piece: whole, it would turn over with the dark spots that the
- * yellow strips left in its lightmap, while the strips stay.
- */
-function cut(prim: Primitive, at: number, concerns: (middle: Triple) => boolean): void {
+/** Cuts the triangles that cross the plane `at` of an axis (0 is x, 2 is z); one that only touches it stays whole. */
+export function cut(prim: Primitive, axis: 0 | 2, at: number, concerns: (middle: Triple) => boolean): void {
   const columns = prim.listSemantics().map((name) => ({ name, size: prim.getAttribute(name)!.getElementSize(), all: [...prim.getAttribute(name)!.getArray()!] }));
   const position = columns.find((c) => c.name === "POSITION")!.all;
-  const x = (corner: number): number => position[corner * 3]!;
+  const beyondBy = (corner: number): number => position[corner * 3 + axis]! - at;
   const between = (p: number, q: number): number => {
-    const share = (at - x(p)) / (x(q) - x(p));
+    const share = beyondBy(p) / (beyondBy(p) - beyondBy(q));
     for (const { all, size } of columns) for (let i = 0; i < size; i++) all.push(all[p * size + i]! + share * (all[q * size + i]! - all[p * size + i]!));
     return position.length / 3 - 1;
   };
   let cuts = 0;
   const index = trianglesOf(prim).flatMap(({ corners, middle }) => {
-    const beyond = corners.map((c) => x(c) > at);
-    const alone = beyond.findIndex((b, i) => b !== beyond[(i + 1) % 3] && b !== beyond[(i + 2) % 3]);
-    if (alone < 0 || !concerns(middle)) return corners;
+    const by = corners.map(beyondBy);
+    if (Math.min(...by) > -1e-4 || Math.max(...by) < 1e-4 || !concerns(middle)) return corners;
+    const alone = by.findIndex((b, i) => b > 0 !== by[(i + 1) % 3]! > 0 && b > 0 !== by[(i + 2) % 3]! > 0);
     const [p, q, r] = [corners[alone]!, corners[(alone + 1) % 3]!, corners[(alone + 2) % 3]!];
     const [pq, pr] = [between(p, q), between(p, r)];
     cuts++;
@@ -101,7 +98,8 @@ export function mirrorEastWest(): Transform {
       const stays = (middle: Triple): boolean => beside(middle) && pairs.some((at) => Math.abs(mx + middle[0] - at) < PAIR.x);
       for (const prim of mesh.listPrimitives()) {
         if (!prim.getIndices() || prim.getAttribute("TANGENT")) throw new Error(`mirror: ${mesh.getName()} needs an index and no tangents`);
-        for (const at of pairs) cut(prim, at + PAIR.x - mx, beside);
+        // The floor north of a pair is one long piece: whole, it would turn over with the dark spots that the yellow strips left in its lightmap, while the strips stay.
+        for (const at of pairs) cut(prim, 0, at + PAIR.x - mx, beside);
         mirrorPrimitive(prim, stays);
       }
     }
