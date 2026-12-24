@@ -39,7 +39,7 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   exposed side carries a glass balustrade with a top rail (`SHELL-glass` / `SHELL-steel`, 1.1 m over the nosings) up
   to the ceiling, where the side of the opening becomes the wall; every side carries a handrail (`SHELL-steel`,
   0.9 m, level over landings and 0.3 m past both ends). The Entrance C stair runs in a walled shaft (`enclosed`), from the
-  south wall of its link up to the middle of the road. It has no roof: with `?world=0` the viewer builds no glass house, so C stands open there until the next bake.
+  end of a flat way in the south wall of its link up to the middle of the road. It has no roof: with `?world=0` the viewer builds no glass house, so C stands open there until the next bake.
   `SHELL-tactile` (`mat.queue-line` yellow): a 0.6 m tactile warning strip across every stair and escalator,
   0.3 m beyond its bottom and top end, 10 mm proud of the floor. Concourse and passage floors
   (`mat.floor-concourse`): light warm-grey granite base-colour texture (`floor_texture`, 4 x 4 tiles of 0.6 m with
@@ -185,13 +185,15 @@ places than the trace. `scripts/move.ts` puts them there, inside `make optimize`
 |---|---|---|
 | Entrance A with its passage, stair, escalator, well and pavement | stair x -231.5..-209.9 | + 67.2: stair x -164.3..-142.7 |
 | Link of Entrance C | x -186.8..-173.52 | + 63.0: x -123.8..-110.52 |
-| Stair of Entrance C | in a channel east of the box, up to the east | in the middle of the road, up to the south: x -123.8 (foot)..-145.4 (top), z -0.65..1.75 |
+| Stair of Entrance C | in a channel east of the box, up to the east | in the middle of the road, up to the south: x -131.0 (foot)..-152.6 (top), z -0.65..1.75 |
+| Flat way from the link to that stair | a piece of D's passage, x -72.8..-65.6, 5 m wide | x -131.0..-123.8, 2.4 m wide |
 | Entrance D with its stair and escalator | well x -107.5..-86.5 | + 19.2: well x -88.3..-67.3 |
 | B, E, F, the lifts, the hall and the platform level | | the same |
 
 - **How:** two pieces of the corridor (x -191.65..-187.45 and -166.6..-103.6) and one of the passage to D (x -84.5..-65.3) go out, and what
-  lies south of them comes north. Each cut lies between two blades of the ceiling and each piece is a whole number of floor
-  tiles long, so both patterns run on. The seams are at x -124.45 and -103.6 in the corridor and x -65.3 in the passage. The channel of C is gone, and a piece of the lost west
+  lies south of them comes north. 7.2 m of the piece of D's passage are the flat way from the link to the stair of C, with their two sides moved
+  together: no lamp stood behind the walls of the box, so its own floor and roof are black there. Each cut lies between two blades of the ceiling
+  and each piece is a whole number of floor tiles long, so both patterns run on. The seams are at x -124.45 and -103.6 in the corridor and x -65.3 in the passage. The channel of C is gone, and a piece of the lost west
   wall closes the box there.
 - **What went with the pieces:** the prayer room and the health post, whose pictograms now hang on the east wall of the corridor, and the roof over C.
   The five machines stand 24 m farther north along the same wall.
