@@ -693,8 +693,8 @@ facilities:
      assumption: "layout v2 trace of the station plan (header mapping); platform group south beside ESC-P1, heads in line; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: STR-P2, kind: stair, level: platform, x: -3.18, z: 1.0, length: 17.1, width: 2.4, rotation_deg: 0,
      assumption: "layout v2 trace of the station plan (header mapping); platform group middle beside ESC-P2, heads in line; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: STR-P3, kind: stair, level: platform, x: 32.67, z: 0, length: 17.1, width: 2.4, rotation_deg: 0,
-     assumption: "layout v2 trace of the station plan (header mapping); platform group north (stair only) beside LFT-1; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: STR-P3, kind: stair, level: platform, x: 32.67, z: 0, length: 17.1, width: 2.4, rotation_deg: 180,
+     assumption: "layout v2 trace of the station plan (header mapping), platform group north (stair only); rises south as on the map of 24 December 2026, platform/docs/research/street-reality.md; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: LFT-1, kind: lift, level: platform, x: 19.36, z: 0, length: 2.0, width: 2.0, rotation_deg: -90,
      assumption: "layout v2 trace of the station plan (header mapping), beside platform group north; rotation -90 turns the lift prop's door side (+Z) to face -X along the station axis; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: LFT-2, kind: lift, level: concourse, x: -38.8, z: 21.6, length: 2.0, width: 2.0, rotation_deg: 90,
@@ -859,9 +859,9 @@ floor_bands:
     - {level: platform, kind: guide, x0: -14.25, x1: -13.95, z0: -4.35, z1: 4.35, assumption: "guide strip from the middle group to both PSD queue lines; positions assumption"}
     - {level: platform, kind: guide, x0: -13.5, x1: -13.03, z0: -1.55, z1: -1.25, assumption: "guide strip from the band to the ESC-P2 warning strip; positions assumption"}
     - {level: platform, kind: guide, x0: -13.5, x1: -12.63, z0: 0.85, z1: 1.15, assumption: "guide strip from the band to the STR-P2 warning strip; positions assumption"}
-    - {level: platform, kind: band, x0: 21.6, x1: 22.8, z0: -4.35, z1: 4.35, assumption: "charcoal band across the platform between LFT-1 and STR-P3; positions assumption"}
-    - {level: platform, kind: guide, x0: 22.05, x1: 22.35, z0: -4.35, z1: 4.35, assumption: "guide strip from the north group to both PSD queue lines; positions assumption"}
-    - {level: platform, kind: guide, x0: 22.8, x1: 23.22, z0: -0.15, z1: 0.15, assumption: "guide strip from the band to the STR-P3 warning strip; positions assumption"}
+    - {level: platform, kind: band, x0: 42.54, x1: 43.74, z0: -4.35, z1: 4.35, assumption: "charcoal band across the platform before the STR-P3 foot; positions assumption"}
+    - {level: platform, kind: guide, x0: 42.99, x1: 43.29, z0: -4.35, z1: 4.35, assumption: "guide strip from the north group to both PSD queue lines; positions assumption"}
+    - {level: platform, kind: guide, x0: 42.12, x1: 42.54, z0: -0.15, z1: 0.15, assumption: "guide strip from the band to the STR-P3 warning strip; positions assumption"}
 
 # E1 (decision 108): entrances with `style` get a styled street end instead of corner posts and a flat roof; all
 # assumption, generic, no lettering (the owner's own photos, not in this repo). The styled
