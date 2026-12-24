@@ -669,16 +669,16 @@ lightmap:
     assumption: "linear scale from baked irradiance to the 8-bit lightmap: first bake at 1.0 had median lit texels at 12/255, x16 puts lit floors near 0.75; rendering choice"
 
 facilities:
-  - {id: ESC-C1, kind: escalator, level: concourse, x: -153.8, z: -21.06, length: 21, width: 1.6, rotation_deg: 180,
-     assumption: "Entrance A arm, layout v2 trace of the station plan (header mapping), moved north with the entrance (map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755843); pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: ESC-C1, kind: escalator, level: concourse, x: -153.8, z: -23.66, length: 21, width: 1.6, rotation_deg: 180,
+     assumption: "Entrance A arm, the west side of its well; place along x and side: map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755843; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: ESC-C2, kind: escalator, level: concourse, x: 63.22, z: -30.0, length: 21, width: 1.6, rotation_deg: 90,
      assumption: "layout v2 trace of the station plan (header mapping); Entrance B north arm; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: ESC-C3, kind: escalator, level: concourse, x: -77.8, z: 21.46, length: 21, width: 1.6, rotation_deg: 180,
      assumption: "Entrance D strip, layout v2 trace of the station plan (header mapping), moved north with the entrance (map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755860); pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: ESC-C4, kind: escalator, level: concourse, x: -39.3, z: 21.0, length: 21, width: 1.6, rotation_deg: 0,
      assumption: "layout v2 trace of the station plan (header mapping); Entrance E strip; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: STR-C1, kind: stair, level: concourse, x: -153.5, z: -23.26, length: 21.6, width: 2.4, rotation_deg: 180,
-     assumption: "Entrance A arm, head in line with ESC-C1's, layout v2 trace of the station plan (header mapping), moved north with the entrance (map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755844); pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: STR-C1, kind: stair, level: concourse, x: -153.5, z: -21.46, length: 21.6, width: 2.4, rotation_deg: 180,
+     assumption: "Entrance A arm, the east side of its well, head in line with ESC-C1's; place along x and side: map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755844; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: STR-C2, kind: stair, level: concourse, x: 33.64, z: -30.8, length: 21.6, width: 2.4, rotation_deg: 90,
      assumption: "layout v2 trace of the station plan (header mapping); Entrance B south arm; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: STR-C3, kind: stair, level: concourse, x: -39.6, z: 23.04, length: 21.6, width: 2.4, rotation_deg: 0,
