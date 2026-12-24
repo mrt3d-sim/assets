@@ -232,6 +232,21 @@ call of Cycles (`scripts/blender/compat.py`) refuses.
 - **At the end** it runs `tests/shell.test.ts` on the new shell, without the tests of the light, and fails when one fails.
 - **In a worktree** `dist/` may hold LFS pointers and there is no `work/raw/`: name the files with `DIST=<dir>` and `LAST_BAKE=<shell.glb>`. They are only read.
 
+## Bake in zones
+
+`make shell` bakes the light zone by zone (corridor, hall, street, then platform) and prints a line when a zone is started, done or kept from an
+earlier run. All zones of a level go into the same float image on the same layout, so the result is that of a bake in a single go. After each
+zone the image is stored in `work/raw/zones/` (EXR, 32 bit, lossless). When the bake was stopped, `make shell` goes on after the last stored zone.
+
+- **When a stored zone counts:** the parameters, the scripts in `scripts/blender/` and the Blender version are the same. A key of all three is part of its file name. It
+  is written beside and then renamed, so a half-written one never counts.
+- **To stop it,** press Ctrl-C twice: the first one waits until Blender has finished the part it is baking. It ends with a Python traceback, which is normal.
+  The zone in work is lost, the finished ones stay. Until the next start no `git pull` and no change in `params/shell.yaml` or `scripts/blender/`,
+  otherwise it begins anew (and says so).
+- **A stored zone that cannot be read** ends every run with `TypeError: expected sequence size`: delete that one file.
+- **After the last zone** of a level come the denoiser and the PNG, as before. `work/raw/zones/` is deleted when the shell is finished.
+- **Test:** `tests/bake.test.ts` bakes a made-up station of three boxes and a lamp with the same code, at once and in zones with a stop.
+
 ## Prop placement convention
 
 Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF metres:

@@ -35,6 +35,7 @@ $(WORK)/shell.params.json: params/shell.yaml scripts/lib/sourced.ts
 # Blender + lightmap embedding write a temp GLB that replaces SHELL_OUT only when both succeed, so a
 # failed post-step never leaves an un-lightmapped shell that make treats as up to date.
 # The bake takes about 45 minutes, so nothing that a test starts may run it (tests/run.ts, node --test).
+# After a stop the same command goes on: bake.py keeps every finished zone in zones/ until the shell is there.
 .PHONY: shell
 shell: $(WORK)/shell.params.json
 	@test -z "$$NO_BAKE$$NODE_TEST_CONTEXT" || { echo "make shell: a test must never start a bake" >&2; exit 1; }
@@ -43,6 +44,7 @@ shell: $(WORK)/shell.params.json
 	$(BLENDER) -b --factory-startup --python scripts/blender/shell.py -- $(WORK)/shell.params.json $(SHELL_OUT).tmp.glb
 	$(NODE) scripts/lightmap.ts $(SHELL_OUT).tmp.glb $(dir $(SHELL_OUT))
 	mv $(SHELL_OUT).tmp.glb $(SHELL_OUT)
+	rm -rf $(dir $(SHELL_OUT))zones
 
 # Everything of `make shell` but the light, in about a minute: what moves against $(DIST), and how long the bake would take
 # (docs/specification.md "Dry run of the bake"). It writes in a folder of its own, and with NO_BAKE nothing in it can render light.
