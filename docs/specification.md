@@ -156,7 +156,7 @@ of the road, D, E and F on the east side. Track 1 is west, track 2 east (`platfo
 
 - **From the station plan of the business site**, traced ("layout v2 trace" in the file): the box, the hall, the corridor, the rooms, the gates,
   the platform with its stairs and lift, and the passages from the hall and the corridor to the entrances. That the north stair of the platform
-  rises south is from the map and from photos; the plan does not show it.
+  rises south is from the map and from photos.
 - **From the public map** ("map of 24 December 2026" in the file, with the number of the way): where the stairs, escalators and lifts to the street stand. The map is
   OpenStreetMap, © OpenStreetMap contributors; `platform/docs/research/street-reality.md` has the measurements. Both lifts stand exactly there. The ends of
   stairs and escalators are off by more than a metre, because every flight here is straight and 21 to 21.6 m long: up to 15.7 m at B (two flights

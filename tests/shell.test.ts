@@ -316,7 +316,7 @@ test("Entrance F: the way in ends at a wall, not at the side of its stair", { sk
   for (const name of ["F-drop", "F-walk"]) {
     const r = params.entrances.flatMap((e) => e.passage).find((q) => q.name === name)!;
     const from = [(r.x0 + r.x1) / 2, 9.5, (r.z0 + r.z1) / 2] as const;
-    assert.equal(rayZ(doc, "SHELL-passage-walls", ...from, 1).toFixed(3), r.z1.toFixed(3), `${name}: no wall at its south side`);
+    assert.equal(rayZ(doc, "SHELL-passage-walls", ...from, 1).toFixed(3), r.z1.toFixed(3), `${name}: no wall at its east side`);
   }
 });
 
