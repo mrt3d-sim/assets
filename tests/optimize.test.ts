@@ -30,6 +30,8 @@ import {
 import { buildSignage } from "../scripts/signage/build.ts";
 import { run } from "./run.ts";
 import { loadSigns } from "../scripts/signage/render.ts";
+import { lightHiddenFaces } from "../scripts/texture-edit.ts";
+import { bakedShell } from "./baked-shell.ts";
 
 const root = join(import.meta.dirname, "..");
 const blender = process.env.BLENDER ?? "blender";
@@ -586,4 +588,17 @@ test("shell lightmap stays on TEXCOORD_1 (occlusion texCoord 1) as UASTC linear"
   const info = ktx2Info(m?.getOcclusionTexture()?.getImage() as Uint8Array);
   assert.equal(info.colorModel, KTX2_MODEL.UASTC);
   assert.equal(info.transfer, KTX2_TRANSFER.LINEAR);
+});
+
+test("the shell's build lights the hidden faces of the concourse, and only there", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "opt-hidden-"));
+  const build = async (lightmap: string, lit: boolean): Promise<Buffer> => {
+    const doc = await bakedShell(lightmap);
+    if (lit) await doc.transform(lightHiddenFaces(lightmap));
+    await (await createIO()).write(join(dir, "shell.glb"), doc);
+    await optimizeAsset(join(dir, "shell.glb"), join(dir, "out.glb"), "shell", 0);
+    return readFileSync(join(dir, "out.glb"));
+  };
+  assert.ok((await build("lightmap-concourse", false)).equals(await build("lightmap-concourse", true)), "concourse: as if the bake had lit them");
+  assert.ok(!(await build("lightmap-platform", false)).equals(await build("lightmap-platform", true)), "platform: as baked");
 });
