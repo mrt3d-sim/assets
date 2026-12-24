@@ -173,8 +173,8 @@ def ray_hit(origin: tuple[float, float, float], direction: tuple[float, float, f
 
 
 def bake_diffuse_light(objects: list[bpy.types.Object], uv_layer: str, margin_px: int) -> None:
-    """Bake diffuse direct + indirect light (no albedo) into each material's active image node. The only call of
-    Cycles: with NO_BAKE set (`make dry-run`, every test) nothing can render light."""
+    """Bake diffuse direct + indirect light (no albedo) into each material's active image node, over what is there.
+    The only call of Cycles: with NO_BAKE set (`make dry-run`, every test) nothing can render light."""
     if os.environ.get("NO_BAKE"):
         raise RuntimeError("NO_BAKE is set: this run must not bake light")
     _select_only(objects)
@@ -185,7 +185,7 @@ def bake_diffuse_light(objects: list[bpy.types.Object], uv_layer: str, margin_px
         margin_type="EXTEND",
         use_selected_to_active=False,
         target="IMAGE_TEXTURES",
-        use_clear=True,
+        use_clear=False,
         uv_layer=uv_layer,
     )
     if result != {"FINISHED"}:
@@ -222,6 +222,22 @@ def denoise(image: bpy.types.Image, tmp_exr: str) -> bpy.types.Image:
     bpy.data.scenes.remove(scene)
     bpy.data.node_groups.remove(tree)
     return result
+
+
+def save_exr(image: bpy.types.Image, path: str) -> None:
+    """A copy of a float image, 32 bit and lossless."""
+    image.file_format = "OPEN_EXR"
+    image.save(filepath=path, save_copy=True)
+
+
+def load_exr(image: bpy.types.Image, path: str) -> None:
+    """Put the pixels that save_exr stored into `image`."""
+    stored = bpy.data.images.load(path)
+    stored.colorspace_settings.name = "Non-Color"
+    pixels = np.empty(len(stored.pixels), dtype=np.float32)
+    stored.pixels.foreach_get(pixels)
+    image.pixels.foreach_set(pixels)
+    bpy.data.images.remove(stored)
 
 
 def packed_image(name: str, rgba: np.ndarray, size: int) -> bpy.types.Image:
