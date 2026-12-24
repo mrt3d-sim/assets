@@ -245,6 +245,9 @@ def bake_lightmaps(p: Params, levels: dict[str, list[bpy.types.Object]], out_dir
     lm = p["lightmap"]
     world = p["lighting"]["world"]
     compat.set_world(hex_to_linear(world["colour"]), world["strength"])
+    old = [path.name for path in (out_dir / "zones").glob("*.exr") if bake_key(p) not in path.name]
+    if old:
+        print(f"shell: {len(old)} stored zones do not count: the parameters, the scripts or Blender have changed since", flush=True)
     for level in sorted(levels):
         compat.configure_cycles_bake(lm["seed"], lm["samples"][level], lm["bounces"])
         start = time.monotonic()

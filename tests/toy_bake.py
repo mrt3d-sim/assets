@@ -1,8 +1,9 @@
 """A made-up station for tests/bake.test.ts: a floor through corridor and hall, a wall on it, the floor of a passage and a lamp.
 The code of the station bakes its lightmap of 64 px, in about a second.
 
-Usage: blender -b --factory-startup --python tests/toy_bake.py -- <out dir> <samples> zones|whole|stop
-`whole` bakes all faces in one call, `stop` ends the process in the third and last zone.
+Usage: blender -b --factory-startup --python tests/toy_bake.py -- <out dir> <samples> zones|whole|stop|keys
+`whole` bakes all faces in one call, `stop` ends the process while it stores the third and last zone, `keys` bakes nothing: it prints
+the key of the stored zones as it is, with another script and with another Blender.
 """
 
 import os
@@ -31,15 +32,33 @@ def params(samples: int) -> dict[str, Any]:
     }
 
 
-def stop_in_third_zone() -> None:
-    """As when the power goes: no exception, nothing is tidied up."""
-    calls = iter([compat.bake_diffuse_light, compat.bake_diffuse_light])
-    compat.bake_diffuse_light = lambda *args: next(calls, lambda *_: os._exit(9))(*args)
+def stop_at_third_file() -> None:
+    """As when the power goes: half a file, no exception, nothing is tidied up."""
+    save, stored = compat.save_exr, []
+
+    def save_or_stop(image: bpy.types.Image, path: str) -> None:
+        if len(stored) == 2:
+            Path(path).write_text("half a file")
+            os._exit(9)
+        stored.append(path)
+        save(image, path)
+
+    compat.save_exr = save_or_stop
+
+
+def print_keys(p: dict[str, Any]) -> None:
+    keys = [bake.bake_key(p)]
+    scripts, bake.SCRIPTS = bake.SCRIPTS, bake.SCRIPTS + " "
+    keys.append(bake.bake_key(p))
+    bake.SCRIPTS, compat.blender_version = scripts, lambda: "another Blender"
+    print("keys:", *keys, bake.bake_key(p), flush=True)
 
 
 def main() -> None:
     out_dir, samples, mode = sys.argv[sys.argv.index("--") + 1 :]
     p = params(int(samples))
+    if mode == "keys":
+        return print_keys(p)
     compat.reset_scene()
     mats = {TOKEN: make_material(TOKEN)}
     boxes = {
@@ -54,7 +73,7 @@ def main() -> None:
     if mode == "whole":
         bake.zone_of = lambda *_: "whole"
     if mode == "stop":
-        stop_in_third_zone()
+        stop_at_third_file()
     # Every test runs with NO_BAKE, and the guard in compat.py knows no exception. Light may be rendered here because this process has
     # no station: it knows only the boxes above and reads neither shell.py nor params/.
     os.environ.pop("NO_BAKE", None)

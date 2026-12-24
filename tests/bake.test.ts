@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { run } from "./run.ts";
@@ -18,9 +18,8 @@ test("bake in zones: the image of a bake in one go, also after a stop, and a new
 
   await bake("whole", 4, "whole");
   await assert.rejects(bake("zones", 4, "stop"), /hall done in .*\n.*street started/);
-  const [corridor, hall, ...others] = readdirSync(join(dir, "zones/zones")).sort();
-  assert.deepEqual([hall, others], [corridor!.replace("corridor", "hall"), []], "only the finished zones are stored");
-  writeFileSync(join(dir, "zones/zones", corridor!.replace("corridor", "street").replace(".exr", ".tmp")), "half a file");
+  const [corridor, ...others] = readdirSync(join(dir, "zones/zones")).sort();
+  assert.deepEqual(others, [corridor!.replace("corridor", "hall"), corridor!.replace("corridor", "street").replace(".exr", ".tmp")], "a zone counts when its file is whole");
 
   const lines = (log: string) => [...log.matchAll(/^shell: concourse: (\w+ (?:started|done|kept))/gm)].map((m) => m[1]);
   assert.deepEqual(lines(await bake("zones", 4, "zones")), ["corridor kept", "hall kept", "street started", "street done"]);
@@ -30,6 +29,11 @@ test("bake in zones: the image of a bake in one go, also after a stop, and a new
     readFileSync(join(dir, "zones/zones", corridor!.replace("corridor", zone))).filter((byte) => byte === 0).length) as [number, number, number];
   assert.ok(first > second && second > third, `a zone must still be black before its turn: ${first}, ${second}, ${third} zero bytes`);
 
-  assert.deepEqual(lines(await bake("zones", 5, "zones")).filter((line) => !line!.endsWith("started")), ["corridor done", "hall done", "street done"]);
+  const anew = await bake("zones", 5, "zones");
+  assert.match(anew, /3 stored zones do not count/);
+  assert.deepEqual(lines(anew).filter((line) => !line!.endsWith("started")), ["corridor done", "hall done", "street done"]);
   assert.ok(!image("zones").equals(image("whole")), "other samples, the same image: was anything baked?");
+
+  const keys = /^keys: (.*)$/m.exec(await bake("keys", 4, "keys"))![1]!.split(" ");
+  assert.equal(new Set(keys).size, 3, "light of other scripts or of another Blender must not count");
 });
