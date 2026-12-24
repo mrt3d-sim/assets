@@ -75,7 +75,7 @@ test("every layout list item carries exactly one of source | assumption", () => 
   const raw = shell.plain as Record<string, Item[]> & { concourse: { public: Item[] }; entrances: Record<string, Item[]>[] };
   const lists: [string, Item[]][] = [
     ["concourse.public", raw.concourse.public],
-    ...raw.entrances.flatMap((e, i) => (["passage", "wells", "canopies"] as const).map((k): [string, Item[]] => [`entrances[${i}].${k}`, e[k] ?? []])),
+    ...raw.entrances.flatMap((e, i) => Object.entries(e).filter(([, v]) => Array.isArray(v)).map(([k, v]): [string, Item[]] => [`entrances[${i}].${k}`, v])),
     ...(["street_stairs", "ticket_offices", "staff_doors", "amenities", "retail_units", "info_points", "kiosks"] as const).map((k): [string, Item[]] => [k, raw[k]!]),
   ];
   for (const [name, items] of lists) {

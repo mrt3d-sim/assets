@@ -20,17 +20,17 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   "entrance"`, `level: "street"`) sit at each entrance's street end on the street datum (y 18 =
   `levels.street_datum`); they are not facilities (`params/shell.yaml` `entrances`). Geometry nodes are prefixed `SHELL-`.
 - Box and levels (layout v2, `params/shell.yaml`): the box is 400 x 20 m with its centre at x -56.8 (outer faces
-  x -256.8..143.2, z -10..10; on the concourse it ends at x -189.6, see "Moved without a bake"); the 140 m platform stays centred on x = 0. Platform floor y 0, concourse floor y 8
+  x -256.8..143.2, z -10..10; the concourse level ends at x -189.6, `box.concourse_x0`); the 140 m platform stays centred on x = 0. Platform floor y 0, concourse floor y 8
   (ceiling 12.5), street datum y 18 (business-site depths 18 m / 10 m, finished floor assumed). The public concourse
   is the union of `concourse.public` rects (the hall x -69..68.96 across the full width, a corridor along the -Z wall
   to x -140.32 with a stub); walls round that union close off the back of house (no interiors). Rails, trackbed,
-  platform walls and ceiling, concourse floor and ceiling span the whole box. Baffles: one blade mesh per public
+  platform walls and ceiling span the whole box, concourse floor and ceiling the concourse level. Baffles: one blade mesh per public
   rect (`SHELL-baffle-NNNN` numbered in rect order). Concourse-level ESC-C / STR-C stand outside the box, in the
   entrance passages (`entrances[].passage` rects, part of the open area, so the box wall is open at each passage
   mouth): `SHELL-passage-floor` / `-walls` / `-ceiling` (concourse level, lightmapped, ceiling at 12.5), the ceiling
   open over each well (`entrances[].wells`, which hold the street escalators and stairs) and street lift.
   `SHELL-wells`: walls round each well and street lift from the passage ceiling top (15.5) to the plinth underside.
-  `SHELL-street` has a node for each of its parts: `SHELL-plinths` over the passages (top = street datum 18, 0.6 m thick, open
+  `SHELL-street` has a node for each of its parts: `SHELL-plinths` over the passages and round the stair of C in the road (`entrances[].plinth`; top = street datum 18, 0.6 m thick, open
   over wells and lifts), `SHELL-canopies` of the unstyled entrances D, E and F (corner posts and roof, top at 21.0), and those
   under "World details". A viewer that draws its own street hides them by name. Stairs (`SHELL-stairs`, params `stair`) rise 8.0 m on the platform
   (STR-P, 17.1 m long) and 10.0 m to the street (STR-C and the plain Entrance C stair of `street_stairs`, 21.6 m):
@@ -38,8 +38,8 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   (`mat.stair-stone`) with a flush dark nosing strip on every tread and landing (`mat.stair-nosing`, 50 mm). Every
   exposed side carries a glass balustrade with a top rail (`SHELL-glass` / `SHELL-steel`, 1.1 m over the nosings) up
   to the ceiling, where the side of the opening becomes the wall; every side carries a handrail (`SHELL-steel`,
-  0.9 m, level over landings and 0.3 m past both ends). The Entrance C stair runs in a walled shaft (`enclosed`), from the
-  south wall of its link up to the middle of the road. It has no roof: with `?world=0` the viewer builds no glass house, so C stands open there until the next bake.
+  0.9 m, level over landings and 0.3 m past both ends). The Entrance C stair fills its passage from wall to wall (`enclosed`) and runs from the
+  south wall of its link through the box roof and the road slab, both open over it, up to the middle of the road. It has no roof: with `?world=0` the viewer builds no glass house, so C stands open there until the next bake.
   `SHELL-tactile` (`mat.queue-line` yellow): a 0.6 m tactile warning strip across every stair and escalator,
   0.3 m beyond its bottom and top end, 10 mm proud of the floor. Concourse and passage floors
   (`mat.floor-concourse`): light warm-grey granite base-colour texture (`floor_texture`, 4 x 4 tiles of 0.6 m with
@@ -77,13 +77,13 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   `SHELL-steel` (railing and fence rails, office counters, amenity door leaves, staff door frames). Paid area: a
   glass fence (railings dims) along z -6.74 from GATE-1 to GATE-2 and at each gate x from the gate footprint to that
   line and from the +Z box wall to the footprint. Staff doors: nodes `SHELL-staff-door-1` (S, corridor end wall
-  x -207.52, hinge z -6.6) and `SHELL-staff-door-2` (N, hall wall x 68.96, hinge z 5.5) at the hinge on y 8,
+  x -140.32, hinge z -6.6) and `SHELL-staff-door-2` (N, hall wall x 68.96, hinge z 5.5) at the hinge on y 8,
   unrotated, each with child `SHELL-staff-door-<n>-leaf` (closed, in the wall opening), extras `{ hingeAxis: "y",
   swingAngleDeg: 90, restState: "closed" }` (open = rotate the node by swingAngleDeg about +Y, into the concourse);
   the opening is cut in the public boundary wall with a dark reveal. Rooms against a public wall (`params/shell.yaml`
   `ticket_offices`, `amenities`, `retail_units`), walls in `SHELL-concourse-walls` (lightmapped): two ticket offices
   (counter and window) on the unpaid side, toilets and nursing room (solid fronts, closed door leaves) in the paid
-  area, prayer room and health post on the corridor, two retail units (glass fronts). `SHELL-kiosks`
+  area, two retail units (glass fronts). Of the prayer room and the health post there are only the pictograms on the corridor's east wall. `SHELL-kiosks`
   (`mat.wall-panel`, screens `mat.sign-panel`): 7 generic kiosks (vending, ATM, top-up) and 2 info counters.
   shell.py raises if a room, door, kiosk, counter or fence overlaps a void, a passage or its mouth, a gate footprint
   or another of them. Partition: floor-to-ceiling wall
@@ -146,64 +146,21 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
 - Disclaimer: the Lottie does not contain it. Apps render the HTML disclaimer bar over the splash
   ("Concept/demo — not an official MRT Jakarta product; data simulated."); the same text is in `manifest.disclaimer`.
 
-## Traced and delivered
+## Frame and sources of the plan
 
-`params/shell.yaml` holds the station plan as it was traced. On the concourse and the street the trace has east and west
-exchanged: its z grows to the west there. The platform level is right: the tracks (1 west, 2 east), and beside each other the
-escalator (west) and the stair (east) of ESC-P1 / STR-P1 and ESC-P2 / STR-P2. Sources: the station plan of the business site
-read from above, public maps, and photographs and films of the signs, the platform and the street.
+There is one frame, for `params/shell.yaml`, `params/signage.yaml`, `work/raw/`, `dist/`, `tools/preview/`, this document and `viewer`: metres,
++X north, +Y up, +Z east, origin in the middle of the platform floor. Entrances A and B are on the west side of the street, C in the middle
+of the road, D, E and F on the east side. Track 1 is west, track 2 east (`platform/docs/research/station-mirror.md`).
 
-`scripts/mirror.ts` turns the concourse and the street over (z to -z) inside `make optimize`, so everything in `dist/` is right:
-+X is north, +Z is east, Entrances A and B are on the west side of the street, D, E and F on the east side.
-
-- **Traced frame:** `params/shell.yaml`, `scripts/blender/shell.py`, `work/raw/shell.glb` and `tests/shell.test.ts`.
-- **Delivered frame:** `dist/`, `params/signage.yaml`, `tools/preview/`, this document and `viewer`. Signs and props are
-  placed at the right spot and never turned over, so no text reads backwards.
-- **What stays:** the platform level, and in the shared meshes every triangle with its middle within 11 m along the station of
-  the anchor of ESC-P1 or ESC-P2 and 2.35 m to each side of the middle line (z 0), up to the top of the glass on the concourse. The outer edge of both openings in the
-  concourse floor is the same from both sides, so the turned floor fits round them. The long floor pieces north of the openings are cut
-  at those 11 m, so that the yellow strips at the head of the stairs keep the floor with their own shade.
-- **Light:** the shell is not baked again. A lightmap holds the brightness of each spot and no direction, every point keeps its texture
-  coordinates, and lamps, walls and floors of a level move together. The files of the two lightmaps are the same.
-- **At the next bake** (a change of the shell needs one anyway): above the platform level give every z in `params/shell.yaml`
-  the other sign and turn the rotations. In the same change delete `scripts/mirror.ts`, its two lines in `scripts/optimize.ts` and
-  the tests of the script in `tests/mirror.test.ts`, but keep its last test, "committed shell: every entrance, track, stair and
-  escalator is on its own side". Take the sign change out of `tests/placements.test.ts` and `tests/signage.test.ts`, and turn the
-  expected z in `tests/shell.test.ts`. Until then do not edit `params/shell.yaml`, not even a comment: `make` would bake.
-- **To make `dist/` again without a bake:** `make -o work/raw/shell.glb optimize manifest`, with the baked `work/raw/shell.glb` at hand (it is not in
+- **From the station plan of the business site**, traced ("layout v2 trace" in the file): the box, the hall, the corridor, the rooms, the gates,
+  the platform with its stairs and lift, and Entrances B, E and F.
+- **From the public map** ("map of 24 December 2026" in the file, with the number of the way): where Entrances A, C and D stand. The map is
+  OpenStreetMap, © OpenStreetMap contributors; `platform/docs/research/street-reality.md` has the measurements.
+- **Before batch A7.3** the file held the trace as it was drawn, with east and west exchanged above the platform, and two scripts turned the
+  built file over and moved three entrances. A `work/raw/shell.glb` from before that batch is still in the old frame, so `make optimize` must
+  not get it any more: it needs a bake from the new plan.
+- **To make `dist/` again without a bake:** `make -o work/raw/shell.glb optimize manifest`, with a `work/raw/shell.glb` that was baked from this plan (it is not in
   git). Without `-o`, `make optimize` also bakes when a source of the shell only has a newer date, for example after git wrote it again.
-- **To undo it:** `git revert` the commit that added `scripts/mirror.ts` here, and the commit with the same subject in `viewer`.
-  One without the other gives a station whose walls and doors do not match.
-
-## Moved without a bake (batch A7.2)
-
-The public map (OpenStreetMap, © OpenStreetMap contributors; `platform/docs/research/street-reality.md`) has Entrances A, C and D in other
-places than the trace. `scripts/move.ts` puts them there, inside `make optimize` right after the mirror. All numbers are in the frame of
-`dist/`, in metres.
-
-| Part | Traced | In `dist/` |
-|---|---|---|
-| Entrance A with its passage, stair, escalator, well and pavement | stair x -231.5..-209.9 | + 67.2: stair x -164.3..-142.7 |
-| Link of Entrance C | x -186.8..-173.52 | + 63.0: x -123.8..-110.52 |
-| Stair of Entrance C | in a channel east of the box, up to the east | in the middle of the road, up to the south: x -123.8 (foot)..-145.4 (top), z -0.65..1.75 |
-| Entrance D with its stair and escalator | well x -107.5..-86.5 | + 19.2: well x -88.3..-67.3 |
-| B, E, F, the lifts, the hall and the platform level | | the same |
-
-- **How:** two pieces of the corridor (x -191.65..-187.45 and -166.6..-103.6) and one of the passage to D (x -84.5..-65.3) go out, and what
-  lies south of them comes north. Each cut lies between two blades of the ceiling and each piece is a whole number of floor
-  tiles long, so both patterns run on. The seams are at x -124.45 and -103.6 in the corridor and x -65.3 in the passage. The channel of C is gone, and a piece of the lost west
-  wall closes the box there.
-- **What went with the pieces:** the prayer room and the health post, whose pictograms now hang on the east wall of the corridor, and the roof over C.
-  The five machines stand 24 m farther north along the same wall.
-- **Light:** the shell is not baked again. Every spot keeps its texture coordinates, so it keeps its light; the two lightmaps are the same files.
-- **It runs once:** the script stops when ESC-C1, ENT-C or ESC-C3 is not where it was traced (x -221, -180.16 and -97), so no entrance is moved twice.
-- **At the next bake** it is no longer needed: put the places of the table into `params/shell.yaml` (the corridor shorter, the channel of C turned),
-  and in the same change delete `scripts/move.ts`, its two lines in `scripts/optimize.ts` and the first two tests of `tests/move.test.ts`. The
-  other tests there read `dist/` and must still pass. Take `movedTo` out of `tests/placements.test.ts` and `tests/signage.test.ts`, and `asShell` and
-  `moveEntrances` out of `tests/optimize.test.ts`. Until then
-  do not edit `params/shell.yaml`.
-- **To undo it:** `git revert` the commit that added `scripts/move.ts`, and the one in `viewer` that moved `src/scene/layout.ts`. One without the
-  other gives a station whose walls and paths do not match.
 
 ## Prop placement convention
 

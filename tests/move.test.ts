@@ -1,10 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { Document, type Node } from "@gltf-transform/core";
+import type { Document, Node } from "@gltf-transform/core";
 import { readGlb } from "../scripts/lib/gltf.ts";
 import { loadSigns } from "../scripts/signage/render.ts";
-import { moveEntrances } from "../scripts/move.ts";
 
 type V3 = [number, number, number];
 type Range = [from: number, to: number];
@@ -13,8 +12,6 @@ const root = join(import.meta.dirname, "..");
 interface Face {
   node: string;
   corners: [V3, V3, V3];
-  uv: number[][];
-  normal: V3;
 }
 
 /** Every triangle in metres of the station. The optimizer may put the mesh of a node into an unnamed child. */
@@ -22,14 +19,14 @@ function facesOf(doc: Document): Face[] {
   return doc.getRoot().listNodes().flatMap((node: Node) => {
     const m = node.getWorldMatrix();
     return (node.getMesh()?.listPrimitives() ?? []).flatMap((prim) => {
-      const [position, uv, normal, index] = [prim.getAttribute("POSITION")!, prim.getAttribute("TEXCOORD_1"), prim.getAttribute("NORMAL")!, prim.getIndices()!];
+      const [position, index] = [prim.getAttribute("POSITION")!, prim.getIndices()!];
       const at = (i: number): V3 => {
         const [x, y, z] = position.getElement(i, [] as number[]) as V3;
         return [0, 1, 2].map((r) => m[r]! * x + m[4 + r]! * y + m[8 + r]! * z + m[12 + r]!) as V3;
       };
       return Array.from({ length: index.getCount() / 3 }, (_, t) => {
         const c = [0, 1, 2].map((k) => index.getScalar(t * 3 + k));
-        return { node: node.getName() || node.getParentNode()!.getName(), corners: c.map(at) as Face["corners"], uv: uv ? c.map((i) => uv.getElement(i, [] as number[])) : [], normal: normal.getElement(c[0]!, [] as number[]) as V3 };
+        return { node: node.getName() || node.getParentNode()!.getName(), corners: c.map(at) as Face["corners"] };
       });
     });
   });
@@ -60,53 +57,6 @@ function area(faces: Face[], nodes: RegExp, axis: number, at: number, sign: numb
   }, 0);
 }
 
-/** A wall on the west side of the corridor from x -200 to -100 whose second texture coordinate is its own x. */
-async function movedWall(elsewhere: Record<string, number> = {}) {
-  const doc = new Document();
-  const buffer = doc.createBuffer();
-  const scene = doc.createScene();
-  const part = (mesh: string, material: string, corners: V3[]) => {
-    const vec = (type: "VEC2" | "VEC3", a: number[]) => doc.createAccessor().setType(type).setArray(new Float32Array(a)).setBuffer(buffer);
-    const prim = doc.createPrimitive().setMaterial(doc.createMaterial(material))
-      .setAttribute("POSITION", vec("VEC3", corners.flat())).setAttribute("NORMAL", vec("VEC3", corners.flatMap(() => [0, 0, 1])))
-      .setAttribute("TEXCOORD_1", vec("VEC2", corners.flatMap(([x, y]) => [x, y])))
-      .setIndices(doc.createAccessor().setType("SCALAR").setArray(new Uint16Array([0, 1, 2, 2, 1, 3])).setBuffer(buffer));
-    const node = doc.getRoot().listNodes().find((n) => n.getName() === mesh) ?? doc.createNode(mesh).setMesh(doc.createMesh(mesh));
-    node.getMesh()!.addPrimitive(prim);
-    scene.addChild(node);
-  };
-  const wall = (z: number): V3[] => [[-200, 8, z], [-100, 8, z], [-200, 12.5, z], [-100, 12.5, z]];
-  part("SHELL-concourse-walls", "mat.wall-white", wall(-9.7));
-  for (const material of ["mat.track-slab", "mat.stainless"]) part("SHELL-street", material, wall(-30));
-  const anchors: Record<string, V3> = { "ESC-C1": [-221, 8, -21.06], "ENT-C": [-180.16, 18, 33.5], "ESC-C3": [-97, 8, 21.46] };
-  for (const [name, [x, y, z]] of Object.entries(anchors)) scene.addChild(doc.createNode(name).setTranslation([elsewhere[name] ?? x, y, z]));
-  await doc.transform(moveEntrances());
-  return facesOf(doc).filter((f) => f.node === "SHELL-concourse-walls");
-}
-
-test("move: the wall closes up over what goes out, and every spot keeps its place in the lightmap", async () => {
-  const faces = await movedWall();
-  const [wall, patch] = [faces.filter((f) => f.corners[0][2] < 0), faces.filter((f) => f.corners[0][2] > 0)];
-  for (const { corners, uv } of wall) {
-    corners.forEach(([x, y], i) => {
-      const [was, height] = uv[i] as [number, number];
-      const by = was < -190 ? 67.2 : was < -160 ? 63 : 0;
-      assert.ok(Math.abs(x - was - by) < 1e-3 && Math.abs(y - height) < 1e-3, `the spot of x ${was} is at x ${x}, not ${was + by}`);
-    });
-  }
-  for (const f of faces) assert.ok(cross(f.corners)[2] * f.normal[2] > 0, "a triangle is inside out");
-  const at = (list: Face[], sign: number, z: number, x: Range) => area(list, /./, 2, z, sign, [x, [8, 12.5]]);
-  assert.ok(Math.abs(at(wall, 1, -9.7, [-200, -100]) - 32.8 * 4.5) < 0.01, "south end at -132.8, no gap and nothing double");
-  assert.ok(Math.abs(at(patch, -1, 9.7, [-124.1, -110.22]) - 13.88 * 4.5) < 0.01, "a piece that went out looks west where the channel of C was");
-});
-
-test("move: refuses a shell in which only one entrance has moved already", async () => {
-  for (const [name, x] of [["ESC-C1", -153.8], ["ENT-C", -146.8], ["ESC-C3", -77.8]] as const) {
-    await assert.rejects(movedWall({ [name]: x }), new RegExp(`${name} is at x ${x}, .* moved already`));
-  }
-  await assert.rejects(new Document().transform(moveEntrances()), /the shell has no node ESC-C1/);
-});
-
 const shell = await readGlb(join(root, "dist/shell.glb"));
 const faces = facesOf(shell);
 
@@ -136,7 +86,7 @@ test("committed shell: the steps of A and D went along, those of C rise south in
 });
 
 test("committed shell: floors, roofs and walls are closed at every seam, once each", () => {
-  const box = /^SHELL-concourse-/, passage = /^SHELL-passage-/, stair = /^SHELL-(passage|wells|plinths)/, slab = /^SHELL-plinths$/;
+  const box = /^SHELL-concourse-/, passage = /^SHELL-passage-/, stair = /^SHELL-(passage|wells|plinths|concourse-ceiling)/, slab = /^SHELL-plinths$/;
   const high: Range = [8, 12.5];
   // node, axis, plane, side it looks to, window, square metres
   const parts: Record<string, [RegExp, number, number, number, [Range, Range], number]> = {

@@ -1,5 +1,5 @@
 {
-  "_note": "Preview-only placement of each prop LOD0 in dist/shell.glb (tools/preview/station.html). glTF metres, +X north, +Y up, +Z east, origin on the B2 platform floor; above the platform level z is the opposite of params/shell.yaml (docs/specification.md 'Traced and delivered'). position = prop root (base centre, README 'Prop placement convention'); yaw = degrees about +Y applied to the prop's +Z front; repeat = optional extra copies along step. Or `anchors`: one copy per named shell node, placed by that node's world transform (positions from the shell, no numbers here).",
+  "_note": "Preview-only placement of each prop LOD0 in dist/shell.glb (tools/preview/station.html). glTF metres, +X north, +Y up, +Z east, origin on the B2 platform floor; the frame of params/shell.yaml. position = prop root (base centre, README 'Prop placement convention'); yaw = degrees about +Y applied to the prop's +Z front; repeat = optional extra copies along step. Or `anchors`: one copy per named shell node, placed by that node's world transform (positions from the shell, no numbers here).",
   "props": [
     {
       "id": "psd-panel",

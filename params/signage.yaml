@@ -1,8 +1,6 @@
 # Wayfinding sign parameters (ASSET-09). Concept/demo, data simulated.
-# Frame of dist/: metres, glTF frame, origin = platform centre on the B2 platform floor, +X north, +Y up, +Z east; box
-# inner faces x -256.5..142.9, z -9.7..9.7. On the concourse and the street z is the opposite of params/shell.yaml, which
-# has east and west exchanged there and is turned over by the build (docs/specification.md "Traced and delivered"), and
-# Entrances A, C and D stand where scripts/move.ts puts them ("Moved without a bake").
+# Frame of params/shell.yaml and dist/: metres, glTF frame, origin = platform centre on the B2 platform floor, +X north, +Y up,
+# +Z east; box inner faces x -256.5..142.9, z -9.7..9.7 (docs/specification.md "Frame and sources of the plan").
 # rotation_deg is about +Y; a sign faces (sin r, 0, cos r): 0 faces +Z, 180 faces -Z, 90 faces +X, -90 faces -X.
 # Letters, numerals and pictograms only, no words (layout v2): `badge` is one letter A-F, a numeral 1-2, the
 # station code "BHI", or "" for a pure pictogram; pictograms are original shapes in scripts/signage/render.ts.
@@ -70,7 +68,7 @@ signs:
   - {id: SIGN-lift-2, kind: lift, badge: "", width_m: 1.2, height_m: 0.6, position: [48.66, 11.0, -25.6], arrow: ahead, rotation_deg: 0,
      assumption: "hung at the B street lift recess mouth (z -25.83), over LFT-3; size and position unpublished"}
   # Amenity pictograms on the room fronts over their doors (params/shell.yaml amenities; door top at y 10.1). The prayer room and the
-  # health post stood in a piece of the corridor that went out (docs/specification.md "Moved without a bake"); their pictograms stay.
+  # health post are not modelled; their pictograms hang on the wall they lie behind.
   - {id: SIGN-toilets-1, kind: toilets, badge: "", width_m: 0.6, height_m: 0.6, position: [-13.5, 10.5, 5.98], rotation_deg: 180,
      assumption: "over the toilets door at local x -6 (front face z 6.0); size unpublished"}
   - {id: SIGN-toilets-2, kind: toilets, badge: "", width_m: 0.6, height_m: 0.6, position: [-7.5, 10.5, 5.98], rotation_deg: 180,
