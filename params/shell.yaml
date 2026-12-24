@@ -675,14 +675,14 @@ facilities:
      assumption: "layout v2 trace of the station plan (header mapping); Entrance B north arm; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: ESC-C3, kind: escalator, level: concourse, x: -74.4, z: 21.46, length: 21, width: 1.6, rotation_deg: 180,
      assumption: "Entrance D strip, layout v2 trace of the station plan (header mapping), place along x: map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755860; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: ESC-C4, kind: escalator, level: concourse, x: -39.3, z: 21.0, length: 21, width: 1.6, rotation_deg: 0,
-     assumption: "layout v2 trace of the station plan (header mapping); Entrance E strip; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: ESC-C4, kind: escalator, level: concourse, x: -14.6, z: 21.0, length: 21, width: 1.6, rotation_deg: 0,
+     assumption: "Entrance E strip, head in line with STR-C3's; its side from the layout v2 trace of the station plan (header mapping), still open: to exchange the two change only z, 23.44 here and 21.4 for STR-C3; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: STR-C1, kind: stair, level: concourse, x: -153.5, z: -21.46, length: 21.6, width: 2.4, rotation_deg: 180,
      assumption: "Entrance A arm, the east side of its well, head in line with ESC-C1's; place along x and side: map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755844; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: STR-C2, kind: stair, level: concourse, x: 33.64, z: -30.8, length: 21.6, width: 2.4, rotation_deg: 90,
      assumption: "layout v2 trace of the station plan (header mapping); Entrance B south arm; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: STR-C3, kind: stair, level: concourse, x: -39.6, z: 23.04, length: 21.6, width: 2.4, rotation_deg: 0,
-     assumption: "layout v2 trace of the station plan (header mapping); Entrance E strip, head in line with ESC-C4's, 0.04 m beside it and inside the D/E connector's east wall line; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: STR-C3, kind: stair, level: concourse, x: -14.9, z: 23.04, length: 21.6, width: 2.4, rotation_deg: 0,
+     assumption: "Entrance E strip, 0.04 m beside ESC-C4 and inside the D/E connector's east wall line; its head from the map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755853; its side as ESC-C4; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: STR-C4, kind: stair, level: concourse, x: 73.8, z: 20.35, length: 21.6, width: 2.4, rotation_deg: 0,
      assumption: "layout v2 trace of the station plan (header mapping); Entrance F foot; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: ESC-P1, kind: escalator, level: platform, x: -31.16, z: -1.4, length: 17.5, width: 1.6, rotation_deg: 0,
@@ -697,8 +697,8 @@ facilities:
      assumption: "layout v2 trace of the station plan (header mapping); platform group north (stair only) beside LFT-1; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: LFT-1, kind: lift, level: platform, x: 19.36, z: 0, length: 2.0, width: 2.0, rotation_deg: -90,
      assumption: "layout v2 trace of the station plan (header mapping), beside platform group north; rotation -90 turns the lift prop's door side (+Z) to face -X along the station axis; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: LFT-2, kind: lift, level: concourse, x: -59.24, z: 22.16, length: 2.0, width: 2.0, rotation_deg: 180,
-     assumption: "layout v2 trace of the station plan (header mapping); Entrances D/E street lift, footprint as LFT-1, lift-street prop; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: LFT-2, kind: lift, level: concourse, x: -38.8, z: 21.6, length: 2.0, width: 2.0, rotation_deg: 90,
+     assumption: "Entrances D/E street lift in the Entrance E strip, place: map of 24 December 2026, platform/docs/research/street-reality.md, node 13736908074; door side assumed: to the north on both floors, footprint as LFT-1, lift-street prop; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: LFT-3, kind: lift, level: concourse, x: 48.66, z: -27.15, length: 2.0, width: 2.0, rotation_deg: -90,
      assumption: "layout v2 trace of the station plan (header mapping); Entrance B street lift, footprint as LFT-1, lift-street prop; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: GATE-1, kind: gate, level: concourse, x: -44.3, z: 1.05, length: 10.2, width: 3, rotation_deg: -90,
@@ -783,22 +783,23 @@ entrances:
     assumption: "Entrance D street end of the strip, layout v2 trace (header mapping), 22.6 m farther north than the trace (map of 24 December 2026, platform/docs/research/street-reality.md, ways 1593755860, 1593755858)"
     passage:
       - {name: D-strip, x0: -89.0, x1: -64.56, z0: 19.24, z1: 24.24, assumption: "Entrance D strip, layout v2 trace, 22.6 m shorter; WIDENED from 3.2 to 5.0 m like the A arm (owner review 2026-12-15), its east side flush with the D/E connector's"}
-      - {name: D-connector, x0: -64.56, x1: -50.76, z0: 9.7, z1: 24.24, assumption: "Entrances D / E connector through the +Z box wall (holds the D/E street lift), layout v2 trace"}
+      - {name: D-connector, x0: -64.56, x1: -50.76, z0: 9.7, z1: 24.24, assumption: "Entrances D / E connector through the +Z box wall, layout v2 trace"}
     wells:
       - {x0: -84.9, x1: -63.9, z0: 20.66, z1: 22.26, assumption: "opening over ESC-C3 (its footprint)"}
     canopies:
       - {x0: -89.0, x1: -81.4, z0: 19.24, z1: 24.24, assumption: "canopy over the strip's street end, the strip's full width; extent assumed"}
   - id: ENT-E
-    x: -27
+    x: -2.3
     z: 22.2
     rotation_deg: 0
-    assumption: "Entrance E street end of the strip, layout v2 trace (header mapping); pending owner site check"
+    assumption: "Entrance E street end of the strip, layout v2 trace (header mapping), 24.7 m farther north than the trace (map of 24 December 2026, platform/docs/research/street-reality.md, ways 1593755853, 1593755854); pending owner site check"
     passage:
-      - {name: E-strip, x0: -50.76, x1: -24.0, z0: 19.86, z1: 24.6, assumption: "Entrance E strip off the D/E connector, layout v2 trace; EXTENDED 4.76 m north and 0.36 m wider so ESC-C4 and STR-C3 fit"}
+      - {name: E-strip, x0: -50.76, x1: 0.7, z0: 19.86, z1: 24.6, assumption: "Entrance E strip off the D/E connector, layout v2 trace; EXTENDED north to 4.8 m behind the heads and 0.36 m wider so ESC-C4 and STR-C3 fit"}
+      - {name: E-lift-bay, x0: -42.8, x1: -34.8, z0: 24.6, z1: 26.1, assumption: "the strip is wider on the building side beside LFT-2, so 3.5 m stay free to pass it; size assumed"}
     wells:
-      - {x0: -50.4, x1: -28.8, z0: 20.2, z1: 24.24, assumption: "opening over ESC-C4 and STR-C3 (their joint footprint)"}
+      - {x0: -25.7, x1: -4.1, z0: 20.2, z1: 24.24, assumption: "opening over ESC-C4 and STR-C3 (their joint footprint)"}
     canopies:
-      - {x0: -31, x1: -24, z0: 19.86, z1: 24.6, assumption: "canopy over the strip's street end; extent assumed"}
+      - {x0: -6.3, x1: 0.7, z0: 19.86, z1: 24.6, assumption: "canopy over the strip's street end; extent assumed"}
   - id: ENT-F
     x: 85
     z: 20.35

@@ -221,17 +221,22 @@ test("entrances: every street circulation footprint in one well of its entrance,
   const check = async (name: string, p: Params): Promise<string> => {
     const json = join(dir, `${name}.json`);
     writeFileSync(json, JSON.stringify(p));
-    const expr = ["import sys, json", "sys.path.insert(0, 'scripts/blender')", "import shell", `p = json.load(open(${JSON.stringify(json)}))`, "shell.open_rects(p)", "shell.check_entrances(p)", "print('ENTRANCES OK')"].join("\n");
+    const expr = ["import sys, json", "sys.path.insert(0, 'scripts/blender')", "import shell", `p = json.load(open(${JSON.stringify(json)}))`, "shell.open_rects(p)", "shell.check_entrances(p)", "shell.railings(p)", "print('ENTRANCES OK')"].join("\n");
     return run(blender, ["-b", "--factory-startup", "--python-exit-code", "1", "--python-expr", expr], root, 240_000);
   };
   assert.match(await check("committed", params), /ENTRANCES OK/);
+  // Which side of Entrance E has the escalator is an open question: the exchange is a change of the two z only.
+  const exchanged = structuredClone(params);
+  exchanged.facilities.find((f) => f.id === "ESC-C4")!.z = 23.44;
+  exchanged.facilities.find((f) => f.id === "STR-C3")!.z = 21.4;
+  assert.match(await check("exchanged", exchanged), /ENTRANCES OK/);
   const cases: [string, (p: Params) => void, RegExp][] = [
     ["stair-out", (p) => (p.street_stairs[0]!.z += 2), /street stair C: footprint .* must lie inside exactly one well of ENT-C \(inside 0\)/],
     ["esc-out", (p) => (p.facilities.find((f) => f.id === "ESC-C3")!.x -= 1), /ESC-C3: footprint .* must lie inside exactly one well/],
     ["wrong-entrance", (p) => (p.street_stairs[0]!.entrance = "B"), /street stair B: footprint .* must lie inside exactly one well of ENT-B/],
     ["short-passage", (p) => (p.entrances.find((e) => e.id === "ENT-F")!.passage[1]!.x1 = 80), /ENT-F: well .* is not inside its passage rects/],
     ["narrow-slab", (p) => (p.entrances.find((e) => e.id === "ENT-C")!.plinth![0]!.z1 = 1.8), /ENT-C: railed well or canopy .* is not on its street slab/],
-    ["lift-in-well", (p) => Object.assign(p.facilities.find((f) => f.id === "LFT-2")!, { x: -40, z: 22.3 }), /LFT-2: footprint .* must lie inside the passage rects, clear of the wells/],
+    ["lift-in-well", (p) => Object.assign(p.facilities.find((f) => f.id === "LFT-2")!, { x: -15, z: 22.3 }), /LFT-2: footprint .* must lie inside the passage rects, clear of the wells/],
     ["post-on-railing", (p) => (p.entrances.find((e) => e.id === "ENT-F")!.canopies![0]!.z1 = 21.75), /ENT-F: canopy post .* stands in a well or its railing/],
   ];
   for (const [name, edit, msg] of cases) {

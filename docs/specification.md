@@ -153,8 +153,8 @@ There is one frame, for `params/shell.yaml`, `params/signage.yaml`, `work/raw/`,
 of the road, D, E and F on the east side. Track 1 is west, track 2 east (`platform/docs/research/station-mirror.md`).
 
 - **From the station plan of the business site**, traced ("layout v2 trace" in the file): the box, the hall, the corridor, the rooms, the gates,
-  the platform with its stairs and lift, and Entrances B, E and F.
-- **From the public map** ("map of 24 December 2026" in the file, with the number of the way): where Entrances A, C and D stand. The map is
+  the platform with its stairs and lift, and Entrances B and F.
+- **From the public map** ("map of 24 December 2026" in the file, with the number of the way): where Entrances A, C, D and E and the lift of D and E stand. The map is
   OpenStreetMap, © OpenStreetMap contributors; `platform/docs/research/street-reality.md` has the measurements.
 - **Before batch A7.3** the file held the trace as it was drawn, with east and west exchanged above the platform, and two scripts turned the
   built file over and moved three entrances. A `work/raw/shell.glb` from before that batch is still in the old frame, so `make optimize` must
