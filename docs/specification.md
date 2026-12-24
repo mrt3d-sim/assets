@@ -39,7 +39,7 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   exposed side carries a glass balustrade with a top rail (`SHELL-glass` / `SHELL-steel`, 1.1 m over the nosings) up
   to the ceiling, where the side of the opening becomes the wall; every side carries a handrail (`SHELL-steel`,
   0.9 m, level over landings and 0.3 m past both ends). The Entrance C stair fills its passage from wall to wall (`enclosed`) and runs from the
-  south wall of its link through the box roof and the road slab, both open over it, up to the middle of the road. Its canopy covers the whole slab, for `?world=0`, where the viewer builds no glass house.
+  south wall of its link through the box roof and the road slab, both open over it, up to the middle of the road. Its canopy covers only the landing at the top, as at D, E and F: over the whole stair it would take the light from its foot.
   `SHELL-tactile` (`mat.queue-line` yellow): a 0.6 m tactile warning strip across every stair and escalator,
   0.3 m beyond its bottom and top end, 10 mm proud of the floor. Concourse and passage floors
   (`mat.floor-concourse`): light warm-grey granite base-colour texture (`floor_texture`, 4 x 4 tiles of 0.6 m with

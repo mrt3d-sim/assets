@@ -676,7 +676,7 @@ facilities:
   - {id: ESC-C3, kind: escalator, level: concourse, x: -74.4, z: 21.46, length: 21, width: 1.6, rotation_deg: 180,
      assumption: "Entrance D strip, layout v2 trace of the station plan (header mapping), place along x: map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755860; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: ESC-C4, kind: escalator, level: concourse, x: -14.6, z: 21.0, length: 21, width: 1.6, rotation_deg: 0,
-     assumption: "Entrance E strip, head in line with STR-C3's; its side from the layout v2 trace of the station plan (header mapping), still open: to exchange the two change only z, 23.44 here and 21.4 for STR-C3; pending owner site check (PRD Conventions, dossier Open question 7)"}
+     assumption: "Entrance E strip, head in line with STR-C3's; its side from the layout v2 trace of the station plan (header mapping), to be settled before the bake: to exchange the two change only z, 23.44 here and 21.4 for STR-C3; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: STR-C1, kind: stair, level: concourse, x: -153.5, z: -21.46, length: 21.6, width: 2.4, rotation_deg: 180,
      assumption: "Entrance A arm, the east side of its well, head in line with ESC-C1's; place along x and side: map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755844; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: STR-C2, kind: stair, level: concourse, x: 34.1, z: -35.7, length: 21.6, width: 2.4, rotation_deg: 90,
@@ -778,7 +778,7 @@ entrances:
     plinth:
       - {x0: -156.7, x1: -130.4, z0: -0.95, z1: 2.05, assumption: "slab round the stair on the road, wall_thickness wider than it on both sides; ends assumed"}
     canopies:
-      - {x0: -156.7, x1: -130.4, z0: -0.95, z1: 2.05, assumption: "canopy over the whole slab, because beside the stair there is no room for a post; the real roof is a glass house, which the viewer builds"}
+      - {x0: -156.7, x1: -153.0, z0: -0.95, z1: 2.05, assumption: "canopy over the landing at the top of the stair, as at D, E and F; over the whole stair it would take the light from its foot. The real roof is a glass house, which the viewer builds"}
   - id: ENT-D
     x: -86.4
     z: 21.46
