@@ -44,6 +44,10 @@ is slow because the station shell's lightmap is baked with Cycles; that bake alo
 the maintainer's MacBook, so plan for roughly an hour for the whole rebuild. `make check` and the
 committed `dist/` need no Blender at all. Full prerequisites: [`SETUP.md`](SETUP.md).
 
+`make optimize` starts that bake too when a source of the shell is newer than `work/raw/shell.glb`, for example after a pull. When the
+station itself is the same (`make dry-run` shows it, all but lamps and colours), run `touch work/raw/shell.glb` once before it
+([why](docs/specification.md#dry-run-of-the-bake)). `make all` always bakes.
+
 Preview page: serve the repo root with any static file server and open the station preview, which loads
 `dist/manifest.json` (three.js from a CDN, so it needs internet access):
 
@@ -91,6 +95,7 @@ it is produced by script, with no manual Blender or After Effects step:
 
 ```bash
 make all      # params, shell, placeholders, scripted-props, signage, splash, logo, optimize, manifest, budget (from committed inputs)
+make dry-run  # Blender, about a minute: the station shell without its light; prints what moves against dist/ and how long a bake would take
 make scripted-props          # Blender: scripted props and composite parts from params/props.yaml into the build folder, then scripts/compose.ts (ratangga-head = body + nose)
 make check    # no Blender: validate dist/manifest.json (schema, files, bytes) and the budget
 make clean    # remove the build folder (WORK, default work) and dist/

@@ -1,6 +1,7 @@
 """Blender-version-specific calls (Blender 5.3). The only module touching operator signatures."""
 
 import math
+import os
 
 import bmesh
 import bpy
@@ -172,7 +173,10 @@ def ray_hit(origin: tuple[float, float, float], direction: tuple[float, float, f
 
 
 def bake_diffuse_light(objects: list[bpy.types.Object], uv_layer: str, margin_px: int) -> None:
-    """Bake diffuse direct + indirect light (no albedo) into each material's active image node."""
+    """Bake diffuse direct + indirect light (no albedo) into each material's active image node. The only call of
+    Cycles: with NO_BAKE set (`make dry-run`, every test) nothing can render light."""
+    if os.environ.get("NO_BAKE"):
+        raise RuntimeError("NO_BAKE is set: this run must not bake light")
     _select_only(objects)
     result = bpy.ops.object.bake(
         type="DIFFUSE",
