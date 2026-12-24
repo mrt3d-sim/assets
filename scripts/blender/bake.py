@@ -3,15 +3,18 @@
 Per level: a box-projected `UVMap` (TEXCOORD_0, metres) and a smart-projected `UVMap_lightmap`
 (TEXCOORD_1) shared by every lightmapped mesh of the level. The meshes are first split at `lightmap.island_cuts_x`
 (no island spans the box, which would cap the texel density), and hidden faces (flush against geometry or facing
-out of the model) are collapsed to no area before the islands are repacked to fill the atlas. Then one Cycles DIFFUSE (direct + indirect,
-no albedo) bake into a float image, scaled by `lightmap.exposure`, quantised to 8 bit and saved as
+out of the model) are collapsed to no area before the islands are repacked to fill the atlas. Then a Cycles DIFFUSE (direct + indirect,
+no albedo) bake, zone by zone into one float image, scaled by `lightmap.exposure`, quantised to 8 bit and saved as
 `lightmap-<level>.png` (linear, Non-Color). With `lightmap.denoise`, OIDN runs on the float bake first. scripts/lightmap.ts embeds it as occlusionTexture.
+After each zone the float image is stored in `zones/` beside the PNGs, and a bake that was stopped goes on from there.
 Material extras: lightMap (image name), lightMapTexCoord (1), lightMapExposure (the scale applied).
 
 DIFFUSE light without colour, not COMBINED: COMBINED multiplies in the albedo, which the viewer
 applies again (glTF occlusion / three.js lightMap both multiply the lit base colour).
 """
 
+import hashlib
+import json
 import sys
 import time
 from pathlib import Path
@@ -30,6 +33,8 @@ Params = dict[str, Any]
 
 BASE_UV = "UVMap"
 LIGHTMAP_UV = "UVMap_lightmap"
+# Read at the start: a script that is edited while the bake runs is not the one that makes the light.
+SCRIPTS = "".join(path.read_text(encoding="utf-8") for path in sorted(Path(__file__).resolve().parent.glob("*.py")))
 
 
 def image_name(level: str) -> str:
@@ -125,6 +130,8 @@ def layout_lightmaps(p: Params, levels: dict[str, list[bpy.types.Object]]) -> di
     hidden faces of each object."""
     lm = p["lightmap"]
     margin = 2 * lm["margin_px"] / lm["size"]
+    if hall_x0(p) not in lm["island_cuts_x"]["concourse"]:
+        raise ValueError(f"lightmap.island_cuts_x: no cut at the hall's south wall x {hall_x0(p)}, so an island would lie in two zones of the bake")
     for level, objects in levels.items():
         cut_islands(objects, lm["island_cuts_x"][level])
         add_uv_layers(objects)
@@ -138,6 +145,10 @@ def layout_lightmaps(p: Params, levels: dict[str, list[bpy.types.Object]]) -> di
     return without_light
 
 
+def hall_x0(p: Params) -> float:
+    return next(r["x0"] for r in p["concourse"]["public"] if r["name"] == "hall")
+
+
 def zone_of(p: Params, level: str, name: str, x: float) -> str:
     """Zone of a lightmapped face with its centre at x: the platform level, and of the concourse level the entrances
     (street) and the box south of the hall (corridor) and from there on (hall)."""
@@ -145,7 +156,7 @@ def zone_of(p: Params, level: str, name: str, x: float) -> str:
         return "platform"
     if name.startswith("SHELL-passage-"):
         return "street"
-    return "corridor" if x < next(r["x0"] for r in p["concourse"]["public"] if r["name"] == "hall") else "hall"
+    return "corridor" if x < hall_x0(p) else "hall"
 
 
 def area_2d(pts: list[Vector]) -> float:
@@ -171,12 +182,47 @@ def zone_report(p: Params, levels: dict[str, list[bpy.types.Object]], without_li
     return zones
 
 
-def bake_level(level: str, objects: list[bpy.types.Object], lm: Params, out_dir: Path) -> Path:
-    size, margin = lm["size"], lm["margin_px"]
+def bake_key(p: Params) -> str:
+    """Another one for other parameters, Blender scripts or Blender version: all that the light depends on."""
+    return hashlib.sha256((json.dumps(p, sort_keys=True) + compat.blender_version() + SCRIPTS).encode()).hexdigest()[:16]
+
+
+def bake_zone(p: Params, level: str, zone: str, objects: list[bpy.types.Object]) -> None:
+    """Bake the faces of one zone into the atlas. For that time the lightmap UVs of the others lie outside of it, where
+    nothing is baked: the scene stays whole for the light."""
+    outside = {obj: [poly for poly in obj.data.polygons if zone_of(p, level, obj.name, poly.center.x) != zone] for obj in objects}
+    baked = [obj for obj in objects if len(outside[obj]) < len(obj.data.polygons)]
+    layout = {obj: [tuple(corner.uv) for corner in obj.data.uv_layers[LIGHTMAP_UV].data] for obj in baked}
+    for obj in baked:
+        for poly in outside[obj]:
+            for li in poly.loop_indices:
+                obj.data.uv_layers[LIGHTMAP_UV].data[li].uv = (-1.0, -1.0)
+    compat.bake_diffuse_light(baked, LIGHTMAP_UV, p["lightmap"]["margin_px"])
+    for obj in baked:
+        for corner, uv in zip(obj.data.uv_layers[LIGHTMAP_UV].data, layout[obj]):
+            corner.uv = uv
+
+
+def bake_level(p: Params, level: str, objects: list[bpy.types.Object], out_dir: Path) -> Path:
+    lm = p["lightmap"]
+    size = lm["size"]
     image = bpy.data.images.new(image_name(level), size, size, alpha=False, float_buffer=True)
     image.colorspace_settings.name = "Non-Color"
     added = attach_bake_target(objects, image)
-    compat.bake_diffuse_light(objects, LIGHTMAP_UV, margin)
+    for zone in sorted({zone_of(p, level, obj.name, poly.center.x) for obj in objects for poly in obj.data.polygons}):
+        stored = out_dir / "zones" / f"{zone}-{bake_key(p)}.exr"
+        if stored.exists():
+            compat.load_exr(image, str(stored.resolve()))
+            print(f"shell: {level}: {zone} kept from an earlier run", flush=True)
+            continue
+        print(f"shell: {level}: {zone} started", flush=True)
+        start = time.monotonic()
+        bake_zone(p, level, zone, objects)
+        stored.parent.mkdir(exist_ok=True)
+        unfinished = stored.with_suffix(".tmp")
+        compat.save_exr(image, str(unfinished.resolve()))
+        unfinished.replace(stored)
+        print(f"shell: {level}: {zone} done in {time.monotonic() - start:.1f} s", flush=True)
     for mat, node in added:
         mat.node_tree.nodes.remove(node)
         mat["lightMap"] = image_name(level)
@@ -199,8 +245,11 @@ def bake_lightmaps(p: Params, levels: dict[str, list[bpy.types.Object]], out_dir
     lm = p["lightmap"]
     world = p["lighting"]["world"]
     compat.set_world(hex_to_linear(world["colour"]), world["strength"])
+    old = [path.name for path in (out_dir / "zones").glob("*.exr") if bake_key(p) not in path.name]
+    if old:
+        print(f"shell: {len(old)} stored zones do not count: the parameters, the scripts or Blender have changed since", flush=True)
     for level in sorted(levels):
         compat.configure_cycles_bake(lm["seed"], lm["samples"][level], lm["bounces"])
         start = time.monotonic()
-        path = bake_level(level, levels[level], lm, out_dir)
+        path = bake_level(p, level, levels[level], out_dir)
         print(f"shell: baked {path} in {time.monotonic() - start:.1f} s", flush=True)
