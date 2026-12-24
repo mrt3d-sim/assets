@@ -310,6 +310,16 @@ test("rails: top at -bed_depth on both tracks, nothing above the car floor line"
   for (const name of ["SHELL-trackbed-1", "SHELL-trackbed-2"]) assert.ok(nodeBounds(doc, name).max[1]! < railTop, `${name} above rail top`);
 });
 
+// The stairs have no lightmap, so the side of one is a flat grey surface: a way must end at a wall in front of it.
+test("Entrance F: the way in ends at a wall, not at the side of its stair", { skip: noShell }, async () => {
+  const doc = await readGlb(SHELL);
+  for (const name of ["F-drop", "F-walk"]) {
+    const r = params.entrances.flatMap((e) => e.passage).find((q) => q.name === name)!;
+    const from = [(r.x0 + r.x1) / 2, 9.5, (r.z0 + r.z1) / 2] as const;
+    assert.equal(rayZ(doc, "SHELL-passage-walls", ...from, 1).toFixed(3), r.z1.toFixed(3), `${name}: no wall at its south side`);
+  }
+});
+
 // shell.py passage_strip: passages carry an LED row on each rect's centreline along its walking direction (along Z
 // where the rect reaches a long box wall, else its longer side; else they bake dark), cut over the wells and street lifts.
 // Where a well lies on the centreline and leaves 1 m or more beside it, the row hangs there, uncut.
