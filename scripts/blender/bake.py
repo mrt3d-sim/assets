@@ -83,9 +83,9 @@ def hidden(poly: bpy.types.MeshPolygon, mesh: bpy.types.Mesh, eps: float) -> boo
     return True
 
 
-def collapse_hidden(objects: list[bpy.types.Object], eps: float) -> int:
+def collapse_hidden(objects: list[bpy.types.Object], eps: float) -> dict[str, set[int]]:
     """Map the lightmap UVs of every hidden face onto one tiny shared square: packing merges them into a single
-    island, so they take no atlas area. Returns the number of hidden faces."""
+    island, so they take no atlas area. Returns the numbers of the hidden faces of each object."""
     corners = ((0.0, 0.0), (1e-4, 0.0), (1e-4, 1e-4), (0.0, 1e-4))
     faces = [(obj, [poly for poly in obj.data.polygons if hidden(poly, obj.data, eps)]) for obj in objects]
     for obj, polys in faces:
@@ -93,7 +93,7 @@ def collapse_hidden(objects: list[bpy.types.Object], eps: float) -> int:
         for poly in polys:
             for k, li in enumerate(poly.loop_indices):
                 layer.data[li].uv = corners[k % 4]
-    return sum(len(polys) for _, polys in faces)
+    return {obj.name: {poly.index for poly in polys} for obj, polys in faces}
 
 
 def attach_bake_target(objects: list[bpy.types.Object], image: bpy.types.Image) -> list[tuple[bpy.types.Material, bpy.types.Node]]:
@@ -120,12 +120,59 @@ def write_png(src: bpy.types.Image, exposure: float, path: Path) -> None:
     bpy.data.images.remove(out)
 
 
+def layout_lightmaps(p: Params, levels: dict[str, list[bpy.types.Object]]) -> dict[str, set[int]]:
+    """Cut and unwrap the lightmapped meshes and pack one atlas per level; no light yet. Returns the numbers of the
+    hidden faces of each object."""
+    lm = p["lightmap"]
+    margin = 2 * lm["margin_px"] / lm["size"]
+    for level, objects in levels.items():
+        cut_islands(objects, lm["island_cuts_x"][level])
+        add_uv_layers(objects)
+    without_light: dict[str, set[int]] = {}
+    for level, objects in sorted(levels.items()):
+        compat.smart_project(objects, LIGHTMAP_UV, lm["uv_angle_limit_deg"], margin)
+        collapsed = collapse_hidden(objects, lm["hidden_face_eps"])
+        compat.pack_islands(objects, LIGHTMAP_UV, margin)
+        print(f"shell: {level}: {sum(map(len, collapsed.values()))} hidden faces without lightmap area", flush=True)
+        without_light |= collapsed
+    return without_light
+
+
+def zone_of(p: Params, level: str, name: str, x: float) -> str:
+    """Zone of a lightmapped face with its centre at x: the platform level, and of the concourse level the entrances
+    (street) and the box south of the hall (corridor) and from there on (hall)."""
+    if level == "platform":
+        return "platform"
+    if name.startswith("SHELL-passage-"):
+        return "street"
+    return "corridor" if x < next(r["x0"] for r in p["concourse"]["public"] if r["name"] == "hall") else "hall"
+
+
+def area_2d(pts: list[Vector]) -> float:
+    return abs(sum(a.x * b.y - b.x * a.y for a, b in zip(pts, pts[1:] + pts[:1]))) / 2
+
+
+def zone_report(p: Params, levels: dict[str, list[bpy.types.Object]], without_light: dict[str, set[int]]) -> dict[str, Params]:
+    """Per zone: its level, faces, hidden faces, lit area (m2) and texels of the atlas."""
+    size = p["lightmap"]["size"]
+    zones: dict[str, Params] = {}
+    for level, objects in levels.items():
+        for obj in objects:
+            uvs = obj.data.uv_layers[LIGHTMAP_UV].data
+            for poly in obj.data.polygons:
+                name = zone_of(p, level, obj.name, poly.center.x)
+                zone = zones.setdefault(name, {"level": level, "faces": 0, "hiddenFaces": 0, "litM2": 0.0, "texels": 0.0})
+                zone["faces"] += 1
+                if poly.index in without_light[obj.name]:
+                    zone["hiddenFaces"] += 1
+                    continue
+                zone["litM2"] += poly.area
+                zone["texels"] += area_2d([uvs[li].uv for li in poly.loop_indices]) * size * size
+    return zones
+
+
 def bake_level(level: str, objects: list[bpy.types.Object], lm: Params, out_dir: Path) -> Path:
     size, margin = lm["size"], lm["margin_px"]
-    compat.smart_project(objects, LIGHTMAP_UV, lm["uv_angle_limit_deg"], 2 * margin / size)
-    n = collapse_hidden(objects, lm["hidden_face_eps"])
-    compat.pack_islands(objects, LIGHTMAP_UV, 2 * margin / size)
-    print(f"shell: {level}: {n} hidden faces without lightmap area", flush=True)
     image = bpy.data.images.new(image_name(level), size, size, alpha=False, float_buffer=True)
     image.colorspace_settings.name = "Non-Color"
     added = attach_bake_target(objects, image)
@@ -148,12 +195,10 @@ def bake_level(level: str, objects: list[bpy.types.Object], lm: Params, out_dir:
 
 
 def bake_lightmaps(p: Params, levels: dict[str, list[bpy.types.Object]], out_dir: Path) -> None:
+    """The light, one PNG per level, on the atlases of layout_lightmaps."""
     lm = p["lightmap"]
     world = p["lighting"]["world"]
     compat.set_world(hex_to_linear(world["colour"]), world["strength"])
-    for level, objects in levels.items():
-        cut_islands(objects, lm["island_cuts_x"][level])
-        add_uv_layers(objects)
     for level in sorted(levels):
         compat.configure_cycles_bake(lm["seed"], lm["samples"][level], lm["bounces"])
         start = time.monotonic()
