@@ -22,7 +22,7 @@ All implemented. Dimension-critical props, both train cars included, are scripte
 committed Tripo3D models (`raw/props/*.glb`): bench, ticket machine, waste bin, planter, service booth, extinguisher
 cabinet, platform bench and the crowd figures. The Tripo3D head-car nose was rejected; the nose is scripted.
 
-- `make shell` — run the Blender script on `params/shell.yaml`, export raw shell glTF (ASSET-01, ASSET-02)
+- `make shell` — run the Blender script on `params/shell.yaml`, export raw shell glTF (ASSET-01, ASSET-02). Bakes zone by zone; after a stop the same command goes on after the last finished zone
 - `make dry-run` — all of `make shell` but the light, about a minute: per zone what moves against `dist/` and how long a bake would take. It cannot bake
 - `make props` — run recorded Tripo3D generation configs (ASSET-03); not part of the rebuild
 - `make scripted-props` — Blender: dimension-critical props (sign-frame, psd-panel, ticket-gate, escalator, ratangga-middle, ratangga-head body + scripted nose parts) from `params/props.yaml`, then `scripts/compose.ts` joins ratangga-head = body + nose (Tripo3D nose if `raw/props/ratangga-head-nose.glb` exists)
@@ -36,7 +36,7 @@ cabinet, platform bench and the crowd figures. The Tripo3D head-car nose was rej
 - `make check` — validate committed manifest and budget, no Blender
 - `make test` — unit tests. A test can never start a shell bake (about 45 minutes): `make shell` refuses under a test, and the shell tests
   read `work/raw/shell.glb` or `SHELL_GLB=<path>`; run `make shell` first after a change of the shell. Heavy files, with short Blender runs:
-  `tests/shell.test.ts`, `tests/optimize.test.ts`, `tests/scripted.test.ts` and `tests/placeholders.test.ts`. When several sessions run on
+  `tests/shell.test.ts`, `tests/bake.test.ts`, `tests/optimize.test.ts`, `tests/scripted.test.ts` and `tests/placeholders.test.ts`. When several sessions run on
   one machine, only one of them may run these, `make test`, `make all` or `make reproducible` at a time. The other test files are light.
 - `make reproducible` — two clean `make all`, manifests must match (NFR-21); bakes twice, by hand only
 - `bash ../platform/scripts/check-secrets.sh .` — run before every commit
