@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 14963181,
+  "payloadBytes": 14976141,
   "assets": [
     {
       "id": "shell",
@@ -107,8 +107,8 @@
         {
           "level": 0,
           "path": "signage.glb",
-          "bytes": 238588,
-          "triangles": 124,
+          "bytes": 251548,
+          "triangles": 132,
           "simplifier": {
             "mode": "none",
             "error": null,
@@ -136,6 +136,8 @@
         "SIGN-info-2",
         "SIGN-lift-1",
         "SIGN-lift-2",
+        "SIGN-lift-3",
+        "SIGN-lift-4",
         "SIGN-nursing",
         "SIGN-platform-1",
         "SIGN-platform-2",
