@@ -1,6 +1,7 @@
 // Deterministic texture edits for generated props (props/<id>.yaml texture_edits), applied by scripts/optimize.ts
 // to the raw textures before KTX2 encoding. The raw GLB stays as generated; the manifest records `note`.
-import type { Document, Texture, Transform } from "@gltf-transform/core";
+// And one edit of the shell's lightmap, lightHiddenFaces.
+import type { Document, Texture, Transform, vec2, vec3 } from "@gltf-transform/core";
 import sharp from "sharp";
 
 export type Rect = [x: number, y: number, w: number, h: number];
@@ -108,5 +109,46 @@ export function applyTextureEdits(e: TextureEdits): Transform {
       if (e.panels && slots(doc, t).includes("metallicRoughnessTexture")) clampPanels(d, W, H, e.panels);
       t.setImage(new Uint8Array(await sharp(d, { raw: { width: W, height: H, channels: 4 } }).png().toBuffer())).setMimeType("image/png");
     }
+  };
+}
+
+// bake.py shrinks the faces that nobody should see to one square of a quarter texel. All of them are baked into it and the last one decides its
+// light: that of the world if it looks out of the model, black if it lies against something solid, as in the bake of 25 December 2026. The floor
+// views do show one of those faces, the outer edge of the slab. This is the light of the bake before. Not for the platform: its hidden faces
+// have been black in every bake.
+const HIDDEN_LIGHT = [178, 183, 191, 255];
+const HIDDEN_MARGIN = 4; // a card reads one texel beside the square, and that texel's block of 4 x 4 reaches at most 3 further
+
+export function lightHiddenFaces(lightmap: string): Transform {
+  return async (doc: Document): Promise<void> => {
+    const tex = doc.getRoot().listTextures().find((t) => t.getName() === lightmap);
+    const img = tex?.getImage();
+    if (!tex || !img) return;
+    const { data, info } = await sharp(img).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const d = new Uint8Array(data);
+    const us: number[] = [];
+    const vs: number[] = [];
+    for (const prim of doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives())) {
+      if (prim.getMaterial()?.getOcclusionTexture() !== tex) continue;
+      const [pos, uv, idx] = [prim.getAttribute("POSITION")!, prim.getAttribute("TEXCOORD_1")!, prim.getIndices()!];
+      for (let i = 0; i < idx.getCount(); i += 3) {
+        const ids = [0, 1, 2].map((k) => idx.getScalar(i + k));
+        const [a, b, c] = ids.map((j) => pos.getElement(j, [0, 0, 0])) as [vec3, vec3, vec3];
+        const [ta, tb, tc] = ids.map((j) => uv.getElement(j, [0, 0])).map(([u, v]) => [u! * info.width, v! * info.height]) as [vec2, vec2, vec2];
+        const [p, q] = [b.map((x, k) => x - a[k]!), c.map((x, k) => x - a[k]!)] as [vec3, vec3];
+        const metres = Math.hypot(p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]) / 2;
+        const texels = Math.abs((tb[0] - ta[0]) * (tc[1] - ta[1]) - (tc[0] - ta[0]) * (tb[1] - ta[1])) / 2;
+        if (metres < 0.01 || texels > metres / 2) continue; // a face that is seen has 49 texels a square metre or more
+        us.push(ta[0], tb[0], tc[0]);
+        vs.push(ta[1], tb[1], tc[1]);
+      }
+    }
+    if (us.length === 0) return;
+    const [x0, x1, y0, y1] = [Math.min(...us), Math.max(...us), Math.min(...vs), Math.max(...vs)];
+    if (x1 - x0 > 1 || y1 - y0 > 1) throw new Error(`${lightmap}: hidden faces in more than one place`);
+    for (let y = Math.max(0, Math.floor(y0) - HIDDEN_MARGIN); y <= Math.min(info.height - 1, Math.floor(y1) + HIDDEN_MARGIN); y++) {
+      for (let x = Math.max(0, Math.floor(x0) - HIDDEN_MARGIN); x <= Math.min(info.width - 1, Math.floor(x1) + HIDDEN_MARGIN); x++) d.set(HIDDEN_LIGHT, (y * info.width + x) * 4);
+    }
+    tex.setImage(new Uint8Array(await sharp(d, { raw: { width: info.width, height: info.height, channels: 4 } }).png().toBuffer())).setMimeType("image/png");
   };
 }

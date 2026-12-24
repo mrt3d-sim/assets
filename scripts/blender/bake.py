@@ -125,6 +125,74 @@ def write_png(src: bpy.types.Image, exposure: float, path: Path) -> None:
     bpy.data.images.remove(out)
 
 
+def face_texels(objects: list[bpy.types.Object], size: int) -> np.ndarray:
+    """The texels whose centre lies on a face; the other lit ones are the margin that the bake lays around every island. A face between two rows
+    of centres counts with every texel that it touches, because the bake lights those too: without them the narrow rims went black."""
+    on = np.zeros((size, size), dtype=bool)
+    for obj in objects:
+        mesh = obj.data
+        uvs = np.empty(len(mesh.loops) * 2, dtype=np.float32)
+        mesh.uv_layers[LIGHTMAP_UV].data.foreach_get("uv", uvs)
+        corners = np.empty(len(mesh.loop_triangles) * 3, dtype=np.int32)
+        mesh.loop_triangles.foreach_get("loops", corners)
+        for tri in uvs.reshape(-1, 2)[corners].reshape(-1, 3, 2).astype(np.float64) * size:
+            (x0, y0), (x1, y1) = np.floor(tri.min(0)).astype(int), np.ceil(tri.max(0)).astype(int)
+            x, y = np.meshgrid(np.arange(x0, x1) + 0.5, np.arange(y0, y1) + 0.5)
+            side = [(b[0] - a[0]) * (y - a[1]) - (x - a[0]) * (b[1] - a[1]) for a, b in zip(tri, np.roll(tri, -1, 0))]
+            inside = (np.min(side, 0) >= 0) | (np.max(side, 0) <= 0)
+            on[y0:y1, x0:x1] |= inside if inside.any() else True
+    return on
+
+
+def noisy_margin(light: np.ndarray, face: np.ndarray, reach: int, rng: np.random.Generator) -> np.ndarray:
+    """The light on the texels `face`, and round them, `reach` far, that of texels picked at random just inside the edge: straight inwards, up to
+    two deep and two to a side. So a lamp that ends at the edge goes on as a line; picked from further away it lights the ceiling beside it."""
+    light = np.where(face[..., None], light, 0)
+    for axis in (0, 1):
+        step = np.zeros(face.shape, dtype=int)  # along the axis to the nearest face
+        for far in range(reach, 0, -1):
+            for way in (-far, far):
+                step[np.roll(face, -way, axis)] = way
+        margin = ~face & (step != 0)
+        at = np.argwhere(margin)
+        for _ in range(60):
+            pick = at.copy()
+            inwards = step[tuple(at.T)]
+            pick[:, axis] += inwards + np.sign(inwards) * rng.integers(0, 2, len(at))
+            pick[:, 1 - axis] += rng.integers(-2, 2, len(at), endpoint=True)
+            hit = face[tuple(pick.T)]
+            light[tuple(at[hit].T)] = light[tuple(pick[hit].T)]
+            at = at[~hit]
+        face = face | margin
+    return light
+
+
+def denoise(image: bpy.types.Image, face: np.ndarray, lm: Params, tmp_exr: Path) -> None:
+    """The float bake without its noise. The margin of the bake repeats the noise at the edge of an island in streaks, and OIDN takes those for a
+    pattern: they stay as stains along every edge and all over a strip of a few texels. So up to the next island (2 x margin) it gets more of
+    the same noise instead, and the light is the mean of `lm["denoise"]` times, each with another pick."""
+    margin, runs = lm["margin_px"], lm["denoise"]
+    pad = 2 * margin + 2
+    inner = (slice(pad, -pad),) * 2
+    baked = np.empty(len(image.pixels), dtype=np.float32)
+    image.pixels.foreach_get(baked)
+    baked = np.pad(baked.reshape(*face.shape, 4), ((pad, pad), (pad, pad), (0, 0)))
+    face = np.pad(face, pad)
+    rng = np.random.default_rng(lm["seed"])
+    light, once = np.zeros_like(baked[inner]), np.empty(len(image.pixels), dtype=np.float32)
+    for _ in range(runs):
+        image.pixels.foreach_set(noisy_margin(baked, face, 2 * margin, rng)[inner].ravel())
+        result = compat.denoise(image, str(tmp_exr.resolve()))
+        result.pixels.foreach_get(once)
+        light += once.reshape(light.shape) / runs
+        bpy.data.images.remove(result)
+    tmp_exr.unlink()
+    for axis in (0, 1) * margin:
+        face = face | np.roll(face, 1, axis) | np.roll(face, -1, axis)
+    light[~face[inner]] = 0
+    image.pixels.foreach_set(light.ravel())
+
+
 def layout_lightmaps(p: Params, levels: dict[str, list[bpy.types.Object]]) -> dict[str, set[int]]:
     """Cut and unwrap the lightmapped meshes and pack one atlas per level; no light yet. Returns the numbers of the
     hidden faces of each object."""
@@ -230,11 +298,7 @@ def bake_level(p: Params, level: str, objects: list[bpy.types.Object], out_dir: 
         mat["lightMapExposure"] = lm["exposure"]
     path = out_dir / f"{image_name(level)}.png"
     if lm["denoise"]:
-        exr = out_dir / f"{image_name(level)}.denoise.exr"
-        denoised = compat.denoise(image, str(exr.resolve()))
-        exr.unlink()
-        bpy.data.images.remove(image)
-        image = denoised
+        denoise(image, face_texels(objects, size), lm, out_dir / f"{image_name(level)}.denoise.exr")
     write_png(image, lm["exposure"], path)
     bpy.data.images.remove(image)
     return path

@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Document } from "@gltf-transform/core";
 import sharp from "sharp";
-import { type TextureEdits, applyTextureEdits, clampPanels, fillRect, validateTextureEdits } from "../scripts/texture-edit.ts";
+import { type TextureEdits, applyTextureEdits, clampPanels, fillRect, lightHiddenFaces, validateTextureEdits } from "../scripts/texture-edit.ts";
+import { bakedShell } from "./baked-shell.ts";
 
 const W = 6;
 const H = 6;
@@ -88,4 +89,26 @@ test("applyTextureEdits refuses a texture of another size than the edits were ma
   const doc = new Document();
   doc.createMaterial("m").setBaseColorTexture(doc.createTexture("c").setMimeType("image/png").setImage(await png(image(() => [1, 1, 1]))));
   await assert.rejects(doc.transform(applyTextureEdits({ note: "n", size: [4096, 4096] })), /6x6.*4096x4096/);
+});
+
+test("the hidden faces of a lightmap get light where the last one baked left their square black, and nothing else changes", async () => {
+  const doc = await bakedShell("lightmap-concourse");
+  await doc.transform(lightHiddenFaces("lightmap-concourse"));
+  const { data, info } = await sharp(doc.getRoot().listTextures()[0]!.getImage()!).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  for (let y = 0; y < info.height; y++) {
+    for (let x = 0; x < info.width; x++) {
+      const square = x >= 16 && x <= 24 && y >= 8 && y <= 16;
+      const light = square ? [178, 183, 191] : x < 8 && y < 8 ? [50, 50, 50] : [0, 0, 0];
+      assert.deepEqual([...data.subarray((y * info.width + x) * 4, (y * info.width + x) * 4 + 3)], light, `texel ${x},${y}`);
+    }
+  }
+});
+
+test("lightHiddenFaces leaves the other level alone and refuses hidden faces in two places", async () => {
+  const other = await bakedShell("lightmap-platform");
+  const before = other.getRoot().listTextures()[0]!.getImage()!;
+  await other.transform(lightHiddenFaces("lightmap-concourse"));
+  assert.deepEqual(other.getRoot().listTextures()[0]!.getImage(), before);
+  const two = await bakedShell("lightmap-concourse", [[20.6, 12.6], [28.6, 4.6]]);
+  await assert.rejects(two.transform(lightHiddenFaces("lightmap-concourse")), /lightmap-concourse: hidden faces in more than one place/);
 });

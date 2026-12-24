@@ -98,11 +98,14 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   (`params/shell.yaml`); the lightmap bake uses the same colour. Floors, walls, ceilings and trackbeds carry a baked lightmap per level (`lightmap-platform`,
   `lightmap-concourse`): Cycles diffuse irradiance without albedo (256 spp on the concourse, 128 on the platform, fixed seed), denoised with OIDN on
   the float bake (`lightmap.denoise`; it gets an even albedo and normal wherever light falls, because with the light alone it takes noise for a
-  texture here and there and leaves it in patches), linear, multiplied by `lightmap.exposure` (16) and clamped to 1. Texel
+  texture here and there and leaves it in patches; and it gets noise like that of the face for the margin round every island, because the bake
+  repeats the noise of an edge there in streaks, which stayed as stains; the light is the mean of `lightmap.denoise` runs, eight), linear, multiplied by `lightmap.exposure` (16) and clamped to 1. Texel
   density: the meshes are split at `lightmap.island_cuts_x` (hall end walls,
   platform ends) so no UV island spans the 390 m box, faces that are flush against other geometry or look out of
   the model get no atlas area, and the islands are repacked to fill it: >= 7 px/m on every visible face (was 5.1;
-  tests/shell.test.ts also bounds grain and mottle on the passage and concourse walls). glTF has no lightmap slot, so it is stored as `occlusionTexture` on `TEXCOORD_1`, with
+  tests/shell.test.ts also bounds grain and mottle on the passage and concourse walls). The faces without area share one square of a quarter
+  texel, and the last of them to be baked decides its light; `make optimize` gives it an even light on the concourse, because the floor views show one of those faces, the
+  outer edge of the slab (`lightHiddenFaces` in scripts/texture-edit.ts). glTF has no lightmap slot, so it is stored as `occlusionTexture` on `TEXCOORD_1`, with
   material extras `{ "lightMap": "<image>", "lightMapTexCoord": 1, "lightMapExposure": 16 }`. Lightmapped
   materials are per-level copies named `<token>@<level>` with the token in extras `materialToken`. Stairs,
   baffles, PSD rails, LED strips, rails and railings are not lightmapped.

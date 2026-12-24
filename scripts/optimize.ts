@@ -13,7 +13,7 @@ import { scriptedPropIds } from "./lib/scripted.ts";
 import { loadSourced } from "./lib/sourced.ts";
 import type { Orientation, RawFront } from "./tripo/estimate.ts";
 import { type MeshEdits, thickenX } from "./mesh-edit.ts";
-import { type TextureEdits, applyTextureEdits } from "./texture-edit.ts";
+import { type TextureEdits, applyTextureEdits, lightHiddenFaces } from "./texture-edit.ts";
 import { loadPropSource } from "./tripo/studio.ts";
 
 export type AssetClass = "shell" | "signage" | "prop";
@@ -540,6 +540,7 @@ export async function optimizeAsset(
   const match = c.instance ? new RegExp(c.instance.match) : null;
   const names = doc.getRoot().listNodes().map((n) => n.getName());
   if (opts.textureEdits) await doc.transform(applyTextureEdits(opts.textureEdits));
+  if (cls === "shell") await doc.transform(lightHiddenFaces("lightmap-concourse"));
 
   if (c.dedup) await doc.transform(dedup({ keepUniqueNames: true }));
   if (c.weld) await doc.transform(weld());
