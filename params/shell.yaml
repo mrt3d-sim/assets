@@ -756,7 +756,7 @@ entrances:
       - {name: B-neck, x0: 51.2, x1: 63.64, z0: -17.85, z1: -9.7, assumption: "Entrance B neck through the -Z box wall, layout v2 trace"}
       - {name: B-forecourt, x0: 26.0, x1: 63.64, z0: -25.83, z1: -17.85, assumption: "Entrance B forecourt, layout v2 trace; from the neck's north side to past the escalator"}
       - {name: B-escalator, x0: 26.0, x1: 28.65, z0: -46.9, z1: -25.83, assumption: "Entrance B finger round ESC-C2; size assumed"}
-      - {name: B-lift, x0: 29.35, x1: 31.45, z0: -34.6, z1: -25.83, assumption: "Entrance B bay to LFT-3; size assumed"}
+      - {name: B-lift, x0: 29.35, x1: 31.45, z0: -34.7, z1: -25.83, assumption: "Entrance B bay to LFT-3; size assumed, 0.2 m behind the shaft so that no corner of its ceiling is smaller than a texel of the lightmap"}
       - {name: B-stair, x0: 32.5, x1: 35.7, z0: -46.9, z1: -25.83, assumption: "Entrance B finger round STR-C2; size assumed"}
     wells:
       - {x0: 27.0, x1: 28.6, z0: -46.5, z1: -25.5, assumption: "opening over ESC-C2 (its footprint)"}
