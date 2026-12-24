@@ -31,7 +31,7 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   open over each well (`entrances[].wells`, which hold the street escalators and stairs) and street lift.
   `SHELL-wells`: walls round each well and street lift from the passage ceiling top (15.5) to the plinth underside.
   `SHELL-street` has a node for each of its parts: `SHELL-plinths` over the passages, and where `entrances[].plinth` names another slab: round the stair of C in the road and under the house of B (top = street datum 18, 0.6 m thick, open
-  over wells and lifts), `SHELL-canopies` of the unstyled entrances D, E and F (corner posts and roof, top at 21.0), and those
+  over wells and lifts), `SHELL-canopies` of the unstyled entrances C, D, E and F (corner posts and roof, top at 21.0), and those
   under "World details". A viewer that draws its own street hides them by name. Stairs (`SHELL-stairs`, params `stair`) rise 8.0 m on the platform
   (STR-P, 17.1 m long) and 10.0 m to the street (STR-C and the plain Entrance C stair of `street_stairs`, 21.6 m):
   1/6 m risers, 0.3 m treads, flights of 12 risers with 1.2 m landings, solid down to the floor; grey stone treads
@@ -39,7 +39,7 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   exposed side carries a glass balustrade with a top rail (`SHELL-glass` / `SHELL-steel`, 1.1 m over the nosings) up
   to the ceiling, where the side of the opening becomes the wall; every side carries a handrail (`SHELL-steel`,
   0.9 m, level over landings and 0.3 m past both ends). The Entrance C stair fills its passage from wall to wall (`enclosed`) and runs from the
-  south wall of its link through the box roof and the road slab, both open over it, up to the middle of the road. It has no roof: with `?world=0` the viewer builds no glass house, so C stands open there until the next bake.
+  south wall of its link through the box roof and the road slab, both open over it, up to the middle of the road. Its canopy covers the whole slab, for `?world=0`, where the viewer builds no glass house.
   `SHELL-tactile` (`mat.queue-line` yellow): a 0.6 m tactile warning strip across every stair and escalator,
   0.3 m beyond its bottom and top end, 10 mm proud of the floor. Concourse and passage floors
   (`mat.floor-concourse`): light warm-grey granite base-colour texture (`floor_texture`, 4 x 4 tiles of 0.6 m with

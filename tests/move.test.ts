@@ -68,7 +68,7 @@ const plan = loadSourced(join(root, "params/shell.yaml")).plain as {
   entrance: { plinth_thickness: number };
   facilities: (Placed & { kind: string; level: string })[];
   street_stairs: Omit<Placed, "id">[];
-  entrances: { id: string; x: number; z: number; passage: Area[]; plinth?: Area[] }[];
+  entrances: { id: string; x: number; z: number; style?: string; passage: Area[]; plinth?: Area[]; canopies: Area[] }[];
 };
 const { concourse_ffl: floor, street_datum: street } = plan.levels;
 
@@ -130,7 +130,8 @@ test("committed shell: roofs and slabs of the entrances are nodes of their own, 
     assert.equal(node?.getParentNode()?.getName(), "SHELL-street", name);
   }
   const roofs = faces.filter((f) => f.node === "SHELL-canopies").flatMap((f) => f.corners.map((c) => c[0]));
-  assert.ok(roofs.length > 0 && Math.min(...roofs) > -92.5, "the roof over the old stair of C is gone, D's is the southernmost");
+  const planned = plan.entrances.filter((e) => !e.style).flatMap((e) => e.canopies.flatMap((c) => [c.x0, c.x1]));
+  assert.deepEqual([Math.min(...roofs), Math.max(...roofs)].map((x) => x.toFixed(1)), [Math.min(...planned), Math.max(...planned)].map((x) => x.toFixed(1)), "from the southernmost roof to the northernmost");
 });
 
 test("committed signs hang where params/signage.yaml has them", async () => {

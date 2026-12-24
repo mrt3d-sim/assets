@@ -777,6 +777,8 @@ entrances:
       - {x0: -152.8, x1: -131.2, z0: -0.65, z1: 1.75, assumption: "opening over the Entrance C street stair (its footprint), through the box roof and the road"}
     plinth:
       - {x0: -156.7, x1: -130.4, z0: -0.95, z1: 2.05, assumption: "slab round the stair on the road, wall_thickness wider than it on both sides; ends assumed"}
+    canopies:
+      - {x0: -156.7, x1: -130.4, z0: -0.95, z1: 2.05, assumption: "canopy over the whole slab, because beside the stair there is no room for a post; the real roof is a glass house, which the viewer builds"}
   - id: ENT-D
     x: -86.4
     z: 21.46
