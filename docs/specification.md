@@ -91,8 +91,9 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   platform facility footprint on the centreline plus 3 m (`end_clearance`): x -60..-42.91, -19.41..-15.13,
   8.37..15.36 and 44.22..60, part of
   `SHELL-platform-walls`; framed mirror panels on both faces in `SHELL-mirrors` (`mat.mirror`).
-- Shell lighting: `SHELL-led-strips` (platform edge rows, three concourse rows, one row on each
-  passage rect's centreline along its walking direction, cut over voids, rooms, wells and street lifts) uses the emissive `mat.led-strip` (6500 K, strength 2.0
+- Shell lighting: `SHELL-led-strips` (platform edge rows, three concourse rows, one row in each
+  passage rect along its walking direction, cut over voids, rooms, wells and street lifts; it hangs on the centreline, but at D and along the
+  escalator of B, where the well lies on that line, in the middle of the free side) uses the emissive `mat.led-strip` (6500 K, strength 2.0
   via `KHR_materials_emissive_strength`). 6500 K converts to sRGB `#FFFEFA`, the design "cool-white"
   (`params/shell.yaml`); the lightmap bake uses the same colour. Floors, walls, ceilings and trackbeds carry a baked lightmap per level (`lightmap-platform`,
   `lightmap-concourse`): Cycles diffuse irradiance without albedo (256 spp on the concourse, 128 on the platform, fixed seed), denoised with OIDN on

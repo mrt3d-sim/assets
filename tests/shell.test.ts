@@ -225,7 +225,7 @@ test("entrances: every street circulation footprint in one well of its entrance,
     return run(blender, ["-b", "--factory-startup", "--python-exit-code", "1", "--python-expr", expr], root, 240_000);
   };
   assert.match(await check("committed", params), /ENTRANCES OK/);
-  // Which side of Entrance E has the escalator is an open question: the exchange is a change of the two z only.
+  // Which side of Entrance E has the escalator is an open question until the bake: the exchange is a change of the two z only.
   const exchanged = structuredClone(params);
   exchanged.facilities.find((f) => f.id === "ESC-C4")!.z = 23.44;
   exchanged.facilities.find((f) => f.id === "STR-C3")!.z = 21.4;
@@ -317,7 +317,9 @@ test("rails: top at -bed_depth on both tracks, nothing above the car floor line"
 
 // shell.py passage_strip: passages carry an LED row on each rect's centreline along its walking direction (along Z
 // where the rect reaches a long box wall, else its longer side; else they bake dark), cut over the wells and street lifts.
-test("led strips: one row per passage rect on its centreline, clear of the wells and street lifts", { skip: !hasBlender, timeout: 300_000 }, async () => {
+// Where a well lies on the centreline and leaves 1 m or more beside it, the row hangs there, uncut.
+const BESIDE_WELL: Record<string, number> = { "B-escalator": 26.5, "D-strip": 23.25 };
+test("led strips: one row per passage rect, clear of the wells and street lifts, on the free side of a well", { skip: !hasBlender, timeout: 300_000 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), "shell-led-"));
   const json = join(dir, "p.json");
   writeFileSync(json, JSON.stringify(params));
@@ -338,9 +340,11 @@ test("led strips: one row per passage rect on its centreline, clear of the wells
     const hz = params.box.width / 2 - params.finishes.wall_thickness;
     const atWall = [-hz, hz].some((w) => r[2]! - 1e-6 <= w && w <= r[3]! + 1e-6);
     const alongX = r[1]! - r[0]! >= r[3]! - r[2]! && !atWall;
-    const mid = alongX ? (r[2]! + r[3]!) / 2 : (r[0]! + r[1]!) / 2;
+    const { name } = params.entrances.flatMap((e) => e.passage).find((q) => q.x0 === r[0] && q.x1 === r[1] && q.z0 === r[2] && q.z1 === r[3])!;
+    const line = BESIDE_WELL[name] ?? (alongX ? (r[2]! + r[3]!) / 2 : (r[0]! + r[1]!) / 2);
+    if (name in BESIDE_WELL) assert.equal(verts.length, 8, `${name}: one row from end to end`);
     for (const [x, y, z] of verts) {
-      assert.ok(Math.abs((alongX ? z : x) - mid) <= 0.05 + 1e-6, `passage ${r}: vertex (${x}, ${z}) off the centreline`);
+      assert.ok(Math.abs((alongX ? z : x) - line) <= 0.05 + 1e-6, `passage ${r}: vertex (${x}, ${z}) off the line ${line}`);
       assert.ok(y <= 12.5 + 1e-6 && r[0]! - 1e-6 <= x && x <= r[1]! + 1e-6 && r[2]! - 1e-6 <= z && z <= r[3]! + 1e-6, `passage ${r}: vertex outside`);
       for (const h of s.holes) assert.ok(!(h[0]! + 1e-6 < x && x < h[1]! - 1e-6 && h[2]! + 1e-6 < z && z < h[3]! - 1e-6), `passage ${r}: vertex (${x}, ${z}) over ${h}`);
     }

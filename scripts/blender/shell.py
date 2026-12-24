@@ -972,16 +972,25 @@ def led_strips(p: Params) -> MeshData:
     return out
 
 
+def strip_line(r: Rect, openings: list[Rect]) -> float:
+    """Z of the strip row in rect r, walked along X: its centreline, or where a well lies on that and leaves 1 m or more
+    beside it, the middle of the wider side; cut over the well, the row would leave the way up dark."""
+    mid = (r[2] + r[3]) / 2
+    sides = [side for w in openings if w[0] < r[1] and r[0] < w[1] and w[2] < mid < w[3] for side in ((r[2], w[2]), (w[3], r[3]))]
+    z0, z1 = max(sides, key=lambda side: side[1] - side[0], default=(mid, mid))
+    return (z0 + z1) / 2 if z1 - z0 >= 1 - EPS else mid
+
+
 def passage_strip(p: Params, r: Rect, y_top: float, holes: list[Rect]) -> MeshData:
-    """One strip row on the centreline of passage rect r along its walking direction, under the passage ceiling,
+    """One strip row (strip_line) in passage rect r along its walking direction, under the passage ceiling,
     interrupted over the wells and street lifts: along Z for a rect that reaches a long box wall (walked through its
     mouth), else along its longer side."""
     hz = inner_z(p)
     at_wall = any(r[2] - EPS <= side * hz <= r[3] + EPS for side in (-1, 1))
     if r[1] - r[0] >= r[3] - r[2] and not at_wall:
-        return strip_row(p, r[0], r[1], (r[2] + r[3]) / 2, y_top, holes)
+        return strip_row(p, r[0], r[1], strip_line(r, wells(p)), y_top, holes)
     swap = lambda q: (q[2], q[3], q[0], q[1])  # noqa: E731
-    m = strip_row(p, r[2], r[3], (r[0] + r[1]) / 2, y_top, [swap(h) for h in holes])
+    m = strip_row(p, r[2], r[3], strip_line(swap(r), [swap(w) for w in wells(p)]), y_top, [swap(h) for h in holes])
     return MeshData([(z, y, x) for x, y, z in m.verts], m.faces, m.slots)
 
 
