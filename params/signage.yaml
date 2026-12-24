@@ -51,8 +51,8 @@ signs:
      assumption: "hung over the Entrance A mouth (A-drop x -140.32..-130.12) in the corridor, facing +Z; size unpublished"}
   - {id: SIGN-entrance-B, kind: entrance, badge: "B", width_m: 1.6, height_m: 0.6, position: [57.42, 11.0, -9.4], arrow: ahead, rotation_deg: 0,
      assumption: "hung over the Entrance B mouth (B-neck x 51.2..63.64) in the hall, facing +Z; size unpublished"}
-  - {id: SIGN-entrance-C, kind: entrance, badge: "C", width_m: 1.6, height_m: 0.6, position: [-117.16, 11.0, -2.5], arrow: right, rotation_deg: 180,
-     assumption: "hung where the Entrance C link (x -123.8..-110.52) opens off the corridor, facing -Z; its stair is in the south wall of the link; size unpublished"}
+  - {id: SIGN-entrance-C, kind: entrance, badge: "C", width_m: 1.6, height_m: 0.6, position: [-124.56, 11.0, -2.5], arrow: right, rotation_deg: 180,
+     assumption: "hung where the Entrance C link (x -131.2..-117.92) opens off the corridor, facing -Z; its stair is in the south wall of the link; size unpublished"}
   - {id: SIGN-entrance-D, kind: entrance, badge: "D", width_m: 1.6, height_m: 0.6, position: [-59.56, 11.0, 9.4], arrow: right, rotation_deg: 180,
      assumption: "hung over the south half of the D/E connector mouth (x -64.56..-50.76), Entrance D runs south, facing -Z; size unpublished"}
   - {id: SIGN-entrance-E, kind: entrance, badge: "E", width_m: 1.6, height_m: 0.6, position: [-55.76, 11.0, 9.4], arrow: left, rotation_deg: 180,

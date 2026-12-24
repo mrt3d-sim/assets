@@ -147,8 +147,8 @@ concourse:
   public:
     - {name: S-corridor, x0: -140.32, x1: -69.0, z0: -9.7, z1: -2.5,
        assumption: "south public corridor along the -Z wall, traced from the station plan (layout v2); its south end from the map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755818"}
-    - {name: S-stub, x0: -140.32, x1: -125.12, z0: -2.5, z1: -1.25,
-       assumption: "widening at the corridor's south end, traced from the station plan (layout v2), moved with that end; pending owner site check"}
+    - {name: S-stub, x0: -140.32, x1: -131.2, z0: -2.5, z1: -1.25,
+       assumption: "widening at the corridor's south end, traced from the station plan (layout v2), moved with that end; the Entrance C link takes its north end; pending owner site check"}
     - {name: hall, x0: -69.0, x1: 68.96, z0: -9.7, z1: 9.7,
        assumption: "full-width public hall with the paid area, traced from the station plan (layout v2); pending owner site check"}
   ceiling:
@@ -765,17 +765,17 @@ entrances:
       - {x0: 29.44, x1: 37.84, z0: -44.5, z1: -37.5, assumption: "canopy over the south arm's street end; extent assumed"}
       - {x0: 59.08, x1: 67.36, z0: -44.5, z1: -38.5, assumption: "canopy over the north arm's street end; extent assumed"}
   - id: ENT-C
-    x: -146.8
+    x: -154.2
     z: 0.55
     rotation_deg: 180
     assumption: "Entrance C at the top of its stair in the middle of the road, seen by one who walks up: map of 24 December 2026, platform/docs/research/street-reality.md, way 1467114478"
     passage:
-      - {name: C-link, x0: -123.8, x1: -110.52, z0: -2.5, z1: 9.7, assumption: "Entrance C link from the corridor across the box, layout v2 trace, moved north so that the stair starts at its south wall"}
-      - {name: C-stair, x0: -145.4, x1: -123.8, z0: -0.65, z1: 1.75, assumption: "the Entrance C street stair between its two walls (its footprint)"}
+      - {name: C-link, x0: -131.2, x1: -117.92, z0: -2.5, z1: 9.7, assumption: "Entrance C link from the corridor across the box, layout v2 trace; its place so that the stair starts at its south wall, as on the map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755850"}
+      - {name: C-stair, x0: -152.8, x1: -131.2, z0: -0.65, z1: 1.75, assumption: "the Entrance C street stair between its two walls (its footprint)"}
     wells:
-      - {x0: -145.4, x1: -123.8, z0: -0.65, z1: 1.75, assumption: "opening over the Entrance C street stair (its footprint), through the box roof and the road"}
+      - {x0: -152.8, x1: -131.2, z0: -0.65, z1: 1.75, assumption: "opening over the Entrance C street stair (its footprint), through the box roof and the road"}
     plinth:
-      - {x0: -149.3, x1: -123.0, z0: -0.95, z1: 2.05, assumption: "slab round the stair on the road, wall_thickness wider than it on both sides; ends assumed"}
+      - {x0: -156.7, x1: -130.4, z0: -0.95, z1: 2.05, assumption: "slab round the stair on the road, wall_thickness wider than it on both sides; ends assumed"}
   - id: ENT-D
     x: -89.8
     z: 21.46
@@ -816,7 +816,7 @@ entrances:
 # rotation_deg as for facilities (0 rises +X, 180 -X, -90 +Z, 90 -Z).
 # enclosed: true: the stair fills its passage from wall to wall, so it has wall-mounted handrails and no glass.
 street_stairs:
-  - {entrance: C, x: -134.6, z: 0.55, length: 21.6, width: 2.4, rotation_deg: 180, enclosed: true,
+  - {entrance: C, x: -142.0, z: 0.55, length: 21.6, width: 2.4, rotation_deg: 180, enclosed: true,
      assumption: "Entrance C stair in the middle of the road, rising south: map of 24 December 2026, platform/docs/research/street-reality.md, way 1467114478; between two walls, so the ceiling opening reads as a stair shaft (owner review 2026-12-15)"}
 
 # World P1 (decision 108). I1: dark charcoal wayfinding bands and dark tactile guide strips (the
@@ -842,7 +842,7 @@ floor_bands:
     - {level: concourse, kind: guide, x0: 48.6, x1: 57.3, z0: -6.25, z1: -5.95, assumption: "guide strip from GATE-2 to the north cross corridor; positions assumption"}
     - {level: concourse, kind: guide, x0: 57.3, x1: 57.6, z0: -9.7, z1: 9.7, assumption: "guide strip across the hall between the Entrance F drop and the Entrance B neck; positions assumption"}
     - {level: concourse, kind: band, x0: -133.8, x1: -132.6, z0: -9.7, z1: -2.5, assumption: "charcoal band across the corridor at the Entrance A mouth, two 0.6 m tiles deep; positions assumption"}
-    - {level: concourse, kind: band, x0: -117.76, x1: -116.56, z0: -9.7, z1: -2.5, assumption: "charcoal band across the corridor at the Entrance C mouth; positions assumption"}
+    - {level: concourse, kind: band, x0: -124.2, x1: -123.0, z0: -9.7, z1: -2.5, assumption: "charcoal band across the corridor at the Entrance C mouth, just north of the vending machine opposite its middle; positions assumption"}
     - {level: concourse, kind: band, x0: -78.0, x1: -76.8, z0: -9.7, z1: -2.5, assumption: "charcoal band across the corridor before the hall; positions assumption"}
     - {level: concourse, kind: band, x0: -51.0, x1: -49.8, z0: -9.7, z1: 9.7, assumption: "charcoal band across the south unpaid hall before GATE-1; positions assumption"}
     - {level: concourse, kind: band, x0: 49.4, x1: 50.6, z0: -9.7, z1: 9.7, assumption: "charcoal band across the north unpaid hall beyond GATE-2; positions assumption"}

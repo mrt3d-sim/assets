@@ -192,10 +192,10 @@ test("boundary walls: no two wall boxes overlap, inside corners included", { ski
       assert.ok(!(over(a[0], a[1], b[0], b[1]) > 1e-6 && over(a[2], a[3], b[2], b[3]) > 1e-6), `walls ${a} and ${b} overlap`);
     }
   }
-  // Inside corners (-69, -2.5) and (-125.12, -2.5) stay closed: the corridor back wall meets the side walls; it is
-  // open over the Entrance C link (x -123.8..-110.52), whose side walls it meets.
+  // The inside corner (-69, -2.5) stays closed: the corridor back wall meets the side walls. It is open over the
+  // Entrance C link (x -131.2..-117.92) and the stub beside it, and meets the link's north wall.
   const back = walls.filter((w) => Math.abs(w[2] + 2.5) < 1e-6 && Math.abs(w[3] + 2.2) < 1e-6);
-  assert.deepEqual(back.map((w) => w.map((v) => +v.toFixed(4))), [[-124.82, -124.1, -2.5, -2.2], [-110.22, -69.3, -2.5, -2.2]]);
+  assert.deepEqual(back.map((w) => w.map((v) => +v.toFixed(4))), [[-117.62, -69.3, -2.5, -2.2]]);
 });
 
 // A broken params/concourse.public fails the shell build before the bake (shell.py open_rects).
