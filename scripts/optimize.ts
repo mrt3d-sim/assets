@@ -14,6 +14,7 @@ import { loadSourced } from "./lib/sourced.ts";
 import type { Orientation, RawFront } from "./tripo/estimate.ts";
 import { type MeshEdits, thickenX } from "./mesh-edit.ts";
 import { mirrorEastWest } from "./mirror.ts";
+import { moveEntrances } from "./move.ts";
 import { type TextureEdits, applyTextureEdits } from "./texture-edit.ts";
 import { loadPropSource } from "./tripo/studio.ts";
 
@@ -544,7 +545,7 @@ export async function optimizeAsset(
 
   if (c.dedup) await doc.transform(dedup({ keepUniqueNames: true }));
   if (c.weld) await doc.transform(weld());
-  if (cls === "shell") await doc.transform(mirrorEastWest());
+  if (cls === "shell") await doc.transform(mirrorEastWest(), moveEntrances());
   if (c.instance && match) await doc.transform(instanceMatching(c.instance.min, match));
 
   const id = cls === "prop" ? basename(input, ".glb") : cls;

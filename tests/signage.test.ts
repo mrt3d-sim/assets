@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { nodeNames, readGlb, countTriangles } from "../scripts/lib/gltf.ts";
 import { loadSourced } from "../scripts/lib/sourced.ts";
+import { movedTo } from "../scripts/move.ts";
 import { buildSignage } from "../scripts/signage/build.ts";
 import { loadSigns, renderOptions, renderSign, type Sign } from "../scripts/signage/render.ts";
 
@@ -17,14 +18,24 @@ function pngWidth(png: Buffer): number {
   return png.readUInt32BE(16);
 }
 
-type Rect = { x0: number; x1: number; z0: number; z1: number };
+type Rect = { name?: string; x0: number; x1: number; z0: number; z1: number };
 const shell = loadSourced(join(root, "params/shell.yaml")).plain as {
   box: { length: number; width: number; centre_x: number };
   finishes: { wall_thickness: number };
-  entrances: { id: string; x: number; passage: Rect[] }[];
+  entrances: { id: string; x: number; z: number; passage: Rect[] }[];
 };
-// The entrances are traced with east and west exchanged; signs stand in the delivered frame (docs/specification.md "Traced and delivered").
-for (const r of shell.entrances.flatMap((e) => e.passage)) [r.z0, r.z1] = [-r.z1, -r.z0];
+// The entrances are traced with east and west exchanged, and A, C and D in other places; signs stand in the delivered frame
+// (docs/specification.md "Traced and delivered", "Moved without a bake"). The channel of C is gone: its stair starts in the link.
+const northOf = (x: number, z: number): number => movedTo([x, 8, z])![0];
+for (const e of shell.entrances) {
+  e.x = northOf(e.x, -e.z);
+  e.passage = e.passage.filter((r) => r.name !== "C-channel");
+  for (const r of e.passage) {
+    [r.z0, r.z1] = [-r.z1, -r.z0];
+    const z = (r.z0 + r.z1) / 2;
+    [r.x0, r.x1] = [northOf(r.x0, z), northOf(r.x1, z)];
+  }
+}
 
 test("signage params: letters, numerals and pictograms only, unique ids, provenance", () => {
   const raw = loadSourced(join(root, "params/signage.yaml"));

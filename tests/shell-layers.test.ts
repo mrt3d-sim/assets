@@ -35,7 +35,7 @@ const STACKS: { name: string; near: number; layers: [node: string, material: str
   { name: "entrance A pavement", near: 17.55, layers: [["SHELL-pavement", "mat.paving"], ["SHELL-entrance-A", "mat.queue-line"]] },
   { name: "entrance B pavement", near: 17.55, layers: [["SHELL-pavement", "mat.paving"], ["SHELL-entrance-B", "mat.queue-line"]] },
   { name: "road", near: 17.4, layers: [["SHELL-road", "mat.asphalt"], ["SHELL-road", "mat.road-marking"]] },
-  { name: "street plinths", near: 18, layers: [["SHELL-street", "mat.track-slab"], ["SHELL-tactile", "mat.queue-line"]] },
+  { name: "street plinths", near: 18, layers: [["SHELL-plinths", "mat.track-slab"], ["SHELL-tactile", "mat.queue-line"]] },
   ...["SHELL-concourse-floor", "SHELL-passage-floor"].map((floor) => ({
     name: floor, near: 8, layers: [[floor, "mat.floor-concourse@concourse"], ["SHELL-floor-bands", "mat.floor-band"], ["SHELL-floor-bands", "mat.tactile-guide"], ["SHELL-tactile", "mat.queue-line"]] as [string, string][],
   })),

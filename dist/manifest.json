@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 15466185,
+  "payloadBytes": 15482441,
   "assets": [
     {
       "id": "shell",
@@ -15,8 +15,8 @@
         {
           "level": 0,
           "path": "shell.glb",
-          "bytes": 4934940,
-          "triangles": 46980,
+          "bytes": 4951052,
+          "triangles": 43978,
           "simplifier": {
             "mode": "none",
             "error": null,
@@ -46,6 +46,7 @@
         "PSD-1",
         "PSD-2",
         "SHELL-baffles",
+        "SHELL-canopies",
         "SHELL-concourse-ceiling",
         "SHELL-concourse-floor",
         "SHELL-concourse-walls",
@@ -63,6 +64,7 @@
         "SHELL-platform-ceiling",
         "SHELL-platform-floor",
         "SHELL-platform-walls",
+        "SHELL-plinths",
         "SHELL-psd-rail-1",
         "SHELL-psd-rail-2",
         "SHELL-rails",
@@ -105,7 +107,7 @@
         {
           "level": 0,
           "path": "signage.glb",
-          "bytes": 230908,
+          "bytes": 231052,
           "triangles": 120,
           "simplifier": {
             "mode": "none",
