@@ -91,6 +91,9 @@ const props = loadSourced(join(root, "params/props.yaml")).plain as { props: Rec
 // Never built here: the bake takes about 45 minutes. Two full builds: `make reproducible`.
 const SHELL = process.env.SHELL_GLB ?? join(root, "work/raw/shell.glb");
 const noShell = !process.env.SHELL_GLB && !existsSync(SHELL) && "no built shell: run `make shell` first";
+// The bake names its lightmap in every material it lights, so a file named by SHELL_GLB without any such name is a dry run.
+const isDry = process.env.SHELL_GLB !== undefined && !(await readGlb(SHELL)).getRoot().listMaterials().some((m) => m.getExtras().lightMap);
+const noLight = noShell || (isDry && "a dry run (`make dry-run`) has no light");
 
 test("a test cannot start a bake: make refuses before Blender", async () => {
   const work = mkdtempSync(join(tmpdir(), "no-bake-"));
@@ -1045,16 +1048,19 @@ const MIN_PX_PER_M = 7;
 const WALL_GRAIN_MAX = 3.1;
 const WALL_MOTTLE_MAX = 4.3;
 
-test("lightmap: >= 7 px/m on every visible face; passage and concourse walls without grain or mottle", { skip: noShell }, async () => {
-  const out = SHELL;
-  const doc = await readGlb(out);
+test("lightmap: >= 7 px/m on every visible face", { skip: noShell }, async () => {
+  const doc = await readGlb(SHELL);
   for (const [name, level] of Object.entries(LIGHTMAPPED)) {
     const d = lightmapPxPerMetre(doc, name, 2048);
     assert.ok(d.length > 0, `${name}: no visible lightmapped faces`);
     const min = Math.min(...d);
     assert.ok(min >= MIN_PX_PER_M, `${name} (${level}): ${min.toFixed(2)} px/m < ${MIN_PX_PER_M}`);
   }
-  const png = PNG.sync.read(readFileSync(join(out, "..", "lightmap-concourse.png")));
+});
+
+test("lightmap: passage and concourse walls without grain or mottle", { skip: noLight }, async () => {
+  const doc = await readGlb(SHELL);
+  const png = PNG.sync.read(readFileSync(join(SHELL, "..", "lightmap-concourse.png")));
   for (const name of ["SHELL-passage-walls", "SHELL-concourse-walls"]) {
     const { grain, mottle } = wallNoise(png, wallTexels(doc, [name], png.width, png.height));
     assert.ok(grain <= WALL_GRAIN_MAX, `${name}: grain RMS ${grain.toFixed(2)} > ${WALL_GRAIN_MAX}`);
@@ -1071,7 +1077,7 @@ function lightmapTextures(doc: Document): string[] {
     .sort();
 }
 
-test("shell bakes one lightmap per level, wired as occlusion on TEXCOORD_1", { skip: noShell }, async () => {
+test("shell bakes one lightmap per level, wired as occlusion on TEXCOORD_1", { skip: noLight }, async () => {
   const out = SHELL;
   const doc = await readGlb(out);
   lightmappedMaterials(doc);
@@ -1086,7 +1092,10 @@ test("shell bakes one lightmap per level, wired as occlusion on TEXCOORD_1", { s
     const grain = grainRms(png);
     assert.ok(grain <= GRAIN_MAX, `lightmap-${level}: grain RMS ${grain.toFixed(2)} > ${GRAIN_MAX}`);
   }
+});
 
+test("baffles have no place in a lightmap, the LED strips glow cool white", { skip: noShell }, async () => {
+  const doc = await readGlb(SHELL);
   const baffle = node(doc, "SHELL-baffle-0000").getMesh()?.listPrimitives()[0];
   assert.equal(baffle?.getAttribute("TEXCOORD_1") ?? null, null, "baffles carry no lightmap UVs");
 
