@@ -91,6 +91,7 @@ it is produced by script, with no manual Blender or After Effects step:
 
 ```bash
 make all      # params, shell, placeholders, scripted-props, signage, splash, logo, optimize, manifest, budget (from committed inputs)
+make dry-run  # Blender, about a minute: the station shell without its light; prints what moves against dist/ and how long a bake would take
 make scripted-props          # Blender: scripted props and composite parts from params/props.yaml into the build folder, then scripts/compose.ts (ratangga-head = body + nose)
 make check    # no Blender: validate dist/manifest.json (schema, files, bytes) and the budget
 make clean    # remove the build folder (WORK, default work) and dist/

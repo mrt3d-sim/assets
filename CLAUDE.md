@@ -23,6 +23,7 @@ committed Tripo3D models (`raw/props/*.glb`): bench, ticket machine, waste bin, 
 cabinet, platform bench and the crowd figures. The Tripo3D head-car nose was rejected; the nose is scripted.
 
 - `make shell` — run the Blender script on `params/shell.yaml`, export raw shell glTF (ASSET-01, ASSET-02)
+- `make dry-run` — all of `make shell` but the light, about a minute: per zone what moves against `dist/` and how long a bake would take. It cannot bake
 - `make props` — run recorded Tripo3D generation configs (ASSET-03); not part of the rebuild
 - `make scripted-props` — Blender: dimension-critical props (sign-frame, psd-panel, ticket-gate, escalator, ratangga-middle, ratangga-head body + scripted nose parts) from `params/props.yaml`, then `scripts/compose.ts` joins ratangga-head = body + nose (Tripo3D nose if `raw/props/ratangga-head-nose.glb` exists)
 - `make signage` — scripted textured sign planes from text/SVG (ASSET-09)

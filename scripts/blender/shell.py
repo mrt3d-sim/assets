@@ -1,12 +1,13 @@
 """ASSET-01: build the Bundaran HI station shell headless and export GLB.
 
-Usage: blender -b --factory-startup --python scripts/blender/shell.py -- <params.json> <out.glb>
+Usage: blender -b --factory-startup --python scripts/blender/shell.py -- [--dry-run] <params.json> <out.glb>
 
 Geometry is computed in the glTF frame (metres, +X north, +Y up, +Z east, origin = platform centre on
 the B2 platform finished floor; the box is centred on box.centre_x) and mapped to Blender Z-up as (x, -z, y); the exporter's +Y-up
 conversion maps it back. Every dimension comes from the params JSON (params/shell.yaml).
 Also writes lightmap-<level>.png next to <out.glb> (bake.py); `make shell` then embeds them
-(scripts/lightmap.ts).
+(scripts/lightmap.ts). With --dry-run it bakes no light: beside <out.glb> it writes a report of the zones as JSON
+(`make dry-run`, scripts/dry-run.ts).
 """
 
 import json
@@ -20,7 +21,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import compat  # noqa: E402
-from bake import BASE_UV, bake_lightmaps, box_project  # noqa: E402
+from bake import BASE_UV, bake_lightmaps, box_project, layout_lightmaps, zone_report  # noqa: E402
 from common import COORD_DECIMALS, MATERIALS, MeshData, Rect, add_mesh_object, box, link, make_material, make_mesh, run_main, slab, srgb_to_linear, to_blender  # noqa: E402
 
 Params = dict[str, Any]
@@ -1559,15 +1560,17 @@ def build(p: Params) -> tuple[dict[str, list[bpy.types.Object]], dict[str, bpy.t
     return levels, mats
 
 
-def parse_args(argv: list[str]) -> tuple[Path, Path]:
+def parse_args(argv: list[str]) -> tuple[bool, Path, Path]:
     args = argv[argv.index("--") + 1 :] if "--" in argv else []
-    if len(args) != 2:
-        raise SystemExit("usage: blender -b --python scripts/blender/shell.py -- <params.json> <out.glb>")
-    return Path(args[0]), Path(args[1])
+    dry_run = args[:1] == ["--dry-run"]
+    paths = args[1:] if dry_run else args
+    if len(paths) != 2:
+        raise SystemExit("usage: blender -b --python scripts/blender/shell.py -- [--dry-run] <params.json> <out.glb>")
+    return dry_run, Path(paths[0]), Path(paths[1])
 
 
 def main() -> None:
-    params_path, out_path = parse_args(sys.argv)
+    dry_run, params_path, out_path = parse_args(sys.argv)
     params: Params = json.loads(params_path.read_text(encoding="utf-8"))
     open_rects(params)
     check_entrances(params)
@@ -1577,7 +1580,12 @@ def main() -> None:
     compat.reset_scene()
     levels, mats = build(params)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    bake_lightmaps(params, levels, out_path.parent)
+    without_light = layout_lightmaps(params, levels)
+    if dry_run:
+        report = zone_report(params, levels, without_light)
+        out_path.with_suffix(".json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    else:
+        bake_lightmaps(params, levels, out_path.parent)
     add_world(params, mats)
     compat.export_glb(str(out_path.resolve()))
     print(f"shell: wrote {out_path} (Blender {compat.blender_version()})")

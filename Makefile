@@ -17,7 +17,7 @@ clean:
 	rm -rf $(WORK) $(DIST)
 
 help:
-	@echo "targets: all clean manifest budget check params shell placeholders scripted-props signage splash logo optimize props props-estimate test typecheck reproducible help"
+	@echo "targets: all clean manifest budget check params shell dry-run placeholders scripted-props signage splash logo optimize props props-estimate test typecheck reproducible help"
 
 typecheck:
 	pnpm typecheck
@@ -43,6 +43,18 @@ shell: $(WORK)/shell.params.json
 	$(BLENDER) -b --factory-startup --python scripts/blender/shell.py -- $(WORK)/shell.params.json $(SHELL_OUT).tmp.glb
 	$(NODE) scripts/lightmap.ts $(SHELL_OUT).tmp.glb $(dir $(SHELL_OUT))
 	mv $(SHELL_OUT).tmp.glb $(SHELL_OUT)
+
+# Everything of `make shell` but the light, in about a minute: what moves against $(DIST), and how long the bake would take
+# (docs/specification.md "Dry run of the bake"). It writes in a folder of its own, and with NO_BAKE nothing in it can render light.
+LAST_BAKE ?= $(SHELL_OUT)
+.PHONY: dry-run
+dry-run: export NO_BAKE = 1
+dry-run:
+	mkdir -p $(WORK)/dry
+	$(NODE) scripts/lib/sourced.ts params/shell.yaml $(WORK)/dry/shell.params.json
+	$(BLENDER) -b --factory-startup --python scripts/blender/shell.py -- --dry-run $(WORK)/dry/shell.params.json $(WORK)/dry/shell.glb
+	$(NODE) scripts/dry-run.ts $(WORK)/dry $(DIST)/shell.glb $(LAST_BAKE)
+	SHELL_GLB=$(abspath $(WORK)/dry/shell.glb) $(NODE) --test --test-skip-pattern='committed dist' tests/shell.test.ts
 
 $(WORK)/budget.json: config/budget.yaml scripts/lib/sourced.ts
 	mkdir -p $(WORK)
