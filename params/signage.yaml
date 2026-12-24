@@ -45,7 +45,9 @@ signs:
   - {id: SIGN-stair-3, kind: stair, badge: "", width_m: 1.2, height_m: 0.6, position: [42.72, 4.2, 0], arrow: ahead, rotation_deg: 90,
      assumption: "hung 1.5 m before the STR-P3 foot (x 41.22), clear of the partition; size unpublished"}
   - {id: SIGN-exit-3, kind: exit, badge: "", width_m: 1.2, height_m: 0.6, position: [22.62, 4.2, 1.8], arrow: ahead, rotation_deg: -90,
-     assumption: "hung 1.5 m past the platform group 3 upper end (x 24.12), off its centre so the LFT-1 shaft (z -1..1) does not hide it; size unpublished"}
+     assumption: "hung 1.5 m past the platform group 3 upper end (x 24.12), one on each side of the LFT-1 shaft (z -1..1), which hides it from the other side; size unpublished"}
+  - {id: SIGN-exit-4, kind: exit, badge: "", width_m: 1.2, height_m: 0.6, position: [22.62, 4.2, -1.8], arrow: ahead, rotation_deg: -90,
+     assumption: "the same on the other side of the shaft; size unpublished"}
   # Entrance letters hung in front of each passage mouth in the concourse (D and E share the D/E connector).
   - {id: SIGN-entrance-A, kind: entrance, badge: "A", width_m: 1.6, height_m: 0.6, position: [-135.22, 11.0, -9.4], arrow: left, rotation_deg: 0,
      assumption: "hung over the Entrance A mouth (A-drop x -140.32..-130.12) in the corridor, facing +Z; size unpublished"}
