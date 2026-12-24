@@ -673,8 +673,8 @@ facilities:
      assumption: "Entrance A arm, the west side of its well; place along x and side: map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755843; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: ESC-C2, kind: escalator, level: concourse, x: 63.22, z: -30.0, length: 21, width: 1.6, rotation_deg: 90,
      assumption: "layout v2 trace of the station plan (header mapping); Entrance B north arm; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: ESC-C3, kind: escalator, level: concourse, x: -77.8, z: 21.46, length: 21, width: 1.6, rotation_deg: 180,
-     assumption: "Entrance D strip, layout v2 trace of the station plan (header mapping), moved north with the entrance (map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755860); pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: ESC-C3, kind: escalator, level: concourse, x: -74.4, z: 21.46, length: 21, width: 1.6, rotation_deg: 180,
+     assumption: "Entrance D strip, layout v2 trace of the station plan (header mapping), place along x: map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755860; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: ESC-C4, kind: escalator, level: concourse, x: -39.3, z: 21.0, length: 21, width: 1.6, rotation_deg: 0,
      assumption: "layout v2 trace of the station plan (header mapping); Entrance E strip; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: STR-C1, kind: stair, level: concourse, x: -153.5, z: -21.46, length: 21.6, width: 2.4, rotation_deg: 180,
@@ -777,17 +777,17 @@ entrances:
     plinth:
       - {x0: -156.7, x1: -130.4, z0: -0.95, z1: 2.05, assumption: "slab round the stair on the road, wall_thickness wider than it on both sides; ends assumed"}
   - id: ENT-D
-    x: -89.8
+    x: -86.4
     z: 21.46
     rotation_deg: 180
-    assumption: "Entrance D street end of the strip, layout v2 trace (header mapping), 19.2 m farther north than the trace (map of 24 December 2026, platform/docs/research/street-reality.md, ways 1593755860, 1593755858)"
+    assumption: "Entrance D street end of the strip, layout v2 trace (header mapping), 22.6 m farther north than the trace (map of 24 December 2026, platform/docs/research/street-reality.md, ways 1593755860, 1593755858)"
     passage:
-      - {name: D-strip, x0: -92.4, x1: -64.56, z0: 19.24, z1: 24.24, assumption: "Entrance D strip, layout v2 trace, 19.2 m shorter; WIDENED from 3.2 to 5.0 m like the A arm (owner review 2026-12-15), its east side flush with the D/E connector's"}
+      - {name: D-strip, x0: -89.0, x1: -64.56, z0: 19.24, z1: 24.24, assumption: "Entrance D strip, layout v2 trace, 22.6 m shorter; WIDENED from 3.2 to 5.0 m like the A arm (owner review 2026-12-15), its east side flush with the D/E connector's"}
       - {name: D-connector, x0: -64.56, x1: -50.76, z0: 9.7, z1: 24.24, assumption: "Entrances D / E connector through the +Z box wall (holds the D/E street lift), layout v2 trace"}
     wells:
-      - {x0: -88.3, x1: -67.3, z0: 20.66, z1: 22.26, assumption: "opening over ESC-C3 (its footprint)"}
+      - {x0: -84.9, x1: -63.9, z0: 20.66, z1: 22.26, assumption: "opening over ESC-C3 (its footprint)"}
     canopies:
-      - {x0: -92.4, x1: -84.8, z0: 19.24, z1: 24.24, assumption: "canopy over the strip's street end, the strip's full width; extent assumed"}
+      - {x0: -89.0, x1: -81.4, z0: 19.24, z1: 24.24, assumption: "canopy over the strip's street end, the strip's full width; extent assumed"}
   - id: ENT-E
     x: -27
     z: 22.2
