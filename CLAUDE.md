@@ -29,7 +29,7 @@ cabinet, platform bench and the crowd figures. The Tripo3D head-car nose was rej
 - `make signage` — scripted textured sign planes from text/SVG (ASSET-09)
 - `make splash` — generate `splash-light.lottie` + `splash-dark.lottie` from the original project mark (ASSET-08)
 - `make logo` — render the header project mark `dist/brand/logo-{light,dark}.png` (ink + accent per DESIGN Identity) and the organisation avatar `dist/brand/avatar-500.png`
-- `make optimize` — gltf-transform stage: decimate, meshopt/Draco, KTX2, LOD (ASSET-04)
+- `make optimize` — gltf-transform stage: decimate, meshopt/Draco, KTX2, LOD (ASSET-04). Starts the bake when a source of the shell is newer than `work/raw/shell.glb`, as after a pull: look with `make -n optimize`
 - `make budget` — fail if initial payload > 40 MB or a prop exceeds its face budget (ASSET-05)
 - `make manifest` — write and validate the output manifest (ASSET-07)
 - `make all` — params, shell, placeholders, scripted-props, signage, splash, logo, optimize, manifest, budget from committed inputs (`DIST=` overrides `dist`)

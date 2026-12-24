@@ -41,8 +41,9 @@ make all                               # full rebuild into dist/; needs Blender 
 
 Blender is pinned to 5.3.0 (headless only, `blender -b`); other versions are not tested. Runtime: `make all`
 is slow because the station shell's lightmap is baked with Cycles; that bake alone takes about 45 minutes on
-the maintainer's MacBook, so plan for roughly an hour for the whole rebuild. After a stop the same command goes on after the
-last finished zone of the bake. `make check` and the
+the maintainer's MacBook, so plan for roughly an hour for the whole rebuild. When the bake is stopped, the same command goes on
+after its last finished zone. When a later step stops, do not run `make all` again, because it bakes anew: `work/raw/shell.glb` is there, so run
+only the steps after `shell` (`make all` under "Commands" lists them). `make check` and the
 committed `dist/` need no Blender at all. Full prerequisites: [`SETUP.md`](SETUP.md).
 
 `make optimize` starts that bake too when a source of the shell is newer than `work/raw/shell.glb`, for example after a pull. When the
