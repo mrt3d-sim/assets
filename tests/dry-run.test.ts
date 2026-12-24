@@ -16,7 +16,7 @@ test("make dry-run: Blender starts with --dry-run and NO_BAKE, and only the fold
   writeFileSync(blender, '#!/bin/sh\necho "NO_BAKE=$NO_BAKE $*"\nexit 3\n', { mode: 0o755 });
   const made = spawnSync("make", ["dry-run", `WORK=${dir}/work`, `DIST=${dir}/dist`, `BLENDER=${blender}`], { cwd: root, env: unguarded, encoding: "utf8" });
   assert.notEqual(made.status, 0, "make went on after Blender had failed");
-  assert.match(made.stdout, /^NO_BAKE=1 .*shell\.py -- --dry-run /m);
+  assert.match(made.stdout, /^NO_BAKE=1 .*--python-exit-code 1 --python \S*shell\.py -- --dry-run /m);
   assert.deepEqual([readdirSync(dir).sort(), readdirSync(join(dir, "work"))], [["blender", "work"], ["dry"]]);
 });
 

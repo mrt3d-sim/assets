@@ -173,10 +173,16 @@ call of Cycles (`scripts/blender/compat.py`) refuses.
   concourse south of the hall), `hall` (the rest of the concourse) and `platform`.
 - **How it compares:** surfaces, not triangles, and less than 1 cm is no move. A part that goes the same way as an anchor within 13 m is named with that anchor.
 - **Minutes:** texels x samples x the speed of the bakes of December 2026 (`SPEED` in `scripts/dry-run.ts`), so a range.
-- **Light can stay:** said of a level when all its shapes and their places in the lightmap are the same as in the raw shell of the last bake
-  (`work/raw/shell.glb`), so that its PNG still fits. One change lays out the whole lightmap of a level anew, so a single zone cannot keep its
-  light. Lamps, colours and samples are not compared: after a change of those, both levels need a bake. Light that falls through an opening
-  from the other level is not looked at.
+  It goes from the fastest to the slowest of nine bakes; the longest took 56 minutes for both levels. `make shell` always bakes both.
+- **Same shapes and layout as in the last bake:** said of a level when all its shapes and their places in the lightmap are those of
+  `work/raw/shell.glb`. The light inside that file is the old light, and it still fits them. One change lays out the whole lightmap of a level anew.
+- **What it does not see:** which way a door swings, the parent of a node, the name of a node that is no anchor, faces turned inside out,
+  lamps, colours and samples, and light that falls through an opening from the other level.
+- **After a pull** `make optimize` can start the bake: git gives every file it writes a new date, and a source of the shell is then newer than
+  `work/raw/shell.glb` (`make -n optimize` shows it and runs nothing). When the dry run says that nothing moves and that both levels have the
+  same shapes and layout as in the last bake, and no lamp or colour has changed either, run `touch work/raw/shell.glb` once. It holds for every
+  later `make optimize`, and a change of the plan still bakes. `make -o work/raw/shell.glb optimize manifest` holds for that one call only, and
+  it takes the old shell also when the plan has changed. `make all` always bakes.
 - **At the end** it runs `tests/shell.test.ts` on the new shell, without the tests of the light, and fails when one fails.
 - **In a worktree** `dist/` may hold LFS pointers and there is no `work/raw/`: name the files with `DIST=<dir>` and `LAST_BAKE=<shell.glb>`. They are only read.
 
