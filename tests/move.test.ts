@@ -148,6 +148,7 @@ test("committed shell: floors, roofs and walls are closed at every seam, once ea
     "stair of C, west wall": [stair, 2, -0.65, 1, [[-145.4, -123.8], [8, 18]], 216],
     "stair of C, east wall": [stair, 2, 1.75, -1, [[-145.4, -123.8], [8, 18]], 216],
     "stair of C, over the foot": [stair, 0, -123.8, -1, [[12.5, 18], [-0.65, 1.75]], 13.2],
+    "road, open over the stair of C": [/^SHELL-road$/, 1, 17.4, 1, [[-145.4, -123.8], [-0.65, 1.75]], 0],
     "slab of C, top": [slab, 1, 18, 1, [[-150, -122], [-2, 3]], 26.3 * 3 - 21.6 * 2.4],
     "slab of C, west side": [slab, 2, -0.95, -1, [[-150, -122], [17, 18]], 26.3 * 0.6],
     "slab of C, east side": [slab, 2, 2.05, 1, [[-150, -122], [17, 18]], 26.3 * 0.6],
