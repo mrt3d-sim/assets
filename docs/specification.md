@@ -39,7 +39,7 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   exposed side carries a glass balustrade with a top rail (`SHELL-glass` / `SHELL-steel`, 1.1 m over the nosings) up
   to the ceiling, where the side of the opening becomes the wall; every side carries a handrail (`SHELL-steel`,
   0.9 m, level over landings and 0.3 m past both ends). The Entrance C stair fills its passage from wall to wall (`enclosed`) and runs from the
-  south wall of its link through the box roof and the road slab, both open over it, up to the middle of the road. Its canopy covers only the landing at the top, as at D, E and F: over the whole stair it would take the light from its foot.
+  south wall of its link through the box roof and the road slab, both open over it, up to the middle of the road. Its canopy covers only the landing at the street end: over the whole stair it would take the light from its foot.
   `SHELL-tactile` (`mat.queue-line` yellow): a 0.6 m tactile warning strip across every stair and escalator,
   0.3 m beyond its bottom and top end, 10 mm proud of the floor. Concourse and passage floors
   (`mat.floor-concourse`): light warm-grey granite base-colour texture (`floor_texture`, 4 x 4 tiles of 0.6 m with
@@ -158,7 +158,8 @@ of the road, D, E and F on the east side. Track 1 is west, track 2 east (`platfo
 - **From the public map** ("map of 24 December 2026" in the file, with the number of the way): where the stairs, escalators and lifts to the street stand. The map is
   OpenStreetMap, © OpenStreetMap contributors; `platform/docs/research/street-reality.md` has the measurements. Both lifts stand exactly there. The ends of
   stairs and escalators are off by more than a metre, because every flight here is straight and 21 to 21.6 m long: up to 15.7 m at B (two flights
-  with a turn on the map), 3.9 m at A, 3.7 m at E, 2.4 m at F, 2.0 m at D, 1.7 m at C.
+  with a turn on the map), 3.9 m at A, 3.7 m at E, 2.4 m at F, 2.0 m at D, 1.7 m at C. C, D and the stair of E also stand 1.3 to 2.5 m to the side of
+  their mapped line (D and E keep that of the station plan).
 - **Before batch A7.3** the file held the trace as it was drawn, with east and west exchanged above the platform, and two scripts turned the
   built file over and moved three entrances. A `work/raw/shell.glb` from before that batch is still in the old frame, so `make optimize` must
   not get it any more: it needs a bake from the new plan.
