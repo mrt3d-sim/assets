@@ -88,7 +88,7 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   shell.py raises if a room, door, kiosk, counter or fence overlaps a void, a passage or its mouth, a gate footprint
   or another of them. Partition: floor-to-ceiling wall
   on the platform centreline over x -60..60 (`partition.end_margin` 10 m from each platform end) minus every
-  platform facility footprint on the centreline plus 3 m (`end_clearance`): x -60..-42.91, -19.41..-15.13,
+  platform facility footprint on the centreline plus 3 m (`end_clearance`): x -60..-42.51, -19.41..-14.73,
   8.37..15.36 and 44.22..60, part of
   `SHELL-platform-walls`; framed mirror panels on both faces in `SHELL-mirrors` (`mat.mirror`).
 - Shell lighting: `SHELL-led-strips` (platform edge rows, three concourse rows, one row in each
@@ -155,7 +155,8 @@ There is one frame, for `params/shell.yaml`, `params/signage.yaml`, `work/raw/`,
 of the road, D, E and F on the east side. Track 1 is west, track 2 east (`platform/docs/research/station-mirror.md`).
 
 - **From the station plan of the business site**, traced ("layout v2 trace" in the file): the box, the hall, the corridor, the rooms, the gates,
-  the platform with its stairs and lift, and the passages from the hall and the corridor to the entrances.
+  the platform with its stairs and lift, and the passages from the hall and the corridor to the entrances. That the north stair of the platform
+  rises south is from the map and from photos; the plan does not show it.
 - **From the public map** ("map of 24 December 2026" in the file, with the number of the way): where the stairs, escalators and lifts to the street stand. The map is
   OpenStreetMap, © OpenStreetMap contributors; `platform/docs/research/street-reality.md` has the measurements. Both lifts stand exactly there. The ends of
   stairs and escalators are off by more than a metre, because every flight here is straight and 21 to 21.6 m long: up to 15.7 m at B (two flights
