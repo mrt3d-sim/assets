@@ -23,11 +23,25 @@ const CONCOURSE = 4;
 /** Entrance C as it was traced: a channel east of the box, with the stair and its walls along its south side. */
 const CHANNEL = { x: [-187.2, -173.1], z: 9.55 } as const;
 const STAIR = { x: [-186.55, -184.05], z: [10.45, 32.15], side: -183.8, foot: 10.5, middle: -185.3 } as const;
-/** Its new place: the foot in the south wall of the link, the middle line in the dividing strip of the road, up to the south. */
-const FOOT = { x: -123.8, z: 0.55 } as const;
+/** Its new place: at the end of a flat way from the south wall of the link, the middle line in the dividing strip of the road, up to the south. */
+const FOOT = { x: -131, z: 0.55 } as const;
+/** x of that wall. */
+const LINK = -123.8;
 const TO_ROAD: Move = { turns: 1, x: FOOT.x + STAIR.foot, z: FOOT.z - STAIR.middle };
 /** The slab around the stair was as wide as the channel (to x -173.52): its far side comes along to where the slab is cut. */
 const SLAB_SIDE: Move = { ...TO_ROAD, z: TO_ROAD.z + STAIR.side + 173.52 };
+/**
+ * The flat way is a lit piece of the passage to D that goes out: its sides come together, and its dark end lies at the link. The box
+ * was closed there, so its own floor and roof are black. Floor and roof move by whole tiles, so the pattern runs on.
+ */
+const WAY = {
+  x: [-72.8, -65.6],
+  by: LINK + 65.6,
+  // From z, to z, and the metres across.
+  tiles: [[19.75, 20.95, -20.4], [22.75, 23.95, -22.2]],
+  walls: [[19.24, -19.89], [24.24, -22.49]],
+  lamp: -21.19,
+} as const;
 /** A piece of the lost west wall, half a turn round, closes the box where the channel was. */
 const PATCH = { x: [-166.5, -152.62], z: -9.6, to: { turns: 2, x: -276.72, z: 0 } as Move } as const;
 /** The machines stood in the piece that goes out. They move along their wall. */
@@ -48,6 +62,22 @@ function moveOf([x, y, z]: Triple): Move | null {
   return { turns: 0, x: out.reduce((sum, [from, to]) => sum + (x <= from ? to - from : 0), 0), z: 0 };
 }
 
+/** Where a part of D's passage goes in the flat way to C; null for what the narrower way has no room for. */
+function moveToWay(mesh: string, z: number): Move | null {
+  const across = (by: number | undefined): Move | null => (by === undefined ? null : { turns: 0, x: WAY.by, z: by });
+  switch (mesh) {
+    case "SHELL-passage-floor":
+    case "SHELL-passage-ceiling":
+      return across(WAY.tiles.find(([from, to]) => within(z, [from, to]))?.[2]);
+    case "SHELL-passage-walls":
+      return across(WAY.walls.find(([at]) => Math.abs(z - at) < 0.01)?.[1]);
+    case "SHELL-led-strips":
+      return across(WAY.lamp);
+    default:
+      return null;
+  }
+}
+
 function moveOfPart(mesh: string, material: string | undefined, middle: Triple): Move | null {
   const [x, y, z] = middle;
   // The edge of the box's floor and roof runs along the channel.
@@ -55,6 +85,7 @@ function moveOfPart(mesh: string, material: string | undefined, middle: Triple):
   if (move === null) {
     if (mesh === "SHELL-kiosks") return MACHINES;
     if (mesh === "SHELL-concourse-walls" && z < PATCH.z && within(x, PATCH.x)) return PATCH.to;
+    if (z > EAST && within(x, WAY.x)) return moveToWay(mesh, z);
   }
   if (move !== TO_ROAD) return move;
   const lining = within(x, STAIR.x) && within(z, STAIR.z);
@@ -114,7 +145,7 @@ function place(prim: Primitive, where: (middle: Triple) => Move | null): void {
   prim.setIndices(prim.getIndices()!.clone().setArray(new Uint32Array(index)));
 }
 
-/** An opening for the stair of C, in a part that is already in its place. */
+/** An opening for the stair of C or the way to it, in a part that is already in its place. */
 function open(prim: Primitive, x: readonly [number, number], z: readonly [number, number]): void {
   for (const at of x) cut(prim, 0, at, () => true);
   for (const at of z) cut(prim, 2, at, () => true);
@@ -124,8 +155,9 @@ function open(prim: Primitive, x: readonly [number, number], z: readonly [number
 }
 const around = (z: number): [number, number] => [FOOT.z - z, FOOT.z + z];
 const OPENINGS: Record<string, [x: [number, number], z: [number, number]]> = {
-  "SHELL-passage-walls": [[FOOT.x - 0.31, FOOT.x + 0.01], around(1.2)],
-  "SHELL-concourse-ceiling": [[FOOT.x - 21.6, FOOT.x], around(1.2)],
+  "SHELL-passage-walls": [[LINK - 0.31, LINK + 0.01], around(1.2)],
+  "SHELL-concourse-floor": [[FOOT.x, LINK], around(1.2)],
+  "SHELL-concourse-ceiling": [[FOOT.x - 21.6, LINK], around(1.2)],
   // The slab around the stair lies on the road and covers the rim.
   "SHELL-road": [[FOOT.x - 25.2, FOOT.x + 0.5], around(1.4)],
 };
@@ -167,7 +199,8 @@ function splitStreet(doc: Document): void {
 
 /**
  * Puts Entrances A, C and D where the public map has them (docs/specification.md "Moved without a bake"). Two pieces of the corridor
- * and one of a passage go out, and the stair of C turns into the middle of the road. Every spot keeps its place in the lightmap.
+ * and one of a passage go out, and the stair of C turns into the middle of the road, with a flat way to it. Every spot keeps its place
+ * in the lightmap.
  */
 export function moveEntrances(): Transform {
   return (doc: Document): void => {
@@ -185,7 +218,8 @@ export function moveEntrances(): Transform {
         if (name !== "SHELL-road") {
           const above = ([, y]: Triple): boolean => y > CONCOURSE;
           for (const at of OUT.corridor.flat()) cut(prim, 0, at, (m) => above(m) && m[2] < EAST);
-          for (const at of OUT.passageD.flat()) cut(prim, 0, at, (m) => above(m) && m[2] > EAST);
+          for (const at of [...OUT.passageD.flat(), ...WAY.x]) cut(prim, 0, at, (m) => above(m) && m[2] > EAST);
+          for (const [from, to] of WAY.tiles) for (const at of [from, to]) cut(prim, 2, at, (m) => above(m) && m[2] > EAST && within(m[0], WAY.x));
           if (name === "SHELL-street") cut(prim, 0, STAIR.side, ([x, , z]) => within(x, CHANNEL.x) && z > CHANNEL.z);
           if (name === "SHELL-concourse-walls") for (const at of PATCH.x) cut(prim, 0, at, ([, , z]) => z < PATCH.z);
           place(prim, (middle) => moveOfPart(name, prim.getMaterial()?.getName(), middle));
