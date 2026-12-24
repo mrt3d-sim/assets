@@ -30,8 +30,6 @@ export interface TextureEdits {
   panels?: Panels;
 }
 
-const min = (a: number[]): number => a.reduce((x, y) => Math.min(x, y));
-const max = (a: number[]): number => a.reduce((x, y) => Math.max(x, y));
 const isInt = (v: unknown, min: number): boolean => Number.isInteger(v) && (v as number) >= min;
 
 function rectIssues(r: unknown, [W, H]: [number, number], margin: { x: number; y: number }, label: string): string[] {
@@ -114,11 +112,12 @@ export function applyTextureEdits(e: TextureEdits): Transform {
   };
 }
 
-// bake.py shrinks the faces that nobody should see to one square of a quarter texel. Whether the bake lights it is luck: only when the centre of
-// a texel lies in it. The floor views do show one of those faces, the outer edge of the slab. This is the light it had by that luck until the bake
-// of 25 December 2026, which missed. Not for the platform: its hidden faces have been black in every bake.
+// bake.py shrinks the faces that nobody should see to one square of a quarter texel. All of them are baked into it and the last one decides its
+// light: that of the world if it looks out of the model, black if it lies against something solid, as in the bake of 25 December 2026. The floor
+// views do show one of those faces, the outer edge of the slab. This is the light of the bake before. Not for the platform: its hidden faces
+// have been black in every bake.
 const HIDDEN_LIGHT = [178, 183, 191, 255];
-const HIDDEN_MARGIN = 4; // lightmap.margin_px of params/shell.yaml; the next face and its own margin lie beyond it
+const HIDDEN_MARGIN = 4; // a card reads one texel beside the square, and that texel's block of 4 x 4 reaches at most 3 further
 
 export function lightHiddenFaces(lightmap: string): Transform {
   return async (doc: Document): Promise<void> => {
@@ -145,7 +144,7 @@ export function lightHiddenFaces(lightmap: string): Transform {
       }
     }
     if (us.length === 0) return;
-    const [x0, x1, y0, y1] = [min(us), max(us), min(vs), max(vs)];
+    const [x0, x1, y0, y1] = [Math.min(...us), Math.max(...us), Math.min(...vs), Math.max(...vs)];
     if (x1 - x0 > 1 || y1 - y0 > 1) throw new Error(`${lightmap}: hidden faces in more than one place`);
     for (let y = Math.max(0, Math.floor(y0) - HIDDEN_MARGIN); y <= Math.min(info.height - 1, Math.floor(y1) + HIDDEN_MARGIN); y++) {
       for (let x = Math.max(0, Math.floor(x0) - HIDDEN_MARGIN); x <= Math.min(info.width - 1, Math.floor(x1) + HIDDEN_MARGIN); x++) d.set(HIDDEN_LIGHT, (y * info.width + x) * 4);

@@ -4,8 +4,8 @@ import sharp from "sharp";
 const N = 32;
 
 // A lightmap of 32 x 32 texels: one visible face with light 50 in its corner, and faces of 50 m2 shrunk to a quarter texel at `spots` (in texels),
-// between the centres of two texels, so that the bake left them black.
-export async function bakedShell(lightmap: string, spots: [number, number][] = [[20.6, 20.6]]): Promise<Document> {
+// black, as when the last of them to be baked lies against something solid.
+export async function bakedShell(lightmap: string, spots: [number, number][] = [[20.6, 12.6]]): Promise<Document> {
   const doc = new Document();
   const buffer = doc.createBuffer();
   const texels = new Uint8Array(N * N * 4);
