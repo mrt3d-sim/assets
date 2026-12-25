@@ -103,7 +103,7 @@ def collapse_hidden(objects: list[bpy.types.Object], eps: float) -> dict[str, se
 
 def unroll_columns(objects: list[bpy.types.Object]) -> None:
     """The round side of every column as one rectangle, at the scale of the other faces: the unwrap by angles cuts it into strips, and the light
-    ends at the edge of each. The columns lie beside each other, for packing puts what overlaps on one place."""
+    ends at the edge of each. The columns lie beside each other and above the square that the unwrap filled, for packing puts what overlaps on one place."""
     faces = [(obj, poly) for obj in objects for poly in obj.data.polygons if not obj.name.endswith("-columns")]
     faces = sorted(faces, key=lambda f: -f[1].area)[:200]
     scale = float(np.median([(area_2d([f[0].data.uv_layers[LIGHTMAP_UV].data[li].uv for li in f[1].loop_indices]) / f[1].area) ** 0.5 for f in faces]))
@@ -132,7 +132,7 @@ def unroll_columns(objects: list[bpy.types.Object]) -> None:
                 for li in poly.loop_indices:
                     v = mesh.vertices[mesh.loops[li].vertex_index].co
                     turn = (np.arctan2(v.y - y, v.x - x) - middle + np.pi) % (2 * np.pi) - np.pi
-                    layer.data[li].uv = ((k * 8 * r + (middle + turn) * r) * scale, v.z * scale)
+                    layer.data[li].uv = ((k * 8 * r + (middle + turn) * r) * scale, 1 + (v.z + 1) * scale)
 
 
 def attach_bake_target(objects: list[bpy.types.Object], image: bpy.types.Image) -> list[tuple[bpy.types.Material, bpy.types.Node]]:
