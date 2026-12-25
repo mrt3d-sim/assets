@@ -17,6 +17,7 @@ import hashlib
 import json
 import sys
 import time
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +25,7 @@ import bmesh
 import bpy
 import numpy as np
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import compat  # noqa: E402
@@ -201,19 +203,80 @@ def noisy_margin(light: np.ndarray, face: np.ndarray, reach: int, rng: np.random
     return light
 
 
-def denoise(image: bpy.types.Image, face: np.ndarray, lm: Params, tmp_exr: Path) -> None:
+def across_edges(objects: list[bpy.types.Object], size: int, reach: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Where a surface goes on in another light sheet, or at the other end of its own, as round a column: the texels up to `reach` beside the edge, the
+    places where the surface has them there, and the texels nearest to those; all as (row, column)."""
+    solids, sheets, normals = [], [], []
+    for obj in objects:
+        uvs = obj.data.uv_layers[LIGHTMAP_UV].data
+        for poly in obj.data.polygons:
+            sheet = np.array([uvs[li].uv[::-1] for li in poly.loop_indices], np.float64) * size
+            if np.ptp(sheet, 0).max() > 0.5:  # else hidden: see collapse_hidden
+                solids.append(np.array([obj.data.vertices[i].co for i in poly.vertices], np.float64))
+                sheets.append(sheet)
+                normals.append(np.array(poly.normal, np.float64))
+    starts = np.cumsum([0] + [len(solid) for solid in solids])
+    tree = BVHTree.FromPolygons(np.concatenate(solids).tolist(), [range(a, b) for a, b in zip(starts, starts[1:])])
+    edges = Counter(frozenset(map(tuple, np.round(pair * 8).astype(int))) for sheet in sheets for pair in np.stack((sheet, np.roll(sheet, -1, 0)), 1))
+    nearest, found = np.full((size, size), float(reach)), np.zeros((size, size, 4))
+    for own, (solid, sheet, normal) in enumerate(zip(solids, sheets, normals)):
+        mirrored = np.sign(np.sum(sheet[:, 0] * np.roll(sheet[:, 1], -1) - sheet[:, 1] * np.roll(sheet[:, 0], -1)))
+        for p, q, a, b in zip(solid, np.roll(solid, -1, 0), sheet, np.roll(sheet, -1, 0)):
+            long, metres = np.linalg.norm(b - a), np.linalg.norm(q - p)
+            if long < 1e-3 or edges[frozenset(map(tuple, np.round(np.stack((a, b)) * 8).astype(int)))] > 1:
+                continue
+            along, forth = (b - a) / long, (q - p) / metres
+            out, forward = np.array((along[1], -along[0])) * mirrored, np.cross(forth, normal)
+            box = np.stack((a, b, a + out * reach, b + out * reach))
+            (y0, x0), (y1, x1) = np.clip(np.floor(box.min(0)), 0, size).astype(int), np.clip(np.ceil(box.max(0)), 0, size).astype(int)
+            at = np.stack(np.mgrid[y0:y1, x0:x1], -1).reshape(-1, 2)
+            side, away = (at + 0.5 - a) @ along, (at + 0.5 - a) @ out
+            here = (side >= 0) & (side <= long) & (away > 0) & (away < nearest[tuple(at.T)])
+            pieces = int(np.ceil(long))
+            for piece in np.unique((side[here] / long * pieces).astype(int).clip(0, pieces - 1)):
+                middle = (piece + 0.5) / pieces
+                hit = tree.find_nearest(p + (q - p) * middle + forward * 0.002, 0.004)[2]
+                if hit is None or hit == own or normals[hit] @ normal < 0.9:
+                    continue
+                to_sheet = np.linalg.pinv(solids[hit] - solids[hit][0]) @ (sheets[hit] - sheets[hit][0])
+                there = sheets[hit][0] + (p + (q - p) * middle - solids[hit][0]) @ to_sheet
+                if np.linalg.norm(there - a - along * long * middle) < 0.75:  # the same sheet
+                    continue
+                on, ahead = (way @ to_sheet / np.linalg.norm(way @ to_sheet) for way in (forth, forward))
+                mine = here & ((side / long * pieces).astype(int).clip(0, pieces - 1) == piece)
+                texels = tuple(at[mine].T)
+                nearest[texels] = away[mine]
+                spot = there + (side[mine, None] - long * middle) * on
+                found[texels] = np.hstack((spot + away[mine, None] * ahead, spot + np.maximum(away[mine, None], 0.5) * ahead))
+    texels = np.argwhere(nearest < reach)
+    places = found[tuple(texels.T)]
+    return texels, places[:, :2], np.floor(places[:, 2:]).astype(int)
+
+
+def between(light: np.ndarray, at: np.ndarray) -> np.ndarray:
+    """The light at places (row, column) between the centres of the texels, as the graphics card mixes it."""
+    first = np.floor(at - 0.5).astype(int)
+    (y, x), (v, u) = first.T, (at - 0.5 - first).T.reshape(2, -1, *(1,) * (light.ndim - 2))
+    return (1 - v) * ((1 - u) * light[y, x] + u * light[y, x + 1]) + v * ((1 - u) * light[y + 1, x] + u * light[y + 1, x + 1])
+
+
+def denoise(image: bpy.types.Image, objects: list[bpy.types.Object], lm: Params, tmp_exr: Path) -> None:
     """The float bake without its noise. The margin of the bake repeats the noise at the edge of an island in streaks, and OIDN takes those for a
     pattern: they stay as stains along every edge and all over a strip of a few texels. So up to the next island (2 x margin) it gets more of
     the same noise instead, and the light is the mean of `lm["denoise"]` times, each with another pick, and turned or mirrored another way, because
     a spot of noise that OIDN keeps one way round goes another way round. Texels without any light lie inside another part, like the top of a wall
-    in the ceiling: they are margin too, for a black edge leaves the same stains. And all of it twice: where some texels side by side happen to be
-    dark together, the first light has a stain. The second starts from the first, and every texel gets the noise of another one near it."""
-    margin, runs = lm["margin_px"], lm["denoise"]
+    in the ceiling: they are margin too, for a black edge leaves the same stains. Where the surface goes on in another sheet, the margin gets the light
+    of that one, before and after: else both ends run flat, and a line stands on every column. And all of it twice: where some texels side by side happen
+    to be dark together, the first light has a stain. The second starts from the first, and every texel gets the noise of another one near it."""
+    margin, runs, face = lm["margin_px"], lm["denoise"], face_texels(objects, lm["size"])
     pad = 2 * margin + 2
     inner = (slice(pad, -pad),) * 2
     baked = np.empty(len(image.pixels), dtype=np.float32)
     image.pixels.foreach_get(baked)
     baked = np.pad(baked.reshape(*face.shape, 4), ((pad, pad), (pad, pad), (0, 0)))
+    texels, places, near = across_edges(objects, lm["size"], margin)
+    lit = (face & (baked[inner][..., :3].max(-1) > 0))[tuple(near.clip(0, len(face) - 1).T)]
+    texels, places, near = texels[lit], places[lit], near[lit]
     face = np.pad(face, pad) & (baked[..., :3].max(-1) > 0)
     rng = np.random.default_rng(lm["seed"])
     texel, noisy, once = np.indices(face.shape), baked, np.empty(len(image.pixels), dtype=np.float32)
@@ -224,15 +287,19 @@ def denoise(image: bpy.types.Image, face: np.ndarray, lm: Params, tmp_exr: Path)
         light = np.zeros_like(baked[inner])
         for run in range(runs):
             if again:
-                near = tuple(np.clip(texel + rng.integers(-margin, margin, texel.shape, endpoint=True), 0, face.shape[0] - 1))
-                noisy = clean * noise[near]
+                other = tuple(np.clip(texel + rng.integers(-margin, margin, texel.shape, endpoint=True), 0, face.shape[0] - 1))
+                noisy = clean * noise[other]
             mirror = 1 - 2 * (run // 4 % 2)
-            image.pixels.foreach_set(np.rot90(noisy_margin(noisy, face, 2 * margin, rng)[inner][::mirror], run).ravel())
+            whole = noisy_margin(noisy, face, 2 * margin, rng)[inner]
+            whole[tuple(texels.T)] = whole[tuple(near.T)]
+            image.pixels.foreach_set(np.rot90(whole[::mirror], run).ravel())
             result = compat.denoise(image, str(tmp_exr.resolve()))
             result.pixels.foreach_get(once)
             light += np.rot90(once.reshape(light.shape), -run)[::mirror] / runs
             bpy.data.images.remove(result)
     tmp_exr.unlink()
+    for _ in range(64):  # the margins of both sides rest on each other, until they agree
+        light[tuple(texels.T)] = between(light, places)
     for axis in (0, 1) * margin:
         face = face | np.roll(face, 1, axis) | np.roll(face, -1, axis)
     light[~face[inner]] = 0
@@ -345,7 +412,7 @@ def bake_level(p: Params, level: str, objects: list[bpy.types.Object], out_dir: 
         mat["lightMapExposure"] = lm["exposure"]
     path = out_dir / f"{image_name(level)}.png"
     if lm["denoise"]:
-        denoise(image, face_texels(objects, size), lm, out_dir / f"{image_name(level)}.denoise.exr")
+        denoise(image, objects, lm, out_dir / f"{image_name(level)}.denoise.exr")
     write_png(image, lm["exposure"], path)
     bpy.data.images.remove(image)
     return path

@@ -48,3 +48,11 @@ test("denoiser: the side of a pillar, three texels wide, comes out even, a rim w
   assert.ok(Math.abs(wall) < 0.02, `the light of the wall right below the ceiling must stay; it changes by ${wall} of 0.5 (by 0.05 with the black row above it)`);
   assert.ok(wallSpread < 0.03, `stains: the light right below the ceiling still spreads by ${wallSpread}; with the black row above it it was 0.05`);
 });
+
+test("denoiser: where a surface goes on in another light sheet, both sides show the same light", { skip: noBlender }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "seams-"));
+  const log = await run(blender, ["-b", "--factory-startup", "--python", "tests/toy_bake.py", "--", dir, "1", "seams"], join(import.meta.dirname, ".."), 60_000);
+  const [wall, wallOff, column, columnOff] = /^seams: (\S+) (\S+) (\S+) (\S+)$/m.exec(log)!.slice(1).map(Number) as [number, number, number, number];
+  assert.ok(wall < 0.01 && column < 0.01, `a line on the wall or the column: the light of 0.5 jumps by ${wall} and ${column} (by 0.30 and 0.25 when each sheet ends alone)`);
+  assert.ok(wallOff < 0.05 && columnOff < 0.05, `the light at the seams must stay; it is ${wallOff} and ${columnOff} off`);
+});

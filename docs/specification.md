@@ -114,7 +114,9 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   the float bake (`lightmap.denoise`; it gets an even albedo and normal wherever light falls, because with the light alone it takes noise for a
   texture here and there and leaves it in patches; and it gets noise like that of the face for the margin round every island, because the bake
   repeats the noise of an edge there in streaks, which stayed as stains; texels where no light falls at all, like the top of a wall inside the
-  ceiling, count as margin, because beside a black edge the stains stay too; the light is the mean of `lightmap.denoise` runs, eight, each turned
+  ceiling, count as margin, because beside a black edge the stains stay too; where the same surface goes on in another sheet of the lightmap, or at the
+  other end of its own, as round a column, the margin gets the light of that side, before each run and once more after the last, because with every sheet
+  on its own both ends ran flat and a line stood on every column; the light is the mean of `lightmap.denoise` runs, eight, each turned
   or mirrored another way; then all of it once more from that light, with the noise of the texels shuffled up to `lightmap.margin_px` far, because
   a few texels that happen to be dark together left a stain), linear, multiplied by `lightmap.exposure` (12.8) and clamped to 1. In the packed
   file its smaller sizes are plain means: the filter the encoder uses otherwise sharpens, and beside a lamp they went brown. Texel
