@@ -12,6 +12,7 @@ import { uniformFit } from "./lib/fit.ts";
 import { scriptedPropIds } from "./lib/scripted.ts";
 import { loadSourced } from "./lib/sourced.ts";
 import type { Orientation, RawFront } from "./tripo/estimate.ts";
+import { JOINTS, writeBodyParts } from "./body-parts.ts";
 import { type MeshEdits, thickenX } from "./mesh-edit.ts";
 import { type TextureEdits, applyTextureEdits, lightHiddenFaces } from "./texture-edit.ts";
 import { loadPropSource } from "./tripo/studio.ts";
@@ -637,6 +638,8 @@ export async function optimizeAsset(
     // The budget fit can trim an extremity (crowd-student's backpack: 2 mm), so re-centre on the fitted LOD0; every LOD
     // runs the same fit first, so all LODs share this offset.
     if (opts.orientation) centreOnFloor(doc, id);
+    const joints = JOINTS[id];
+    if (joints) writeBodyParts(doc, joints);
   }
   if (ratio < 1) {
     const errors = [c.simplify.error, ...(c.simplify.lodErrors ?? []).filter((e) => e > c.simplify.error)];
