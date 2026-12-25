@@ -34,7 +34,7 @@ $(WORK)/shell.params.json: params/shell.yaml scripts/lib/sourced.ts
 
 # Blender + lightmap embedding write a temp GLB that replaces SHELL_OUT only when both succeed, so a
 # failed post-step never leaves an un-lightmapped shell that make treats as up to date.
-# The bake takes about 45 minutes, so nothing that a test starts may run it (tests/run.ts, node --test).
+# The bake takes half an hour or more, so nothing that a test starts may run it (tests/run.ts, node --test).
 # After a stop the same command goes on: bake.py keeps every finished zone in zones/ until the shell is there.
 .PHONY: shell
 shell: $(WORK)/shell.params.json

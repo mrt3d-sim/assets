@@ -109,7 +109,7 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   passage rect along its walking direction, cut over voids, rooms, wells and street lifts; it hangs on the centreline, but at D and along the
   escalator of B, where the well lies on that line, in the middle of the free side) uses the emissive `mat.led-strip` (6500 K, strength 2.0
   via `KHR_materials_emissive_strength`). 6500 K converts to sRGB `#FFFEFA`, the design "cool-white"
-  (`params/shell.yaml`); the lightmap bake uses the same colour. Floors, walls, ceilings and trackbeds carry a baked lightmap per level (`lightmap-platform`,
+  (`params/shell.yaml`); the lightmap bake uses the same colour. Floors, walls, ceilings, columns and trackbeds carry a baked lightmap per level (`lightmap-platform`,
   `lightmap-concourse`): Cycles diffuse irradiance without albedo (256 spp on the concourse, 128 on the platform, fixed seed), denoised with OIDN on
   the float bake (`lightmap.denoise`; it gets an even albedo and normal wherever light falls, because with the light alone it takes noise for a
   texture here and there and leaves it in patches; and it gets noise like that of the face for the margin round every island, because the bake
@@ -199,7 +199,7 @@ of the road, D, E and F on the east side. Track 1 is west, track 2 east (`platfo
 ## Dry run of the bake
 
 `make dry-run` builds the shell from `params/shell.yaml` as `make shell` does, with every check, the cuts and the layout of the lightmaps, but
-without the light: about a minute instead of 45. It writes only to `work/dry/`, and it cannot bake: it sets `NO_BAKE`, with which the one
+without the light: about a minute instead of half an hour. It writes only to `work/dry/`, and it cannot bake: it sets `NO_BAKE`, with which the one
 call of Cycles (`scripts/blender/compat.py`) refuses.
 
 - **What it prints:** for each zone what moves, what is new and what is gone against `dist/shell.glb`, in metres and in the frame of `dist/`, and how
@@ -207,7 +207,7 @@ call of Cycles (`scripts/blender/compat.py`) refuses.
   concourse south of the hall), `hall` (the rest of the concourse) and `platform`.
 - **How it compares:** surfaces, not triangles, and less than 1 cm is no move. A part that goes the same way as an anchor within 13 m is named with that anchor.
 - **Minutes:** texels x samples x the speed of the bakes of December 2026 (`SPEED` in `scripts/dry-run.ts`), so a range.
-  It goes from the fastest to the slowest of nine bakes; the longest took 56 minutes for both levels. `make shell` always bakes both.
+  It goes from the fastest to the slowest of ten bakes; the shortest took 28 minutes for both levels, the longest 56. `make shell` always bakes both.
 - **Same shapes and layout as in the last bake:** said of a level when all its shapes and their places in the lightmap are those of
   `work/raw/shell.glb`. The light inside that file is the old light, and it still fits them. One change lays out the whole lightmap of a level anew.
 - **What it does not see:** which way a door swings, the parent of a node, the name of a node that is no anchor, faces turned inside out,

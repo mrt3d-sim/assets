@@ -34,7 +34,7 @@ cabinet, platform bench and the crowd figures. The Tripo3D head-car nose was rej
 - `make manifest` — write and validate the output manifest (ASSET-07)
 - `make all` — params, shell, placeholders, scripted-props, signage, splash, logo, optimize, manifest, budget from committed inputs (`DIST=` overrides `dist`)
 - `make check` — validate committed manifest and budget, no Blender
-- `make test` — unit tests. A test can never start a shell bake (about 45 minutes): `make shell` refuses under a test, and the shell tests
+- `make test` — unit tests. A test can never start a shell bake (half an hour or more): `make shell` refuses under a test, and the shell tests
   read `work/raw/shell.glb` or `SHELL_GLB=<path>`; run `make shell` first after a change of the shell. Heavy files, with short Blender runs:
   `tests/shell.test.ts`, `tests/bake.test.ts`, `tests/optimize.test.ts`, `tests/scripted.test.ts` and `tests/placeholders.test.ts`. When several sessions run on
   one machine, only one of them may run these, `make test`, `make all` or `make reproducible` at a time. The other test files are light.

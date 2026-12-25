@@ -94,7 +94,7 @@ const budget = loadSourced(join(root, "config/budget.yaml")).plain as { shell_tr
 const props = loadSourced(join(root, "params/props.yaml")).plain as { props: Record<string, Record<string, unknown>> };
 
 // The shell that `make shell` left behind; SHELL_GLB=<path> names another one (its lightmap PNGs beside it).
-// Never built here: the bake takes about 45 minutes. Two full builds: `make reproducible`.
+// Never built here: the bake takes half an hour or more. Two full builds: `make reproducible`.
 const SHELL = process.env.SHELL_GLB ?? join(root, "work/raw/shell.glb");
 const noShell = !process.env.SHELL_GLB && !existsSync(SHELL) && "no built shell: run `make shell` first";
 // The bake names its lightmap in every material it lights, so a file named by SHELL_GLB without any such name is a dry run.
