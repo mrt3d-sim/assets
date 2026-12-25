@@ -97,15 +97,15 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   the opening is cut in the public boundary wall with a dark reveal. Rooms against a public wall (`params/shell.yaml`
   `ticket_offices`, `amenities`, `retail_units`), walls in `SHELL-concourse-walls` (lightmapped): a ticket office and a retail unit (glass front) at each end wall of the hall,
   toilets and nursing room (solid fronts, closed door leaves) in the paid area; and in the middle of each gate line a ticket office that stands free, with windows on three
-  sides and a closed door to the paid area. The prayer room and the health post have their doors and pictograms, no rooms. `SHELL-kiosks`
+  sides and a closed door in one side, right behind its front and before the gates: at its back the opening of the stairs begins. The prayer room and the health post have their doors and pictograms, no rooms. `SHELL-kiosks`
   (`mat.wall-panel`, screens `mat.sign-panel`): 7 generic kiosks (vending, ATM, top-up) and 2 info counters.
   shell.py raises if a room, door, kiosk, counter or fence overlaps a void, a passage or its mouth, a group of gates, a column
   or another of them. Partition: floor-to-ceiling wall
   on the platform centreline within `partition.reach_x` (-52.5..27.5) minus every
   platform facility footprint on the centreline plus 3 m (`end_clearance`), without pieces under 3 m: x -52.5..-38.2 is left, part of
   `SHELL-platform-walls`; framed mirror panels on both faces in `SHELL-mirrors` (`mat.mirror`).
-- Shell lighting: `SHELL-led-strips` (on the platform a row on each side of the blades; small lamps on the tunnel walls, one every 10 m; a strip across a vault for about every 4.3 m of it; a lamp in each ticket office and shop; three rows
-  along the rest of the concourse; one row in each
+- Shell lighting: `SHELL-led-strips` (on the platform a row on each side of the blades; small lamps on the tunnel walls, one every 10 m; a strip across a vault for about every 4.3 m of it; a lamp in each ticket office and shop, and one of 2.4 m before each door of the toilets and of the nursing room; three rows
+  along the rest of the concourse, without pieces under 2 m; one row in each
   passage rect along its walking direction, cut over voids, rooms, wells and street lifts; it hangs on the centreline, but at D and along the
   escalator of B, where the well lies on that line, in the middle of the free side) uses the emissive `mat.led-strip` (6500 K, strength 2.0
   via `KHR_materials_emissive_strength`). 6500 K converts to sRGB `#FFFEFA`, the design "cool-white"
@@ -138,7 +138,7 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   or the station code "BHI". Directional signs carry a white arrow (`arrow` in `params/signage.yaml`: left, right
   or ahead); entrance signs point to the side on which their stair or escalator starts. Each
   sign mesh has two primitives: the textured front (`mat.sign-<id>`, facing +Z) and a plain back
-  (`mat.sign-panel`, facing -Z), so it stays visible from behind with back-face culling on. Both are matt (roughness 1), or a sign
+  (`mat.sign-panel`, facing -Z; with `both_sides`, as the numbers and the exit signs over the lanes of the platform have it, the same face), so it stays visible from behind with back-face culling on. Both are matt (roughness 1), or a sign
   would mirror a lamp and turn grey.
 - LOD naming: `props/<id>.lod<N>.glb`, level 0 is the most detailed. Prop textures are at most 1024 / 512 /
   256 px for LOD 0 / 1 / 2 (ratangga-head LOD 0: 2048; some material and normal maps are smaller, `mapMaxSize`;

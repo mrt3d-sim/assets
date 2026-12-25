@@ -484,6 +484,12 @@ def gate_offices(p: Params) -> list[Params]:
     ]
 
 
+def office_door(p: Params, office: Params) -> tuple[float, float]:
+    """The door of a ticket office in a gate line along its local +X side: right behind the front, before the gates. At its back the opening of the stairs begins."""
+    z1 = office["depth"] - p["ticket_office"]["jamb_width"]
+    return z1 - p["room"]["door_width"], z1
+
+
 def rooms(p: Params) -> list[tuple[Params, str]]:
     """(room, front) for every ticket office at a wall (window) or in a gate line (office), amenity (doors) and retail unit (shopfront)."""
     o = p["ticket_office"]
@@ -503,7 +509,7 @@ def wall_room(p: Params, room: Params, front: str) -> tuple[MeshData, MeshData, 
     """(walls, glass, steel) of a room against a wall: two side walls up to the ceiling and a front wall, one of
     window (ticket office: sill, glazed window between jambs, head, counter through it), doors (solid front with
     door openings, closed leaves) or shopfront (glass with one door opening, solid head). An office is a window room
-    that stands free: windows in its side walls too, and a wall with a closed door at its back."""
+    that stands free: windows in its side walls too, a closed door in one of them (office_door) and a plain back."""
     o, r = p["ticket_office"], p["room"]
     h = ceiling_y_at(p, room["x"]) - p["levels"]["concourse_ffl"]
     t = o["wall_thickness"] if front in ("window", "office") else r["wall_thickness"]
@@ -514,13 +520,14 @@ def wall_room(p: Params, room: Params, front: str) -> tuple[MeshData, MeshData, 
     walls, glass, steel = MeshData(), MeshData(), MeshData()
     dw, dh = r["door_width"], r["door_height"]
     if front == "office":
-        view = (o["jamb_width"], d - o["jamb_width"], o["counter_height"], o["window_top"])
-        for x0, x1 in ((-hw, fx0), (fx1, hw)):
-            side = wall_with_holes((0.0, d, 0.0, h), x0, x1, [view])
+        door = office_door(p, room)
+        for x0, x1, end, holes in ((-hw, fx0, d, []), (fx1, hw, door[0], [(*door, 0.0, dh)])):
+            view = (o["jamb_width"], end - o["jamb_width"], o["counter_height"], o["window_top"])
+            side = wall_with_holes((0.0, d, 0.0, h), x0, x1, [view, *holes])
             walls.extend(MeshData([(z, y, x) for x, y, z in side.verts], side.faces, side.slots))
             glass.extend(box((x0 + x1) / 2 - g, (x0 + x1) / 2 + g, view[2], view[3], view[0], view[1]))
-        walls.extend(wall_with_holes((fx0, fx1, 0.0, h), 0.0, t, [(-dw / 2, dw / 2, 0.0, dh)]))
-        steel.extend(box(-dw / 2, dw / 2, 0.0, dh, (t - r["leaf_thickness"]) / 2, (t + r["leaf_thickness"]) / 2))
+        walls.extend(box(fx0, fx1, 0.0, h, 0.0, t))
+        steel.extend(box(hw - (t + r["leaf_thickness"]) / 2, hw - (t - r["leaf_thickness"]) / 2, 0.0, dh, *door))
     else:
         walls.extend(box(-hw, fx0, 0.0, h, 0.0, d))
         walls.extend(box(fx1, hw, 0.0, h, 0.0, d))
@@ -683,9 +690,11 @@ def fences(p: Params) -> tuple[MeshData, MeshData]:
 
 
 def item_rects(p: Params) -> list[tuple[str, Rect]]:
-    """Plan rects of every room, staff door swing, kiosk, info counter and fence run."""
+    """Plan rects of every room, door swing of an office or for the staff, kiosk, info counter and fence run."""
     q = p["kiosk"]
     out = [(f"{front} room at ({r['x']}, {r['z']})", room_rect(r)) for r, front in rooms(p)]
+    hw, w = p["gate_line"]["office_width"] / 2, p["room"]["door_width"]
+    out += [(f"ticket office door at ({g['x']}, {g['z']})", plan_rect(g, hw, hw + w, *office_door(p, g))) for g in gate_offices(p)]
     w = p["staff_door"]["width"]
     out += [(f"staff door at ({d['x']}, {d['z']})", plan_rect(d, -w / 2, w / 2, 0.0, w)) for d in p["staff_doors"]]
     for k in p["kiosks"]:
@@ -1155,19 +1164,20 @@ def clear_spans(x0: float, x1: float, z0: float, z1: float, holes: list[Rect]) -
     return spans
 
 
-def strip_row(p: Params, x0: float, x1: float, zc: float, y_top: float, holes: list[Rect]) -> MeshData:
+def strip_row(p: Params, x0: float, x1: float, zc: float, y_top: float, holes: list[Rect], shortest: float = 0.0) -> MeshData:
     led = p["lighting"]["led"]
     z0, z1 = zc - led["width"] / 2, zc + led["width"] / 2
     out = MeshData()
     for a, b in clear_spans(x0, x1, z0, z1, holes):
-        out.extend(box(a, b, y_top - led["depth"], y_top, z0, z1))
+        if b - a >= shortest:
+            out.extend(box(a, b, y_top - led["depth"], y_top, z0, z1))
     return out
 
 
 def led_strips(p: Params) -> MeshData:
     """DESIGN "3D look" Lighting: LED strips under the platform ceiling on both sides of the blades, small lamps on the
     tunnel walls, rows under the concourse ceiling over each public rect that contains them, interrupted over ceiling voids,
-    rooms (whose walls reach the ceiling) and the vaults, one lamp in every room with a window, and strips across every vault."""
+    rooms (whose walls reach the ceiling) and the vaults, one lamp in every room with a window and one before each door of the others, and strips across every vault."""
     led = p["lighting"]["led"]
     out = MeshData()
     platform_y = p["levels"]["platform_ffl"] + p["levels"]["platform_height"]
@@ -1183,14 +1193,17 @@ def led_strips(p: Params) -> MeshData:
     for zc in led["concourse_rows_z"]:
         for r in public_rects(p):
             if r[2] < zc - led["width"] / 2 and zc + led["width"] / 2 < r[3]:
-                out.extend(strip_row(p, r[0], r[1], zc, ceiling_y_at(p, (r[0] + r[1]) / 2), room_holes))
+                out.extend(strip_row(p, r[0], r[1], zc, ceiling_y_at(p, (r[0] + r[1]) / 2), room_holes, led["min_length"]))
     for r, front in rooms(p):
-        if front != "doors":
-            q, y = room_rect(r), ceiling_y_at(p, r["x"])
-            xc, zc, a, b = (q[0] + q[1]) / 2, (q[2] + q[3]) / 2, max(q[1] - q[0], q[3] - q[2]) / 2 - led["room_margin"], led["width"] / 2
-            if q[3] - q[2] > q[1] - q[0]:
-                a, b = b, a
-            out.extend(box(xc - a, xc + a, y - led["depth"], y, zc - b, zc + b))
+        q, y, off = room_rect(r), ceiling_y_at(p, r["x"]), led["before_doors"]
+        xc, zc, a, b = (q[0] + q[1]) / 2, (q[2] + q[3]) / 2, max(q[1] - q[0], q[3] - q[2]) / 2 - led["room_margin"], led["width"] / 2
+        if q[3] - q[2] > q[1] - q[0]:
+            a, b = b, a
+        lamps = [(xc - a, xc + a, zc - b, zc + b)]
+        if front == "doors":
+            lamps = [plan_rect(r, x - off, x + off, r["depth"] + off - led["width"] / 2, r["depth"] + off + led["width"] / 2) for x in r["doors"]]
+        for q in lamps:
+            out.extend(box(q[0], q[1], y - led["depth"], y, q[2], q[3]))
     for b in vault_bays(p):
         lights = max(1, round((b[1] - b[0]) / p["concourse"]["ceiling"]["vault_light_pitch"]))
         for x in (b[0] + (i + 0.5) / lights * (b[1] - b[0]) for i in range(lights)):

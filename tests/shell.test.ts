@@ -86,6 +86,7 @@ type Params = {
   floor_bands: { items: { level: string; kind: string; x0: number; x1: number; z0: number; z1: number }[] };
   street: { paving: { size_px: number; tiles_per_side: number; tile: number }; hedges: Rect[]; tactile: Rect[] };
   street_stairs: { entrance: string; x: number; z: number; length: number; width: number; rotation_deg: number; enclosed?: boolean }[];
+  lighting: { led: { min_length: number } };
   lightmap: { exposure: number };
 };
 const params = loadSourced(join(root, "params/shell.yaml")).plain as Params;
@@ -367,8 +368,9 @@ test("led strips: one row per passage rect, clear of the wells and street lifts,
 });
 
 // shell.py led_strips: no concourse-level strip box crosses the wall of a room (ticket office, amenity, retail unit), which
-// reaches the ceiling, and one lamp hangs in each room with a window; the C link and B neck rows run along Z through their mouths.
-test("led strips: one lamp in every room with a window, the rows clear of all rooms, passage rows at the box wall along Z", { skip: !hasBlender, timeout: 300_000 }, async () => {
+// reaches the ceiling, one lamp hangs in each room with a window and one before each door of the others, and none is a stub;
+// the C link and B neck rows run along Z through their mouths.
+test("led strips: one lamp in every room with a window and before every door of the others, the rows clear of all rooms, passage rows at the box wall along Z", { skip: !hasBlender, timeout: 300_000 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), "shell-led-rooms-"));
   const json = join(dir, "p.json");
   writeFileSync(json, JSON.stringify(params));
@@ -392,6 +394,12 @@ test("led strips: one lamp in every room with a window, the rows clear of all ro
     assert.equal(lamps.length, name.startsWith("doors") ? 0 : 2, `LED strips over ${name} ${r}`);
     for (const b of lamps) assert.ok(r[0]! < b[0]! - 0.4 && b[1]! + 0.4 < r[1]! && r[2]! < b[2]! - 0.4 && b[3]! + 0.4 < r[3]!, `LED strip ${b} crosses ${name} ${r}`);
   }
+  for (const a of params.amenities) for (const door of a.doors) {
+    const x = a.x - door, front = a.z - a.depth;
+    assert.ok(s.strips.some((b) => b[0]! < x - 1 && x + 1 < b[1]! && b[1]! - b[0]! < 3 && front - 2 < b[2]! && b[3]! < front - 0.5), `no lamp before the door at x ${x} of the ${a.kind}`);
+  }
+  const along = s.strips.filter((b) => b[3]! - b[2]! > 1e-6 && b[1]! - b[0]! > b[3]! - b[2]!);
+  assert.deepEqual(along.filter((b) => b[1]! - b[0]! < params.lighting.led.min_length), [], "stubs of a row");
   for (const name of ["C-link", "B-neck"]) {
     const r = params.entrances.flatMap((e) => e.passage).find((q) => q.name === name)!;
     const inside = s.strips.filter((b) => r.x0 <= b[0]! && b[1]! <= r.x1 && r.z0 <= b[2]! && b[3]! <= r.z1);
@@ -566,6 +574,7 @@ test("rooms: overlapping a void, a passage mouth, a gate or another room fails t
     ["counter-in-column", (p) => Object.assign(p.info_points[0]!, { x: -24.467, z: 3.3 }), /RuntimeError: info counter at \(-24.467, 3.3\): .* overlaps column at/],
     ["kiosk-on-kiosk", (p) => (p.kiosks[1]!.x = -125.5), /RuntimeError: vending kiosk at \(-126, -9.7\): .* overlaps vending kiosk at \(-125.5, -9.7\)/],
     ["office-off-public", (p) => (p.ticket_offices[0]!.z = 8), /RuntimeError: window room at \(-49.7, 8\): .* must lie inside the public concourse rects/],
+    ["office-door-at-gates", (p) => (p.gate_line.office_outside = 2.4), /RuntimeError: ticket office door at .* overlaps gates of GATE-1/],
     ["door-off-wall", (p) => (p.staff_doors[0]!.x = -150), /RuntimeError: staff door opening .* must lie inside exactly one public boundary wall/],
     // The answers of the owner change numbers of the gate line: too many lanes must say so.
     ["too-many-lanes", (p) => (p.gate_line.lanes.east = 5), /RuntimeError: GATE-1: the gates and the ticket office take z .* is free between the side fence and the wall/],
@@ -703,7 +712,7 @@ test("ceilings: 3.2 m in the corridor, 3.1 m in the hall, a vault of 4.4 m betwe
   }
 });
 
-test("ticket office in each gate line: it stands free, windows to the unpaid hall and to both groups of gates, a door at its back", { skip: noShell }, async () => {
+test("ticket office in each gate line: it stands free, windows to the unpaid hall and to both groups of gates, a door in one side before the gates", { skip: noShell }, async () => {
   const doc = await readGlb(SHELL);
   const walls = triangles(doc, ["SHELL-concourse-walls"]), glass = triangles(doc, ["SHELL-glass"]), steel = triangles(doc, ["SHELL-steel"]);
   gateX.forEach((x, i) => {
@@ -712,8 +721,10 @@ test("ticket office in each gate line: it stands free, windows to the unpaid hal
     for (const [o, d] of [[[x + out * 5, 9.6, 0], [-out, 0, 0]], [[mid, 9.6, -5], [0, 0, 1]], [[mid, 9.6, 5], [0, 0, -1]]] as [Vec, Vec][]) {
       assert.ok(castRay(glass, o, d) < castRay(walls, o, d), `GATE-${i + 1}: no window seen from ${o}`);
     }
-    const back: [Vec, Vec] = [[x - out * 3, 9, 0], [out, 0, 0]];
-    assert.ok(castRay(steel, ...back) < castRay(walls, ...back), `GATE-${i + 1}: no door at the back`);
+    // The door: outside the gates, in the side towards +Z at GATE-1 and towards -Z at GATE-2. Right behind the back the opening of the stairs begins.
+    const door: [Vec, Vec] = [[x + out * 2.25, 9, -5 * out], [0, 0, out]];
+    assert.ok(castRay(steel, ...door) < castRay(walls, ...door), `GATE-${i + 1}: no door in the side`);
+    assert.ok(castRay(walls, [x - out * 3, 9, 0], [out, 0, 0]) < castRay(steel, [x - out * 3, 9, 0], [out, 0, 0]), `GATE-${i + 1}: a door at the back`);
     assert.equal(castRay(walls, [x - out * 3, 9, 1.5], [out, 0, 0]).toFixed(2), "2.00", "its back 1 m into the paid area");
     assert.equal(castRay(walls, [mid, 8.5, 5], [0, 0, -1]).toFixed(2), "2.30", "its side at z 2.7");
   });

@@ -742,6 +742,14 @@ lighting:
       value: 0.5
       unit: m
       assumption: "the lamp in every ticket office and shop runs along its longer side up to this far before the walls: one looks into them, and the rows of the hall stop there; unpublished"
+    before_doors:
+      value: 1.2
+      unit: m
+      assumption: "toilets and nursing room have no lamp inside, nobody looks in: one hangs this far before each of their doors, twice as long, because the row of the hall stops at them; a whole row there would be too bright beside the vaults; unpublished"
+    min_length:
+      value: 2.0
+      unit: m
+      assumption: "a piece of a row in the hall or the corridor shorter than this is left out: such a stub stays between a room and a beam; unpublished"
     trackway_pitch:
       value: 10
       unit: m
