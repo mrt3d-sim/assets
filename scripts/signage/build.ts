@@ -74,13 +74,14 @@ export async function buildSignage(signs: Sign[], glbPath: string, pngDir: strin
       .setAttribute("TEXCOORD_0", uv)
       .setIndices(indices)
       .setMaterial(material);
-    // Single-sided front plus a reversed quad facing -Z, so the sign does not vanish from behind.
+    // Single-sided front plus a reversed quad facing -Z, so the sign does not vanish from behind: the plain panel, or the same face, its image the other way round.
     const back = doc
       .createPrimitive()
       .setAttribute("POSITION", position)
       .setAttribute("NORMAL", doc.createAccessor(`${sign.id}-nrm-back`, buffer).setType("VEC3").setArray(new Float32Array([0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1])))
       .setIndices(doc.createAccessor(`${sign.id}-idx-back`, buffer).setType("SCALAR").setArray(new Uint16Array([0, 2, 1, 0, 3, 2])))
-      .setMaterial(backMaterial);
+      .setMaterial(sign.both_sides ? material : backMaterial);
+    if (sign.both_sides) back.setAttribute("TEXCOORD_0", doc.createAccessor(`${sign.id}-uv-back`, buffer).setType("VEC2").setArray(new Float32Array([1, 1, 0, 1, 0, 0, 1, 0])));
     const mesh = doc.createMesh(sign.id).addPrimitive(prim).addPrimitive(back);
     const node = doc
       .createNode(sign.id)

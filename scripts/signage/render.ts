@@ -28,6 +28,8 @@ export interface Sign {
   rotation_deg: number;
   /** Directional kinds only: arrow in the sign image. Image right is world (cos r, 0, -sin r) for rotation_deg r. */
   arrow?: "left" | "right" | "ahead";
+  /** The same face on the back instead of the plain panel, for a sign that one walks up to from both sides. */
+  both_sides?: boolean;
   source?: string;
   assumption?: string;
 }
@@ -68,6 +70,7 @@ export function loadSigns(path: string): Sign[] {
     if (DIRECTIONAL.has(s.kind) !== (s.arrow !== undefined) || (s.arrow !== undefined && !(s.arrow in ARROW_DEG))) {
       throw new Error(`${s.id}: arrow (left | right | ahead) is required on directional signs only`);
     }
+    if (s.both_sides && (s.arrow === "left" || s.arrow === "right")) throw new Error(`${s.id}: a sign with both_sides cannot point left or right: from behind it would point the other way`);
   }
   return signs;
 }
