@@ -58,7 +58,7 @@ classes:
     positionBits: 16
     # The parts that meet share one grid. On grids of their own the edges they share came out up to 5 mm apart, and the background shone through.
     # 1/160 m: every multiple of 5 cm stays exact, and the 400 m of the platform level fit into 16 bits.
-    sharedGrid: {step: 0.00625, match: "^SHELL-((concourse|passage|platform)-(ceiling|floor|walls)|trackbed-[12]|wells|plinths)$"}
+    sharedGrid: {step: 0.00625, match: "^SHELL-((concourse|passage|platform)-(ceiling|floor|walls)|trackbed-[12]|rails|wells|plinths)$"}
     textures:
       format: ktx2
       mode: etc1s

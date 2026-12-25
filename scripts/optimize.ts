@@ -531,7 +531,9 @@ function shareGrid(doc: Document, { step, match }: { step: number; match: string
   const half = step * 32767;
   const ends = [0, 1, 2].map((k) => {
     const [low, high] = [Math.min(...bounds.map((b) => b.min[k]!)), Math.max(...bounds.map((b) => b.max[k]!))];
-    if (high - low > 2 * half - 2 * step) throw new Error(`sharedGrid: ${(high - low).toFixed(1)} m do not fit into 16 bits of ${step} m`);
+    if (high - low > 2 * half - 2 * step) {
+      throw new Error(`sharedGrid: the matching parts together span ${(high - low).toFixed(1)} m along ${"xyz"[k]}, but 16 bits of ${step} m reach ${(2 * half).toFixed(1)} m; raise sharedGrid.step in config/optimize.yaml (0.01 reaches 655 m)`);
+    }
     const middle = Math.round((low + high) / 2 / step) * step;
     return [middle - half, middle + half] as const;
   });

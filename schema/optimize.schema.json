@@ -17,6 +17,8 @@
       "type": "object",
       "required": ["dedup", "weld", "instance", "simplify", "compress", "meshoptLevel", "positionBits", "textures"],
       "additionalProperties": false,
+      "if": { "required": ["sharedGrid"] },
+      "then": { "properties": { "positionBits": { "const": 16 } } },
       "properties": {
         "dedup": { "type": "boolean" },
         "weld": { "type": "boolean" },
