@@ -211,7 +211,7 @@ def across_edges(objects: list[bpy.types.Object], size: int, reach: int) -> tupl
         uvs = obj.data.uv_layers[LIGHTMAP_UV].data
         for poly in obj.data.polygons:
             sheet = np.array([uvs[li].uv[::-1] for li in poly.loop_indices], np.float64) * size
-            if np.ptp(sheet, 0).max() > 0.5:  # else hidden: see collapse_hidden
+            if np.ptp(sheet, 0).max() > 5e-4 * size:  # else hidden: see collapse_hidden
                 solids.append(np.array([obj.data.vertices[i].co for i in poly.vertices], np.float64))
                 sheets.append(sheet)
                 normals.append(np.array(poly.normal, np.float64))
@@ -236,12 +236,10 @@ def across_edges(objects: list[bpy.types.Object], size: int, reach: int) -> tupl
             for piece in np.unique((side[here] / long * pieces).astype(int).clip(0, pieces - 1)):
                 middle = (piece + 0.5) / pieces
                 hit = tree.find_nearest(p + (q - p) * middle + forward * 0.002, 0.004)[2]
-                if hit is None or hit == own or normals[hit] @ normal < 0.9:
+                if hit is None or hit == own or normals[hit] @ normal < 0.8:  # a column of ten sides turns by 36 degrees at an edge
                     continue
                 to_sheet = np.linalg.pinv(solids[hit] - solids[hit][0]) @ (sheets[hit] - sheets[hit][0])
                 there = sheets[hit][0] + (p + (q - p) * middle - solids[hit][0]) @ to_sheet
-                if np.linalg.norm(there - a - along * long * middle) < 0.75:  # the same sheet
-                    continue
                 on, ahead = (way @ to_sheet / np.linalg.norm(way @ to_sheet) for way in (forth, forward))
                 mine = here & ((side / long * pieces).astype(int).clip(0, pieces - 1) == piece)
                 texels = tuple(at[mine].T)

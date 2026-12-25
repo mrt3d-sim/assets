@@ -81,7 +81,7 @@ def print_strip(out_dir: Path) -> None:
 def print_seams(out_dir: Path) -> None:
     """A wall that is cut in two, and a round column. The light changes fastest where one light sheet ends and the surface goes on in another, turned one,
     or at the other end of the same; there it is 0.5. Prints for both how far the light of the two sides lies apart there, and how far from 0.5."""
-    size, high, around, sides = 128, 16, 30.5, 24
+    size, high, around, sides = 128, 16, 30.5, 12
     turn, r = np.linspace(-np.pi, np.pi, sides + 1), around / 2 / np.pi
     ring = [(100 + r * np.cos(a), r * np.sin(a)) for a in turn]
     faces = [([(x0, 0, 0), (x1, 0, 0), (x1, 0, high), (x0, 0, high)], uv) for x0, x1, uv in (
