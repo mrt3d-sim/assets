@@ -592,6 +592,19 @@ test("shell lightmap stays on TEXCOORD_1 (occlusion texCoord 1) as UASTC linear"
   assert.equal(info.transfer, KTX2_TRANSFER.LINEAR);
 });
 
+test("the shell keeps its metre coordinates only where a texture reads them", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "opt-metres-"));
+  const { doc, node, prim } = quadDoc("SHELL-floor");
+  const picture = doc.createTexture("floor").setMimeType("image/png").setImage(await noise(8, 8, "png"));
+  node.getMesh()!.addPrimitive(prim.clone().setMaterial(doc.createMaterial("tiled").setBaseColorTexture(picture)));
+  prim.setMaterial(doc.createMaterial("plain"));
+  await (await createIO()).write(join(dir, "shell.glb"), doc);
+  await optimizeAsset(join(dir, "shell.glb"), join(dir, "out.glb"), "shell", 0);
+  const prims = (await readGlb(join(dir, "out.glb"))).getRoot().listMeshes()[0]!.listPrimitives();
+  const used = Object.fromEntries(prims.map((p) => [p.getMaterial()!.getName(), p.getAttribute("TEXCOORD_0")!.getArray()!.some((v) => v !== 0)]));
+  assert.deepEqual(used, { plain: false, tiled: true });
+});
+
 test("the shell's build lights the hidden faces of the concourse, and only there", async () => {
   const dir = mkdtempSync(join(tmpdir(), "opt-hidden-"));
   const build = async (lightmap: string, lit: boolean): Promise<Buffer> => {

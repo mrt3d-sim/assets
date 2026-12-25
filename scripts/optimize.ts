@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { type Document, getBounds, type vec3, Logger, type Mesh, type Node, Primitive, type Scene, type Texture, type Transform, type mat4, type vec4 } from "@gltf-transform/core";
 import { EXTMeshGPUInstancing, KHRTextureBasisu } from "@gltf-transform/extensions";
-import { cloneDocument, dedup, meshopt, prune, simplify, weld } from "@gltf-transform/functions";
+import { cloneDocument, dedup, listTextureInfoByMaterial, meshopt, prune, simplify, weld } from "@gltf-transform/functions";
 import { Ajv } from "ajv";
 import { encodeToKTX2, NodeBasisEncoder } from "ktx2-encoder";
 import { MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
@@ -571,6 +571,16 @@ function shareGrid(doc: Document, { step, match }: { step: number; match: string
   };
 }
 
+// The metre box projection (TEXCOORD_0) is for tiled finishes. Every other lightmapped part has it too, where it splits vertices and costs bytes
+// before the first frame. It becomes zero and not nothing: without a TEXCOORD_0 the lightmap's TEXCOORD_1 would have to be renumbered.
+const zeroUnreadMetres: Transform = (doc) => {
+  for (const prim of doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives())) {
+    const [uv, material] = [prim.getAttribute("TEXCOORD_0"), prim.getMaterial()];
+    if (!uv || (material && listTextureInfoByMaterial(material).some((info) => info.getTexCoord() === 0))) continue;
+    prim.setAttribute("TEXCOORD_0", uv.clone().setArray(new Float32Array(uv.getCount() * 2)));
+  }
+};
+
 export async function optimizeAsset(
   input: string,
   out: string,
@@ -589,7 +599,7 @@ export async function optimizeAsset(
   const match = c.instance ? new RegExp(c.instance.match) : null;
   const names = doc.getRoot().listNodes().map((n) => n.getName());
   if (opts.textureEdits) await doc.transform(applyTextureEdits(opts.textureEdits));
-  if (cls === "shell") await doc.transform(lightHiddenFaces("lightmap-concourse"));
+  if (cls === "shell") await doc.transform(lightHiddenFaces("lightmap-concourse"), zeroUnreadMetres);
 
   if (c.dedup) await doc.transform(dedup({ keepUniqueNames: true }));
   if (c.weld) await doc.transform(weld());

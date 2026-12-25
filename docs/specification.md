@@ -56,7 +56,8 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   `SHELL-tactile` (`mat.queue-line` yellow): a 0.6 m tactile warning strip across every stair and escalator,
   0.3 m beyond its bottom and top end, 12.5 mm proud of the floor. Concourse and passage floors
   (`mat.floor-concourse`): light warm-grey granite base-colour texture (`floor_texture`, 4 x 4 tiles of 0.6 m with
-  subtle joints) on the metre box projection `TEXCOORD_0`, repeating every 2.4 m via `KHR_texture_transform`.
+  subtle joints) on the metre box projection `TEXCOORD_0`, repeating every 2.4 m via `KHR_texture_transform`. On lightmapped parts without such a
+  texture that projection is all zeros in the packed file.
 - World details (all positions and sizes `assumption`, generic, no lettering). **I1 floor bands:**
   `SHELL-floor-bands` (child of `SHELL-tactile`, so the cutaway ghosts it with the floors; unlit): dark charcoal
   wayfinding bands (`mat.floor-band`, 4 mm proud) across the south corridor at the entrance mouths and across the

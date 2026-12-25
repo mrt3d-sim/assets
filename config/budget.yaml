@@ -11,6 +11,10 @@ splash_bytes: 300000
 # with viewer) for props, train and signage. Not published; revisit after viewer profiling.
 shell_triangles: 300000
 
+# assumption: shell.glb without its two lightmaps, which the viewer loads after the first frame (its vite-plugins/packStation.ts).
+# With 100 KB more than before, the first frame came 0.3 s later on a phone on 4G (measured 2026-12-25).
+shell_first_frame_bytes: 590000
+
 # ASSET-09 (proposed, accepted): sign textures >= 256 px per metre of sign width.
 sign_px_per_m: 256
 

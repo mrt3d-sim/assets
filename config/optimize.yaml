@@ -34,7 +34,8 @@
 #   lightmap TEXCOORD_1; other classes keep pruning unused attributes. The shell needs it: its
 #   TEXCOORD_0 (metre box projection) is read only by the concourse floor texture, and pruning it
 #   off the other materials would renumber their lightmap UVs from TEXCOORD_1 to TEXCOORD_0
-#   (scripts/blender/bake.py, scripts/lightmap.ts).
+#   (scripts/blender/bake.py, scripts/lightmap.ts). There scripts/optimize.ts sets it to zero
+#   (zeroUnreadMetres).
 # Validated against schema/optimize.schema.json.
 
 normalMode: uastc

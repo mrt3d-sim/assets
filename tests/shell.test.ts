@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Document, getBounds, type Material, type Node } from "@gltf-transform/core";
@@ -90,7 +90,7 @@ type Params = {
   lightmap: { exposure: number };
 };
 const params = loadSourced(join(root, "params/shell.yaml")).plain as Params;
-const budget = loadSourced(join(root, "config/budget.yaml")).plain as { shell_triangles: number; props: Record<string, { size: number[] }> };
+const budget = loadSourced(join(root, "config/budget.yaml")).plain as { shell_triangles: number; shell_first_frame_bytes: number; props: Record<string, { size: number[] }> };
 const props = loadSourced(join(root, "params/props.yaml")).plain as { props: Record<string, Record<string, unknown>> };
 
 // The shell that `make shell` left behind; SHELL_GLB=<path> names another one (its lightmap PNGs beside it).
@@ -1360,6 +1360,13 @@ test("committed dist/shell.glb carries KTX2 UASTC linear lightmaps on TEXCOORD_1
     assert.equal(info.transfer, KTX2_TRANSFER.LINEAR, t.getName());
     assert.ok(info.width <= 2048 && info.height <= 2048, `${info.width}x${info.height}`);
   }
+});
+
+test("committed dist/shell.glb: what the viewer's first frame waits for stays small", { skip: !existsSync(join(root, "dist/shell.glb")) }, async () => {
+  const path = join(root, "dist/shell.glb");
+  const lightmaps = (await readGlb(path)).getRoot().listTextures().filter((t) => t.getName().startsWith("lightmap-"));
+  const bytes = lightmaps.reduce((rest, t) => rest - t.getImage()!.byteLength, statSync(path).size);
+  assert.ok(bytes <= budget.shell_first_frame_bytes, `${bytes} bytes without the lightmaps > ${budget.shell_first_frame_bytes}`);
 });
 
 // The queue line is cells of the platform floor's top surface (scripts/blender/common.py slab inlays), so the
