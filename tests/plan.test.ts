@@ -6,11 +6,10 @@ import { loadSourced } from "../scripts/lib/sourced.ts";
 // The floor plan of params/shell.yaml as rectangles, without Blender: can people get to every way up, and from there to the street?
 type Area = { name: string; x0: number; x1: number; z0: number; z1: number };
 type Placed = { x: number; z: number; rotation_deg: number };
-type Unit = Placed & { id: string; kind: string; level: string; length: number; width: number };
+type Unit = Placed & { id: string; kind: string; level: string; length: number; width: number; doors?: string };
 type Size = { width: number; depth: number };
 const params = loadSourced(join(import.meta.dirname, "../params/shell.yaml")).plain as {
   box: { width: number };
-  finishes: { wall_thickness: number };
   platform: { length: number; width: number };
   railings: { setback: number; rail_width: number };
   concourse: { public: Area[] };
@@ -19,6 +18,11 @@ const params = loadSourced(join(import.meta.dirname, "../params/shell.yaml")).pl
   info_counter: Size; info_points: Placed[];
   kiosk: { wall_gap: number; types: Record<string, Size> }; kiosks: (Placed & { type: string })[];
   paid_area: { side_fence_z: number };
+  gate_line: { office_width: number; office_outside: number; office_inside: number };
+  columns: { thickness: number; across: number; pairs_between_gates: number; pairs_beyond_gates: number; platform_margin: number };
+  psd: { door_pitch: number; door_count_per_side: number };
+  finishes: { wall_thickness: number; psd_rail_width: number };
+  partition: { reach_x: [number, number]; thickness: number; end_clearance: number };
   facilities: Unit[];
   street_stairs: (Omit<Unit, "id"> & { entrance: string })[];
   entrance_style: { portal: { wall: number } };
@@ -50,13 +54,30 @@ const streetLifts = units.filter((u) => u.kind === "lift" && u.level === "concou
 const passages = params.entrances.flatMap((e) => e.passage.map(rectOf));
 
 const concourse = [...params.concourse.public.map(rectOf), ...passages];
+const gates = units.filter((u) => u.kind === "gate").sort((a, b) => a.x - b.x) as [Unit, Unit];
+/** The columns: pairs at the pitch that the gate lines give, in the hall none in a gate line itself. */
+function columns(level: "concourse" | "platform"): Rect[] {
+  const q = params.columns, n = q.pairs_between_gates + 1, pitch = (gates[1].x - gates[0].x) / n, r = q.thickness / 2;
+  const stands = (k: number): boolean => level === "concourse" ? k >= -q.pairs_beyond_gates && k <= n + q.pairs_beyond_gates && k !== 0 && k !== n : Math.abs(gates[0].x + k * pitch) <= params.platform.length / 2 - q.platform_margin;
+  return Array.from({ length: 41 }, (_, i) => i - 20).filter(stands).flatMap((k) => [-1, 1].map((side): Rect => {
+    const [x, z] = [gates[0].x + k * pitch, (side * q.across) / 2];
+    return [x - r, x + r, z - r, z + r];
+  }));
+}
+const platformFloor: Rect = [-params.platform.length / 2, params.platform.length / 2, -params.platform.width / 2, params.platform.width / 2];
 const room = (p: Placed, { width, depth }: Size, gap = 0): Rect => turned(p, -width / 2, width / 2, gap, gap + depth);
 const onConcourse: Rect[] = [
   ...params.ticket_offices.map((p) => room(p, params.ticket_office)),
   ...[...params.amenities, ...params.retail_units].map((p) => room(p, p)),
   ...params.info_points.map((p) => room(p, params.info_counter, params.kiosk.wall_gap)),
   ...params.kiosks.map((p) => room(p, params.kiosk.types[p.type]!, params.kiosk.wall_gap)),
-  ...units.filter((u) => u.kind === "gate").map(footprint),
+  ...gates.map(footprint),
+  // The ticket office in each gate line, longer than the gates beside it.
+  ...gates.map((g, i): Rect => {
+    const { office_width: w, office_outside: out, office_inside: back } = params.gate_line;
+    return i === 0 ? [g.x - out, g.x + back, -w / 2, w / 2] : [g.x - back, g.x + out, -w / 2, w / 2];
+  }),
+  ...columns("concourse"),
 ];
 
 /** The street slab of an entrance and what stands on it. Stairs and lifts come up through it. */
@@ -77,20 +98,29 @@ test("passages of different entrances never overlap", () => {
 const LANDING = 2.5;
 
 test("every stair and escalator has 2.5 m of free floor before its foot and behind its head", () => {
-  const platform: Rect = [-params.platform.length / 2, params.platform.length / 2, -params.platform.width / 2, params.platform.width / 2];
   for (const f of climbs) {
     const others = units.filter((u) => u.id !== f.id && u.level === f.level).map(footprint);
     const foot = turned(f, -f.length / 2 - LANDING, -f.length / 2, -f.width / 2, f.width / 2);
     const head = turned(f, f.length / 2, f.length / 2 + LANDING, -f.width / 2, f.width / 2);
     if (f.level === "platform") {
       // The wall in the middle of the platform keeps its own distance (partition.end_clearance, 3 m).
-      assert.ok(free(foot, [platform], others), `${f.id}: foot`);
+      assert.ok(free(foot, [platformFloor], [...others, ...columns("platform")]), `${f.id}: foot`);
       assert.ok(free(head, concourse, [...onConcourse, ...others]), `${f.id}: head`);
       continue;
     }
     assert.ok(free(foot, concourse, [...onConcourse, ...others]), `${f.id}: foot`);
     const slabs = params.entrances.map(slabOf);
     assert.ok(slabs.some(({ floor, solids }) => free(head, floor, solids)), `${f.id}: head`);
+  }
+});
+
+test("the platform lift has 2.5 m of free floor before every door on both floors", () => {
+  const lift = units.find((u) => u.id === "LFT-1")!;
+  const others = units.filter((u) => u.level === "platform" && u.id !== lift.id).map(footprint);
+  for (const side of lift.doors === "both" ? [1, -1] : [1]) {
+    const room = turned(lift, -lift.length / 2, lift.length / 2, ...([side * (lift.width / 2), side * (lift.width / 2 + LANDING)].sort((a, b) => a - b) as [number, number]));
+    assert.ok(free(room, [platformFloor], [...others, ...columns("platform")]), `platform, side ${side}`);
+    assert.ok(free(room, concourse, [...onConcourse, ...others]), `concourse, side ${side}`);
   }
 });
 
@@ -120,11 +150,22 @@ const behindHead = (f: Unit): Spot => middle(turned(f, f.length / 2, f.length / 
 const atDoor = (f: Unit): Spot => middle(turned(f, -f.length / 2, f.length / 2, f.width / 2, f.width / 2 + 1.2));
 
 test("a wheelchair gets from the unpaid hall to every way up, without a gate, a wall or another stair in its way", () => {
-  const [g1, g2] = ["GATE-1", "GATE-2"].map((id) => units.find((u) => u.id === id)!);
-  const paid: Rect = [g1!.x, g2!.x, params.paid_area.side_fence_z, params.box.width / 2];
+  const paid: Rect = [gates[0].x, gates[1].x, params.paid_area.side_fence_z, params.box.width / 2];
   const ways = [...climbs.filter((f) => f.level === "concourse"), ...streetLifts];
-  const reaches = walk([-60, 0], concourse, [...onConcourse, paid, ...ways.map(footprint)]);
+  const reaches = walk([-42, 0], concourse, [...onConcourse, paid, ...ways.map(footprint)]);
   for (const f of ways) assert.ok(reaches(f.kind === "lift" ? atDoor(f) : beforeFoot(f)), `no way to ${f.id}`);
+});
+
+test("a wheelchair gets along both sides of the platform, past the stairs and the columns, and to the lift and the feet of all stairs", () => {
+  const { width } = params.platform, rail = params.finishes.psd_rail_width, wall = params.finishes.wall_thickness;
+  const inner = params.platform.length / 2 - wall;
+  const floor: Rect[] = [[-inner, inner, -width / 2 + rail, width / 2 - rail]];
+  const on = units.filter((u) => u.level === "platform");
+  const reaches = walk([-inner + 1, 3.9], floor, [...on.map(footprint), ...columns("platform")]);
+  for (const x of [-inner + 1, inner - 1]) for (const z of [-3.9, 3.9]) assert.ok(reaches([x, z]), `no way along the platform to ${x}, ${z}`);
+  for (const f of on.filter((u) => climbs.includes(u))) assert.ok(reaches(beforeFoot(f)), `no way to ${f.id}`);
+  const lift = on.find((u) => u.kind === "lift")!;
+  assert.ok(reaches(atDoor(lift)) && reaches(atDoor({ ...lift, rotation_deg: lift.rotation_deg + 180 })), "no way to the lift");
 });
 
 test("on the street slab one gets from every head to the way out at its anchor, clear of the wells", () => {

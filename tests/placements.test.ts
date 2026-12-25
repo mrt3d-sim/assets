@@ -11,9 +11,12 @@ type Placement = { id: string; anchor?: string; position: [number, number, numbe
 const placements = JSON.parse(readFileSync(join(root, "tools/preview/placements.json"), "utf8")) as { props: Placement[] };
 type Footprint = { x: number; z: number; length: number; width: number; rotation_deg: number };
 type Area = { name: string; x0: number; x1: number; z0: number; z1: number };
+type Side = "west" | "east";
 const shell = loadSourced(join(root, "params/shell.yaml")).plain as {
   facilities: (Footprint & { id: string; kind: string; level: string })[]; street_stairs: Footprint[]; tactile: { gap: number; depth: number };
   concourse: { public: Area[] }; entrances: { passage: Area[] }[];
+  gate_line: { lanes: Record<Side, number>; wide: Side; lane_pitch: number; cabinet_reach: [number, number]; wide_length: number; office_width: number; office_outside: number; office_inside: number };
+  columns: { thickness: number; across: number; pairs_between_gates: number; platform_margin: number }; platform: { length: number };
 };
 // Where a passage opens in a long wall of the hall.
 const wall = shell.concourse.public.find((a) => a.name === "hall")!.z1;
@@ -42,36 +45,43 @@ async function closedZ(id: string): Promise<[number, number]> {
   return [b.min[2]!, b.max[2]!];
 }
 
-// Every gate cabinet and wide gate, flaps and leaves closed, lies inside its GATE footprint along Z (so clear of the
-// gate-line fences, shell.py fence_runs) and no two of them overlap.
-test("gate arrays with flaps and leaves closed fit their GATE footprint, clear of each other", async () => {
+// Every gate cabinet and wide gate, flaps and leaves closed, stands in the group of params/shell.yaml gate_line that it belongs to (so clear of
+// the ticket office and of the fences, shell.py gate_groups) and no two of them overlap.
+test("both groups of gates of a line, flaps and leaves closed, fit beside the ticket office, clear of each other", async () => {
   const ext = { "ticket-gate": await closedZ("ticket-gate"), "ticket-gate-wide": await closedZ("ticket-gate-wide") };
+  const q = shell.gate_line, half = q.office_width / 2;
+  const long = (side: Side): number => q.lanes[side] * q.lane_pitch + q.cabinet_reach[0] + q.cabinet_reach[1] + (q.wide === side ? q.wide_length : 0);
   for (const gate of ["GATE-1", "GATE-2"]) {
     const g = shell.facilities.find((f) => f.id === gate)!;
-    assert.equal(Math.abs(g.rotation_deg), 90);
-    const [z0, z1] = [g.z - g.length / 2, g.z + g.length / 2];
-    const spans: [number, number][] = [];
-    for (const p of placements.props.filter((q) => q.anchor === gate && q.id in ext)) {
-      const [a, b] = ext[p.id as keyof typeof ext];
-      const [lo, hi] = Math.abs(p.yaw) === 180 ? [-b, -a] : [a, b];
-      for (let i = 0; i < (p.repeat?.count ?? 1); i++) {
-        const z = p.position[2] + (p.repeat?.step[2] ?? 0) * i;
-        spans.push([z + lo, z + hi]);
-      }
+    const parts = placements.props.filter((p) => p.anchor === gate && p.id in ext).flatMap((p) => Array.from({ length: p.repeat?.count ?? 1 }, (_, i) => {
+      const [a, b] = ext[p.id as keyof typeof ext], [lo, hi] = Math.abs(p.yaw) === 180 ? [-b, -a] : [a, b];
+      const z = p.position[2] + (p.repeat?.step[2] ?? 0) * i;
+      assert.equal(p.position[0], g.x, `${gate}: ${p.id} beside its line`);
+      return { id: p.id, span: [z + lo, z + hi] as [number, number] };
+    }));
+    for (const [side, z0, z1] of [["west", -half - long("west"), -half], ["east", half, half + long("east")]] as [Side, number, number][]) {
+      const here = parts.filter((p) => Math.sign(p.span[0]) === (side === "west" ? -1 : 1)).sort((a, b) => a.span[0] - b.span[0]);
+      assert.equal(here.filter((p) => p.id === "ticket-gate").length, q.lanes[side] + 1, `${gate} ${side}: a cabinet on both sides of every lane`);
+      assert.equal(here.filter((p) => p.id === "ticket-gate-wide").length, q.wide === side ? 1 : 0, `${gate} ${side}: wide gate`);
+      assert.ok(here[0]!.span[0] >= z0 - 1e-6 && here.at(-1)!.span[1] <= z1 + 1e-6, `${gate} ${side}: closed z ${here[0]!.span[0]}..${here.at(-1)!.span[1]} outside ${z0}..${z1}`);
+      for (let i = 1; i < here.length; i++) assert.ok(here[i]!.span[0] >= here[i - 1]!.span[1] - 1e-6, `${gate} ${side}: closed parts overlap at z ${here[i]!.span[0]}`);
     }
-    assert.equal(spans.length, 10, `${gate}: 9 cabinets + 1 wide gate`);
-    spans.sort((a, b) => a[0] - b[0]);
-    assert.ok(spans[0]![0] >= z0 - 1e-6 && spans.at(-1)![1] <= z1 + 1e-6, `${gate}: closed z ${spans[0]![0]}..${spans.at(-1)![1]} outside footprint ${z0}..${z1}`);
-    for (let i = 1; i < spans.length; i++) assert.ok(spans[i]![0] >= spans[i - 1]![1] - 1e-6, `${gate}: closed parts overlap at z ${spans[i]![0]}`);
   }
 });
 
 // Props standing on a floor stay off every stair, escalator and lift footprint and its approach up to the end of the
 // tactile strips, and out of the openings that lead to the entrances.
-test("placed props stand clear of every stair, escalator and lift, their approaches and the way to the entrances", async () => {
+test("placed props stand clear of every stair, escalator and lift, their approaches, the columns, the ticket offices and the way to the entrances", async () => {
   assert.equal(mouths.length, 4, "A, B, D/E and F");
   const reach = shell.tactile.gap + shell.tactile.depth;
   const units = [...shell.facilities.filter((f) => ["stair", "escalator", "lift"].includes(f.kind)), ...shell.street_stairs.map((s) => ({ ...s, id: "Entrance C stair", kind: "stair", level: "concourse" }))];
+  const [g1, g2] = shell.facilities.filter((f) => f.kind === "gate").map((f) => f.x) as [number, number];
+  const pitch = (g2 - g1) / (shell.columns.pairs_between_gates + 1), r = shell.columns.thickness / 2, office = shell.gate_line;
+  const pairs = Array.from({ length: 41 }, (_, i) => g1 + (i - 20) * pitch).filter((x) => Math.abs(x) <= shell.platform.length / 2 - shell.columns.platform_margin);
+  const solids = [
+    ...pairs.flatMap((x) => [-1, 1].map((side) => ({ name: `column at ${x}`, x0: x - r, x1: x + r, z0: (side * shell.columns.across) / 2 - r, z1: (side * shell.columns.across) / 2 + r }))),
+    ...[[g1 - office.office_outside, g1 + office.office_inside], [g2 - office.office_inside, g2 + office.office_outside]].map(([x0, x1]) => ({ name: "ticket office", x0: x0!, x1: x1!, z0: -office.office_width / 2, z1: office.office_width / 2 })),
+  ];
   for (const p of placements.props.filter((q) => q.position && !/^(ratangga|psd|ticket-gate|sign-frame)/.test(q.id))) {
     const b = getBounds((await readGlb(join(root, `dist/props/${p.id}.lod0.glb`))).getRoot().listScenes()[0]!);
     const a = (p.yaw * Math.PI) / 180, [c, s] = [Math.cos(a), Math.sin(a)];
@@ -85,6 +95,7 @@ test("placed props stand clear of every stair, escalator and lift, their approac
         const [hx, hz] = f.rotation_deg % 180 === 0 ? [f.length / 2 + r, f.width / 2] : [f.width / 2, f.length / 2 + r];
         assert.ok(x1 <= f.x - hx || x0 >= f.x + hx || z1 <= f.z - hz || z0 >= f.z + hz, `${p.id} at (${px}, ${pz}) stands in ${f.id}`);
       }
+      for (const s of solids.filter((v) => py >= 8 || v.name !== "ticket office")) assert.ok(x1 <= s.x0 || x0 >= s.x1 || z1 <= s.z0 || z0 >= s.z1, `${p.id} at (${px}, ${pz}) stands in the ${s.name}`);
       for (const m of py >= 8 ? mouths : []) assert.ok(x1 <= m.x0 || x0 >= m.x1 || z1 <= m.z - 1.5 || z0 >= m.z + 1.5, `${p.id} at (${px}, ${pz}) stands in the opening to ${m.name}`);
     }
   }
