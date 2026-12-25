@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { type Node, type mat4 } from "@gltf-transform/core";
 import { readGlb } from "../scripts/lib/gltf.ts";
+import { loadOptimizeConfig } from "../scripts/optimize.ts";
 
 // Heights (world Y, m) of the upward faces of one material of a named node; the optimizer may move the mesh to an
 // unnamed child.
@@ -41,6 +42,28 @@ const STACKS: { name: string; near: number; layers: [node: string, material: str
   })),
   { name: "platform", near: 0, layers: [["SHELL-platform-floor", "mat.floor-platform@platform"], ["SHELL-floor-bands", "mat.floor-band"], ["SHELL-floor-bands", "mat.tactile-guide"], ["SHELL-tactile", "mat.queue-line"]] },
 ];
+
+// Each on a grid of its own, a wall and the ceiling over it came out 2 to 5 mm apart, and the background shone through the slit.
+test("committed shell: the parts that meet stand on one grid, so no slit opens between them", async () => {
+  const { step, match } = loadOptimizeConfig(join(import.meta.dirname, "../config/optimize.yaml")).classes.shell.sharedGrid!;
+  const nodes = (await readGlb(join(import.meta.dirname, "../dist/shell.glb"))).getRoot().listNodes().filter((n) => new RegExp(match).test(n.getName()));
+  assert.equal(nodes.length, 13);
+  for (const node of nodes) {
+    const w = node.getWorldMatrix();
+    let worst = 0;
+    for (const p of node.getMesh()!.listPrimitives()) {
+      const pos = p.getAttribute("POSITION")!;
+      for (let i = 0; i < pos.getCount(); i++) {
+        const v = pos.getElement(i, [] as number[]);
+        for (const r of [0, 1, 2]) {
+          const at = (w[r]! * v[0]! + w[4 + r]! * v[1]! + w[8 + r]! * v[2]! + w[12 + r]!) / step;
+          worst = Math.max(worst, Math.abs(at - Math.round(at)));
+        }
+      }
+    }
+    assert.ok(worst < 0.02, `${node.getName()}: ${worst.toFixed(2)} of a step beside the grid`);
+  }
+});
 
 test("committed shell: strips, bands and road markings stay proud of their floor and of each other", async () => {
   const nodes = (await readGlb(join(import.meta.dirname, "../dist/shell.glb"))).getRoot().listNodes();

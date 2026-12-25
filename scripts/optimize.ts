@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { type Document, getBounds, type vec3, Logger, type Mesh, type Node, type Scene, type Texture, type Transform, type mat4, type vec4 } from "@gltf-transform/core";
+import { type Document, getBounds, type vec3, Logger, type Mesh, type Node, Primitive, type Scene, type Texture, type Transform, type mat4, type vec4 } from "@gltf-transform/core";
 import { EXTMeshGPUInstancing, KHRTextureBasisu } from "@gltf-transform/extensions";
 import { cloneDocument, dedup, meshopt, prune, simplify, weld } from "@gltf-transform/functions";
 import { Ajv } from "ajv";
@@ -32,6 +32,7 @@ interface ClassConfig {
   compress: "meshopt";
   meshoptLevel: "medium" | "high";
   positionBits: number;
+  sharedGrid?: { step: number; match: string };
   textures: { format: "ktx2"; mode: TextureMode; dataMode?: TextureMode; maxSize: MaxSize | number[] };
 }
 
@@ -522,6 +523,34 @@ function assertNamesSurvive(before: string[], after: Document, match: RegExp | n
   if (lost.length > 0) throw new Error(`${label}: optimization dropped named nodes: ${lost.slice(0, 10).join(", ")}`);
 }
 
+// gltf-transform lays the grid of a mesh over its bounds. Two points give every matching mesh the same bounds, and so one grid of `step` metres
+// whose lines lie at multiples of it. Returns how to take the points out again.
+function shareGrid(doc: Document, { step, match }: { step: number; match: string }): () => void {
+  const nodes = doc.getRoot().listNodes().filter((n) => n.getMesh() && new RegExp(match).test(n.getName()));
+  const bounds = nodes.map((n) => getBounds(n));
+  const half = step * 32767;
+  const ends = [0, 1, 2].map((k) => {
+    const [low, high] = [Math.min(...bounds.map((b) => b.min[k]!)), Math.max(...bounds.map((b) => b.max[k]!))];
+    if (high - low > 2 * half - 2 * step) throw new Error(`sharedGrid: ${(high - low).toFixed(1)} m do not fit into 16 bits of ${step} m`);
+    const middle = Math.round((low + high) / 2 / step) * step;
+    return [middle - half, middle + half] as const;
+  });
+  const frames = nodes.map((n) => {
+    if (n.getWorldMatrix().some((v, i) => v !== (i % 5 === 0 ? 1 : 0))) throw new Error(`sharedGrid: ${n.getName()} is not in world coordinates`);
+    const position = doc.createAccessor().setType("VEC3").setArray(new Float32Array([0, 1].flatMap((end) => ends.map((e) => e[end]!)))).setBuffer(doc.getRoot().listBuffers()[0]!);
+    const frame = doc.createPrimitive().setMode(Primitive.Mode.POINTS).setAttribute("POSITION", position);
+    n.getMesh()!.addPrimitive(frame);
+    return frame;
+  });
+  return () => {
+    for (const frame of frames) {
+      // By then they may all share one list of points.
+      frame.getAttribute("POSITION")?.dispose();
+      frame.dispose();
+    }
+  };
+}
+
 export async function optimizeAsset(
   input: string,
   out: string,
@@ -593,7 +622,9 @@ export async function optimizeAsset(
 
   await doc.transform(prune({ keepLeaves: true, keepExtras: true, keepSolidTextures: true, keepAttributes: c.keepAttributes ?? false }));
   await doc.transform(ktx2(c.textures, (map) => textureMaxSize(config, cls, id, lod, map), config.normalMode, textureDataMode(config, cls, id)));
+  const takeOut = c.sharedGrid ? shareGrid(doc, c.sharedGrid) : undefined;
   await doc.transform(meshopt({ encoder: MeshoptEncoder, level: c.meshoptLevel, quantizePosition: c.positionBits }));
+  takeOut?.();
   assertNamesSurvive(names, doc, match, input);
 
   const triangles = countTriangles(doc);
