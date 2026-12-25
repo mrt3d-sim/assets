@@ -161,23 +161,46 @@ def write_png(src: bpy.types.Image, exposure: float, path: Path) -> None:
     bpy.data.images.remove(out)
 
 
-def face_texels(objects: list[bpy.types.Object], size: int) -> np.ndarray:
+def face_texels(objects: list[bpy.types.Object], size: int) -> tuple[np.ndarray, np.ndarray]:
     """The texels whose centre lies on a face; the other lit ones are the margin that the bake lays around every island. A face between two rows
-    of centres counts with every texel that it touches, because the bake lights those too: without them the narrow rims went black."""
-    on = np.zeros((size, size), dtype=bool)
+    of centres counts with every texel that it touches, because the bake lights those too: without them the narrow rims went black. And of each
+    centre on a face the place in the station and the way that the face looks."""
+    on, places = np.zeros((size, size), dtype=bool), np.full((size, size, 2, 3), np.nan, np.float32)
     for obj in objects:
         mesh = obj.data
-        uvs = np.empty(len(mesh.loops) * 2, dtype=np.float32)
+        uvs, solid = np.empty(len(mesh.loops) * 2, np.float32), np.empty(len(mesh.vertices) * 3, np.float32)
         mesh.uv_layers[LIGHTMAP_UV].data.foreach_get("uv", uvs)
-        corners = np.empty(len(mesh.loop_triangles) * 3, dtype=np.int32)
-        mesh.loop_triangles.foreach_get("loops", corners)
-        for tri in uvs.reshape(-1, 2)[corners].reshape(-1, 3, 2).astype(np.float64) * size:
+        mesh.vertices.foreach_get("co", solid)
+        loops, corners = np.empty((2, len(mesh.loop_triangles) * 3), np.int32)
+        mesh.loop_triangles.foreach_get("loops", loops)
+        mesh.loop_triangles.foreach_get("vertices", corners)
+        flat = uvs.reshape(-1, 2)[loops].reshape(-1, 3, 2).astype(np.float64) * size
+        for tri, at, face in zip(flat, solid.reshape(-1, 3)[corners].reshape(-1, 3, 3), mesh.loop_triangles):
             (x0, y0), (x1, y1) = np.floor(tri.min(0)).astype(int), np.ceil(tri.max(0)).astype(int)
             x, y = np.meshgrid(np.arange(x0, x1) + 0.5, np.arange(y0, y1) + 0.5)
-            side = [(b[0] - a[0]) * (y - a[1]) - (x - a[0]) * (b[1] - a[1]) for a, b in zip(tri, np.roll(tri, -1, 0))]
-            inside = (np.min(side, 0) >= 0) | (np.max(side, 0) <= 0)
+            side = np.array([(b[0] - a[0]) * (y - a[1]) - (x - a[0]) * (b[1] - a[1]) for a, b in zip(tri, np.roll(tri, -1, 0))])
+            inside = (side.min(0) >= 0) | (side.max(0) <= 0)
             on[y0:y1, x0:x1] |= inside if inside.any() else True
-    return on
+            share = np.roll(side, -1, 0)[:, inside] / side.sum(0)[inside]
+            places[y0:y1, x0:x1][inside] = np.stack((share.T @ at, np.broadcast_to(face.normal, share.T.shape)), 1)
+    return on, places
+
+
+def free_texels(face: np.ndarray, places: np.ndarray, light: np.ndarray) -> np.ndarray:
+    """The texels `face` without those that lie inside another part, like the top of a wall in the ceiling or the floor under a stair. Those have no light,
+    or little where a strip of the texel is free: then the way from the centre to the next one goes out through the back of a surface."""
+    free = face & (light > 0)
+    inner = free.copy()
+    for axis in (0, 1):
+        inner &= np.roll(free, 1, axis) & np.roll(free, -1, axis)
+    for texel in np.argwhere(free & ~inner & ~np.isnan(places[..., 0, 0])):
+        here, looks = places[tuple(texel)].astype(np.float64)
+        for way in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+            forth = places[tuple((texel + way) % len(face))][0] - here
+            ahead = None if np.isnan(forth[0]) else compat.ray_hit(tuple(here + looks * 0.002), tuple(forth), float(np.linalg.norm(forth)))
+            if ahead is not None and np.dot(ahead, forth) > 0:
+                free[tuple(texel)] = False
+    return free
 
 
 def noisy_margin(light: np.ndarray, face: np.ndarray, reach: int, rng: np.random.Generator) -> np.ndarray:
@@ -266,16 +289,17 @@ def denoise(image: bpy.types.Image, objects: list[bpy.types.Object], lm: Params,
     sheet, the margin gets the light of that one, before and after: else both ends run flat, and a line stands on every column. And all of it twice:
     where some texels side by side happen to be dark together, the first light has a stain. The second starts from the first, and every texel gets the
     noise of another one near it."""
-    margin, runs, face = lm["margin_px"], lm["denoise"], face_texels(objects, lm["size"])
+    margin, runs = lm["margin_px"], lm["denoise"]
     pad = 2 * margin + 2
     inner = (slice(pad, -pad),) * 2
     baked = np.empty(len(image.pixels), dtype=np.float32)
     image.pixels.foreach_get(baked)
-    baked = np.pad(baked.reshape(*face.shape, 4), ((pad, pad), (pad, pad), (0, 0)))
+    baked = baked.reshape(lm["size"], lm["size"], 4)
+    face = free_texels(*face_texels(objects, lm["size"]), baked[..., :3].max(-1))
     texels, places, near = across_edges(objects, lm["size"], margin)
-    lit = (face & (baked[inner][..., :3].max(-1) > 0))[tuple(near.clip(0, len(face) - 1).T)]
+    lit = face[tuple(near.clip(0, len(face) - 1).T)]
     texels, places, near = texels[lit], places[lit], near[lit]
-    face = np.pad(face, pad) & (baked[..., :3].max(-1) > 0)
+    baked, face = np.pad(baked, ((pad, pad), (pad, pad), (0, 0))), np.pad(face, pad)
     rng = np.random.default_rng(lm["seed"])
     texel, noisy, once = np.indices(face.shape), baked, np.empty(len(image.pixels), dtype=np.float32)
     for again in (False, True):

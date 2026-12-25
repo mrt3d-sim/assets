@@ -1266,12 +1266,12 @@ function lightmapPxPerMetre(doc: Document, name: string, size: number): number[]
 const COLLAPSED_UV = 5e-4; // ~1 px at 2048: the 1e-4 collapse square after the pack's rescale
 
 const MIN_PX_PER_M = 7;
-// The second bake (25 December 2026) measures passage walls 1.23 / 4.18, concourse walls 1.65 / 4.66. Denoised in one pass the grain of
-// the concourse walls is 2.03, with the stains below the ceiling of the hall 3.09; the layout v2 bake fails the bound on grain on both.
-// Mottle also counts real light falloff: almost half of it is that of the lamps in the rooms at both ends of the hall. So its bound lets
-// the stained first try pass (4.74 / 4.68); the bound on grain catches that (2.36 / 3.09), and the density bound above is the guard on the cause.
+// The light of 26 December 2026 measures passage walls 1.02 / 3.73, concourse walls 1.83 / 4.40. When a row of texels that lies in the ceiling but for a
+// strip counts as wall, the grain of the concourse walls is 2.02. Mottle also counts real light falloff: almost half of it is that of the lamps in the
+// rooms at both ends of the hall. The stained first try of the second bake fails both bounds (2.36 / 3.09 and 4.74 / 4.68), the layout v2 bake that
+// on grain on both, and the density bound above is the guard on the cause.
 const WALL_GRAIN_MAX = 1.9;
-const WALL_MOTTLE_MAX = 4.8;
+const WALL_MOTTLE_MAX = 4.6;
 
 test("lightmap: >= 7 px/m on every visible face", { skip: noShell }, async () => {
   const doc = await readGlb(SHELL);

@@ -45,8 +45,8 @@ test("denoiser: the side of a pillar, three texels wide, comes out even, a rim w
   assert.ok(Math.abs(pillar) < 0.05, `the light of the pillar must stay; it changes by ${pillar} of 0.5`);
   assert.ok(spread < 0.18, `stains: the light still spreads by ${spread}; with the margin of the bake it was 0.30`);
   assert.ok(Math.abs(rim) < 0.05, `the light of the rim must stay; it changes by ${rim} of 0.5 (with a black margin by 0.09, and all of it goes when only texel centres count as face)`);
-  assert.ok(Math.abs(wall) < 0.02, `the light of the wall right below the ceiling must stay; it changes by ${wall} of 0.5 (by 0.05 with the black row above it)`);
-  assert.ok(wallSpread < 0.03, `stains: the light right below the ceiling still spreads by ${wallSpread}; with the black row above it it was 0.05`);
+  assert.ok(Math.abs(wall) < 0.02, `the light of the wall right below the ceiling must stay; it changes by ${wall} of 0.5 (by 0.08 when the row in the ceiling counts, half of it black and half with 5 % of the light)`);
+  assert.ok(wallSpread < 0.03, `stains: the light right below the ceiling still spreads by ${wallSpread}; when the row in the ceiling counts it is 0.06`);
 });
 
 test("denoiser: a few texels that happen to be dark together leave no stain", { skip: noBlender }, async () => {

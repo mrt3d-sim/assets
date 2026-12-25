@@ -57,8 +57,9 @@ def print_keys(p: dict[str, Any]) -> None:
 
 def print_strip(out_dir: Path) -> None:
     """Three faces in noise around 0.5, as the bake leaves them, each with the noise of its edge in streaks round it: the side of a pillar, 3 texels
-    wide, a rim between two rows of texel centres, and a wall whose last row lies in the ceiling, where no light falls. Prints how much the denoiser
-    changes the mean of the pillar and its spread, the mean of the rim, and the mean of the row below the ceiling and its spread."""
+    wide, a rim between two rows of texel centres, and a wall whose last row lies in the ceiling: in one half no light falls on it, in the other a strip is
+    free and has 5 %. Prints how much the denoiser changes the mean of the pillar and its spread, the mean of the rim, and the mean of the row below the
+    ceiling and its spread."""
     size, margin, across = 64, 4, slice(8, 56)
     mesh = bpy.data.meshes.new("strip")
     mesh.from_pydata([(x, y, 0) for lo, hi in ((30, 33), (10.55, 11), (42, 52)) for x, y in ((8, lo), (56, lo), (56, hi), (8, hi))], [], [(0, 1, 2, 3), (4, 5, 6, 7), (8, 9, 10, 11)])
@@ -68,7 +69,9 @@ def print_strip(out_dir: Path) -> None:
     for lo, hi, even in ((30, 33, 1), (10, 11, 1), (42, 52, 20)):
         light[lo:hi, across] = noise.gamma(even, 0.5 / even, (hi - lo, 48, 1))
         light[lo - margin : lo, across], light[hi : hi + margin, across] = light[lo, across], light[hi - 1, across]
-    light[51 : 52 + margin, across] = 0
+    light[51:, across] = 0
+    light[51, 32:56] = 0.05 * light[50, 32:56]
+    add_mesh_object("ceiling", box(7, 57, -1, 1, -53, -51.05), [TOKEN], {TOKEN: make_material(TOKEN)})
     image = bpy.data.images.new("strip", size, size, alpha=False, float_buffer=True)
     image.colorspace_settings.name = "Non-Color"
     image.pixels.foreach_set(light.ravel())
@@ -119,7 +122,7 @@ def print_seams(out_dir: Path) -> None:
     wall = np.where(x < 30, x - 8.3, y - 8.6 + 12)
     even = np.where(y > 40, 0.5 + 0.35 * np.sin((x - 70.7) / r - np.pi), 0.5 + 0.35 * np.tanh((wall - 12) / 4))
     light = np.zeros((size, size, 4), np.float32)
-    light[..., :3] = (even * np.random.default_rng(1).gamma(20, 1 / 20, even.shape) * bake.face_texels([obj], size))[..., None]
+    light[..., :3] = (even * np.random.default_rng(1).gamma(20, 1 / 20, even.shape) * bake.face_texels([obj], size)[0])[..., None]
     image = bpy.data.images.new("seams", size, size, alpha=False, float_buffer=True)
     image.colorspace_settings.name = "Non-Color"
     image.pixels.foreach_set(light.ravel())
