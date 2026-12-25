@@ -119,7 +119,8 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   on its own both ends ran flat and a line stood on every column; the light is the mean of `lightmap.denoise` runs, eight, each turned
   or mirrored another way; then all of it once more from that light, with the noise of the texels shuffled up to `lightmap.margin_px` far, because
   a few texels that happen to be dark together left a stain), linear, multiplied by `lightmap.exposure` (12.8) and clamped to 1. In the packed
-  file its smaller sizes are plain means: the filter the encoder uses otherwise sharpens, and beside a lamp they went brown. Texel
+  file its smaller sizes are means: the filter the encoder uses otherwise sharpens, and beside a lamp they went brown. The encoder takes them as
+  of sRGB colours, so from afar the edge of a lamp is a little too bright. Texel
   density: the meshes are split at `lightmap.island_cuts_x` (hall end walls,
   platform ends) so no UV island spans the 390 m box, faces that are flush against other geometry or look out of
   the model get no atlas area, and the islands are repacked to fill it: >= 7 px/m on every visible face (was 5.1;

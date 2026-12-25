@@ -263,7 +263,9 @@ async function quietly<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 // The encoder makes the smaller sizes of a texture with a filter that sharpens. In a light map that left the ceiling beside a lamp far too
-// dark, brown spots some 25 m from the eye. ktx2-encoder has no option for the filter, so plain means are asked of its encoder itself.
+// dark, brown spots some 25 m from the eye. ktx2-encoder has no option for the filter, so means are asked of its encoder itself.
+// shortcut: it still takes the light for sRGB, so the edge of a lamp is a little too bright from afar (some 1,700 texels of the second
+// size by more than 10 of 255); setMipSRGB(false) needs light in the gaps between the sheets first, or their black darkens the edges: with the next light.
 class LightmapEncoder extends NodeBasisEncoder {
   override async init(): ReturnType<NodeBasisEncoder["init"]> {
     const { BasisEncoder, initializeBasis } = await super.init();

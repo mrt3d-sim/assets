@@ -1150,7 +1150,7 @@ function lightmappedMaterials(doc: Document): Map<Material, string> {
 
 // Bake grain: RMS (8-bit) of texel minus its 3x3 mean over lit texels whose 5x5 neighbourhood is lit and
 // whose 3x3 mean is within 3 of the 9x9 mean (flat, no edges). Beside a thin lamp the two means are often alike too, and the few hundred
-// texels there outweighed all grain, so a texel counts with 10 at most. Concourse and platform now 0.64 / 0.69, before 25 December 2026
+// texels there outweighed all grain, so a texel counts with 10 at most. Concourse and platform now 0.66 / 0.70, before 25 December 2026
 // 1.13 / 1.37, without the denoiser 4.9 / 6.0.
 const GRAIN_MAX = 0.9;
 function grainRms(pngPath: string): number {
@@ -1273,8 +1273,8 @@ const COLLAPSED_UV = 5e-4; // ~1 px at 2048: the 1e-4 collapse square after the 
 const MIN_PX_PER_M = 7;
 // The second bake (25 December 2026) measures passage walls 1.23 / 4.18, concourse walls 1.65 / 4.66. Denoised in one pass the grain of
 // the concourse walls is 2.03, with the stains below the ceiling of the hall 3.09; the layout v2 bake fails the bound on grain on both.
-// Mottle also counts real light falloff: almost half of it is that of the lamps in the rooms at both ends of the hall. So the density
-// bound above is the guard on the cause; these two catch a regression of the bake itself.
+// Mottle also counts real light falloff: almost half of it is that of the lamps in the rooms at both ends of the hall. So its bound lets
+// the stained first try pass (4.74 / 4.68); the bound on grain catches that (2.36 / 3.09), and the density bound above is the guard on the cause.
 const WALL_GRAIN_MAX = 1.9;
 const WALL_MOTTLE_MAX = 4.8;
 
