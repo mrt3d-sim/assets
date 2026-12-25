@@ -101,6 +101,40 @@ def collapse_hidden(objects: list[bpy.types.Object], eps: float) -> dict[str, se
     return {obj.name: {poly.index for poly in polys} for obj, polys in faces}
 
 
+def unroll_columns(objects: list[bpy.types.Object]) -> None:
+    """The round side of every column as one rectangle, at the scale of the other faces: the unwrap by angles cuts it into strips, and the light
+    ends at the edge of each. The columns lie beside each other, for packing puts what overlaps on one place."""
+    faces = [(obj, poly) for obj in objects for poly in obj.data.polygons if not obj.name.endswith("-columns")]
+    faces = sorted(faces, key=lambda f: -f[1].area)[:200]
+    scale = float(np.median([(area_2d([f[0].data.uv_layers[LIGHTMAP_UV].data[li].uv for li in f[1].loop_indices]) / f[1].area) ** 0.5 for f in faces]))
+    for obj in (obj for obj in objects if obj.name.endswith("-columns")):
+        mesh, layer = obj.data, obj.data.uv_layers[LIGHTMAP_UV]
+        first = list(range(len(mesh.vertices)))  # of each vertex: one of its own column
+
+        def root(i: int) -> int:
+            while first[i] != i:
+                i = first[i]
+            return i
+
+        for poly in mesh.polygons:
+            for i in poly.vertices:
+                first[root(i)] = root(poly.vertices[0])
+        around: dict[int, list[bpy.types.MeshPolygon]] = {}
+        for poly in mesh.polygons:
+            if abs(poly.normal.z) < 0.5:
+                around.setdefault(root(poly.vertices[0]), []).append(poly)
+        for k, polys in enumerate(around.values()):
+            at = np.array([mesh.vertices[i].co for poly in polys for i in poly.vertices])
+            (x0, y0, _), (x1, y1, _) = at.min(0), at.max(0)
+            x, y, r = (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2
+            for poly in polys:
+                middle = np.arctan2(poly.center.y - y, poly.center.x - x)
+                for li in poly.loop_indices:
+                    v = mesh.vertices[mesh.loops[li].vertex_index].co
+                    turn = (np.arctan2(v.y - y, v.x - x) - middle + np.pi) % (2 * np.pi) - np.pi
+                    layer.data[li].uv = ((k * 8 * r + (middle + turn) * r) * scale, v.z * scale)
+
+
 def attach_bake_target(objects: list[bpy.types.Object], image: bpy.types.Image) -> list[tuple[bpy.types.Material, bpy.types.Node]]:
     added: list[tuple[bpy.types.Material, bpy.types.Node]] = []
     for mat in {m for obj in objects for m in obj.data.materials}:
@@ -206,6 +240,7 @@ def layout_lightmaps(p: Params, levels: dict[str, list[bpy.types.Object]]) -> di
     without_light: dict[str, set[int]] = {}
     for level, objects in sorted(levels.items()):
         compat.smart_project(objects, LIGHTMAP_UV, lm["uv_angle_limit_deg"], margin)
+        unroll_columns(objects)
         collapsed = collapse_hidden(objects, lm["hidden_face_eps"])
         compat.pack_islands(objects, LIGHTMAP_UV, margin)
         print(f"shell: {level}: {sum(map(len, collapsed.values()))} hidden faces without lightmap area", flush=True)

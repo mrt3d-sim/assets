@@ -22,7 +22,7 @@ type Report = Record<Zone, { level: Level; faces: number; hiddenFaces: number; l
 
 export interface Plan {
   box: { width: number };
-  levels: { concourse_ffl: number; concourse_height: number; slab: number };
+  levels: { concourse_ffl: number; roof_height: number; slab: number };
   concourse: { public: { name: string; x0: number }[] };
   lightmap: { samples: Record<Level, number> };
 }
@@ -177,7 +177,7 @@ function zoneOf(name: string, [x, y, z]: Triple, plan: Plan): Zone {
   const floor = plan.levels.concourse_ffl;
   if (/^(SHELL-(platform|trackbed|psd-rail|rails|mirrors)|PSD-)/.test(name)) return "platform";
   if (/^(SHELL-(passage|wells|street|plinths|canopies|entrance|pavement|road)|ENT-)/.test(name)) return "street";
-  if (Math.abs(z) > plan.box.width / 2 || y > floor + plan.levels.concourse_height + TOLERANCE) return "street";
+  if (Math.abs(z) > plan.box.width / 2 || y > floor + plan.levels.roof_height + TOLERANCE) return "street";
   if (y < floor - TOLERANCE && !name.startsWith("SHELL-concourse-")) return "platform";
   return x < plan.concourse.public.find((r) => r.name === "hall")!.x0 ? "corridor" : "hall";
 }

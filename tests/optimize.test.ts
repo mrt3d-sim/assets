@@ -173,9 +173,9 @@ test("shell: instanced baffles, meshopt, every triangle and node name kept", { s
   const baffles = byName(doc, "SHELL-baffles");
   assert.ok(baffles, "SHELL-baffles node");
   assert.equal((baffles.getExtras() as { materialToken?: string }).materialToken, "mat.ceiling-baffle");
-  // One instanced batch per public concourse rect (one blade mesh each, scripts/blender/shell.py baffle_blade).
+  // One instanced batch: all blades share one mesh (scripts/blender/shell.py add_baffles).
   const batches = baffles.listChildren().filter((n) => n.getExtension("EXT_mesh_gpu_instancing"));
-  assert.deepEqual(batches.map((n) => n.getName()).sort(), ["SHELL-baffle-0-instances", "SHELL-baffle-1-instances", "SHELL-baffle-2-instances"]);
+  assert.deepEqual(batches.map((n) => n.getName()), ["SHELL-baffle-instances"]);
 });
 
 test("props: three LODs, LOD1 <= LOD0, LOD2 < LOD1 above 500, LOD0 within face budget, deterministic", { skip: !rawReady, timeout: 600_000 }, async () => {
