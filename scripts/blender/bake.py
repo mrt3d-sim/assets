@@ -204,22 +204,34 @@ def noisy_margin(light: np.ndarray, face: np.ndarray, reach: int, rng: np.random
 def denoise(image: bpy.types.Image, face: np.ndarray, lm: Params, tmp_exr: Path) -> None:
     """The float bake without its noise. The margin of the bake repeats the noise at the edge of an island in streaks, and OIDN takes those for a
     pattern: they stay as stains along every edge and all over a strip of a few texels. So up to the next island (2 x margin) it gets more of
-    the same noise instead, and the light is the mean of `lm["denoise"]` times, each with another pick."""
+    the same noise instead, and the light is the mean of `lm["denoise"]` times, each with another pick, and turned or mirrored another way, because
+    a spot of noise that OIDN keeps one way round goes another way round. Texels without any light lie inside another part, like the top of a wall
+    in the ceiling: they are margin too, for a black edge leaves the same stains. And all of it twice: where some texels side by side happen to be
+    dark together, the first light has a stain. The second starts from the first, and every texel gets the noise of another one near it."""
     margin, runs = lm["margin_px"], lm["denoise"]
     pad = 2 * margin + 2
     inner = (slice(pad, -pad),) * 2
     baked = np.empty(len(image.pixels), dtype=np.float32)
     image.pixels.foreach_get(baked)
     baked = np.pad(baked.reshape(*face.shape, 4), ((pad, pad), (pad, pad), (0, 0)))
-    face = np.pad(face, pad)
+    face = np.pad(face, pad) & (baked[..., :3].max(-1) > 0)
     rng = np.random.default_rng(lm["seed"])
-    light, once = np.zeros_like(baked[inner]), np.empty(len(image.pixels), dtype=np.float32)
-    for _ in range(runs):
-        image.pixels.foreach_set(noisy_margin(baked, face, 2 * margin, rng)[inner].ravel())
-        result = compat.denoise(image, str(tmp_exr.resolve()))
-        result.pixels.foreach_get(once)
-        light += once.reshape(light.shape) / runs
-        bpy.data.images.remove(result)
+    texel, noisy, once = np.indices(face.shape), baked, np.empty(len(image.pixels), dtype=np.float32)
+    for again in (False, True):
+        if again:
+            clean = np.pad(light, ((pad, pad), (pad, pad), (0, 0)))
+            noise = np.where(face[..., None], baked / np.maximum(clean, 1e-6), 1)
+        light = np.zeros_like(baked[inner])
+        for run in range(runs):
+            if again:
+                near = tuple(np.clip(texel + rng.integers(-margin, margin, texel.shape, endpoint=True), 0, face.shape[0] - 1))
+                noisy = clean * noise[near]
+            mirror = 1 - 2 * (run // 4 % 2)
+            image.pixels.foreach_set(np.rot90(noisy_margin(noisy, face, 2 * margin, rng)[inner][::mirror], run).ravel())
+            result = compat.denoise(image, str(tmp_exr.resolve()))
+            result.pixels.foreach_get(once)
+            light += np.rot90(once.reshape(light.shape), -run)[::mirror] / runs
+            bpy.data.images.remove(result)
     tmp_exr.unlink()
     for axis in (0, 1) * margin:
         face = face | np.roll(face, 1, axis) | np.roll(face, -1, axis)
