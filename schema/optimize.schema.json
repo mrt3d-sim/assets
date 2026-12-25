@@ -17,6 +17,8 @@
       "type": "object",
       "required": ["dedup", "weld", "instance", "simplify", "compress", "meshoptLevel", "positionBits", "textures"],
       "additionalProperties": false,
+      "if": { "required": ["sharedGrid"] },
+      "then": { "properties": { "positionBits": { "const": 16 } } },
       "properties": {
         "dedup": { "type": "boolean" },
         "weld": { "type": "boolean" },
@@ -63,6 +65,15 @@
         "compress": { "const": "meshopt" },
         "meshoptLevel": { "enum": ["medium", "high"] },
         "positionBits": { "type": "integer", "minimum": 14, "maximum": 16 },
+        "sharedGrid": {
+          "type": "object",
+          "required": ["step", "match"],
+          "additionalProperties": false,
+          "properties": {
+            "step": { "type": "number", "exclusiveMinimum": 0 },
+            "match": { "type": "string", "minLength": 1 }
+          }
+        },
         "textures": {
           "type": "object",
           "required": ["format", "mode", "maxSize"],

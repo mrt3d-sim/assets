@@ -1,8 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type Node, type mat4 } from "@gltf-transform/core";
-import { readGlb } from "../scripts/lib/gltf.ts";
+import { Document, type Node, type mat4, Primitive } from "@gltf-transform/core";
+import { createIO, readGlb } from "../scripts/lib/gltf.ts";
+import { loadOptimizeConfig, optimizeAsset } from "../scripts/optimize.ts";
 
 // Heights (world Y, m) of the upward faces of one material of a named node; the optimizer may move the mesh to an
 // unnamed child.
@@ -41,6 +44,58 @@ const STACKS: { name: string; near: number; layers: [node: string, material: str
   })),
   { name: "platform", near: 0, layers: [["SHELL-platform-floor", "mat.floor-platform@platform"], ["SHELL-floor-bands", "mat.floor-band"], ["SHELL-floor-bands", "mat.tactile-guide"], ["SHELL-tactile", "mat.queue-line"]] },
 ];
+
+// Each on a grid of its own, a wall and the ceiling over it came out 2 to 5 mm apart, and the background shone through the slit.
+test("committed shell: the parts that meet stand on one grid, so no slit opens between them", async () => {
+  const { step, match } = loadOptimizeConfig(join(import.meta.dirname, "../config/optimize.yaml")).classes.shell.sharedGrid!;
+  const parts = (await readGlb(join(import.meta.dirname, "../dist/shell.glb"))).getRoot().listNodes()
+    .filter((n) => (n.getMesh() || n.listChildren().some((c) => c.getMesh() && c.getName() === "")) && /^SHELL-(?!baffle)/.test(n.getName()));
+  const nodes = parts.filter((n) => new RegExp(match).test(n.getName()));
+  assert.equal(nodes.length, 14);
+  // A new part belongs in one of the two lists: with those that meet, or here.
+  assert.deepEqual(
+    parts.filter((n) => !nodes.includes(n)).map((n) => n.getName().replace("SHELL-", "")).sort(),
+    ["canopies", "entrance-A", "entrance-B", "floor-bands", "glass", "kiosks", "led-strips", "mirrors", "pavement", "psd-rail-1", "psd-rail-2", "road", "staff-door-1-leaf", "staff-door-2-leaf", "stairs", "steel", "tactile"],
+  );
+  for (const node of nodes) {
+    const w = node.getWorldMatrix();
+    let worst = 0;
+    for (const p of node.getMesh()!.listPrimitives()) {
+      const pos = p.getAttribute("POSITION")!;
+      for (let i = 0; i < pos.getCount(); i++) {
+        const v = pos.getElement(i, [] as number[]);
+        for (const r of [0, 1, 2]) {
+          const at = (w[r]! * v[0]! + w[4 + r]! * v[1]! + w[8 + r]! * v[2]! + w[12 + r]!) / step;
+          worst = Math.max(worst, Math.abs(at - Math.round(at)));
+        }
+      }
+    }
+    assert.ok(worst < 0.02, `${node.getName()}: ${worst.toFixed(2)} of a step beside the grid`);
+  }
+});
+
+test("the shared grid leaves nothing of its helper points behind, and refuses a station that is too long for it", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "opt-grid-"));
+  const build = async (length: number): Promise<Node[]> => {
+    const doc = new Document();
+    const buffer = doc.createBuffer();
+    const scene = doc.createScene();
+    for (const [name, x] of [["SHELL-wells", 3.21], ["SHELL-plinths", length]] as const) {
+      const position = doc.createAccessor().setType("VEC3").setArray(new Float32Array([0, 0, 0, x, 0, 0, x, 0, 1, 0, 0, 1])).setBuffer(buffer);
+      const indices = doc.createAccessor().setArray(new Uint16Array([0, 2, 1, 0, 3, 2])).setBuffer(buffer);
+      const prim = doc.createPrimitive().setAttribute("POSITION", position).setIndices(indices).setMaterial(doc.createMaterial(`mat.${name}`));
+      scene.addChild(doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(prim)));
+    }
+    await (await createIO()).write(join(dir, "shell.glb"), doc);
+    await optimizeAsset(join(dir, "shell.glb"), join(dir, "out.glb"), "shell", 0);
+    return (await readGlb(join(dir, "out.glb"))).getRoot().listNodes().filter((n) => n.getMesh());
+  };
+  const nodes = await build(300);
+  assert.equal(nodes.length, 2);
+  assert.equal(new Set(nodes.map((n) => n.getWorldMatrix().join())).size, 1);
+  assert.ok(nodes.every((n) => n.getMesh()!.listPrimitives().every((p) => p.getMode() === Primitive.Mode.TRIANGLES)));
+  await assert.rejects(build(420), /420\.0 m along x, but 16 bits of 0\.00625 m reach 409\.6 m/);
+});
 
 test("committed shell: strips, bands and road markings stay proud of their floor and of each other", async () => {
   const nodes = (await readGlb(join(import.meta.dirname, "../dist/shell.glb"))).getRoot().listNodes();
