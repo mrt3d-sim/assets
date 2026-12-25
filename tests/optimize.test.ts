@@ -605,17 +605,16 @@ test("the shell keeps its metre coordinates only where a texture reads them", as
   assert.deepEqual(used, { plain: false, tiled: true });
 });
 
-test("the shell's build lights the hidden faces of the concourse, and only there", async () => {
+test("the shell's build lights the hidden faces of both levels", async () => {
   const dir = mkdtempSync(join(tmpdir(), "opt-hidden-"));
-  const build = async (lightmap: string, lit: boolean): Promise<Buffer> => {
+  const build = async (lightmap: Parameters<typeof lightHiddenFaces>[0], lit: boolean): Promise<Buffer> => {
     const doc = await bakedShell(lightmap);
     if (lit) await doc.transform(lightHiddenFaces(lightmap));
     await (await createIO()).write(join(dir, "shell.glb"), doc);
     await optimizeAsset(join(dir, "shell.glb"), join(dir, "out.glb"), "shell", 0);
     return readFileSync(join(dir, "out.glb"));
   };
-  assert.ok((await build("lightmap-concourse", false)).equals(await build("lightmap-concourse", true)), "concourse: as if the bake had lit them");
-  assert.ok(!(await build("lightmap-platform", false)).equals(await build("lightmap-platform", true)), "platform: as baked");
+  for (const level of ["lightmap-concourse", "lightmap-platform"] as const) assert.ok((await build(level, false)).equals(await build(level, true)), `${level}: as if the bake had lit them`);
 });
 
 interface Ktx2File {
@@ -630,6 +629,7 @@ test("light map: beside a lamp no smaller size is darker than the light round it
   const texels = new Uint8Array(64 * 64 * 4).map((_, i) => (i % 4 === 3 || [30, 31, 32].includes((i >> 2) % 64) ? 255 : 70));
   const image = new Uint8Array(await sharp(texels, { raw: { width: 64, height: 64, channels: 4 } }).png().toBuffer());
   prim.setMaterial(doc.createMaterial("m").setOcclusionTexture(doc.createTexture("lightmap-platform").setMimeType("image/png").setImage(image)));
+  prim.setAttribute("TEXCOORD_1", prim.getAttribute("TEXCOORD_0"));
   await (await createIO()).write(join(dir, "shell.glb"), doc);
   await optimizeAsset(join(dir, "shell.glb"), join(dir, "out.glb"), "shell", 0);
   const basis = (await new NodeBasisEncoder().init()) as unknown as { KTX2File: new (file: Uint8Array) => Ktx2File };

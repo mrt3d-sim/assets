@@ -130,8 +130,8 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   platform ends) so no UV island spans the 390 m box, faces that are flush against other geometry or look out of
   the model get no atlas area, and the islands are repacked to fill it: >= 7 px/m on every visible face (was 5.1;
   tests/shell.test.ts also bounds grain and mottle on the passage and concourse walls). The faces without area share one square of a quarter
-  texel, and the last of them to be baked decides its light; `make optimize` gives it an even light on the concourse, because the floor views show one of those faces, the
-  outer edge of the slab (`lightHiddenFaces` in scripts/texture-edit.ts). glTF has no lightmap slot, so it is stored as `occlusionTexture` on `TEXCOORD_1`, with
+  texel, and the last of them to be baked decides its light; `make optimize` gives it an even light on both levels, because the floor views show some of those faces: the
+  outer edge of the slab, the outer sides of the track beds (`lightHiddenFaces` in scripts/texture-edit.ts). glTF has no lightmap slot, so it is stored as `occlusionTexture` on `TEXCOORD_1`, with
   material extras `{ "lightMap": "<image>", "lightMapTexCoord": 1, "lightMapExposure": 12.8 }`; a viewer divides its intensity by that exposure. Lightmapped
   materials are per-level copies named `<token>@<level>` with the token in extras `materialToken`. Stairs,
   baffles, PSD rails, LED strips, rails and railings are not lightmapped.

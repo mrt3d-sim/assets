@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 14900193,
+  "payloadBytes": 14907449,
   "assets": [
     {
       "id": "shell",
@@ -15,8 +15,8 @@
         {
           "level": 0,
           "path": "shell.glb",
-          "bytes": 4344352,
-          "triangles": 42172,
+          "bytes": 4351608,
+          "triangles": 41840,
           "simplifier": {
             "mode": "none",
             "error": null,
@@ -57,7 +57,6 @@
         "SHELL-glass",
         "SHELL-kiosks",
         "SHELL-led-strips",
-        "SHELL-mirrors",
         "SHELL-passage-ceiling",
         "SHELL-passage-floor",
         "SHELL-passage-walls",
