@@ -21,8 +21,8 @@ it is a build step. See how the parts fit together on the [mrt3d-sim organisatio
 
 Renders of the scripted output (the preview page below, plain three.js):
 
-![Bundaran HI platform level: metal bench rows along a mirrored partition wall, a yellow safety line along the
-platform edge, and an escalator and stair rising to the concourse under a directional sign](docs/media/station-platform.png)
+![Bundaran HI platform level: thick round columns under a ceiling of blades, an escalator and a stair rising to the
+concourse behind two directional signs, and a yellow safety line along the platform edge](docs/media/station-platform.png)
 
 ![Inside a scripted Ratangga car stopped at the platform: bench seats, grab poles and rails, ceiling light strips,
 door displays reading "Bundaran HI", and open doors onto the platform](docs/media/train-interior.png)
@@ -40,7 +40,7 @@ make all                               # full rebuild into dist/; needs Blender 
 ```
 
 Blender is pinned to 5.3.1 (headless only, `blender -b`); other versions are not tested. Runtime: `make all`
-is slow because the station shell's lightmap is baked with Cycles; that bake alone takes about 45 minutes on
+is slow because the station shell's lightmap is baked with Cycles; that bake alone takes about half an hour on
 the maintainer's MacBook, so plan for roughly an hour for the whole rebuild. When the bake is stopped, the same command goes on
 after its last finished zone. When a later step stops, do not run `make all` again, because it bakes anew: `work/raw/shell.glb` is there, so run
 only the steps after `shell` (`make all` under "Commands" lists them). `make check` and the
