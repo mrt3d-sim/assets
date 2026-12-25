@@ -4,7 +4,7 @@ import { type Document, getBounds, type vec3, Logger, type Mesh, type Node, Prim
 import { EXTMeshGPUInstancing, KHRTextureBasisu } from "@gltf-transform/extensions";
 import { cloneDocument, dedup, meshopt, prune, simplify, weld } from "@gltf-transform/functions";
 import { Ajv } from "ajv";
-import { encodeToKTX2 } from "ktx2-encoder";
+import { encodeToKTX2, NodeBasisEncoder } from "ktx2-encoder";
 import { MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
 import sharp from "sharp";
 import { countTriangles, createIO } from "./lib/gltf.ts";
@@ -262,6 +262,21 @@ async function quietly<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
+// The encoder makes the smaller sizes of a texture with a filter that sharpens. In a light map that left the ceiling beside a lamp far too
+// dark, brown spots some 25 m from the eye. ktx2-encoder has no option for the filter, so plain means are asked of its encoder itself.
+class LightmapEncoder extends NodeBasisEncoder {
+  override async init(): ReturnType<NodeBasisEncoder["init"]> {
+    const { BasisEncoder, initializeBasis } = await super.init();
+    const withMeans = function () {
+      const encoder = new BasisEncoder() as InstanceType<typeof BasisEncoder> & { setMipFilter(name: string): void };
+      encoder.setMipFilter("box");
+      return encoder;
+    };
+    return { BasisEncoder: withMeans as unknown as typeof BasisEncoder, initializeBasis };
+  }
+}
+const lightmapEncoder = new LightmapEncoder();
+
 function ktx2(textures: ClassConfig["textures"], maxSize: (map: MapKind) => MaxSize, normalMode: TextureMode, dataMode: TextureMode): Transform {
   if (textures.format !== "ktx2") throw new Error(`unsupported texture format ${String(textures.format)}`);
   return async (doc: Document): Promise<void> => {
@@ -283,8 +298,9 @@ function ktx2(textures: ClassConfig["textures"], maxSize: (map: MapKind) => MaxS
       const decoded = { width: w, height: h, data: resizeRgba(src.data, src.width, src.height, w, h) };
 
       const mode = isNormal ? normalMode : isColour ? textures.mode : dataMode;
+      const encode = label.startsWith("lightmap-") ? lightmapEncoder.encode.bind(lightmapEncoder) : encodeToKTX2;
       const out = await quietly(() =>
-        encodeToKTX2(image, {
+        encode(image, {
           isUASTC: mode === "uastc",
           isKTX2File: true,
           generateMipmap: true,

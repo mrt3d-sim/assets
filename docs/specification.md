@@ -116,7 +116,8 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   repeats the noise of an edge there in streaks, which stayed as stains; texels where no light falls at all, like the top of a wall inside the
   ceiling, count as margin, because beside a black edge the stains stay too; the light is the mean of `lightmap.denoise` runs, eight, each turned
   or mirrored another way; then all of it once more from that light, with the noise of the texels shuffled up to `lightmap.margin_px` far, because
-  a few texels that happen to be dark together left a stain), linear, multiplied by `lightmap.exposure` (12.8) and clamped to 1. Texel
+  a few texels that happen to be dark together left a stain), linear, multiplied by `lightmap.exposure` (12.8) and clamped to 1. In the packed
+  file its smaller sizes are plain means: the filter the encoder uses otherwise sharpens, and beside a lamp they went brown. Texel
   density: the meshes are split at `lightmap.island_cuts_x` (hall end walls,
   platform ends) so no UV island spans the 390 m box, faces that are flush against other geometry or look out of
   the model get no atlas area, and the islands are repacked to fill it: >= 7 px/m on every visible face (was 5.1;

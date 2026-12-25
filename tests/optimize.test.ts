@@ -8,6 +8,7 @@ import { Document as GltfDocument, type Document, getBounds, type Texture } from
 import { countTriangles, createIO, nodeNames, readGlb } from "../scripts/lib/gltf.ts";
 import { scriptedPropIds } from "../scripts/lib/scripted.ts";
 import { loadSourced } from "../scripts/lib/sourced.ts";
+import { NodeBasisEncoder } from "ktx2-encoder";
 import sharp from "sharp";
 import {
   assertLodsDecrease,
@@ -602,4 +603,30 @@ test("the shell's build lights the hidden faces of the concourse, and only there
   };
   assert.ok((await build("lightmap-concourse", false)).equals(await build("lightmap-concourse", true)), "concourse: as if the bake had lit them");
   assert.ok(!(await build("lightmap-platform", false)).equals(await build("lightmap-platform", true)), "platform: as baked");
+});
+
+interface Ktx2File {
+  startTranscoding(): void;
+  getImageTranscodedSizeInBytes(level: number, layer: number, face: number, format: number): number;
+  transcodeImage(out: Uint8Array, level: number, layer: number, face: number, format: number, flags: number, channel0: number, channel1: number): void;
+}
+
+test("light map: beside a lamp no smaller size is darker than the light round it", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "opt-lamp-"));
+  const { doc, prim } = quadDoc("SHELL-ceiling");
+  const texels = new Uint8Array(64 * 64 * 4).map((_, i) => (i % 4 === 3 || [30, 31, 32].includes((i >> 2) % 64) ? 255 : 70));
+  const image = new Uint8Array(await sharp(texels, { raw: { width: 64, height: 64, channels: 4 } }).png().toBuffer());
+  prim.setMaterial(doc.createMaterial("m").setOcclusionTexture(doc.createTexture("lightmap-platform").setMimeType("image/png").setImage(image)));
+  await (await createIO()).write(join(dir, "shell.glb"), doc);
+  await optimizeAsset(join(dir, "shell.glb"), join(dir, "out.glb"), "shell", 0);
+  const basis = (await new NodeBasisEncoder().init()) as unknown as { KTX2File: new (file: Uint8Array) => Ktx2File };
+  const file = new basis.KTX2File((await readGlb(join(dir, "out.glb"))).getRoot().listTextures()[0]!.getImage()!);
+  file.startTranscoding();
+  const rgba = 13;
+  const darkest = [0, 1, 2, 3, 4].map((level) => {
+    const out = new Uint8Array(file.getImageTranscodedSizeInBytes(level, 0, 0, rgba));
+    file.transcodeImage(out, level, 0, 0, rgba, 0, -1, -1);
+    return Math.min(...out);
+  });
+  assert.ok(Math.min(...darkest) >= 68, `light 70 round the lamp; the darkest texel of each size: ${darkest.join(" ")}`);
 });
