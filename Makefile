@@ -53,6 +53,7 @@ LAST_BAKE ?= $(SHELL_OUT)
 .PHONY: dry-run
 dry-run: export NO_BAKE = 1
 dry-run:
+	$(NODE) --test tests/plan.test.ts tests/placements.test.ts tests/params.test.ts tests/signage.test.ts
 	mkdir -p $(WORK)/dry
 	$(NODE) scripts/lib/sourced.ts params/shell.yaml $(WORK)/dry/shell.params.json
 	$(BLENDER) -b --factory-startup --python-exit-code 1 --python scripts/blender/shell.py -- --dry-run $(WORK)/dry/shell.params.json $(WORK)/dry/shell.glb

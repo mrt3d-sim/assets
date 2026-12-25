@@ -177,7 +177,7 @@ of the road, D, E and F on the east side. Track 1 is west, track 2 east (`platfo
   gate lines stand 62 m apart where the map has 51 to 62 m, and the end walls 3 m farther out on both sides, because stairs for 8 m of height are longer than the mapped ones.
 - **From the plan in the station and from photos**, looked at and not copied: the order of the rooms, the ticket office in each gate line, the columns, the vaults and the heights of the
   ceilings. Their numbers are judged by eye, `assumption`. What only the owner can see on site is a number or a switch: `steps` of STR-P3, `partition.reach_x`, `gate_line.lanes` and
-  `wide`, `columns.pairs_between_gates`, `rotation_deg` and `doors` of LFT-1. A plan that they break does not build, and the message says what to change.
+  `wide`, `columns.pairs_between_gates`, `rotation_deg` and `doors` of LFT-1. A plan that they break does not build, or the tests of the plan that `make dry-run` runs first are red.
 - **From the public map** ("map of 24 December 2026" in the file, with the number of the way): where the stairs, escalators and lifts to the street stand. The map is
   OpenStreetMap, © OpenStreetMap contributors; `platform/docs/research/street-reality.md` has the measurements. Both lifts stand exactly there. The ends of
   stairs and escalators are off by more than a metre, because every flight here is straight and 21 to 21.6 m long: up to 15.7 m at B (two flights

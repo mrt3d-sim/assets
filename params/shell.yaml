@@ -305,8 +305,8 @@ stair:
     unit: m
     assumption: "tread depth (2 x riser + tread = 0.63 m, comfortable step length); unpublished"
   flight_risers_max:
-    value: 12
-    assumption: "risers per flight before an intermediate landing (common limits are 12 to 18); unpublished"
+    value: 13
+    assumption: "risers per flight before an intermediate landing (common limits are 12 to 18); 48 and 60 steps make flights of 12, and 49 to 52 keep to four flights; unpublished"
   landing_depth:
     value: 1.2
     unit: m
@@ -679,7 +679,7 @@ partition:
   reach_x:
     value: [-52.5, 27.5]
     unit: m-coord
-    assumption: "from 10 m before the south end of the platform to the foot of the north stair: north of that stair the wall was not seen (owner question Q3); [-52.5, 52.5] brings that piece back"
+    assumption: "from 10 m before the south end of the platform to the foot of the north stair: north of that stair the wall was not seen (owner question Q3); [-52.5, 52.5] brings that piece back, [0, 0] is no wall at all"
   thickness:
     value: 0.3
     unit: m
@@ -747,9 +747,9 @@ lighting:
       unit: m
       assumption: "toilets and nursing room have no lamp inside, nobody looks in: one hangs this far before each of their doors, twice as long, because the row of the hall stops at them; a whole row there would be too bright beside the vaults; unpublished"
     min_length:
-      value: 2.0
+      value: 1.5
       unit: m
-      assumption: "a piece of a row in the hall or the corridor shorter than this is left out: such a stub stays between a room and a beam; unpublished"
+      assumption: "a piece of a row shorter than this is left out: such a stub stays between a room and a beam, or beside a well; unpublished"
     trackway_pitch:
       value: 10
       unit: m
@@ -830,7 +830,7 @@ facilities:
   - {id: STR-P2, kind: stair, level: platform, x: -5.15, z: 0.8, length: 17.1, width: 2.0, rotation_deg: 0,
      assumption: "platform group middle beside ESC-P2, heads in line, the escalator on the west side; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: STR-P3, kind: stair, level: platform, x: 18.95, z: 0, length: 17.1, width: 3.6, rotation_deg: 180, steps: 48, middle_rail: true,
-     assumption: "platform group north (stair only), its foot at x 27.5 and its width with a handrail in the middle: map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755827; rises south, 48 steps for 8 m (47 to 50 on the way, owner question Q2: change `steps`; the build then says which length they need, and x keeps the foot at 27.5); pending owner site check (PRD Conventions, dossier Open question 7)"}
+     assumption: "platform group north (stair only), its foot at x 27.5 and its width with a handrail in the middle: map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755827; rises south, 48 steps for 8 m (47 to 50 on the way, owner question Q2). Its foot stays at 27.5 and each step more or less moves the head by 0.3 m, so from 49 on the lift, ESC-P2, STR-P2, their band, guides and signs go south as far as the head. 47 steps: `length: 16.8, x: 19.1`. 49: `length: 17.4, x: 18.8`, the others 0.3 m south. 50: `length: 17.7, x: 18.65`, the others 0.6 m south; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: LFT-1, kind: lift, level: platform, x: 6.9, z: 0, length: 2.0, width: 2.0, rotation_deg: -90, doors: both,
      assumption: "between the head of STR-P2 / ESC-P2 and that of STR-P3, 2.5 m from both: x 8 to 13 on the map of 24 December 2026, platform/docs/research/street-reality.md; rotation -90 turns the lift prop's door side (+Z) to -X, and `doors: both` gives it a second one to +X (seen in one video, owner question); pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: LFT-2, kind: lift, level: concourse, x: -38.8, z: 21.6, length: 2.0, width: 2.0, rotation_deg: 90,
@@ -886,7 +886,7 @@ entrances:
     x: 31.2
     z: -28.3
     rotation_deg: -90
-    assumption: "Entrance B at the middle one of its three doors to the road: map of 24 December 2026, platform/docs/research/street-reality.md, ways 1593755800, 1593755806 and 1593755867"
+    assumption: "Entrance B, from south to north ESC-C2, LFT-3, STR-C2. The other way round (owner question Q7) it is ESC-C2 at x 34.1, STR-C2 at 27.3, the wells ESC-C2 x 33.3..34.9 and STR-C2 x 26.1..28.5 with their z as now, and in params/signage.yaml SIGN-escalator-3 and SIGN-stair-4 change places. Its anchor stands at the middle one of its three doors to the road: map of 24 December 2026, platform/docs/research/street-reality.md, ways 1593755800, 1593755806 and 1593755867"
     style: portal
     passage:
       - {name: B-neck, x0: 31.0, x1: 43.44, z0: -17.85, z1: -9.7, assumption: "Entrance B neck through the -Z box wall, width from the layout v2 trace, 20.2 m farther south than the trace: behind GATE-2, as on the plan in the station"}
@@ -991,7 +991,7 @@ floor_bands:
     - {level: platform, kind: guide, x0: -37.67, x1: -37.37, z0: -4.35, z1: 4.35, assumption: "guide strip from the south group to both PSD queue lines; positions assumption"}
     - {level: platform, kind: guide, x0: -36.92, x1: -36.5, z0: -1.15, z1: -0.85, assumption: "guide strip from the band to the ESC-P1 warning strip; positions assumption"}
     - {level: platform, kind: guide, x0: -36.92, x1: -36.1, z0: 0.65, z1: 0.95, assumption: "guide strip from the band to the STR-P1 warning strip; positions assumption"}
-    - {level: platform, kind: band, x0: -16.62, x1: -15.42, z0: -4.35, z1: 4.35, assumption: "charcoal band across the platform in front of ESC-P2 / STR-P2, queue line to queue line; positions assumption"}
+    - {level: platform, kind: band, x0: -16.5, x1: -15.42, z0: -4.35, z1: 4.35, assumption: "charcoal band across the platform in front of ESC-P2 / STR-P2, queue line to queue line, 12 cm narrower than the others so that six pairs of columns between the gate lines fit too; positions assumption"}
     - {level: platform, kind: guide, x0: -16.17, x1: -15.87, z0: -4.35, z1: 4.35, assumption: "guide strip from the middle group to both PSD queue lines; positions assumption"}
     - {level: platform, kind: guide, x0: -15.42, x1: -15.0, z0: -1.15, z1: -0.85, assumption: "guide strip from the band to the ESC-P2 warning strip; positions assumption"}
     - {level: platform, kind: guide, x0: -15.42, x1: -14.6, z0: 0.65, z1: 0.95, assumption: "guide strip from the band to the STR-P2 warning strip; positions assumption"}

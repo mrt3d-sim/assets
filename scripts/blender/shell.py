@@ -646,12 +646,14 @@ def gate_groups(p: Params, g: Params) -> list[Rect]:
     """Plan rects of the gates of one gate line, the group on the -Z side first, both right beside the ticket office. Raises when they do not fit
     between the side fence and the +Z box wall, or when the footprint of the facility does not hold them."""
     q = p["gate_line"]
+    if q["wide"] not in ("west", "east", "none"):
+        raise RuntimeError(f"gate_line.wide must be west, east or none, not {q['wide']}")
     half, hw = q["office_width"] / 2, g["width"] / 2
     west, east = (q["lanes"][side] * q["lane_pitch"] + sum(q["cabinet_reach"]) + (q["wide_length"] if q["wide"] == side else 0.0) for side in ("west", "east"))
     rects = [(g["x"] - hw, g["x"] + hw, -half - west, -half), (g["x"] - hw, g["x"] + hw, half, half + east)]
     z0, z1, fz, hz = rects[0][2], rects[1][3], p["paid_area"]["side_fence_z"], inner_z(p)
     if z0 < fz - EPS or z1 > hz + EPS:
-        raise RuntimeError(f"{g['id']}: the gates and the ticket office take z {z0:.2f}..{z1:.2f}, but only {fz}..{hz} is free between the side fence and the wall")
+        raise RuntimeError(f"{g['id']}: the gates and the ticket office take z {z0:.2f}..{z1:.2f}, but only {fz}..{hz} is free between the side fence and the wall: see gate_line.lanes, gate_line.wide, paid_area.side_fence_z")
     if not all(contains(footprint(g), r) for r in rects):
         raise RuntimeError(f"{g['id']}: its footprint z {footprint(g)[2]:.2f}..{footprint(g)[3]:.2f} must hold its gates, z {z0:.2f}..{z1:.2f}")
     return rects
@@ -752,7 +754,7 @@ def columns(p: Params, level: str) -> list[tuple[float, float]]:
 
 def column_rects(p: Params, level: str) -> list[tuple[str, Rect]]:
     r = p["columns"]["thickness"] / 2
-    return [(f"column at ({x}, {z})", (x - r, x + r, z - r, z + r)) for x, z in columns(p, level)]
+    return [(f"column at ({x}, {z}), see columns.pairs_between_gates, columns.pairs_beyond_gates", (x - r, x + r, z - r, z + r)) for x, z in columns(p, level)]
 
 
 def column_mesh(p: Params, level: str) -> MeshData:
@@ -811,9 +813,9 @@ def ceiling_y_at(p: Params, x: float) -> float:
 
 
 def vault_zone(p: Params) -> Rect:
-    """From the first beam to the last one, as wide as a vault: the part of the hall that the vaults light."""
+    """From the first beam or gate line to the last one, as wide as a vault: the part of the hall that the vaults light."""
     q = p["concourse"]["ceiling"]
-    xs = [x for x, _ in columns(p, "concourse")]
+    xs = [x for x, _ in columns(p, "concourse")] + [g["x"] for g in gate_line(p)]
     return (min(xs) - q["beam_width"] / 2, max(xs) + q["beam_width"] / 2, -q["vault_width"] / 2, q["vault_width"] / 2)
 
 
@@ -1164,12 +1166,13 @@ def clear_spans(x0: float, x1: float, z0: float, z1: float, holes: list[Rect]) -
     return spans
 
 
-def strip_row(p: Params, x0: float, x1: float, zc: float, y_top: float, holes: list[Rect], shortest: float = 0.0) -> MeshData:
+def strip_row(p: Params, x0: float, x1: float, zc: float, y_top: float, holes: list[Rect]) -> MeshData:
+    """The pieces of a row between the holes, but none shorter than min_length."""
     led = p["lighting"]["led"]
     z0, z1 = zc - led["width"] / 2, zc + led["width"] / 2
     out = MeshData()
     for a, b in clear_spans(x0, x1, z0, z1, holes):
-        if b - a >= shortest:
+        if b - a >= led["min_length"]:
             out.extend(box(a, b, y_top - led["depth"], y_top, z0, z1))
     return out
 
@@ -1193,7 +1196,7 @@ def led_strips(p: Params) -> MeshData:
     for zc in led["concourse_rows_z"]:
         for r in public_rects(p):
             if r[2] < zc - led["width"] / 2 and zc + led["width"] / 2 < r[3]:
-                out.extend(strip_row(p, r[0], r[1], zc, ceiling_y_at(p, (r[0] + r[1]) / 2), room_holes, led["min_length"]))
+                out.extend(strip_row(p, r[0], r[1], zc, ceiling_y_at(p, (r[0] + r[1]) / 2), room_holes))
     for r, front in rooms(p):
         q, y, off = room_rect(r), ceiling_y_at(p, r["x"]), led["before_doors"]
         xc, zc, a, b = (q[0] + q[1]) / 2, (q[2] + q[3]) / 2, max(q[1] - q[0], q[3] - q[2]) / 2 - led["room_margin"], led["width"] / 2
@@ -1348,7 +1351,7 @@ def intersects(a: Rect, b: Rect) -> bool:
 
 def check_entrances(p: Params) -> None:
     """Every concourse-level escalator / stair and street stair lies inside exactly one well, of its own entrance for
-    a street stair; every well lies inside its entrance's passage rects and, with the railing round it, on its street
+    a street stair; every well holds one and lies inside its entrance's passage rects and, with the railing round it, on its street
     slab, where every canopy stands too; every street lift inside the passages and clear of the wells; no canopy post
     stands in a well or its railing. Raises RuntimeError."""
     m = p["railings"]["setback"] + p["railings"]["rail_width"] / 2
@@ -1372,6 +1375,9 @@ def check_entrances(p: Params) -> None:
         hits = [w for w in owner if contains(w, fp)]
         if len(hits) != 1 or (entrance is not None and owner[hits[0]] != entrance):
             raise RuntimeError(f"{name}: footprint {fp} must lie inside exactly one well{' of ' + entrance if entrance else ''} (inside {len(hits)})")
+    for w, entrance in owner.items():
+        if not any(contains(w, fp) for _, fp, _ in circulation):
+            raise RuntimeError(f"{entrance}: no stair or escalator comes up through its well {w}")
     for f in street_lifts(p):
         fp = footprint(f)
         if not covered(fp, passage_rects(p)) or any(intersects(fp, w) for w in wells(p)):
@@ -1821,15 +1827,20 @@ def parse_args(argv: list[str]) -> tuple[bool, Path, Path]:
     return dry_run, Path(paths[0]), Path(paths[1])
 
 
+def check_plan(p: Params) -> None:
+    """Every check of the plan that needs no mesh. Raises RuntimeError with what does not fit."""
+    open_rects(p)
+    check_entrances(p)
+    check_rooms(p)
+    check_columns(p)
+    check_floor_bands(p)
+    check_street(p)
+
+
 def main() -> None:
     dry_run, params_path, out_path = parse_args(sys.argv)
     params: Params = json.loads(params_path.read_text(encoding="utf-8"))
-    open_rects(params)
-    check_entrances(params)
-    check_rooms(params)
-    check_columns(params)
-    check_floor_bands(params)
-    check_street(params)
+    check_plan(params)
     compat.reset_scene()
     levels, mats = build(params)
     out_path.parent.mkdir(parents=True, exist_ok=True)

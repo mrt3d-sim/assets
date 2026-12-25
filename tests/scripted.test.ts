@@ -108,7 +108,7 @@ test("lift: shaft = LFT-1 footprint, upper landing = concourse floor, top below 
   assert.deepEqual([sx, sy, sz], [lft.length, 11, lft.width]);
   assert.equal(sy - p.shaft_head!, shell.levels.concourse_ffl - shell.levels.platform_ffl);
   assert.ok(sy < shell.levels.concourse_ffl + shell.concourse.ceiling.hall_height - shell.lighting.led.depth);
-  assert.deepEqual([lft.doors, (p as Record<string, unknown>).doors], ["both", "both"]);
+  assert.equal((p as Record<string, unknown>).doors, lft.doors ?? "front");
   assert.equal(loadScriptedProps(root).props["lift-street"]!.doors, "front", "a street lift says nothing of its doors: one side");
 });
 
