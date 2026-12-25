@@ -101,11 +101,14 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   sides and a closed door in one side, right behind its front and before the gates: at its back the opening of the stairs begins. The prayer room and the health post have their doors and pictograms, no rooms. `SHELL-kiosks`
   (`mat.wall-panel`, screens `mat.sign-panel`): 7 generic kiosks (vending, ATM, top-up) and 2 info counters.
   shell.py raises if a room, door, kiosk, counter or fence overlaps a void, a passage or its mouth, a group of gates, a column
-  or another of them. Partition: floor-to-ceiling wall
-  on the platform centreline within `partition.reach_x` (-52.5..27.5) minus every
-  platform facility footprint on the centreline plus 3 m (`end_clearance`), without pieces under 3 m: x -52.5..-38.2 is left, part of
-  `SHELL-platform-walls`; framed mirror panels on both faces in `SHELL-mirrors` (`mat.mirror`).
-- Shell lighting: `SHELL-led-strips` (on the platform a row on each side of the blades; small lamps on the tunnel walls, one every 10 m; a strip across a vault for about every 4.3 m of it; a lamp in each ticket office and shop, and one of 2.4 m before each door of the toilets and of the nursing room; three rows
+  or another of them. Walls round the stairs of the platform (part of `SHELL-platform-walls`, light panels, `assumption`): one round every group of
+  stairs and escalators, from the floor to the ceiling, along both sides from the head to the last step or the end of the escalator, whichever reaches
+  farther, and across the end under the head. Only the front is open. It is 12.5 cm thick, the gap between the stairs and the columns: its inner face
+  is the side of the opening above, its outer face touches the columns. On that side the stair has a handrail on the wall and no glass. There is no wall in
+  the middle of the platform.
+- Shell lighting: `SHELL-led-strips` (on the platform a row on each side of the blades, and across every way up, between its walls, one lamp between two blades
+  over the first steps and one on the edge of the ceiling where the opening begins; small lamps on the tunnel walls, one every 10 m; a strip across a vault for about every 4.3 m of it; a lamp in each ticket office and shop, one of 2.4 m before each door of the toilets and of the nursing room, and one in every niche of 1 m or more
+  between the rooms at the end walls of the hall, or between a room and the corner (`led.niche_min`); three rows
   along the rest of the concourse, without pieces under 2 m; one row in each
   passage rect along its walking direction, cut over voids, rooms, wells and street lifts; it hangs on the centreline, but at D and along the
   escalator of B, where the well lies on that line, in the middle of the free side) uses the emissive `mat.led-strip` (6500 K, strength 2.0
@@ -117,8 +120,8 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   repeats the noise of an edge there in streaks, which stayed as stains; texels where no light falls at all, like the top of a wall inside the
   ceiling, count as margin, because beside a black edge the stains stay too; where the same surface goes on in another sheet of the lightmap, or at the
   other end of its own, as round a column, the margin gets the light of that side, before each run and once more after the last, because with every sheet
-  on its own both ends ran flat and a line stood on every column; the light is the mean of `lightmap.denoise` runs, eight, each turned
-  or mirrored another way; then all of it once more from that light, with the noise of the texels shuffled up to `lightmap.margin_px` far, because
+  on its own both ends ran flat and a line stood on every column; the light is the mean of `lightmap.denoise` runs, eight, each with other
+  noise in the margin; then all of it once more from that light, with the noise of the texels shuffled up to `lightmap.margin_px` far, because
   a few texels that happen to be dark together left a stain), linear, multiplied by `lightmap.exposure` (12.8) and clamped to 1. In the packed
   file its smaller sizes are means: the filter the encoder uses otherwise sharpens, and beside a lamp they went brown. The encoder takes them as
   of sRGB colours, so from afar the edge of a lamp is a little too bright. Texel
@@ -184,7 +187,7 @@ of the road, D, E and F on the east side. Track 1 is west, track 2 east (`platfo
 - **From the public map, inside the station:** the length of the platform, the end walls of the hall, the gate lines, the stairs, escalators and the lift of the platform. The two
   gate lines stand 62 m apart where the map has 51 to 62 m, and the end walls 3 m farther out on both sides, because stairs for 8 m of height are longer than the mapped ones.
 - **From the plan in the station and from photos**, looked at and not copied: the order of the rooms, the ticket office in each gate line, the columns, the vaults and the heights of the
-  ceilings. Their numbers are judged by eye, `assumption`. What only the owner can see on site is a number or a switch: `steps` of STR-P3, `partition.reach_x`, `gate_line.lanes` and
+  ceilings. Their numbers are judged by eye, `assumption`. What only the owner can see on site is a number or a switch: `steps` of STR-P3, `gate_line.lanes` and
   `wide`, `columns.pairs_between_gates`, `rotation_deg` and `doors` of LFT-1. A plan that they break does not build, or the tests of the plan that `make dry-run` runs first are red.
 - **From the public map** ("map of 24 December 2026" in the file, with the number of the way): where the stairs, escalators and lifts to the street stand. The map is
   OpenStreetMap, © OpenStreetMap contributors; `platform/docs/research/street-reality.md` has the measurements. Both lifts stand exactly there. The ends of

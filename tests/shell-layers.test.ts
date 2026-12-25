@@ -55,7 +55,7 @@ test("committed shell: the parts that meet stand on one grid, so no slit opens b
   // A new part belongs in one of the two lists: with those that meet, or here.
   assert.deepEqual(
     parts.filter((n) => !nodes.includes(n)).map((n) => n.getName().replace("SHELL-", "")).sort(),
-    ["canopies", "entrance-A", "entrance-B", "floor-bands", "glass", "kiosks", "led-strips", "mirrors", "pavement", "psd-rail-1", "psd-rail-2", "road", "staff-door-1-leaf", "staff-door-2-leaf", "staff-door-3-leaf", "staff-door-4-leaf", "stairs", "steel", "tactile"],
+    ["canopies", "entrance-A", "entrance-B", "floor-bands", "glass", "kiosks", "led-strips", "pavement", "psd-rail-1", "psd-rail-2", "road", "staff-door-1-leaf", "staff-door-2-leaf", "staff-door-3-leaf", "staff-door-4-leaf", "stairs", "steel", "tactile"],
   );
   for (const node of nodes) {
     const w = node.getWorldMatrix();

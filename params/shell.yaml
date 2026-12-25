@@ -219,10 +219,10 @@ columns:
   across:
     value: 5.0
     unit: m
-    assumption: "between the middles of a pair: 4.7 to 4.9 m in photos, a little more here so that the railing round the stairs fits between them; unpublished"
+    assumption: "between the middles of a pair: 4.7 to 4.9 m in photos, a little more here so that the railing round the stairs fits between them; on the platform the wall round the stairs fills the rest, 12.5 cm; unpublished"
   pairs_between_gates:
     value: 5
-    assumption: "every 9 to 10 m in photos and on the plan in the station, between the gate lines; pending the owner's count"
+    assumption: "every 9 to 10 m in photos and on the plan in the station, between the gate lines; five as far as the owner remembers (26 December 2026)"
   pairs_beyond_gates:
     value: 1
     assumption: "pairs in the hall outside each gate line, on the plan in the station"
@@ -295,6 +295,8 @@ finishes:
 # in 4 flights and 60 in 5, all 1/6 m. A stair's footprint length must equal its run (shell.py stair_treads raises):
 # (n - flights) x tread + (flights - 1) x landing_depth + one tread flush with the upper floor = 17.1 m / 21.6 m.
 # Exposed sides carry a glass balustrade (railings dims) standing in the steps; both sides carry a handrail.
+# On the platform a wall stands round every group of stairs and escalators, open only at the front (the owner, 26 December 2026: so that nobody climbs
+# over the railing and jumps down). It fills the gap up to the columns (shell.py stair_walls); light panels like the other walls there, assumption.
 stair:
   riser_max:
     value: 0.1667
@@ -642,7 +644,7 @@ paid_area:
 gate_line:
   lanes:
     value: {west: 4, east: 4}
-    assumption: "lanes on both sides of the ticket office, together the 8 of before; pending the owner's count"
+    assumption: "lanes on both sides of the ticket office, together the 8 of before; probably so, says the owner (26 December 2026)"
   wide:
     value: east
     assumption: "side with the wide gate; pending owner site check"
@@ -670,48 +672,6 @@ gate_line:
     value: 1.0
     unit: m
     assumption: "and this far into the paid area; pending owner site check"
-
-# Partition between platform tracks 1 and 2 (decision 86): floor-to-ceiling wall segments on the platform
-# centreline within `reach_x`, kept end_clearance clear (along X) of every
-# platform-level facility footprint on the centreline (stairs, lift and escalator landings stay approachable),
-# with mirror panels on both faces.
-partition:
-  reach_x:
-    value: [-52.5, 27.5]
-    unit: m-coord
-    assumption: "from 10 m before the south end of the platform to the foot of the north stair: north of that stair the wall was not seen (owner question Q3); [-52.5, 52.5] brings that piece back, [0, 0] is no wall at all"
-  thickness:
-    value: 0.3
-    unit: m
-    assumption: "partition wall thickness; unpublished"
-  end_clearance:
-    value: 3.0
-    unit: m
-    assumption: "clear floor along X between a partition end and a facility footprint (stair / lift / escalator approach); unpublished"
-  min_segment:
-    value: 3.0
-    unit: m
-    assumption: "shorter leftover segments are dropped; rendering choice"
-  mirror_width:
-    value: 1.2
-    unit: m
-    assumption: "mirror panel width along the wall; unpublished"
-  mirror_gap:
-    value: 0.1
-    unit: m
-    assumption: "wall showing between panels and at the segment ends; unpublished"
-  mirror_bottom:
-    value: 0.3
-    unit: m
-    assumption: "mirror lower edge above the platform floor; unpublished"
-  mirror_top:
-    value: 2.4
-    unit: m
-    assumption: "mirror upper edge (PSD height line); unpublished"
-  mirror_thickness:
-    value: 0.01
-    unit: m
-    assumption: "mirror panel stands proud of the wall face; unpublished"
 
 # DESIGN "3D look" Lighting: cool-white emissive LED strips plus baked lightmaps (scripts/blender/bake.py).
 lighting:
@@ -746,6 +706,10 @@ lighting:
       value: 1.2
       unit: m
       assumption: "toilets and nursing room have no lamp inside, nobody looks in: one hangs this far before each of their doors, twice as long, because the row of the hall stops at them; a whole row there would be too bright beside the vaults; unpublished"
+    niche_min:
+      value: 1.0
+      unit: m
+      assumption: "the rows of the hall stop at the rooms against its end walls: between two of them, or between one and the corner, hangs a lamp of its own as long as they are deep but room_margin at both ends, where that niche is this wide or wider; unpublished"
     min_length:
       value: 1.5
       unit: m
@@ -812,7 +776,7 @@ facilities:
   - {id: ESC-C3, kind: escalator, level: concourse, x: -74.4, z: 21.46, length: 21, width: 1.6, rotation_deg: 180,
      assumption: "Entrance D strip, layout v2 trace of the station plan (header mapping), place along x: map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755860; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: ESC-C4, kind: escalator, level: concourse, x: -14.6, z: 23.44, length: 21, width: 1.6, rotation_deg: 0,
-     assumption: "Entrance E strip, head in line with STR-C3's, inside the D/E connector's east wall line; on the side of the building, because the map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755853, has the stair on the side of the road and no escalator at E; the other way round it is z 21.0 here and z 23.04 for STR-C3 (owner question Q5); pending owner site check (PRD Conventions, dossier Open question 7)"}
+     assumption: "Entrance E strip, head in line with STR-C3's, inside the D/E connector's east wall line; on the side of the building, because the map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755853, has the stair on the side of the road and no escalator at E; probably so, says the owner (26 December 2026); the other way round it is z 21.0 here and z 23.04 for STR-C3; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: STR-C1, kind: stair, level: concourse, x: -153.5, z: -21.46, length: 21.6, width: 2.4, rotation_deg: 180,
      assumption: "Entrance A arm, the east side of its well, head in line with ESC-C1's; place along x and side: map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755844; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: STR-C2, kind: stair, level: concourse, x: 34.1, z: -35.7, length: 21.6, width: 2.4, rotation_deg: 90,
@@ -830,9 +794,9 @@ facilities:
   - {id: STR-P2, kind: stair, level: platform, x: -5.15, z: 0.8, length: 17.1, width: 2.0, rotation_deg: 0,
      assumption: "platform group middle beside ESC-P2, heads in line, the escalator on the west side; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: STR-P3, kind: stair, level: platform, x: 18.95, z: 0, length: 17.1, width: 3.6, rotation_deg: 180, steps: 48, middle_rail: true,
-     assumption: "platform group north (stair only), its foot at x 27.5 and its width with a handrail in the middle: map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755827; rises south, 48 steps for 8 m (47 to 50 on the way, owner question Q2). Its foot stays at 27.5 and each step more or less moves the head by 0.3 m, so from 49 on the lift, ESC-P2, STR-P2, their band, guides and signs go south as far as the head. 47 steps: `length: 16.8, x: 19.1`. 49: `length: 17.4, x: 18.8`, the others 0.3 m south. 50: `length: 17.7, x: 18.65`, the others 0.6 m south; pending owner site check (PRD Conventions, dossier Open question 7)"}
+     assumption: "platform group north (stair only), its foot at x 27.5 and its width with a handrail in the middle: map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755827; rises south, 48 steps for 8 m (47 to 50 on the way; the owner never counted them). Its foot stays at 27.5 and each step more or less moves the head by 0.3 m, so from 49 on the lift, ESC-P2, STR-P2, their band, guides and signs go south as far as the head. 47 steps: `length: 16.8, x: 19.1`. 49: `length: 17.4, x: 18.8`, the others 0.3 m south. 50: `length: 17.7, x: 18.65`, the others 0.6 m south; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: LFT-1, kind: lift, level: platform, x: 6.9, z: 0, length: 2.0, width: 2.0, rotation_deg: -90, doors: both,
-     assumption: "between the head of STR-P2 / ESC-P2 and that of STR-P3, 2.5 m from both: x 8 to 13 on the map of 24 December 2026, platform/docs/research/street-reality.md; rotation -90 turns the lift prop's door side (+Z) to -X, and `doors: both` gives it a second one to +X (seen in one video, owner question); pending owner site check (PRD Conventions, dossier Open question 7)"}
+     assumption: "between the head of STR-P2 / ESC-P2 and that of STR-P3, 2.5 m from both: x 8 to 13 on the map of 24 December 2026, platform/docs/research/street-reality.md; rotation -90 turns the lift prop's door side (+Z) to -X, and `doors: both` gives it a second one to +X (confirmed by the owner, 26 December 2026); pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: LFT-2, kind: lift, level: concourse, x: -38.8, z: 21.6, length: 2.0, width: 2.0, rotation_deg: 90,
      assumption: "Entrances D/E street lift at the north side of their connector, place: map of 24 December 2026, platform/docs/research/street-reality.md, node 13736908074; door side assumed: to the north on both floors, footprint as LFT-1, lift-street prop; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: LFT-3, kind: lift, level: concourse, x: 30.4, z: -33.5, length: 2.0, width: 2.0, rotation_deg: 0,
@@ -886,7 +850,7 @@ entrances:
     x: 31.2
     z: -28.3
     rotation_deg: -90
-    assumption: "Entrance B, from south to north ESC-C2, LFT-3, STR-C2. The other way round (owner question Q7) it is ESC-C2 at x 34.1, STR-C2 at 27.3, the wells ESC-C2 x 33.3..34.9 and STR-C2 x 26.1..28.5 with their z as now, and in params/signage.yaml SIGN-escalator-3 and SIGN-stair-4 change places. Its anchor stands at the middle one of its three doors to the road: map of 24 December 2026, platform/docs/research/street-reality.md, ways 1593755800, 1593755806 and 1593755867"
+    assumption: "Entrance B, from south to north ESC-C2, LFT-3, STR-C2. Probably so, says the owner (26 December 2026). The other way round it is ESC-C2 at x 34.1, STR-C2 at 27.3, the wells ESC-C2 x 33.3..34.9 and STR-C2 x 26.1..28.5 with their z as now, and in params/signage.yaml SIGN-escalator-3 and SIGN-stair-4 change places. Its anchor stands at the middle one of its three doors to the road: map of 24 December 2026, platform/docs/research/street-reality.md, ways 1593755800, 1593755806 and 1593755867"
     style: portal
     passage:
       - {name: B-neck, x0: 31.0, x1: 43.44, z0: -17.85, z1: -9.7, assumption: "Entrance B neck through the -Z box wall, width from the layout v2 trace, 20.2 m farther south than the trace: behind GATE-2, as on the plan in the station"}
@@ -966,7 +930,7 @@ street_stairs:
 # mat.floor-band / mat.tactile-guide), unlit. Bands lie under guides (band_height < guide_height < tactile.height,
 # so guides pass under the yellow warning strips without z-fighting). shell.py raises if an item leaves the public
 # concourse rects (concourse) or the platform (platform), or crosses a railed void, room, kiosk, counter, fence,
-# gate, platform facility or the partition.
+# gate, platform facility or the wall round the stairs.
 floor_bands:
   band_height:
     value: 0.004

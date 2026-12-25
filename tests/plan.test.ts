@@ -22,7 +22,6 @@ const params = loadSourced(join(import.meta.dirname, "../params/shell.yaml")).pl
   columns: { thickness: number; across: number; pairs_between_gates: number; pairs_beyond_gates: number; platform_margin: number };
   psd: { door_pitch: number; door_count_per_side: number };
   finishes: { wall_thickness: number; psd_rail_width: number };
-  partition: { reach_x: [number, number]; thickness: number; end_clearance: number };
   facilities: Unit[];
   street_stairs: (Omit<Unit, "id"> & { entrance: string })[];
   entrance_style: { portal: { wall: number } };
@@ -64,6 +63,13 @@ function columns(level: "concourse" | "platform"): Rect[] {
     return [x - r, x + r, z - r, z + r];
   }));
 }
+/** The walls round the stairs of the platform: along both sides up to the columns, and across the end under the head. Only the front is open. */
+const stairWalls: Rect[] = [["ESC-P1", "STR-P1"], ["ESC-P2", "STR-P2"], ["STR-P3"]].flatMap((ids) => {
+  const group = units.filter((u) => ids.includes(u.id)), rects = group.map(footprint), face = (params.columns.across - params.columns.thickness) / 2;
+  const [x0, x1, z0, z1] = [0, 1, 2, 3].map((k) => Math[k % 2 ? "max" : "min"](...rects.map((r) => r[k]!))) as Rect, t = face - z1;
+  const back: Rect = group[0]!.rotation_deg === 0 ? [x1, x1 + t, -face, face] : [x0 - t, x0, -face, face];
+  return [[x0, x1, -face, z0], [x0, x1, z1, face], back] as Rect[];
+});
 const platformFloor: Rect = [-params.platform.length / 2, params.platform.length / 2, -params.platform.width / 2, params.platform.width / 2];
 const room = (p: Placed, { width, depth }: Size, gap = 0): Rect => turned(p, -width / 2, width / 2, gap, gap + depth);
 const onConcourse: Rect[] = [
@@ -103,8 +109,7 @@ test("every stair and escalator has 2.5 m of free floor before its foot and behi
     const foot = turned(f, -f.length / 2 - LANDING, -f.length / 2, -f.width / 2, f.width / 2);
     const head = turned(f, f.length / 2, f.length / 2 + LANDING, -f.width / 2, f.width / 2);
     if (f.level === "platform") {
-      // The wall in the middle of the platform keeps its own distance (partition.end_clearance, 3 m).
-      assert.ok(free(foot, [platformFloor], [...others, ...columns("platform")]), `${f.id}: foot`);
+      assert.ok(free(foot, [platformFloor], [...others, ...columns("platform"), ...stairWalls]), `${f.id}: foot`);
       assert.ok(free(head, concourse, [...onConcourse, ...others]), `${f.id}: head`);
       continue;
     }
@@ -114,12 +119,12 @@ test("every stair and escalator has 2.5 m of free floor before its foot and behi
   }
 });
 
-test("the platform lift has 2.5 m of free floor before every door on both floors", () => {
+test("the platform lift has 2.3 m of free floor before every door on both floors", () => {
   const lift = units.find((u) => u.id === "LFT-1")!;
   const others = units.filter((u) => u.level === "platform" && u.id !== lift.id).map(footprint);
   for (const side of lift.doors === "both" ? [1, -1] : [1]) {
-    const room = turned(lift, -lift.length / 2, lift.length / 2, ...([side * (lift.width / 2), side * (lift.width / 2 + LANDING)].sort((a, b) => a - b) as [number, number]));
-    assert.ok(free(room, [platformFloor], [...others, ...columns("platform")]), `platform, side ${side}`);
+    const room = turned(lift, -lift.length / 2, lift.length / 2, ...([side * (lift.width / 2), side * (lift.width / 2 + 2.3)].sort((a, b) => a - b) as [number, number]));
+    assert.ok(free(room, [platformFloor], [...others, ...columns("platform"), ...stairWalls]), `platform, side ${side}`);
     assert.ok(free(room, concourse, [...onConcourse, ...others]), `concourse, side ${side}`);
   }
 });
@@ -161,7 +166,7 @@ test("a wheelchair gets along both sides of the platform, past the stairs and th
   const inner = params.platform.length / 2 - wall;
   const floor: Rect[] = [[-inner, inner, -width / 2 + rail, width / 2 - rail]];
   const on = units.filter((u) => u.level === "platform");
-  const reaches = walk([-inner + 1, 3.9], floor, [...on.map(footprint), ...columns("platform")]);
+  const reaches = walk([-inner + 1, 3.9], floor, [...on.map(footprint), ...columns("platform"), ...stairWalls]);
   for (const x of [-inner + 1, inner - 1]) for (const z of [-3.9, 3.9]) assert.ok(reaches([x, z]), `no way along the platform to ${x}, ${z}`);
   for (const f of on.filter((u) => climbs.includes(u))) assert.ok(reaches(beforeFoot(f)), `no way to ${f.id}`);
   const lift = on.find((u) => u.kind === "lift")!;

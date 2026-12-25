@@ -176,7 +176,7 @@ function carried(at: Triple, from: Anchor, to: Anchor): Triple {
 
 function zoneOf(name: string, [x, y, z]: Triple, plan: Plan): Zone {
   const floor = plan.levels.concourse_ffl;
-  if (/^(SHELL-(platform|trackbed|psd-rail|rails|mirrors)|PSD-)/.test(name)) return "platform";
+  if (/^(SHELL-(platform|trackbed|psd-rail|rails)|PSD-)/.test(name)) return "platform";
   if (/^(SHELL-(passage|wells|street|plinths|canopies|entrance|pavement|road)|ENT-)/.test(name)) return "street";
   if (Math.abs(z) > plan.box.width / 2 || y > floor + plan.levels.roof_height + TOLERANCE) return "street";
   if (y < floor - TOLERANCE && !name.startsWith("SHELL-concourse-")) return "platform";

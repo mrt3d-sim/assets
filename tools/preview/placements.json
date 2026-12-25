@@ -189,7 +189,7 @@
           0
         ]
       },
-      "_note": "Partition span x -52.5..-38.2 (shell.py partition_spans: from partition.reach_x, end_clearance 3 m from every platform facility), +Z face: 5 benches at 3.0 m pitch (1.8 m bench + 1.2 m gap) centred in the span, back 0.05 m off the mirror (partition half 0.15 + mirror 0.01 + 0.05 + bench half depth 0.35), facing the east track; assumption (plan of the second bake, not from a site survey)"
+      "_note": "South end of the platform, between the end wall and the south stairs: 5 benches at 3.0 m pitch (1.8 m bench + 1.2 m gap) on each side of the centreline, back to back (centre z 0.56, half depth 0.35), facing the east track; no wall between them (owner, 26 December 2026); assumption (plan of the second bake, not from a site survey)"
     },
     {
       "id": "platform-bench",
@@ -207,7 +207,7 @@
           0
         ]
       },
-      "_note": "Partition span x -52.5..-38.2 (shell.py partition_spans: from partition.reach_x, end_clearance 3 m from every platform facility), -Z face: 5 benches at 3.0 m pitch (1.8 m bench + 1.2 m gap) centred in the span, back 0.05 m off the mirror (partition half 0.15 + mirror 0.01 + 0.05 + bench half depth 0.35), facing the west track; assumption (plan of the second bake, not from a site survey)"
+      "_note": "South end of the platform, between the end wall and the south stairs: 5 benches at 3.0 m pitch (1.8 m bench + 1.2 m gap) on each side of the centreline, back to back (centre z -0.56, half depth 0.35), facing the west track; no wall between them (owner, 26 December 2026); assumption (plan of the second bake, not from a site survey)"
     },
     {
       "id": "sign-frame",
