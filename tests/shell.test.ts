@@ -1271,7 +1271,7 @@ function lightmapPxPerMetre(doc: Document, name: string, size: number): number[]
 const COLLAPSED_UV = 5e-4; // ~1 px at 2048: the 1e-4 collapse square after the pack's rescale
 
 const MIN_PX_PER_M = 7;
-// The second bake (25 December 2026) measures passage walls 1.22 / 4.18, concourse walls 1.64 / 4.66. Denoised in one pass the grain of
+// The second bake (25 December 2026) measures passage walls 1.23 / 4.18, concourse walls 1.65 / 4.66. Denoised in one pass the grain of
 // the concourse walls is 2.03, with the stains below the ceiling of the hall 3.09; the layout v2 bake fails the bound on grain on both.
 // Mottle also counts real light falloff: almost half of it is that of the lamps in the rooms at both ends of the hall. So the density
 // bound above is the guard on the cause; these two catch a regression of the bake itself.
