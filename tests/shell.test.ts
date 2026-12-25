@@ -118,13 +118,13 @@ const OPENINGS = params.facilities.filter((f) => f.kind === "stair" && f.level =
   const [x0, x1] = [headOf(f), headOf(f) - up * (f.length - covered * tread)].sort((a, b) => a - b) as [number, number];
   return { x0, x1, z0: Math.min(...units.map((u) => u.z - u.width / 2)), z1: Math.max(...units.map((u) => u.z + u.width / 2)) };
 });
-/** `partition.reach_x: [0, 0]` means no wall in the middle of the platform: its mirrors are an empty mesh then, and the export leaves that out. */
+/** `partition.reach_x: [0, 0]` means no wall in the middle of the platform: the node of its mirrors is empty then. */
 const hasPartition = params.partition.reach_x[1] > params.partition.reach_x[0];
 
 test("headless Blender builds the station shell", { skip: noShell }, async () => {
   const doc = await readGlb(SHELL);
   const names = new Set(nodeNames(doc));
-  for (const n of SHELL_NODES) assert.equal(names.has(n), n !== "SHELL-mirrors" || hasPartition, `node ${n}`);
+  for (const n of SHELL_NODES) assert.ok(names.has(n), `missing node ${n}`);
   // Exactly the 20 facility anchors of the registry (contract 0.2.0), each with its kind and level; street lifts name their prop.
   const anchors = doc.getRoot().listNodes().filter((n) => n.getExtras().facilityKind !== undefined && n.getExtras().facilityKind !== "entrance");
   const psd = ["PSD-1", "PSD-2"].map((id) => ({ id, kind: "psd", level: "platform" }));
@@ -344,7 +344,8 @@ test("Entrance F: the way in ends at a wall, not at the side of its stair", { sk
 // shell.py passage_strip: passages carry an LED row on each rect's centreline along its walking direction (along Z
 // where the rect reaches a long box wall, else its longer side; else they bake dark), cut over the wells and street lifts.
 // Where a well lies on the centreline and leaves 1 m or more beside it, the row hangs there, uncut.
-const BESIDE_WELL: Record<string, number> = { "B-escalator": 26.5, "D-strip": 23.43 };
+// At B only beside the escalator in the south: the other way round neither finger has a metre to spare.
+const BESIDE_WELL: Record<string, number> = { "D-strip": 23.43, ...(params.facilities.find((f) => f.id === "ESC-C2")!.x < 30 && { "B-escalator": 26.5 }) };
 test("led strips: one row per passage rect with room for one, clear of the wells and street lifts, on the free side of a well", { skip: !hasBlender, timeout: 300_000 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), "shell-led-"));
   const json = join(dir, "p.json");
@@ -484,7 +485,8 @@ test("railings, rooms and staff doors: one glass and one steel mesh, door leaf n
     assert.equal(prims.length, 1, `${name}: one primitive (merged by material)`);
   }
   const glass = nodeBounds(doc, "SHELL-glass");
-  assert.equal(+glass.min[1]!.toFixed(4), +(levels.platform_ffl - 8 / 48).toFixed(4), "stair glass set one riser into the platform floor");
+  const riser = Math.max(...params.facilities.filter((f) => /^STR-P/.test(f.id)).map((f) => 8 / (f.steps ?? 48)));
+  assert.equal(+glass.min[1]!.toFixed(4), +(levels.platform_ffl - riser).toFixed(4), "stair glass set one riser into the platform floor");
   const voids = params.facilities.filter((f) => /^(ESC|STR)-P/.test(f.id));
   assert.ok(glass.min[0]! < Math.min(...voids.map((f) => f.x)) && glass.max[0]! > Math.max(...voids.map((f) => f.x)));
 
@@ -532,7 +534,7 @@ test("gate lines: a ticket office in the middle and a group of gates on both sid
   assert.equal(+(gates[1]!.x - gates[0]!.x).toFixed(4), 62, "gate line to gate line: 51 to 62 m on the map");
   for (const g of gates) {
     const [[, w0, w1], [, e0, e1]] = gateGroups(g) as [[string, number, number], [string, number, number]];
-    assert.deepEqual([w0, w1, e0, e1].map((v) => +v.toFixed(4)), [-7.16, -2.7, 2.7, 9.3], g.id);
+    assert.deepEqual([w1, e0], [-2.7, 2.7], g.id);
     assert.ok(params.paid_area.side_fence_z <= w0 && e1 <= params.box.width / 2 - params.finishes.wall_thickness);
   }
 });
@@ -586,15 +588,15 @@ test("rooms: overlapping a void, a passage mouth, a gate or another room fails t
   const cases: [string, (p: Params) => void, RegExp][] = [
     ["toilets-on-void", (p) => (p.amenities.find((a) => a.kind === "toilets")!.z = 4.5), /RuntimeError: doors room at \(3, 4.5\): .* overlaps void/],
     ["retail-on-mouth", (p) => Object.assign(p.retail_units[0]!, { x: 37, z: -9.7, rotation_deg: 0 }), /RuntimeError: shopfront room at \(37, -9.7\): .* overlaps passage mouth/],
-    ["counter-on-gate", (p) => Object.assign(p.info_points[0]!, { x: -34.8, z: 5.95 }), /RuntimeError: info counter at \(-34.8, 5.95\): .* overlaps gates of GATE-1/],
-    ["counter-in-column", (p) => Object.assign(p.info_points[0]!, { x: -24.467, z: 3.3 }), /RuntimeError: info counter at \(-24.467, 3.3\): .* overlaps column at/],
+    ["counter-on-gate", (p) => Object.assign(p.info_points[0]!, { x: -34.8, z: 4.5 }), /RuntimeError: info counter at \(-34.8, 4.5\): .* overlaps gates of GATE-1/],
+    ["counter-in-column", (p) => Object.assign(p.info_points[0]!, { x: gateX[0]! + PITCH, z: 3.3 }), /RuntimeError: info counter at \(-2.*, 3.3\): .* overlaps column at/],
     ["kiosk-on-kiosk", (p) => (p.kiosks[1]!.x = -125.5), /RuntimeError: vending kiosk at \(-126, -9.7\): .* overlaps vending kiosk at \(-125.5, -9.7\)/],
     ["office-off-public", (p) => (p.ticket_offices[0]!.z = 8), /RuntimeError: window room at \(-49.7, 8\): .* must lie inside the public concourse rects/],
     ["office-door-at-gates", (p) => (p.gate_line.office_outside = 2.4), /RuntimeError: ticket office door at .* overlaps gates of GATE-1/],
     ["door-off-wall", (p) => (p.staff_doors[0]!.x = -150), /RuntimeError: staff door opening .* must lie inside exactly one public boundary wall/],
     // The answers of the owner change numbers of the gate line: too many lanes must say so.
-    ["too-many-lanes", (p) => (p.gate_line.lanes.east = 5), /RuntimeError: GATE-1: the gates and the ticket office take z .* is free between the side fence and the wall/],
-    ["short-footprint", (p) => (p.facilities.find((f) => f.id === "GATE-2")!.length = 14), /RuntimeError: GATE-2: its footprint .* must hold its gates/],
+    ["too-many-lanes", (p) => (p.gate_line.lanes.east = 9), /RuntimeError: GATE-1: the gates and the ticket office take z .* is free between the side fence and the wall/],
+    ["short-footprint", (p) => (p.facilities.find((f) => f.id === "GATE-2")!.length = 8), /RuntimeError: GATE-2: its footprint .* must hold its gates/],
   ];
   for (const [name, edit, msg] of cases) {
     const bad = structuredClone(params);
@@ -638,9 +640,9 @@ test("floor bands and street: an item off its floor or on an obstacle fails the 
   assert.match(await check("committed", params), /WORLD OK/);
   const item = (p: Params, i: number) => p.floor_bands.items[i]!;
   const cases: [string, (p: Params) => void, RegExp][] = [
-    ["band-on-partition", (p) => Object.assign(item(p, p.floor_bands.items.findIndex((i) => i.level === "platform")), { x0: -46, x1: -44.8 }), /floor band .* overlaps partition/],
+    ["band-on-partition", (p) => Object.assign(item(p, p.floor_bands.items.findIndex((i) => i.level === "platform")), { x0: -46, x1: -44.8 }, (p.partition.reach_x[0] = -52.5)), /floor band .* overlaps partition/],
     ["guide-on-room", (p) => Object.assign(item(p, 1), { x0: -37.4, x1: -37.1 }), /floor guide .* overlaps office room/],
-    ["guide-on-column", (p) => Object.assign(item(p, 4), { x0: 37.4, x1: 37.7 }), /floor guide .* overlaps .*column/],
+    ["guide-on-column", (p) => Object.assign(item(p, 4), { x0: gateX[0]! + PITCH - 0.1, x1: gateX[0]! + PITCH + 0.1, z0: 2.2, z1: 2.8 }), /floor guide .* overlaps .*column/],
     ["band-off-floor", (p) => Object.assign(item(p, 5), { z0: -9.7, z1: 0 }), /floor band .* is not on the concourse floor/],
     ["hedge-on-plinth", (p) => Object.assign(p.street.hedges[2]!, { z0: -25, z1: -24 }), /street hedges .* must lie on a pavement rect, clear of the plinths and steps/],
   ];
@@ -754,24 +756,33 @@ test("ticket office in each gate line: it stands free, windows to the unpaid hal
 test("switches: more steps, another wall, other lanes and columns pass every check of the plan, or the message names the number", { skip: !hasBlender, timeout: 300_000 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), "shell-switch-"));
   const at = (p: Params, id: string) => p.facilities.find((f) => f.id === id)!;
+  const pairs = (p: Params, between: number, beyond: number) => Object.assign(p.columns, { pairs_between_gates: between, pairs_beyond_gates: beyond });
+  /** The middle group on the platform with its floor band and guides, STR-P2 to x. */
+  const middleTo = (p: Params, x: number) => {
+    const dx = x - at(p, "STR-P2").x;
+    for (const f of [at(p, "ESC-P2"), at(p, "STR-P2")]) f.x += dx;
+    for (const b of p.floor_bands.items.filter((i) => i.level === "platform" && i.x0 > -20 && i.x1 < 0)) { b.x0 += dx; b.x1 += dx; }
+  };
+  // Every case sets all that it needs: params/shell.yaml may hold any answer of the owner.
   const cases: [string, (p: Params) => void][] = [
-    ["as planned", () => {}],
+    ["as the parameters say", () => {}],
     // The stair grows to the south, so the lift and the middle group go 0.6 m south with its head.
     ["50 steps", (p) => {
       Object.assign(at(p, "STR-P3"), { steps: 50, length: 17.7, x: 27.5 - 17.7 / 2 });
-      for (const [id, x] of [["LFT-1", 6.3], ["ESC-P2", -5.95], ["STR-P2", -5.75]] as const) at(p, id).x = x;
-      for (const b of p.floor_bands.items.filter((i) => i.level === "platform" && i.x0 > -20 && i.x1 < 0)) { b.x0 -= 0.6; b.x1 -= 0.6; }
+      at(p, "LFT-1").x = 6.3;
+      middleTo(p, -5.75);
+      pairs(p, 5, 1);
     }],
     ["wall in the north", (p) => { p.partition.reach_x = [-52.5, 52.5]; }],
     ["no wall", (p) => { p.partition.reach_x = [0, 0]; }],
-    ["one lane and the wide gate in the west", (p) => { p.gate_line.lanes.west = 1; p.gate_line.wide = "west"; }],
-    ["six pairs", (p) => { p.columns.pairs_between_gates = 6; }],
+    ["one lane and the wide gate in the west", (p) => { p.gate_line.lanes = { west: 1, east: 4 }; p.gate_line.wide = "west"; }],
+    ["six pairs", (p) => { pairs(p, 6, 1); middleTo(p, -5.15); }],
     // At 12.4 m the pair beyond GATE-1 would stand in the window of the ticket office at the wall; the build says so.
-    ["four pairs", (p) => { Object.assign(p.columns, { pairs_between_gates: 4, pairs_beyond_gates: 0 }); }],
+    ["four pairs", (p) => { pairs(p, 4, 0); }],
     ["five lanes in the west", (p) => { p.gate_line.lanes.west = 5; }],
     ["wide gates on both sides", (p) => { p.gate_line.wide = "both"; }],
-    ["four pairs and one beyond", (p) => { p.columns.pairs_between_gates = 4; }],
-    ["both ways up of B in one well", (p) => { at(p, "ESC-C2").x = 34.1; }],
+    ["four pairs and one beyond", (p) => { pairs(p, 4, 1); }],
+    ["both ways up of B in one well", (p) => { at(p, "ESC-C2").x = at(p, "STR-C2").x; }],
   ];
   const expr = [
     "import sys, json",
