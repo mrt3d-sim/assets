@@ -102,9 +102,9 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   (`mat.wall-panel`, screens `mat.sign-panel`): 7 generic kiosks (vending, ATM, top-up) and 2 info counters.
   shell.py raises if a room, door, kiosk, counter or fence overlaps a void, a passage or its mouth, a group of gates, a column
   or another of them. Walls round the stairs of the platform (part of `SHELL-platform-walls`, light panels, `assumption`): one round every group of
-  stairs and escalators, from the floor to the ceiling, along both sides from the head to the last step or the end of the escalator, whichever reaches
+  stairs and escalators, from the floor to the ceiling, along both sides from the head to the end of the escalator or of the handrails, whichever reaches
   farther, and across the end under the head. Only the front is open. It is 12.5 cm thick, the gap between the stairs and the columns: its inner face
-  is the side of the opening above, its outer face touches the columns. On that side the stair has a handrail on the wall and no glass. There is no wall in
+  is the side of the opening above, its outer face touches the columns; at the front it goes on past the line where it touches the column beside it, or a slit would stay. On that side the stair has a handrail on the wall and no glass. There is no wall in
   the middle of the platform.
 - Shell lighting: `SHELL-led-strips` (on the platform a row on each side of the blades, and across every way up, between its walls, one lamp between two blades
   over the first steps and one on the edge of the ceiling where the opening begins; small lamps on the tunnel walls, one every 10 m; a strip across a vault for about every 4.3 m of it; a lamp in each ticket office and shop, one of 2.4 m before each door of the toilets and of the nursing room, and one in every niche of 1 m or more

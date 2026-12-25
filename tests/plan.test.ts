@@ -11,7 +11,7 @@ type Size = { width: number; depth: number };
 const params = loadSourced(join(import.meta.dirname, "../params/shell.yaml")).plain as {
   box: { width: number };
   platform: { length: number; width: number };
-  railings: { setback: number; rail_width: number };
+  railings: { setback: number; rail_width: number }; stair: { handrail_extension: number };
   concourse: { public: Area[] };
   ticket_office: Size; ticket_offices: Placed[];
   amenities: (Placed & Size)[]; retail_units: (Placed & Size)[];
@@ -63,12 +63,12 @@ function columns(level: "concourse" | "platform"): Rect[] {
     return [x - r, x + r, z - r, z + r];
   }));
 }
-/** The walls round the stairs of the platform: along both sides up to the columns, and across the end under the head. Only the front is open. */
+/** The walls round the stairs of the platform: along both sides up to the columns, past the handrails and past the line where a column beside the front touches them, and across the end under the head. Only the front is open. */
 const stairWalls: Rect[] = [["ESC-P1", "STR-P1"], ["ESC-P2", "STR-P2"], ["STR-P3"]].flatMap((ids) => {
   const group = units.filter((u) => ids.includes(u.id)), rects = group.map(footprint), face = (params.columns.across - params.columns.thickness) / 2;
-  const [x0, x1, z0, z1] = [0, 1, 2, 3].map((k) => Math[k % 2 ? "max" : "min"](...rects.map((r) => r[k]!))) as Rect, t = face - z1;
-  const back: Rect = group[0]!.rotation_deg === 0 ? [x1, x1 + t, -face, face] : [x0 - t, x0, -face, face];
-  return [[x0, x1, -face, z0], [x0, x1, z1, face], back] as Rect[];
+  const [x0, x1, z0, z1] = [0, 1, 2, 3].map((k) => Math[k % 2 ? "max" : "min"](...rects.map((r) => r[k]!))) as Rect, t = face - z1, front = params.stair.handrail_extension;
+  const [long, back]: [[number, number], Rect] = group[0]!.rotation_deg === 0 ? [[x0 - front, x1], [x1, x1 + t, -face, face]] : [[x0, x1 + front], [x0 - t, x0, -face, face]];
+  return [[...long, -face, z0], [...long, z1, face], back] as Rect[];
 });
 const platformFloor: Rect = [-params.platform.length / 2, params.platform.length / 2, -params.platform.width / 2, params.platform.width / 2];
 const room = (p: Placed, { width, depth }: Size, gap = 0): Rect => turned(p, -width / 2, width / 2, gap, gap + depth);

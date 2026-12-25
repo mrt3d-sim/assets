@@ -379,14 +379,18 @@ def end_walls_x(p: Params, level: str) -> list[tuple[float, float]]:
 
 def stair_walls(p: Params) -> list[tuple[Rect, Rect]]:
     """(outline, inside) in plan of the wall round every platform group, open only at the front: across the end under the head, and along both sides to
-    the last step or the end of the escalator, whichever reaches farther. It fills the gap between the stairs and the columns, where check_columns
-    leaves room for the railing upstairs."""
-    face, out = (p["columns"]["across"] - p["columns"]["thickness"]) / 2, []
+    the end of the escalator or of the handrails, whichever reaches farther. It fills the gap between the stairs and the columns, where check_columns
+    leaves room for the railing upstairs. A round column touches it in one line only: where the wall would end beside a column but short of
+    that line, it goes on past it, or one looks through the slit."""
+    q, out = p["columns"], []
+    face, r, rail = (q["across"] - q["thickness"]) / 2, q["thickness"] / 2, p["stair"]["handrail_extension"]
     for (_, _, z0, z1), units in platform_openings(p):
-        rects, thick = [footprint(f) for f in units], face - max(-z0, z1)
-        x0, x1 = min(r[0] for r in rects), max(r[1] for r in rects)
-        ends = (x0, x1 + thick) if units[0]["rotation_deg"] == 0 else (x0 - thick, x1)
-        out.append(((*ends, -face, face), (x0, x1, z0, z1)))
+        thick, up = face - max(-z0, z1), 1 if units[0]["rotation_deg"] == 0 else -1
+        foot = min(up * f["x"] - f["length"] / 2 - (rail if f["kind"] == "stair" else 0) for f in units)
+        past = [up * x - thick / 2 for x, _ in columns(p, "platform")]
+        foot, head = min([foot, *(x for x in past if x < foot < x + r)]), max(up * f["x"] + f["length"] / 2 for f in units)
+        outline, inside = [sorted((up * foot, up * end)) for end in (head + thick, head)]
+        out.append(((*outline, -face, face), (*inside, z0, z1)))
     return out
 
 

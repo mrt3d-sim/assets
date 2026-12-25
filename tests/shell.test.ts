@@ -925,7 +925,7 @@ test("stairs: both sides closed by glass or wall over the whole run, a handrail 
 test("platform stairs: a wall from the floor to the ceiling closes every group but its front, without a gap to the columns or to the opening above", { skip: noShell }, async () => {
   const doc = await readGlb(SHELL);
   const walls = triangles(doc, ["SHELL-platform-walls"]), ceiling = triangles(doc, ["SHELL-platform-ceiling"]), glass = triangles(doc, ["SHELL-glass"]), lamps = triangles(doc, ["SHELL-led-strips"]);
-  const columns = triangles(doc, ["SHELL-platform-columns"]).flat(), top = params.levels.platform_height;
+  const columns = triangles(doc, ["SHELL-platform-columns"]).flat(), handrails = triangles(doc, ["SHELL-steel"]).flat(), top = params.levels.platform_height;
   const face = (params.columns.across - params.columns.thickness) / 2, edge = 0.01;
   for (const o of OPENINGS) {
     const [x0, x1] = [Math.min(o.foot, o.head), Math.max(o.foot, o.head)], heights = [edge, 1.2, top - edge];
@@ -937,6 +937,12 @@ test("platform stairs: a wall from the floor to the ceiling closes every group b
       }
       const beside = columns.filter((v) => v[0] > x0 - 0.6 && v[0] < x1 + 0.6 && Math.sign(v[2]) === side);
       assert.ok(beside.length > 0 && Math.abs(Math.min(...beside.map((v) => Math.abs(v[2]))) - face) < 1e-3, `side ${side}: the wall touches the columns`);
+      // A round column touches the wall in one line only: a wall that ends short of it leaves a slit to look through.
+      for (const [x] of beside.filter((v) => Math.abs(v[2]) - face < 1e-3)) for (const by of [-0.02, 0.02])
+        assert.equal(castRay(walls, [x + by, 1.2, side * 4], [0, 0, -side]).toFixed(3), (4 - face).toFixed(3), `side ${side}: a slit beside the column at x ${x.toFixed(2)}`);
+      const rail = handrails.filter((v) => v[1] < 1 && v[0] > x0 - 1 && v[0] < x1 + 1 && Math.abs(v[2]) < face && Math.sign(v[2]) === side).map((v) => o.up * v[0]);
+      const end = o.up * Math.min(...rail) + o.up * edge;
+      assert.equal(castRay(walls, [end, 1.2, side * 4], [0, 0, -side]).toFixed(3), (4 - face).toFixed(3), `side ${side}: the handrail shows beside the wall at x ${end.toFixed(2)}`);
     }
     for (const y of heights) for (let z = o.z0 + edge; z < o.z1; z += 0.2) {
       assert.ok(castRay(walls, [o.head + o.up, y, z], [-o.up, 0, 0]) < 1, `open under the head at x ${o.head}, y ${y}, z ${z.toFixed(2)}`);
