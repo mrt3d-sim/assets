@@ -261,11 +261,11 @@ def between(light: np.ndarray, at: np.ndarray) -> np.ndarray:
 def denoise(image: bpy.types.Image, objects: list[bpy.types.Object], lm: Params, tmp_exr: Path) -> None:
     """The float bake without its noise. The margin of the bake repeats the noise at the edge of an island in streaks, and OIDN takes those for a
     pattern: they stay as stains along every edge and all over a strip of a few texels. So up to the next island (2 x margin) it gets more of
-    the same noise instead, and the light is the mean of `lm["denoise"]` times, each with another pick, and turned or mirrored another way, because
-    a spot of noise that OIDN keeps one way round goes another way round. Texels without any light lie inside another part, like the top of a wall
-    in the ceiling: they are margin too, for a black edge leaves the same stains. Where the surface goes on in another sheet, the margin gets the light
-    of that one, before and after: else both ends run flat, and a line stands on every column. And all of it twice: where some texels side by side happen
-    to be dark together, the first light has a stain. The second starts from the first, and every texel gets the noise of another one near it."""
+    the same noise instead, and the light is the mean of `lm["denoise"]` times, each with another pick. Texels without any light lie inside another
+    part, like the top of a wall in the ceiling: they are margin too, for a black edge leaves the same stains. Where the surface goes on in another
+    sheet, the margin gets the light of that one, before and after: else both ends run flat, and a line stands on every column. And all of it twice:
+    where some texels side by side happen to be dark together, the first light has a stain. The second starts from the first, and every texel gets the
+    noise of another one near it."""
     margin, runs, face = lm["margin_px"], lm["denoise"], face_texels(objects, lm["size"])
     pad = 2 * margin + 2
     inner = (slice(pad, -pad),) * 2
@@ -283,17 +283,16 @@ def denoise(image: bpy.types.Image, objects: list[bpy.types.Object], lm: Params,
             clean = np.pad(light, ((pad, pad), (pad, pad), (0, 0)))
             noise = np.where(face[..., None], baked / np.maximum(clean, 1e-6), 1)
         light = np.zeros_like(baked[inner])
-        for run in range(runs):
+        for _ in range(runs):
             if again:
                 other = tuple(np.clip(texel + rng.integers(-margin, margin, texel.shape, endpoint=True), 0, face.shape[0] - 1))
                 noisy = clean * noise[other]
-            mirror = 1 - 2 * (run // 4 % 2)
             whole = noisy_margin(noisy, face, 2 * margin, rng)[inner]
             whole[tuple(texels.T)] = whole[tuple(near.T)]
-            image.pixels.foreach_set(np.rot90(whole[::mirror], run).ravel())
+            image.pixels.foreach_set(whole.ravel())
             result = compat.denoise(image, str(tmp_exr.resolve()))
             result.pixels.foreach_get(once)
-            light += np.rot90(once.reshape(light.shape), -run)[::mirror] / runs
+            light += once.reshape(light.shape) / runs
             bpy.data.images.remove(result)
     tmp_exr.unlink()
     for _ in range(64):  # the margins of both sides rest on each other, until they agree

@@ -49,6 +49,13 @@ test("denoiser: the side of a pillar, three texels wide, comes out even, a rim w
   assert.ok(wallSpread < 0.03, `stains: the light right below the ceiling still spreads by ${wallSpread}; with the black row above it it was 0.05`);
 });
 
+test("denoiser: a few texels that happen to be dark together leave no stain", { skip: noBlender }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "dark-"));
+  const log = await run(blender, ["-b", "--factory-startup", "--python", "tests/toy_bake.py", "--", dir, "1", "dark"], join(import.meta.dirname, ".."), 60_000);
+  const dark = Number(/^dark: (\S+)$/m.exec(log)![1]);
+  assert.ok(Math.abs(dark) < 0.007, `stains: the light there lies ${dark} of 0.5 below that of the wall (0.014 when the light of the first pass counts)`);
+});
+
 test("denoiser: where a surface goes on in another light sheet, both sides show the same light", { skip: noBlender }, async () => {
   const dir = mkdtempSync(join(tmpdir(), "seams-"));
   const log = await run(blender, ["-b", "--factory-startup", "--python", "tests/toy_bake.py", "--", dir, "1", "seams"], join(import.meta.dirname, ".."), 60_000);

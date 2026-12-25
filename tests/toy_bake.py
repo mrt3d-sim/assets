@@ -1,9 +1,9 @@
 """A made-up station for tests/bake.test.ts: a floor through corridor and hall, a wall on it, the floor of a passage and a lamp.
 The code of the station bakes its lightmap of 64 px, in about a second.
 
-Usage: blender -b --factory-startup --python tests/toy_bake.py -- <out dir> <samples> zones|whole|stop|keys|strip|seams
+Usage: blender -b --factory-startup --python tests/toy_bake.py -- <out dir> <samples> zones|whole|stop|keys|strip|dark|seams
 `whole` bakes all faces in one call, `stop` ends the process while it stores the third and last zone, `keys` bakes nothing: it prints
-the key of the stored zones as it is, with another script and with another Blender. `strip` and `seams` bake nothing either: they denoise made-up light.
+the key of the stored zones as it is, with another script and with another Blender. `strip`, `dark` and `seams` bake nothing either: they denoise made-up light.
 """
 
 import os
@@ -78,6 +78,27 @@ def print_strip(out_dir: Path) -> None:
     print(f"strip: {changes[0]:.3f} {out[30:33, across, 0].std():.3f} {changes[1]:.3f} {changes[2]:.3f} {out[50, across, 0].std():.3f}", flush=True)
 
 
+def print_dark(out_dir: Path) -> None:
+    """A wall in noise around 0.5 on which sixteen spots of 2 x 2 texels happen to have half the light. Prints how far the light there lies below that of the wall."""
+    size, face = 128, slice(8, 120)
+    mesh = bpy.data.meshes.new("dark")
+    mesh.from_pydata([(x, y, 0) for x, y in ((8, 8), (120, 8), (120, 120), (8, 120))], [], [(0, 1, 2, 3)])
+    for loop, corner in zip(mesh.loops, mesh.uv_layers.new(name=bake.LIGHTMAP_UV).data):
+        corner.uv = mesh.vertices[loop.vertex_index].co.xy / size
+    light, dark = np.zeros((size, size, 4), np.float32), np.zeros((size, size), bool)
+    light[face, face] = np.random.default_rng(1).gamma(20, 0.5 / 20, (112, 112, 1))
+    for y in range(22, 120, 28):
+        for x in range(22, 120, 28):
+            dark[y : y + 2, x : x + 2] = True
+    light[dark] *= 0.5
+    image = bpy.data.images.new("dark", size, size, alpha=False, float_buffer=True)
+    image.colorspace_settings.name = "Non-Color"
+    image.pixels.foreach_set(light.ravel())
+    bake.denoise(image, [link(bpy.data.objects.new("dark", mesh))], {"size": size, "margin_px": 4, "seed": 1, "denoise": 8}, out_dir / "dark.exr")
+    out = np.array(image.pixels[:], np.float32).reshape(light.shape)[..., 0]
+    print(f"dark: {out[face, face].mean() - out[dark].mean():.4f}", flush=True)
+
+
 def print_seams(out_dir: Path) -> None:
     """A wall that is cut in two, and a round column. The light changes fastest where one light sheet ends and the surface goes on in another, turned one,
     or at the other end of the same; there it is 0.5. Prints for both how far the light of the two sides lies apart there, and how far from 0.5."""
@@ -117,6 +138,8 @@ def main() -> None:
         return print_keys(p)
     if mode == "strip":
         return print_strip(Path(out_dir))
+    if mode == "dark":
+        return print_dark(Path(out_dir))
     if mode == "seams":
         return print_seams(Path(out_dir))
     compat.reset_scene()
