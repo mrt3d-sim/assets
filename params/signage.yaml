@@ -71,7 +71,7 @@ signs:
   - {id: SIGN-escalator-3, kind: escalator, badge: "", width_m: 1.2, height_m: 0.6, position: [60.8, 11.0, -18.5], arrow: left, rotation_deg: 0,
      assumption: "hung in the B forecourt past the neck, pointing south (-X) to ESC-C2 (x 27.8); size and position unpublished"}
   - {id: SIGN-lift-4, kind: lift, badge: "", width_m: 1.2, height_m: 0.6, position: [57.4, 11.0, -18.5], arrow: left, rotation_deg: 0,
-     assumption: "hung in the B forecourt past the neck between those of stair and escalator, pointing south (-X) to LFT-3 (x 30.4); size and position unpublished"}
+     assumption: "hung in the B forecourt past the neck, between the stair sign and the escalator sign, pointing south (-X) to LFT-3 (x 30.4); size and position unpublished"}
   - {id: SIGN-lift-2, kind: lift, badge: "", width_m: 1.2, height_m: 0.6, position: [30.4, 11.0, -25.6], arrow: ahead, rotation_deg: 0,
      assumption: "hung at the mouth of the B street lift's bay (z -25.83), before LFT-3; size and position unpublished"}
   # Amenity pictograms on the room fronts over their doors (params/shell.yaml amenities; door top at y 10.1). The prayer room and the

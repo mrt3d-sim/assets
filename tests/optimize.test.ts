@@ -123,6 +123,7 @@ test("signage: KTX2 UASTC textures, meshopt, names and pxPerMetre extras survive
   const ra = await optimizeAsset(raw, a, "signage", 0);
   await optimizeAsset(raw, b, "signage", 0);
   assert.ok(readFileSync(a).equals(readFileSync(b)), "signage output differs between runs");
+  assert.ok(readFileSync(a).equals(readFileSync(join(root, "dist/signage.glb"))), "dist/signage.glb is old: make signage optimize manifest");
   assert.equal(ra.bytes, readFileSync(a).length);
 
   const doc = await readGlb(a);

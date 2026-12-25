@@ -81,13 +81,14 @@ test("directional arrows: entrance signs point to the side on which their stair 
   assert.equal(signs.find((s) => s.id === "SIGN-entrance-D")?.arrow, "right", "Entrance D runs south (-X); the sign faces -Z");
 });
 
-test("a sign leads to each lift to the street from where the way to it turns off", () => {
-  for (const [id, to] of [["SIGN-lift-3", "LFT-2"], ["SIGN-lift-4", "LFT-3"]]) {
+test("signs in the hall and at Entrance B point to the lifts, the stair and the escalator to the street", () => {
+  for (const [id, to] of [["SIGN-lift-3", "LFT-2"], ["SIGN-lift-4", "LFT-3"], ["SIGN-stair-4", "STR-C2"], ["SIGN-escalator-3", "ESC-C2"]]) {
     const sign = signs.find((s) => s.id === id);
-    const lift = shell.facilities.find((f) => f.id === to)!;
+    const way = shell.facilities.find((f) => f.id === to)!;
     assert.ok(sign, id);
-    assert.equal(sign.kind, "lift");
-    assert.equal(pointsX(sign), Math.sign(lift.x - sign.position[0]), `${id}: arrow ${sign.arrow}, ${to} at x ${lift.x}`);
+    assert.equal(sign.kind, way.kind);
+    assert.equal(Math.sign(Math.cos((sign.rotation_deg * Math.PI) / 180)), -Math.sign(sign.position[2]), `${id}: its back to the hall`);
+    assert.equal(pointsX(sign), Math.sign(way.x - sign.position[0]), `${id}: arrow ${sign.arrow}, ${to} at x ${way.x}`);
   }
 });
 
@@ -146,8 +147,7 @@ test("glb has SIGNAGE root and one textured quad node per sign; build is determi
     assert.equal(mat?.getName(), `mat.sign-${s.id}`);
     assert.ok(mat?.getBaseColorTexture()?.getImage());
     assert.equal(mat?.getMetallicFactor(), 0);
-    // Matt: a glossy sign mirrors a lamp and turns grey as soon as one stands in front of it.
-    for (const m of [mat, back?.getMaterial()]) assert.equal(m?.getRoughnessFactor(), 1);
+    for (const m of [mat, back?.getMaterial()]) assert.equal(m?.getRoughnessFactor(), 1, `${s.id}: matt, or it mirrors a lamp`);
     const ex = node.getExtras() as { pxPerMetre: number; widthM: number; heightM: number; kind: string };
     assert.ok(ex.pxPerMetre >= budget.sign_px_per_m);
     assert.equal(ex.widthM, s.width_m);
