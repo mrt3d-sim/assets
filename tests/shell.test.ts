@@ -779,7 +779,7 @@ test("switches: more steps, another wall, other lanes and columns pass every che
     ["six pairs", (p) => { pairs(p, 6, 1); middleTo(p, -5.15); }],
     // At 12.4 m the pair beyond GATE-1 would stand in the window of the ticket office at the wall; the build says so.
     ["four pairs", (p) => { pairs(p, 4, 0); }],
-    ["five lanes in the west", (p) => { p.gate_line.lanes.west = 5; }],
+    ["five lanes in the west", (p) => { p.gate_line.lanes.west = 5; p.paid_area.side_fence_z = -7.2; }],
     ["wide gates on both sides", (p) => { p.gate_line.wide = "both"; }],
     ["four pairs and one beyond", (p) => { pairs(p, 4, 1); }],
     ["both ways up of B in one well", (p) => { at(p, "ESC-C2").x = at(p, "STR-C2").x; }],
