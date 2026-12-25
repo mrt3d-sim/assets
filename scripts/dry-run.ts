@@ -39,9 +39,10 @@ const REACH = 13;
 
 /**
  * Seconds for a million samples (texels x samples per texel), fastest and slowest: the "shell: baked ... in ... s" lines of the
- * nine bakes of 15 to 17 December 2026 (work/gate2 to gate5 and work/batch-2 on the owner's M1, 256 and 128 samples).
+ * nine bakes of 15 to 17 December 2026 (work/gate2 to gate5 and work/batch-2 on the owner's M1, 256 and 128 samples), and of the
+ * second bake of 25 December, the fastest: 1,077 s for the concourse, 558 s for the platform.
  */
-const SPEED: Record<Level, [number, number]> = { concourse: [2.4, 3.9], platform: [2.2, 3.8] };
+const SPEED: Record<Level, [number, number]> = { concourse: [2, 3.9], platform: [1.7, 3.8] };
 
 const sub = (a: Triple, b: Triple): Triple => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a: Triple, b: Triple): Triple => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
