@@ -61,12 +61,17 @@ signs:
      assumption: "hung over the north half of the D/E connector mouth, Entrance E runs north, facing -Z; size unpublished"}
   - {id: SIGN-entrance-F, kind: entrance, badge: "F", width_m: 1.6, height_m: 0.6, position: [59.28, 11.0, 9.4], arrow: right, rotation_deg: 180,
      assumption: "hung over the Entrance F mouth (F-drop x 55.04..63.52) in the hall, facing -Z; the foot of its stair lies south of the mouth; size unpublished"}
+  # The way to the lift between D and E (owner 2026-12-25), beside the letters.
+  - {id: SIGN-lift-3, kind: lift, badge: "", width_m: 1.2, height_m: 0.6, position: [-53.7, 11.0, 9.4], arrow: left, rotation_deg: 180,
+     assumption: "hung beside the letter E over the D/E connector mouth, pointing north (+X) to LFT-2 (x -38.8); size and position unpublished"}
   # Entrance B forecourt (owner review 2026-12-15: the hall felt empty): pictograms hung just inside the neck, facing
   # people arriving from the concourse (+Z), and over the mouth of the street lift's bay.
   - {id: SIGN-stair-4, kind: stair, badge: "", width_m: 1.2, height_m: 0.6, position: [54.0, 11.0, -18.5], arrow: left, rotation_deg: 0,
      assumption: "hung in the B forecourt past the neck, pointing south (-X) to STR-C2 (x 34.1); size and position unpublished"}
   - {id: SIGN-escalator-3, kind: escalator, badge: "", width_m: 1.2, height_m: 0.6, position: [60.8, 11.0, -18.5], arrow: left, rotation_deg: 0,
      assumption: "hung in the B forecourt past the neck, pointing south (-X) to ESC-C2 (x 27.8); size and position unpublished"}
+  - {id: SIGN-lift-4, kind: lift, badge: "", width_m: 1.2, height_m: 0.6, position: [57.4, 11.0, -18.5], arrow: left, rotation_deg: 0,
+     assumption: "hung in the B forecourt past the neck, between the stair sign and the escalator sign, pointing south (-X) to LFT-3 (x 30.4); size and position unpublished"}
   - {id: SIGN-lift-2, kind: lift, badge: "", width_m: 1.2, height_m: 0.6, position: [30.4, 11.0, -25.6], arrow: ahead, rotation_deg: 0,
      assumption: "hung at the mouth of the B street lift's bay (z -25.83), before LFT-3; size and position unpublished"}
   # Amenity pictograms on the room fronts over their doors (params/shell.yaml amenities; door top at y 10.1). The prayer room and the

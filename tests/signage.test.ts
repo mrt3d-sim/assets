@@ -18,7 +18,7 @@ function pngWidth(png: Buffer): number {
 }
 
 type Rect = { x0: number; x1: number; z0: number; z1: number };
-type Climb = { kind?: string; x: number; z: number; length: number; rotation_deg: number };
+type Climb = { id?: string; kind?: string; x: number; z: number; length: number; rotation_deg: number };
 const shell = loadSourced(join(root, "params/shell.yaml")).plain as {
   box: { length: number; width: number; centre_x: number };
   finishes: { wall_thickness: number };
@@ -65,6 +65,8 @@ test("every sign lies inside the box or an entrance passage", () => {
 });
 
 // Image right is world (cos r, 0, -sin r) (build.ts: quad local +X = texture u 1, front +Z, rotated by r about +Y).
+const pointsX = (s: Sign): number => Math.sign((s.arrow === "right" ? 1 : s.arrow === "left" ? -1 : 0) * Math.cos((s.rotation_deg * Math.PI) / 180));
+
 test("directional arrows: entrance signs point to the side on which their stair or escalator starts", () => {
   const directional = new Set(["entrance", "exit", "escalator", "stair", "lift"]);
   const climbs = [...shell.facilities.filter((f) => f.kind === "stair" || f.kind === "escalator"), ...shell.street_stairs];
@@ -74,11 +76,20 @@ test("directional arrows: entrance signs point to the side on which their stair 
     const { wells } = shell.entrances.find((e) => e.id === `ENT-${s.badge}`)!;
     const feet = climbs.filter((f) => wells.some((w) => w.x0 < f.x && f.x < w.x1 && w.z0 < f.z && f.z < w.z1)).map((f) => f.x - (Math.cos((f.rotation_deg * Math.PI) / 180) * f.length) / 2);
     assert.ok(feet.length > 0, `${s.id}: no way up`);
-    const sign = s.arrow === "right" ? 1 : s.arrow === "left" ? -1 : 0;
-    const worldX = sign * Math.cos((s.rotation_deg * Math.PI) / 180);
-    for (const foot of feet) assert.equal(Math.sign(worldX), Math.sign(foot - s.position[0]), `${s.id}: arrow ${s.arrow} points ${worldX > 0 ? "+X" : "-X"}, a way up starts at x ${foot}`);
+    for (const foot of feet) assert.equal(pointsX(s), Math.sign(foot - s.position[0]), `${s.id}: arrow ${s.arrow}, a way up starts at x ${foot}`);
   }
   assert.equal(signs.find((s) => s.id === "SIGN-entrance-D")?.arrow, "right", "Entrance D runs south (-X); the sign faces -Z");
+});
+
+test("signs in the hall and at Entrance B point to the lifts, the stair and the escalator to the street", () => {
+  for (const [id, to] of [["SIGN-lift-3", "LFT-2"], ["SIGN-lift-4", "LFT-3"], ["SIGN-stair-4", "STR-C2"], ["SIGN-escalator-3", "ESC-C2"]]) {
+    const sign = signs.find((s) => s.id === id);
+    const way = shell.facilities.find((f) => f.id === to)!;
+    assert.ok(sign, id);
+    assert.equal(sign.kind, way.kind);
+    assert.equal(Math.sign(Math.cos((sign.rotation_deg * Math.PI) / 180)), -Math.sign(sign.position[2]), `${id}: its back to the hall`);
+    assert.equal(pointsX(sign), Math.sign(way.x - sign.position[0]), `${id}: arrow ${sign.arrow}, ${to} at x ${way.x}`);
+  }
 });
 
 test("render options never use system fonts and embed Archivo semibold + condensed", () => {
@@ -136,7 +147,7 @@ test("glb has SIGNAGE root and one textured quad node per sign; build is determi
     assert.equal(mat?.getName(), `mat.sign-${s.id}`);
     assert.ok(mat?.getBaseColorTexture()?.getImage());
     assert.equal(mat?.getMetallicFactor(), 0);
-    assert.equal(mat?.getRoughnessFactor(), 0.4);
+    for (const m of [mat, back?.getMaterial()]) assert.equal(m?.getRoughnessFactor(), 1, `${s.id}: matt, or it mirrors a lamp`);
     const ex = node.getExtras() as { pxPerMetre: number; widthM: number; heightM: number; kind: string };
     assert.ok(ex.pxPerMetre >= budget.sign_px_per_m);
     assert.equal(ex.widthM, s.width_m);

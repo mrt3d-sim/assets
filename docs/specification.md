@@ -124,7 +124,8 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   or the station code "BHI". Directional signs carry a white arrow (`arrow` in `params/signage.yaml`: left, right
   or ahead); entrance signs point to the side on which their stair or escalator starts. Each
   sign mesh has two primitives: the textured front (`mat.sign-<id>`, facing +Z) and a plain back
-  (`mat.sign-panel`, facing -Z), so it stays visible from behind with back-face culling on.
+  (`mat.sign-panel`, facing -Z), so it stays visible from behind with back-face culling on. Both are matt (roughness 1), or a sign
+  would mirror a lamp and turn grey.
 - LOD naming: `props/<id>.lod<N>.glb`, level 0 is the most detailed. Prop textures are at most 1024 / 512 /
   256 px for LOD 0 / 1 / 2 (ratangga-head LOD 0: 2048; some material and normal maps are smaller, `mapMaxSize`;
   `config/optimize.yaml`). `lods[].simplifier` is

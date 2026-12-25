@@ -10,8 +10,10 @@ function quat(rotationDeg: number): [number, number, number, number] {
   return [0, Math.sin(h), 0, Math.cos(h)];
 }
 
+// Matt on both sides: at 0.4, DESIGN's value for the other panels of mat.sign-panel, a hung sign mirrors a lamp and looks grey from the front.
+const ROUGHNESS = 1;
 // DESIGN 3D look: mat.sign-panel, the plain wayfinding sign backing.
-const BACK = { name: "mat.sign-panel", colour: "#111721", metallic: 0, roughness: 0.4 };
+const BACK = { name: "mat.sign-panel", colour: "#111721", metallic: 0, roughness: ROUGHNESS };
 
 export function srgbToLinear(hex: string): [number, number, number] {
   const c = (i: number): number => {
@@ -64,7 +66,7 @@ export async function buildSignage(signs: Sign[], glbPath: string, pngDir: strin
       .createMaterial(`mat.sign-${sign.id}`)
       .setBaseColorTexture(texture)
       .setMetallicFactor(0)
-      .setRoughnessFactor(0.4);
+      .setRoughnessFactor(ROUGHNESS);
     const prim = doc
       .createPrimitive()
       .setAttribute("POSITION", position)
