@@ -20,14 +20,16 @@ interface Facility {
   length: number;
   width: number;
   rotation_deg: number;
+  /** Lifts only: door side(s) of the shaft. */
+  doors?: "front" | "both";
 }
 
 // The parts of params/shell.yaml that scripted props share with the shell (asserted, so they cannot drift).
 export interface ShellLinks {
   psd: { height: number; door_pitch: number; door_count_per_side: number };
-  levels: { platform_ffl: number; concourse_ffl: number; concourse_height: number; slab: number; street_datum: number };
+  levels: { platform_ffl: number; concourse_ffl: number; slab: number; street_datum: number };
   track: { train_cars: number; bed_depth: number };
-  concourse: { ceiling: { baffle_depth: number } };
+  concourse: { ceiling: { hall_height: number } };
   lighting: { led: { depth: number } };
   facilities: Facility[];
 }
@@ -194,7 +196,7 @@ function escalator(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
 }
 
 // Lift at `level`: platform = LFT-1 (shaft = its footprint, the void through the B2 ceiling / B1 floor; upper landing
-// = the concourse floor; the shaft top stays below the concourse baffles and LED strips); concourse = every street
+// = the concourse floor; the shaft top stays below the hall's ceiling and LED strips); concourse = every street
 // lift facility (LFT-2 / LFT-3, concourse floor to the street datum). Upper landing = size y - shaft_head.
 function lift(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
   if (p.level !== "platform" && p.level !== "concourse") return [`level must be platform or concourse, got ${JSON.stringify(p.level)}`];
@@ -211,8 +213,9 @@ function lift(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
   const upper = sy - num(p, "shaft_head");
   const [shellUpper, formula] = platform ? [shell.levels.concourse_ffl - shell.levels.platform_ffl, "concourse_ffl - platform_ffl"] : [shell.levels.street_datum - shell.levels.concourse_ffl, "street_datum - concourse_ffl"];
   if (!near(upper, shellUpper)) e.push(`upper landing ${+upper.toFixed(6)} (budget height ${sy} - shaft_head ${num(p, "shaft_head")}) must equal params/shell.yaml ${formula} ${shellUpper}`);
-  const ceiling = shell.levels.concourse_ffl + shell.levels.concourse_height - shell.concourse.ceiling.baffle_depth - shell.lighting.led.depth;
-  if (platform && !(sy < ceiling)) e.push(`shaft top ${sy} must stay below the concourse baffles and LED strips (${+ceiling.toFixed(6)})`);
+  const ceiling = shell.levels.concourse_ffl + shell.concourse.ceiling.hall_height - shell.lighting.led.depth;
+  if (platform && !(sy < ceiling)) e.push(`shaft top ${sy} must stay below the hall's ceiling and LED strips (${+ceiling.toFixed(6)})`);
+  for (const f of shafts) if (f.doors !== undefined && f.doors !== "front" && f.doors !== "both") e.push(`${f.id} doors must be front or both, got ${JSON.stringify(f.doors)}`);
   const carFront = Math.min(sx, sz) - 2 * (num(p, "post_width") + num(p, "car_clearance"));
   if (!(num(p, "door_width") < carFront)) e.push(`door_width ${num(p, "door_width")} must fit the car front (${+carFront.toFixed(6)})`);
   if (!(num(p, "car_height") < num(p, "shaft_head"))) e.push(`car_height ${num(p, "car_height")} must be < shaft_head ${num(p, "shaft_head")}`);
@@ -352,7 +355,7 @@ function loadShellLinks(base: string, issues: string[]): ShellLinks {
   const path = join(base, SHELL_PARAMS);
   if (!existsSync(path)) {
     issues.push(`${SHELL_PARAMS} is missing (scripted props share its PSD and facility values)`);
-    return { psd: { height: Number.NaN, door_pitch: Number.NaN, door_count_per_side: Number.NaN }, levels: { platform_ffl: Number.NaN, concourse_ffl: Number.NaN, concourse_height: Number.NaN, slab: Number.NaN, street_datum: Number.NaN }, track: { train_cars: Number.NaN, bed_depth: Number.NaN }, concourse: { ceiling: { baffle_depth: Number.NaN } }, lighting: { led: { depth: Number.NaN } }, facilities: [] };
+    return { psd: { height: Number.NaN, door_pitch: Number.NaN, door_count_per_side: Number.NaN }, levels: { platform_ffl: Number.NaN, concourse_ffl: Number.NaN, slab: Number.NaN, street_datum: Number.NaN }, track: { train_cars: Number.NaN, bed_depth: Number.NaN }, concourse: { ceiling: { hall_height: Number.NaN } }, lighting: { led: { depth: Number.NaN } }, facilities: [] };
   }
   return loadSourced(path).plain as ShellLinks;
 }
@@ -381,6 +384,10 @@ export function loadScriptedProps(base: string): ScriptedProps {
     if (existsSync(join(base, "props", `${id}.yaml`))) issues.push(`${id}: scripted prop must not have a Tripo3D config props/${id}.yaml`);
   }
   if (issues.length > 0) throw new Error(`${SCRIPTED_PARAMS}: ${issues.join("; ")}`);
+  // The door sides of a lift are said with its place, in params/shell.yaml.
+  for (const [id, p] of Object.entries(props!)) {
+    if (SCRIPTED_VALIDATORS[id] === lift) p.doors = shell.facilities.find((f) => f.kind === "lift" && f.level === propParams(doc as ScriptedProps, id).level)?.doors ?? "front";
+  }
   return plain as ScriptedProps;
 }
 

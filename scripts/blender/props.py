@@ -455,10 +455,11 @@ def escalator(prop_id: str, size: Size, p: Params) -> None:
 
 
 def lift(prop_id: str, size: Size, p: Params) -> None:
-    """LFT-1 glazed shaft, front (+Z) = landing doors. Upper landing = size y - shaft_head (the concourse floor).
-    Corner posts and cap, glass on every side between the posts (the front glass leaves the two door openings),
-    closed landing doors in the front post band at both floors, and the car at the platform landing as node
-    `<id>-car` (extras travelAxis / travelDistance: translate it by that to reach the concourse landing)."""
+    """LFT-1 glazed shaft, front (+Z) = landing doors, at the back too when params/shell.yaml says `doors: both`.
+    Upper landing = size y - shaft_head (the concourse floor). Corner posts and cap, glass on every side between
+    the posts (it leaves the two door openings on a side with doors), closed landing doors in the post band at
+    both floors, and the car at the platform landing as node `<id>-car` (extras travelAxis / travelDistance:
+    translate it by that to reach the concourse landing)."""
     sx, sy, sz = size
     hx, hz = sx / 2, sz / 2
     angle = p["smooth_angle_deg"]
@@ -466,6 +467,7 @@ def lift(prop_id: str, size: Size, p: Params) -> None:
     upper = sy - p["shaft_head"]
     top = sy - p["roof_thickness"]
     dw, dh = p["door_width"] / 2, p["door_height"]
+    sides = (1, -1) if p["doors"] == "both" else (1,)
     mats: dict[str, bpy.types.Material] = {}
     root = link(bpy.data.objects.new(prop_id, None))
 
@@ -481,17 +483,20 @@ def lift(prop_id: str, size: Size, p: Params) -> None:
     glass = MeshData()
     glass.extend(box(-fx - g, -fx + g, 0.0, top, -iz, iz))
     glass.extend(box(fx - g, fx + g, 0.0, top, -iz, iz))
-    glass.extend(box(-ix, ix, 0.0, top, -fz - g, -fz + g))
-    for x0, x1 in ((-ix, -dw), (dw, ix)):
-        glass.extend(box(x0, x1, 0.0, top, fz - g, fz + g))
-    for y0, y1 in ((dh, upper), (upper + dh, top)):
-        glass.extend(box(-dw, dw, y0, y1, fz - g, fz + g))
+    if -1 not in sides:
+        glass.extend(box(-ix, ix, 0.0, top, -fz - g, -fz + g))
+    for s in sides:
+        for x0, x1 in ((-ix, -dw), (dw, ix)):
+            glass.extend(box(x0, x1, 0.0, top, s * fz - g, s * fz + g))
+        for y0, y1 in ((dh, upper), (upper + dh, top)):
+            glass.extend(box(-dw, dw, y0, y1, s * fz - g, s * fz + g))
     mesh_part(f"{prop_id}-glass", glass, p["material_glass"], mats, root, angle)
 
     dd = p["door_depth"] / 2
     doors = MeshData()
-    for y0 in (0.0, upper):
-        doors.extend(box(-dw, dw, y0, y0 + dh, fz - dd, fz + dd))
+    for s in sides:
+        for y0 in (0.0, upper):
+            doors.extend(box(-dw, dw, y0, y0 + dh, s * fz - dd, s * fz + dd))
     mesh_part(f"{prop_id}-doors", doors, p["material_frame"], mats, root, angle)
 
     car = link(bpy.data.objects.new(f"{prop_id}-car", None), root)
@@ -499,8 +504,10 @@ def lift(prop_id: str, size: Size, p: Params) -> None:
     car["travelDistance"] = upper
     cx, cz = ix - p["car_clearance"], iz - p["car_clearance"]
     mesh_part(f"{prop_id}-car-body", box(-cx, cx, 0.0, p["car_height"], -cz, cz), p["material_car"], mats, car, angle)
-    car_door = box(-dw, dw, 0.0, dh, cz, cz + p["car_door_depth"])
-    mesh_part(f"{prop_id}-car-door", car_door, p["material_frame"], mats, car, angle)
+    car_doors = box(-dw, dw, 0.0, dh, cz, cz + p["car_door_depth"])
+    if -1 in sides:
+        car_doors.extend(box(-dw, dw, 0.0, dh, -cz - p["car_door_depth"], -cz))
+    mesh_part(f"{prop_id}-car-door", car_doors, p["material_frame"], mats, car, angle)
 
 
 def ratangga_head(prop_id: str, size: Size, p: Params, parts: dict[str, Any]) -> dict[str, Callable[[], None]]:

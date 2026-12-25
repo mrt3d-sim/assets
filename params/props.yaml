@@ -677,9 +677,9 @@ props:
   lift:
     # LFT-1: glazed shaft from the platform floor through the B2 ceiling / B1 floor void to shaft_head above
     # the concourse floor, stainless corner posts and cap, closed stainless landing doors on the front (+Z) at
-    # both floors, and the car at the platform landing. The car is its own node `lift-car` with extras
+    # both floors, on the back too when LFT-1 in params/shell.yaml has `doors: both`, and the car at the platform landing. The car is its own node `lift-car` with extras
     # travelAxis "y" / travelDistance (platform to concourse floor): translating it by that moves it to the
-    # concourse landing. The shell turns LFT-1 by rotation_deg so the door faces -X (params/shell.yaml).
+    # concourse landing. The shell turns LFT-1 by rotation_deg so the front faces -X (params/shell.yaml).
     front: landing doors (passengers enter the car from +Z at both floors)
     # Which footprints and rise the budget must match: platform = LFT-1, levels.concourse_ffl - platform_ffl;
     # concourse = LFT-2 / LFT-3 (street lifts), levels.street_datum - concourse_ffl.
@@ -699,7 +699,7 @@ props:
     shaft_head:
       value: 3.0
       unit: m
-      assumption: "shaft top above the upper landing (car 2.4 m + overrun); keeps the 11.0 m top below the concourse baffles"
+      assumption: "shaft top above the upper landing (car 2.4 m + overrun); keeps the 11.0 m top below the hall's ceiling (11.1 m)"
     post_width:
       value: 0.1
       unit: m
