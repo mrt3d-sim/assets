@@ -34,7 +34,7 @@ $(WORK)/shell.params.json: params/shell.yaml scripts/lib/sourced.ts
 
 # Blender + lightmap embedding write a temp GLB that replaces SHELL_OUT only when both succeed, so a
 # failed post-step never leaves an un-lightmapped shell that make treats as up to date.
-# The bake takes about 45 minutes, so nothing that a test starts may run it (tests/run.ts, node --test).
+# The bake takes half an hour or more, so nothing that a test starts may run it (tests/run.ts, node --test).
 # After a stop the same command goes on: bake.py keeps every finished zone in zones/ until the shell is there.
 .PHONY: shell
 shell: $(WORK)/shell.params.json
@@ -53,6 +53,7 @@ LAST_BAKE ?= $(SHELL_OUT)
 .PHONY: dry-run
 dry-run: export NO_BAKE = 1
 dry-run:
+	$(NODE) --test tests/plan.test.ts tests/placements.test.ts tests/params.test.ts tests/signage.test.ts
 	mkdir -p $(WORK)/dry
 	$(NODE) scripts/lib/sourced.ts params/shell.yaml $(WORK)/dry/shell.params.json
 	$(BLENDER) -b --factory-startup --python-exit-code 1 --python scripts/blender/shell.py -- --dry-run $(WORK)/dry/shell.params.json $(WORK)/dry/shell.glb

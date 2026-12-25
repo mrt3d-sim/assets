@@ -38,11 +38,21 @@ test("bake in zones: the image of a bake in one go, also after a stop, and a new
   assert.equal(new Set(keys).size, 3, "light of other scripts or of another Blender must not count");
 });
 
-test("denoiser: the side of a pillar, three texels wide, comes out even, and a rim without a texel centre keeps its light", { skip: noBlender }, async () => {
+test("denoiser: the side of a pillar, three texels wide, comes out even, a rim without a texel centre keeps its light, and so does a wall right below the ceiling", { skip: noBlender }, async () => {
   const dir = mkdtempSync(join(tmpdir(), "strip-"));
   const log = await run(blender, ["-b", "--factory-startup", "--python", "tests/toy_bake.py", "--", dir, "1", "strip"], join(import.meta.dirname, ".."), 60_000);
-  const [pillar, spread, rim] = /^strip: (\S+) (\S+) (\S+)$/m.exec(log)!.slice(1).map(Number) as [number, number, number];
+  const [pillar, spread, rim, wall, wallSpread] = /^strip: (\S+) (\S+) (\S+) (\S+) (\S+)$/m.exec(log)!.slice(1).map(Number) as [number, number, number, number, number];
   assert.ok(Math.abs(pillar) < 0.05, `the light of the pillar must stay; it changes by ${pillar} of 0.5`);
   assert.ok(spread < 0.18, `stains: the light still spreads by ${spread}; with the margin of the bake it was 0.30`);
   assert.ok(Math.abs(rim) < 0.05, `the light of the rim must stay; it changes by ${rim} of 0.5 (with a black margin by 0.09, and all of it goes when only texel centres count as face)`);
+  assert.ok(Math.abs(wall) < 0.02, `the light of the wall right below the ceiling must stay; it changes by ${wall} of 0.5 (by 0.05 with the black row above it)`);
+  assert.ok(wallSpread < 0.03, `stains: the light right below the ceiling still spreads by ${wallSpread}; with the black row above it it was 0.05`);
+});
+
+test("denoiser: where a surface goes on in another light sheet, both sides show the same light", { skip: noBlender }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "seams-"));
+  const log = await run(blender, ["-b", "--factory-startup", "--python", "tests/toy_bake.py", "--", dir, "1", "seams"], join(import.meta.dirname, ".."), 60_000);
+  const [wall, wallOff, column, columnOff] = /^seams: (\S+) (\S+) (\S+) (\S+)$/m.exec(log)!.slice(1).map(Number) as [number, number, number, number];
+  assert.ok(wall < 0.01 && column < 0.01, `a line on the wall or the column: the light of 0.5 jumps by ${wall} and ${column} (by 0.30 and 0.25 when each sheet ends alone)`);
+  assert.ok(wallOff < 0.05 && columnOff < 0.05, `the light at the seams must stay; it is ${wallOff} and ${columnOff} off`);
 });

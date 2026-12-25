@@ -35,7 +35,7 @@
   // Query: ?dist=<prefix>  ?views=platform,concourse  ?crop=x0,x1,z0,z1&level=platform|concourse  ?props=0 (shell only)
   const query = new URLSearchParams(location.search);
   const DIST = query.get("dist") ?? "../../dist/";
-  const W = 1900, MIN_H = 300, MARGIN = 2, PLATFORM_CLIP = 6.5;
+  const W = 1900, MIN_H = 300, MARGIN = 2, PLATFORM_CLIP = 3.2; // under the blades of the platform's ceiling
   const LABEL = /^(ESC|STR|LFT|LIFT|GATE|PSD|ENT)-/;
 
   const log = document.getElementById("log");
@@ -173,9 +173,8 @@
     out(`labels (${labels.length}): ${labels.map((l) => `${l.name}(${l.p.x.toFixed(1)},${l.p.y.toFixed(1)},${l.p.z.toFixed(1)})`).join(" ")}`);
 
     const LEVELS = {
-      // The concourse floor slab sits below y 6.5 and would hide the platform, so clip under its soffit too.
-      platform: { title: "Platform level", yMax: Math.min(PLATFORM_CLIP, worldBox(floor).min.y - 0.05) },
-      concourse: { title: "Concourse level", yMin: concourseY - 1.5, yMax: concourseY + 4.0 },
+      platform: { title: "Platform level", yMax: PLATFORM_CLIP },
+      concourse: { title: "Concourse level", yMin: concourseY - 1.5, yMax: concourseY + 3.0 },
     };
     const full = { x0: box.min.x - MARGIN, x1: box.max.x + MARGIN, z0: box.min.z - MARGIN, z1: box.max.z + MARGIN };
     const crop = query.get("crop")?.split(",").map(Number);

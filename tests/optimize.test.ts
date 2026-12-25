@@ -8,6 +8,7 @@ import { Document as GltfDocument, type Document, getBounds, type Texture } from
 import { countTriangles, createIO, nodeNames, readGlb } from "../scripts/lib/gltf.ts";
 import { scriptedPropIds } from "../scripts/lib/scripted.ts";
 import { loadSourced } from "../scripts/lib/sourced.ts";
+import { NodeBasisEncoder } from "ktx2-encoder";
 import sharp from "sharp";
 import {
   assertLodsDecrease,
@@ -49,7 +50,7 @@ const RAW_SCRIPTED = join(root, "work/raw/scripted/sign-frame.glb");
 
 async function ensureRaw(): Promise<boolean> {
   if (hasBlender) {
-    await run("make", ["work/raw/signage.glb", "work/raw/placeholders/bench.glb", "work/raw/scripted/sign-frame.glb", `BLENDER=${blender}`], root, 600_000); // never the shell: it bakes for 45 minutes
+    await run("make", ["work/raw/signage.glb", "work/raw/placeholders/bench.glb", "work/raw/scripted/sign-frame.glb", `BLENDER=${blender}`], root, 600_000); // never the shell: it bakes for half an hour
   }
   return existsSync(RAW_SHELL) && existsSync(RAW_SIGNAGE) && existsSync(RAW_SENTINEL) && existsSync(RAW_SCRIPTED);
 }
@@ -173,9 +174,9 @@ test("shell: instanced baffles, meshopt, every triangle and node name kept", { s
   const baffles = byName(doc, "SHELL-baffles");
   assert.ok(baffles, "SHELL-baffles node");
   assert.equal((baffles.getExtras() as { materialToken?: string }).materialToken, "mat.ceiling-baffle");
-  // One instanced batch per public concourse rect (one blade mesh each, scripts/blender/shell.py baffle_blade).
+  // One instanced batch: all blades share one mesh (scripts/blender/shell.py add_baffles).
   const batches = baffles.listChildren().filter((n) => n.getExtension("EXT_mesh_gpu_instancing"));
-  assert.deepEqual(batches.map((n) => n.getName()).sort(), ["SHELL-baffle-0-instances", "SHELL-baffle-1-instances", "SHELL-baffle-2-instances"]);
+  assert.deepEqual(batches.map((n) => n.getName()), ["SHELL-baffle-instances"]);
 });
 
 test("props: three LODs, LOD1 <= LOD0, LOD2 < LOD1 above 500, LOD0 within face budget, deterministic", { skip: !rawReady, timeout: 600_000 }, async () => {
@@ -591,6 +592,19 @@ test("shell lightmap stays on TEXCOORD_1 (occlusion texCoord 1) as UASTC linear"
   assert.equal(info.transfer, KTX2_TRANSFER.LINEAR);
 });
 
+test("the shell keeps its metre coordinates only where a texture reads them", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "opt-metres-"));
+  const { doc, node, prim } = quadDoc("SHELL-floor");
+  const picture = doc.createTexture("floor").setMimeType("image/png").setImage(await noise(8, 8, "png"));
+  node.getMesh()!.addPrimitive(prim.clone().setMaterial(doc.createMaterial("tiled").setBaseColorTexture(picture)));
+  prim.setMaterial(doc.createMaterial("plain"));
+  await (await createIO()).write(join(dir, "shell.glb"), doc);
+  await optimizeAsset(join(dir, "shell.glb"), join(dir, "out.glb"), "shell", 0);
+  const prims = (await readGlb(join(dir, "out.glb"))).getRoot().listMeshes()[0]!.listPrimitives();
+  const used = Object.fromEntries(prims.map((p) => [p.getMaterial()!.getName(), p.getAttribute("TEXCOORD_0")!.getArray()!.some((v) => v !== 0)]));
+  assert.deepEqual(used, { plain: false, tiled: true });
+});
+
 test("the shell's build lights the hidden faces of the concourse, and only there", async () => {
   const dir = mkdtempSync(join(tmpdir(), "opt-hidden-"));
   const build = async (lightmap: string, lit: boolean): Promise<Buffer> => {
@@ -602,4 +616,30 @@ test("the shell's build lights the hidden faces of the concourse, and only there
   };
   assert.ok((await build("lightmap-concourse", false)).equals(await build("lightmap-concourse", true)), "concourse: as if the bake had lit them");
   assert.ok(!(await build("lightmap-platform", false)).equals(await build("lightmap-platform", true)), "platform: as baked");
+});
+
+interface Ktx2File {
+  startTranscoding(): void;
+  getImageTranscodedSizeInBytes(level: number, layer: number, face: number, format: number): number;
+  transcodeImage(out: Uint8Array, level: number, layer: number, face: number, format: number, flags: number, channel0: number, channel1: number): void;
+}
+
+test("light map: beside a lamp no smaller size is darker than the light round it", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "opt-lamp-"));
+  const { doc, prim } = quadDoc("SHELL-ceiling");
+  const texels = new Uint8Array(64 * 64 * 4).map((_, i) => (i % 4 === 3 || [30, 31, 32].includes((i >> 2) % 64) ? 255 : 70));
+  const image = new Uint8Array(await sharp(texels, { raw: { width: 64, height: 64, channels: 4 } }).png().toBuffer());
+  prim.setMaterial(doc.createMaterial("m").setOcclusionTexture(doc.createTexture("lightmap-platform").setMimeType("image/png").setImage(image)));
+  await (await createIO()).write(join(dir, "shell.glb"), doc);
+  await optimizeAsset(join(dir, "shell.glb"), join(dir, "out.glb"), "shell", 0);
+  const basis = (await new NodeBasisEncoder().init()) as unknown as { KTX2File: new (file: Uint8Array) => Ktx2File };
+  const file = new basis.KTX2File((await readGlb(join(dir, "out.glb"))).getRoot().listTextures()[0]!.getImage()!);
+  file.startTranscoding();
+  const rgba = 13;
+  const darkest = [0, 1, 2, 3, 4].map((level) => {
+    const out = new Uint8Array(file.getImageTranscodedSizeInBytes(level, 0, 0, rgba));
+    file.transcodeImage(out, level, 0, 0, rgba, 0, -1, -1);
+    return Math.min(...out);
+  });
+  assert.ok(Math.min(...darkest) >= 68, `light 70 round the lamp; the darkest texel of each size: ${darkest.join(" ")}`);
 });

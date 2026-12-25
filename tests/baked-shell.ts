@@ -11,7 +11,7 @@ export async function bakedShell(lightmap: string, spots: [number, number][] = [
   const texels = new Uint8Array(N * N * 4);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) texels.set(x < 8 && y < 8 ? [50, 50, 50, 255] : [0, 0, 0, 255], (y * N + x) * 4);
   const image = new Uint8Array(await sharp(texels, { raw: { width: N, height: N, channels: 4 } }).png().toBuffer());
-  const material = doc.createMaterial("mat.floor").setOcclusionTexture(doc.createTexture(lightmap).setMimeType("image/png").setImage(image));
+  const material = doc.createMaterial("mat.floor").setOcclusionTexture(doc.createTexture(lightmap).setMimeType("image/png").setImage(image)).setExtras({ lightMapExposure: 16 });
   material.getOcclusionTextureInfo()?.setTexCoord(1);
   const mesh = doc.createMesh("SHELL-floor");
   const face = (metres: number, [u, v]: [number, number], size: number): void => {

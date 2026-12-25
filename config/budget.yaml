@@ -11,6 +11,10 @@ splash_bytes: 300000
 # with viewer) for props, train and signage. Not published; revisit after viewer profiling.
 shell_triangles: 300000
 
+# assumption: shell.glb without its two lightmaps, which the viewer loads after the first frame (its vite-plugins/packStation.ts).
+# With 100 KB more than before, the first frame came 0.3 s later on a phone on 4G (measured 2026-12-25).
+shell_first_frame_bytes: 590000
+
 # ASSET-09 (proposed, accepted): sign textures >= 256 px per metre of sign width.
 sign_px_per_m: 256
 
@@ -94,7 +98,7 @@ props:
     size:
       value: [2.0, 11.0, 2.0]
       unit: m
-      assumption: "shaft = the shell's LFT-1 footprint 2.0 x 2.0 m (its void through the B2 ceiling and B1 floor); 11.0 m = upper landing 8.0 m (levels.concourse_ffl - platform_ffl) + shaft_head 3.0 (params/props.yaml), below the concourse baffles and LED strips at 12.37 m; asserted by scripts/lib/scripted.ts"
+      assumption: "shaft = the shell's LFT-1 footprint 2.0 x 2.0 m (its void through the B2 ceiling and B1 floor); 11.0 m = upper landing 8.0 m (levels.concourse_ffl - platform_ffl) + shaft_head 3.0 (params/props.yaml), 0.1 m below the hall's ceiling; asserted by scripts/lib/scripted.ts"
   lift-street:
     faces:
       value: 5000

@@ -20,7 +20,7 @@
 #   must survive optimization, or the build fails.
 # compress: meshopt = EXT_meshopt_compression (quantize + reorder + encode), level medium|high.
 # positionBits: vertex positions snap to a grid of the mesh's longest side / 2^bits, unless sharedGrid names the mesh. The shell has meshes up to 412 m long:
-#   14 bits is a 25 mm grid, which drops the 5 to 10 mm proud floor strips and road markings onto or under their floor
+#   14 bits is a 25 mm grid, which drops the 4 to 12.5 mm proud floor strips and road markings onto or under their floor
 #   (z-fighting); 16 bits is 6 mm and keeps every layer in order (tests/shell-layers.test.ts).
 # textures: KTX2 via ktx2-encoder (Basis Universal wasm). mode uastc (quality) | etc1s (size).
 #   Colour slots (baseColor, emissive, specular/sheen colour) use the class mode, sRGB.
@@ -34,7 +34,8 @@
 #   lightmap TEXCOORD_1; other classes keep pruning unused attributes. The shell needs it: its
 #   TEXCOORD_0 (metre box projection) is read only by the concourse floor texture, and pruning it
 #   off the other materials would renumber their lightmap UVs from TEXCOORD_1 to TEXCOORD_0
-#   (scripts/blender/bake.py, scripts/lightmap.ts).
+#   (scripts/blender/bake.py, scripts/lightmap.ts). There scripts/optimize.ts sets it to zero
+#   (zeroUnreadMetres).
 # Validated against schema/optimize.schema.json.
 
 normalMode: uastc
@@ -58,7 +59,7 @@ classes:
     positionBits: 16
     # The parts that meet share one grid. On grids of their own the edges they share came out up to 5 mm apart, and the background shone through.
     # 1/160 m: every multiple of 5 cm stays exact, and the 400 m of the platform level fit into 16 bits.
-    sharedGrid: {step: 0.00625, match: "^SHELL-((concourse|passage|platform)-(ceiling|floor|walls)|trackbed-[12]|rails|wells|plinths)$"}
+    sharedGrid: {step: 0.00625, match: "^SHELL-((concourse|passage|platform)-(ceiling|floor|walls)|(concourse|platform)-columns|trackbed-[12]|rails|wells|plinths)$"}
     textures:
       format: ktx2
       mode: etc1s

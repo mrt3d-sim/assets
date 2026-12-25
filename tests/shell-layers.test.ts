@@ -30,7 +30,7 @@ function tops(node: Node, material: string): number[] {
   return [...out];
 }
 
-// Each stack from the floor up (params/shell.yaml: band 4 mm, guide 8 mm, warning strip 10 mm, marking 5 mm proud).
+// Each stack from the floor up (params/shell.yaml: band 4 mm, guide 8 mm, warning strip 12.5 mm, marking 5 mm proud).
 // Position quantization must keep the order, or the layers z-fight or sink under the floor (config/optimize.yaml
 // positionBits). 1 mm: a quarter of the smallest designed step.
 const STACKS: { name: string; near: number; layers: [node: string, material: string][] }[] = [
@@ -51,11 +51,11 @@ test("committed shell: the parts that meet stand on one grid, so no slit opens b
   const parts = (await readGlb(join(import.meta.dirname, "../dist/shell.glb"))).getRoot().listNodes()
     .filter((n) => (n.getMesh() || n.listChildren().some((c) => c.getMesh() && c.getName() === "")) && /^SHELL-(?!baffle)/.test(n.getName()));
   const nodes = parts.filter((n) => new RegExp(match).test(n.getName()));
-  assert.equal(nodes.length, 14);
+  assert.equal(nodes.length, 16);
   // A new part belongs in one of the two lists: with those that meet, or here.
   assert.deepEqual(
     parts.filter((n) => !nodes.includes(n)).map((n) => n.getName().replace("SHELL-", "")).sort(),
-    ["canopies", "entrance-A", "entrance-B", "floor-bands", "glass", "kiosks", "led-strips", "mirrors", "pavement", "psd-rail-1", "psd-rail-2", "road", "staff-door-1-leaf", "staff-door-2-leaf", "stairs", "steel", "tactile"],
+    ["canopies", "entrance-A", "entrance-B", "floor-bands", "glass", "kiosks", "led-strips", "mirrors", "pavement", "psd-rail-1", "psd-rail-2", "road", "staff-door-1-leaf", "staff-door-2-leaf", "staff-door-3-leaf", "staff-door-4-leaf", "stairs", "steel", "tactile"],
   );
   for (const node of nodes) {
     const w = node.getWorldMatrix();

@@ -25,5 +25,5 @@ test("committed shell: every entrance, track, stair and escalator is on its own 
       if (m[5] * y + m[13] < 4.9 && m[0] * x + m[12] < 10) steps.push(m[10] * z + m[14]);
     }
   }
-  near([steps.reduce((a, b) => Math.min(a, b)), steps.reduce((a, b) => Math.max(a, b))].map((v) => Math.round(v * 100) / 100), [-0.2, 2.2], "steps of STR-P1 and STR-P2");
+  near([steps.reduce((a, b) => Math.min(a, b)), steps.reduce((a, b) => Math.max(a, b))].map((v) => Math.round(v * 100) / 100), [-0.2, 1.8], "steps of STR-P1 and STR-P2");
 });

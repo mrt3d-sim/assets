@@ -47,7 +47,7 @@ type V3 = [number, number, number];
 
 const plan: Plan = {
   box: { width: 20 },
-  levels: { concourse_ffl: 8, concourse_height: 4.5, slab: 1 },
+  levels: { concourse_ffl: 8, roof_height: 4.5, slab: 1 },
   concourse: { public: [{ name: "hall", x0: -69 }] },
   lightmap: { samples: { concourse: 256, platform: 128 } },
 };

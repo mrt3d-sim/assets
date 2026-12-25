@@ -20,37 +20,51 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   "entrance"`, `level: "street"`) sit at each entrance's street end on the street datum (y 18 =
   `levels.street_datum`); they are not facilities (`params/shell.yaml` `entrances`). Geometry nodes are prefixed `SHELL-`.
 - Box and levels (layout v2, `params/shell.yaml`): the box is 400 x 20 m with its centre at x -56.8 (outer faces
-  x -256.8..143.2, z -10..10; the concourse level ends at x -189.6, `box.concourse_x0`); the 140 m platform stays centred on x = 0. Platform floor y 0, concourse floor y 8
-  (ceiling 12.5), street datum y 18 (business-site depths 18 m / 10 m, finished floor assumed). The public concourse
-  is the union of `concourse.public` rects (the hall x -69..68.96 across the full width, a corridor along the -Z wall
+  x -256.8..143.2, z -10..10; the concourse level ends at x -189.6, `box.concourse_x0`); the 125 m platform stays centred on x = 0, with an end wall at
+  each end and a solid piece from it to the first screen door. Platform floor y 0, concourse floor y 8, street datum y 18 (business-site depths 18 m / 10 m,
+  finished floor assumed). The public concourse
+  is the union of `concourse.public` rects (the hall x -49.7..52 across the full width, a corridor along the -Z wall
   to x -140.32 with a stub); walls round that union close off the back of house (no interiors). Rails, trackbed,
-  platform walls and ceiling span the whole box, concourse floor and ceiling the concourse level. Baffles: one blade mesh per public
-  rect (`SHELL-baffle-NNNN` numbered in rect order). Concourse-level ESC-C / STR-C stand outside the box, in the
+  outer platform walls and the panel over the tracks (top at y 5) span the whole box, concourse floor and ceiling the concourse level. Concourse-level ESC-C / STR-C
+  stand outside the box, in the
   entrance passages (`entrances[].passage` rects, part of the open area, so the box wall is open at each passage
-  mouth): `SHELL-passage-floor` / `-walls` / `-ceiling` (concourse level, lightmapped, ceiling at 12.5), the ceiling
+  mouth): `SHELL-passage-floor` / `-walls` / `-ceiling` (concourse level, lightmapped), the ceiling
   open over each well (`entrances[].wells`, which hold the street escalators and stairs) and street lift.
-  `SHELL-wells`: walls round each well and street lift from the passage ceiling top (15.5) to the plinth underside.
+  `SHELL-wells`: walls round each well and street lift from the top of the passage ceiling (15.5) to the plinth underside.
+- Ceilings (heights judged from photos, `assumption`): corridor and passages at y 11.2 (`levels.concourse_height`), the hall at 11.1
+  (`concourse.ceiling.hall_height`), all closed up to 15.5 (`levels.roof_height`). Along the middle of the hall one shallow barrel vault per bay: 7.4 m wide, an
+  upright edge of 0.35 m, the crown at 12.4. A bay ends at the beam over each pair of columns and 0.45 m before the ticket office of a gate line. The platform has 3.4 m
+  (`levels.platform_height`): a panel closes the gap between the header of the screen doors and the ceiling, and blades of 100 mm cross its middle, z -3.3..3.3
+  (`SHELL-baffle-NNNN` from south to north, children of `SHELL-baffles`, one mesh for all). A blade over an opening is left out.
+- Columns (`SHELL-concourse-columns`, `SHELL-platform-columns`, lightmapped): round, 1.15 m thick, in pairs at z -2.5 and 2.5. Their places follow from the gate lines:
+  `columns.pairs_between_gates` (5) pairs at one pitch between them, none in a gate line itself, `pairs_beyond_gates` (1) beyond each, and on the platform the same
+  pitch on to 2 m before the end walls, so each pair of the hall stands on one of the platform. shell.py raises when one meets a stair, a railing, a gate, a room or a
+  passage mouth.
   `SHELL-street` has a node for each of its parts: `SHELL-plinths` over the passages, and where `entrances[].plinth` names another slab: round the stair of C in the road and under the house of B (top = street datum 18, 0.6 m thick, open
   over wells and lifts), `SHELL-canopies` of the unstyled entrances C, D, E and F (corner posts and roof, top at 21.0), and those
   under "World details". A viewer that draws its own street hides them by name. Stairs (`SHELL-stairs`, params `stair`) rise 8.0 m on the platform
   (STR-P, 17.1 m long) and 10.0 m to the street (STR-C and the plain Entrance C stair of `street_stairs`, 21.6 m):
-  1/6 m risers, 0.3 m treads, flights of 12 risers with 1.2 m landings, solid down to the floor; grey stone treads
+  1/6 m risers, 0.3 m treads, flights of 12 risers with 1.2 m landings, solid down to the floor (`steps` gives one stair another number of risers, and shell.py says which
+  length that needs; `middle_rail` puts a handrail on posts in its middle, as on STR-P3); grey stone treads
   (`mat.stair-stone`) with a flush dark nosing strip on every tread and landing (`mat.stair-nosing`, 50 mm). Every
   exposed side carries a glass balustrade with a top rail (`SHELL-glass` / `SHELL-steel`, 1.1 m over the nosings) up
   to the ceiling, where the side of the opening becomes the wall; every side carries a handrail (`SHELL-steel`,
   0.9 m, level over landings and 0.3 m past both ends). The Entrance C stair fills its passage from wall to wall (`enclosed`) and runs from the
   south wall of its link through the box roof and the road slab, both open over it, up to the middle of the road. Its canopy covers only the landing at the street end: over the whole stair it would take the light from its foot.
+  The stair and the escalator of a platform group share one opening in the concourse floor. It ends at their heads and starts where the stair would have less than
+  `stair.headroom_min` (2.1 m) under the platform's ceiling, 1.8 m from its foot.
   `SHELL-tactile` (`mat.queue-line` yellow): a 0.6 m tactile warning strip across every stair and escalator,
-  0.3 m beyond its bottom and top end, 10 mm proud of the floor. Concourse and passage floors
+  0.3 m beyond its bottom and top end, 12.5 mm proud of the floor. Concourse and passage floors
   (`mat.floor-concourse`): light warm-grey granite base-colour texture (`floor_texture`, 4 x 4 tiles of 0.6 m with
-  subtle joints) on the metre box projection `TEXCOORD_0`, repeating every 2.4 m via `KHR_texture_transform`.
+  subtle joints) on the metre box projection `TEXCOORD_0`, repeating every 2.4 m via `KHR_texture_transform`. On parts without such a
+  texture that projection is all zeros in the packed file.
 - World details (all positions and sizes `assumption`, generic, no lettering). **I1 floor bands:**
   `SHELL-floor-bands` (child of `SHELL-tactile`, so the cutaway ghosts it with the floors; unlit): dark charcoal
   wayfinding bands (`mat.floor-band`, 4 mm proud) across the south corridor at the entrance mouths and across the
-  unpaid halls, and on the platform across the floor in front of each ESC-P / STR-P group, queue line to queue line;
-  dark tactile guide strips (`mat.tactile-guide`, 0.3 m wide, 8 mm proud, under the 10 mm yellow warning strips)
-  along the corridor centre to the GATE-1 front, along the GATE-2 front to the cross corridor between the Entrance F
-  drop and the Entrance B neck, and on the platform from each group's warning strips to both PSD queue lines
+  unpaid halls, and on the platform across the floor in front of each group, queue line to queue line;
+  dark tactile guide strips (`mat.tactile-guide`, 0.3 m wide, 8 mm proud, under the 12.5 mm yellow warning strips)
+  along the corridor centre to GATE-1 and before it from the west gates round its ticket office to the east ones, the same before GATE-2 and on to the cross corridor
+  between the Entrance F drop and the Entrance B neck, and on the platform from each group's warning strips to both PSD queue lines
   (`params/shell.yaml` `floor_bands`; shell.py raises if one leaves its floor or crosses an obstacle). **E1
   entrances:** entrances with a `style` get a styled street end instead of posts and a flat roof, node
   `SHELL-entrance-<letter>` (child of `SHELL-street`, extras `entranceStyle`). `SHELL-entrance-A` (`canopy`): a white
@@ -71,42 +85,50 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   trackbed sits `rail_height + slab_thickness` lower). Scissors crossing (`track.scissors`, `assumption`): two
   1:8 crossover legs in `SHELL-rails` crossing at x -128 (x -180.8..-75.2), leg rail tops 2 / 4 mm below the
   main rail top; one full-width slab under the crossing; 4 point machines in `SHELL-steel`. Glass railings (1.1 m, stainless top rail)
-  round every ESC-P / STR-P void in the concourse floor and every entrance well in the street plinths, open where an
+  round the opening of every platform group in the concourse floor and every entrance well in the street plinths, open where an
   escalator or stair lands, set back `railings.setback` outside the edge. Static glass and stainless are
   merged by material: `SHELL-glass` (railings, paid-area fences, ticket office windows, shopfronts) and
   `SHELL-steel` (railing and fence rails, office counters, amenity door leaves, staff door frames). Paid area: a
-  glass fence (railings dims) along z -6.74 from GATE-1 to GATE-2 and at each gate x from the gate footprint to that
-  line and from the +Z box wall to the footprint. Staff doors: nodes `SHELL-staff-door-1` (S, corridor end wall
-  x -140.32, hinge z -6.6) and `SHELL-staff-door-2` (N, hall wall x 68.96, hinge z 5.5) at the hinge on y 8,
-  unrotated, each with child `SHELL-staff-door-<n>-leaf` (closed, in the wall opening), extras `{ hingeAxis: "y",
+  glass fence (railings dims) along z -7.2 from GATE-1 to GATE-2, and in each gate line wherever neither gates nor its ticket office stand, up to the +Z box wall. A gate line
+  (`gate_line`) is one facility: a group of gates on each side of a ticket office, `lanes` (4 and 4) and the side of the `wide` gate as numbers; shell.py raises when they do
+  not fit between the fence and the wall. Staff doors: nodes `SHELL-staff-door-1` (S, corridor end wall
+  x -140.32, hinge z -6.6), `SHELL-staff-door-2` (N, hall wall x 52, hinge z 7.1), and in the corridor's east wall, z -2.5, `SHELL-staff-door-3` (prayer room, hinge x -73.5) and
+  `SHELL-staff-door-4` (health post, hinge x -78.5), at the hinge on y 8, unrotated, each with child `SHELL-staff-door-<n>-leaf` (closed, in the wall opening), extras `{ hingeAxis: "y",
   swingAngleDeg: 90, restState: "closed" }` (open = rotate the node by swingAngleDeg about +Y, into the concourse);
   the opening is cut in the public boundary wall with a dark reveal. Rooms against a public wall (`params/shell.yaml`
-  `ticket_offices`, `amenities`, `retail_units`), walls in `SHELL-concourse-walls` (lightmapped): two ticket offices
-  (counter and window) on the unpaid side, toilets and nursing room (solid fronts, closed door leaves) in the paid
-  area, two retail units (glass fronts). Of the prayer room and the health post there are only the pictograms on the corridor's east wall. `SHELL-kiosks`
+  `ticket_offices`, `amenities`, `retail_units`), walls in `SHELL-concourse-walls` (lightmapped): a ticket office and a retail unit (glass front) at each end wall of the hall,
+  toilets and nursing room (solid fronts, closed door leaves) in the paid area; and in the middle of each gate line a ticket office that stands free, with windows on three
+  sides and a closed door in one side, right behind its front and before the gates: at its back the opening of the stairs begins. The prayer room and the health post have their doors and pictograms, no rooms. `SHELL-kiosks`
   (`mat.wall-panel`, screens `mat.sign-panel`): 7 generic kiosks (vending, ATM, top-up) and 2 info counters.
-  shell.py raises if a room, door, kiosk, counter or fence overlaps a void, a passage or its mouth, a gate footprint
+  shell.py raises if a room, door, kiosk, counter or fence overlaps a void, a passage or its mouth, a group of gates, a column
   or another of them. Partition: floor-to-ceiling wall
-  on the platform centreline over x -60..60 (`partition.end_margin` 10 m from each platform end) minus every
-  platform facility footprint on the centreline plus 3 m (`end_clearance`): x -60..-42.51, -19.41..-14.73,
-  8.37..15.36 and 44.22..60, part of
+  on the platform centreline within `partition.reach_x` (-52.5..27.5) minus every
+  platform facility footprint on the centreline plus 3 m (`end_clearance`), without pieces under 3 m: x -52.5..-38.2 is left, part of
   `SHELL-platform-walls`; framed mirror panels on both faces in `SHELL-mirrors` (`mat.mirror`).
-- Shell lighting: `SHELL-led-strips` (platform edge rows, three concourse rows, one row in each
+- Shell lighting: `SHELL-led-strips` (on the platform a row on each side of the blades; small lamps on the tunnel walls, one every 10 m; a strip across a vault for about every 4.3 m of it; a lamp in each ticket office and shop, and one of 2.4 m before each door of the toilets and of the nursing room; three rows
+  along the rest of the concourse, without pieces under 2 m; one row in each
   passage rect along its walking direction, cut over voids, rooms, wells and street lifts; it hangs on the centreline, but at D and along the
   escalator of B, where the well lies on that line, in the middle of the free side) uses the emissive `mat.led-strip` (6500 K, strength 2.0
   via `KHR_materials_emissive_strength`). 6500 K converts to sRGB `#FFFEFA`, the design "cool-white"
-  (`params/shell.yaml`); the lightmap bake uses the same colour. Floors, walls, ceilings and trackbeds carry a baked lightmap per level (`lightmap-platform`,
+  (`params/shell.yaml`); the lightmap bake uses the same colour. Floors, walls, ceilings, columns and trackbeds carry a baked lightmap per level (`lightmap-platform`,
   `lightmap-concourse`): Cycles diffuse irradiance without albedo (256 spp on the concourse, 128 on the platform, fixed seed), denoised with OIDN on
   the float bake (`lightmap.denoise`; it gets an even albedo and normal wherever light falls, because with the light alone it takes noise for a
   texture here and there and leaves it in patches; and it gets noise like that of the face for the margin round every island, because the bake
-  repeats the noise of an edge there in streaks, which stayed as stains; the light is the mean of `lightmap.denoise` runs, eight), linear, multiplied by `lightmap.exposure` (16) and clamped to 1. Texel
+  repeats the noise of an edge there in streaks, which stayed as stains; texels where no light falls at all, like the top of a wall inside the
+  ceiling, count as margin, because beside a black edge the stains stay too; where the same surface goes on in another sheet of the lightmap, or at the
+  other end of its own, as round a column, the margin gets the light of that side, before each run and once more after the last, because with every sheet
+  on its own both ends ran flat and a line stood on every column; the light is the mean of `lightmap.denoise` runs, eight, each turned
+  or mirrored another way; then all of it once more from that light, with the noise of the texels shuffled up to `lightmap.margin_px` far, because
+  a few texels that happen to be dark together left a stain), linear, multiplied by `lightmap.exposure` (12.8) and clamped to 1. In the packed
+  file its smaller sizes are means: the filter the encoder uses otherwise sharpens, and beside a lamp they went brown. The encoder takes them as
+  of sRGB colours, so from afar the edge of a lamp is a little too bright. Texel
   density: the meshes are split at `lightmap.island_cuts_x` (hall end walls,
   platform ends) so no UV island spans the 390 m box, faces that are flush against other geometry or look out of
   the model get no atlas area, and the islands are repacked to fill it: >= 7 px/m on every visible face (was 5.1;
   tests/shell.test.ts also bounds grain and mottle on the passage and concourse walls). The faces without area share one square of a quarter
   texel, and the last of them to be baked decides its light; `make optimize` gives it an even light on the concourse, because the floor views show one of those faces, the
   outer edge of the slab (`lightHiddenFaces` in scripts/texture-edit.ts). glTF has no lightmap slot, so it is stored as `occlusionTexture` on `TEXCOORD_1`, with
-  material extras `{ "lightMap": "<image>", "lightMapTexCoord": 1, "lightMapExposure": 16 }`. Lightmapped
+  material extras `{ "lightMap": "<image>", "lightMapTexCoord": 1, "lightMapExposure": 12.8 }`; a viewer divides its intensity by that exposure. Lightmapped
   materials are per-level copies named `<token>@<level>` with the token in extras `materialToken`. Stairs,
   baffles, PSD rails, LED strips, rails and railings are not lightmapped.
 - Lightmaps in `viewer` (three.js): `GLTFLoader` turns `occlusionTexture` into `aoMap` (indirect light only,
@@ -124,7 +146,7 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   or the station code "BHI". Directional signs carry a white arrow (`arrow` in `params/signage.yaml`: left, right
   or ahead); entrance signs point to the side on which their stair or escalator starts. Each
   sign mesh has two primitives: the textured front (`mat.sign-<id>`, facing +Z) and a plain back
-  (`mat.sign-panel`, facing -Z), so it stays visible from behind with back-face culling on. Both are matt (roughness 1), or a sign
+  (`mat.sign-panel`, facing -Z; with `both_sides`, as the numbers and the exit signs over the lanes of the platform have it, the same face), so it stays visible from behind with back-face culling on. Both are matt (roughness 1), or a sign
   would mirror a lamp and turn grey.
 - LOD naming: `props/<id>.lod<N>.glb`, level 0 is the most detailed. Prop textures are at most 1024 / 512 /
   256 px for LOD 0 / 1 / 2 (ratangga-head LOD 0: 2048; some material and normal maps are smaller, `mapMaxSize`;
@@ -158,9 +180,12 @@ There is one frame, for `params/shell.yaml`, `params/signage.yaml`, `work/raw/`,
 +X north, +Y up, +Z east, origin in the middle of the platform floor. Entrances A and B are on the west side of the street, C in the middle
 of the road, D, E and F on the east side. Track 1 is west, track 2 east (`platform/docs/research/station-mirror.md`).
 
-- **From the station plan of the business site**, traced ("layout v2 trace" in the file): the box, the hall, the corridor, the rooms, the gates,
-  the platform with its stairs and lift, and the passages from the hall and the corridor to the entrances. That the north stair of the platform
-  rises south is from the map and from photos.
+- **From the station plan of the business site**, traced ("layout v2 trace" in the file): the box, the corridor and the passages from the hall and the corridor to the entrances.
+- **From the public map, inside the station:** the length of the platform, the end walls of the hall, the gate lines, the stairs, escalators and the lift of the platform. The two
+  gate lines stand 62 m apart where the map has 51 to 62 m, and the end walls 3 m farther out on both sides, because stairs for 8 m of height are longer than the mapped ones.
+- **From the plan in the station and from photos**, looked at and not copied: the order of the rooms, the ticket office in each gate line, the columns, the vaults and the heights of the
+  ceilings. Their numbers are judged by eye, `assumption`. What only the owner can see on site is a number or a switch: `steps` of STR-P3, `partition.reach_x`, `gate_line.lanes` and
+  `wide`, `columns.pairs_between_gates`, `rotation_deg` and `doors` of LFT-1. A plan that they break does not build, or the tests of the plan that `make dry-run` runs first are red.
 - **From the public map** ("map of 24 December 2026" in the file, with the number of the way): where the stairs, escalators and lifts to the street stand. The map is
   OpenStreetMap, © OpenStreetMap contributors; `platform/docs/research/street-reality.md` has the measurements. Both lifts stand exactly there. The ends of
   stairs and escalators are off by more than a metre, because every flight here is straight and 21 to 21.6 m long: up to 15.7 m at B (two flights
@@ -175,7 +200,7 @@ of the road, D, E and F on the east side. Track 1 is west, track 2 east (`platfo
 ## Dry run of the bake
 
 `make dry-run` builds the shell from `params/shell.yaml` as `make shell` does, with every check, the cuts and the layout of the lightmaps, but
-without the light: about a minute instead of 45. It writes only to `work/dry/`, and it cannot bake: it sets `NO_BAKE`, with which the one
+without the light: about a minute instead of half an hour. It writes only to `work/dry/`, and it cannot bake: it sets `NO_BAKE`, with which the one
 call of Cycles (`scripts/blender/compat.py`) refuses.
 
 - **What it prints:** for each zone what moves, what is new and what is gone against `dist/shell.glb`, in metres and in the frame of `dist/`, and how
@@ -183,7 +208,7 @@ call of Cycles (`scripts/blender/compat.py`) refuses.
   concourse south of the hall), `hall` (the rest of the concourse) and `platform`.
 - **How it compares:** surfaces, not triangles, and less than 1 cm is no move. A part that goes the same way as an anchor within 13 m is named with that anchor.
 - **Minutes:** texels x samples x the speed of the bakes of December 2026 (`SPEED` in `scripts/dry-run.ts`), so a range.
-  It goes from the fastest to the slowest of nine bakes; the longest took 56 minutes for both levels. `make shell` always bakes both.
+  It goes from the fastest to the slowest of ten bakes; the shortest took 28 minutes for both levels, the longest 56. `make shell` always bakes both.
 - **Same shapes and layout as in the last bake:** said of a level when all its shapes and their places in the lightmap are those of
   `work/raw/shell.glb`. The light inside that file is the old light, and it still fits them. One change lays out the whole lightmap of a level anew.
 - **What it does not see:** which way a door swings, the parent of a node, the name of a node that is no anchor, faces turned inside out,
@@ -261,12 +286,12 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   ([2.0, 1.0, 1.5] m) is two 2.0 m cabinets across a 0.9 m accessible lane: leaves `-leaf-a` / `-leaf-b` (origin = hinge
   on the lane face at x 0), extras `hingeAxis: "y"`, `swingAngleDeg` -90 / 90 (close = rotate about local y; open
   they lie along their cabinet towards +X); outer faces carry `-flap-a` / `-flap-b`. Place it at one end of an array
-  (preview: +Z end of GATE-1 and GATE-2, centre z 5.1); the flap at the array end closes nothing.
+  (preview: +Z end of GATE-1 and GATE-2, centre z 8.25); the flap at the array end closes nothing.
 - **lift** (LFT-1, [2.0, 11.0, 2.0] m): glazed shaft = the LFT-1 void footprint, from the platform floor to
-  `shaft_head` 3.0 m above the concourse floor (below the baffles and LED strips). Closed landing doors on the front
-  (+Z) at y 0 and 8.0 (`lift-doors`). The car is node `lift-car` with extras `travelAxis: "y"` and
+  `shaft_head` 3.0 m above the concourse floor (0.1 m below the hall's ceiling). Closed landing doors on the front
+  (+Z) at y 0 and 8.0 (`lift-doors`), and with `doors: both` at the facility on the back too, as LFT-1 has them. The car is node `lift-car` with extras `travelAxis: "y"` and
   `travelDistance: 8` (translate it by that to reach the concourse). The shell's LFT-1 anchor has `rotation_deg`
-  -90, so placed by its anchor the door faces -X (`assumption`).
+  -90, so placed by its anchor the front faces -X, to the middle group, and the back +X, to the north stair (`assumption`).
 - **lift-street** ([2.0, 13.0, 2.0] m, `variant_of: lift`, level concourse): the same lift from the concourse floor to
   the street (travelDistance 10, shaft top 3.0 m above the street datum); nodes `lift-street-*`. Its size is asserted
   against the LFT-2 and LFT-3 footprints. Place it at those anchors.

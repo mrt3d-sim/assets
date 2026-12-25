@@ -87,19 +87,19 @@
     "mode": "none",
     "error": null,
     "target": 5000,
-    "reached": 192
+    "reached": 264
   },
   "props/lift.lod1.glb": {
     "mode": "none",
     "error": null,
-    "target": 96,
-    "reached": 192
+    "target": 132,
+    "reached": 264
   },
   "props/lift.lod2.glb": {
     "mode": "none",
     "error": null,
-    "target": 38,
-    "reached": 192
+    "target": 52,
+    "reached": 264
   },
   "props/lift-street.lod0.glb": {
     "mode": "none",

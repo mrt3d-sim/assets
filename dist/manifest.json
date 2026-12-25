@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 14975873,
+  "payloadBytes": 14900193,
   "assets": [
     {
       "id": "shell",
@@ -15,8 +15,8 @@
         {
           "level": 0,
           "path": "shell.glb",
-          "bytes": 4423988,
-          "triangles": 43540,
+          "bytes": 4344352,
+          "triangles": 42172,
           "simplifier": {
             "mode": "none",
             "error": null,
@@ -48,6 +48,7 @@
         "SHELL-baffles",
         "SHELL-canopies",
         "SHELL-concourse-ceiling",
+        "SHELL-concourse-columns",
         "SHELL-concourse-floor",
         "SHELL-concourse-walls",
         "SHELL-entrance-A",
@@ -62,6 +63,7 @@
         "SHELL-passage-walls",
         "SHELL-pavement",
         "SHELL-platform-ceiling",
+        "SHELL-platform-columns",
         "SHELL-platform-floor",
         "SHELL-platform-walls",
         "SHELL-plinths",
@@ -73,6 +75,10 @@
         "SHELL-staff-door-1-leaf",
         "SHELL-staff-door-2",
         "SHELL-staff-door-2-leaf",
+        "SHELL-staff-door-3",
+        "SHELL-staff-door-3-leaf",
+        "SHELL-staff-door-4",
+        "SHELL-staff-door-4-leaf",
         "SHELL-stairs",
         "SHELL-steel",
         "SHELL-street",
@@ -107,7 +113,7 @@
         {
           "level": 0,
           "path": "signage.glb",
-          "bytes": 251548,
+          "bytes": 252108,
           "triangles": 132,
           "simplifier": {
             "mode": "none",
@@ -839,37 +845,37 @@
         {
           "level": 0,
           "path": "props/lift.lod0.glb",
-          "bytes": 8492,
-          "triangles": 192,
+          "bytes": 9624,
+          "triangles": 264,
           "simplifier": {
             "mode": "none",
             "error": null,
             "target": 5000,
-            "reached": 192
+            "reached": 264
           }
         },
         {
           "level": 1,
           "path": "props/lift.lod1.glb",
-          "bytes": 8492,
-          "triangles": 192,
+          "bytes": 9624,
+          "triangles": 264,
           "simplifier": {
             "mode": "none",
             "error": null,
-            "target": 96,
-            "reached": 192
+            "target": 132,
+            "reached": 264
           }
         },
         {
           "level": 2,
           "path": "props/lift.lod2.glb",
-          "bytes": 8492,
-          "triangles": 192,
+          "bytes": 9624,
+          "triangles": 264,
           "simplifier": {
             "mode": "none",
             "error": null,
-            "target": 38,
-            "reached": 192
+            "target": 52,
+            "reached": 264
           }
         }
       ],

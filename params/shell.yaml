@@ -1,12 +1,13 @@
 # Bundaran HI shell parameters (ASSET-02). Single input for scripts/blender/shell.py.
 # Concept/demo, data simulated. Metres, glTF frame: origin = platform centre on the B2 platform finished
 # floor, +X north (box length), +Y up, +Z east (box width). Rotation 0 = along +X. The box is not centred on
-# x = 0: its centre is box.centre_x (the 140 m platform stays centred on x = 0).
+# x = 0: its centre is box.centre_x (the platform stays centred on x = 0).
 #
 # Layout v2 coordinate mapping (station plan traced as fractions f along the box and g across it):
 # x = (f - 0.642) x 400 m (north = +X); z = 20 g - 10 (plan top edge, entrances A/B -> -Z, west; bottom edge,
 # entrances C-F -> +Z, east; platform/docs/research/station-mirror.md). Box x -256.8 .. 143.2, z -10 .. 10 (outer faces).
 # "map of 24 December 2026" below is OpenStreetMap, (c) OpenStreetMap contributors, ODbL, read in metres of this frame.
+# "seen in photos" is Wikimedia Commons, looked at and not copied: files 202444636 and 202444637 of the station (CC BY-SA 4.0).
 #
 # Provenance: a mapping with `value` is a sourced value and needs exactly one of `source` (https URL)
 # or `assumption` (reason); `unit: m` values must be > 0, `unit: m-coord` values are coordinates or
@@ -55,23 +56,31 @@ levels:
     unit: m-coord
     source: https://bisnis.jakartamrt.co.id/location/details/12
   concourse_height:
-    value: 4.5
+    value: 3.2
     unit: m
-    assumption: "clear height of a typical metro concourse; unpublished"
+    assumption: "clear height of the corridor and of the passages to the entrances, judged from photos against a door of 2.1 m; the hall has its own (concourse.ceiling); unpublished"
+  roof_height:
+    value: 7.5
+    unit: m
+    assumption: "concourse floor to the underside of the box roof: the space above the lower ceilings is closed, and the walls of the wells start here; unpublished"
   platform_height:
+    value: 3.4
+    unit: m
+    assumption: "clear height under the closed ceiling over the platform, judged from photos against the screen doors; unpublished"
+  trackway_height:
     value: 5.0
     unit: m
-    assumption: "clear height of a typical underground platform; unpublished"
+    assumption: "platform floor to the top of the ceiling panel over the tracks; unpublished"
   slab:
     value: 3.0
     unit: m
-    assumption: "structure and services zone between the B2 ceiling and the B1 floor: closes the 8 m floor-to-floor (concourse_ffl) above the 5.0 m platform clear height (B2 ceiling top = B1 slab underside, no open plenum at the voids); unpublished"
+    assumption: "structure and services zone between the B2 ceiling over the tracks and the B1 floor: closes the 8 m floor-to-floor (concourse_ffl) above trackway_height, no open plenum at the voids; unpublished"
 
 platform:
   length:
-    value: 140
+    value: 125
     unit: m
-    assumption: "six-car Ratangga train (~20 m per car, six cars per https://en.wikipedia.org/wiki/Jakarta_MRT) plus end margin; not published (dossier Open question 4)"
+    assumption: "118 to 125 m between the end walls on the map of 24 December 2026, platform/docs/research/street-reality.md; a six-car Ratangga train (~20 m per car, six cars per https://en.wikipedia.org/wiki/Jakarta_MRT) with its 24 screen doors takes 120 m of it"
   width:
     value: 10
     unit: m
@@ -80,6 +89,20 @@ platform:
     value: 5
     unit: m-coord
     assumption: "platform edge distance from centreline, equals half of platform.width"
+  # Blades across the middle of the ceiling, with one light row on each side of them; closed over the screen doors.
+  ceiling:
+    baffle_depth:
+      value: 0.1
+      unit: m
+      assumption: "aluminium blades 100 mm deep, seen in photos; unpublished"
+    baffle_pitch:
+      value: 0.2
+      unit: m
+      assumption: "blades at 200 mm pitch, seen in photos; unpublished"
+    baffle_reach:
+      value: 3.3
+      unit: m
+      assumption: "the blades reach this far from the centreline to both sides, up to the light rows; seen in photos, unpublished"
 
 track:
   train_cars:
@@ -127,7 +150,7 @@ track:
     x_centre:
       value: -128
       unit: m-coord
-      assumption: "scissors crossing centre at the south (-X) end between the platform end (-70) and the box end (-256.8); the crossing itself is in https://bisnis.jakartamrt.co.id/location/details/12, its position is not"
+      assumption: "scissors crossing centre at the south (-X) end between the platform end (-62.5) and the box end (-256.8); the crossing itself is in https://bisnis.jakartamrt.co.id/location/details/12, its position is not"
     frog_ratio:
       value: 8
       assumption: "1:8 crossover legs (leg runs 8 m along x per 1 m across); a common metro crossover ratio, unpublished"
@@ -145,21 +168,71 @@ track:
 # connected area. 9.7 = box inner face (traced 9.58).
 concourse:
   public:
-    - {name: S-corridor, x0: -140.32, x1: -69.0, z0: -9.7, z1: -2.5,
+    - {name: S-corridor, x0: -140.32, x1: -49.7, z0: -9.7, z1: -2.5,
        assumption: "south public corridor along the -Z wall, traced from the station plan (layout v2); its south end from the map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755818"}
     - {name: S-stub, x0: -140.32, x1: -131.2, z0: -2.5, z1: -1.25,
        assumption: "widening at the corridor's south end, traced from the station plan (layout v2), moved with that end; the Entrance C link takes its north end; pending owner site check"}
-    - {name: hall, x0: -69.0, x1: 68.96, z0: -9.7, z1: 9.7,
-       assumption: "full-width public hall with the paid area, traced from the station plan (layout v2); pending owner site check"}
+    - {name: hall, x0: -49.7, x1: 52.0, z0: -9.7, z1: 9.7,
+       assumption: "full-width public hall with the paid area: its end walls stand at about -47 and 49 on the map of 24 December 2026, platform/docs/research/street-reality.md, 3 m farther out here because the gate lines are; pending owner site check"}
+  # The hall: a low flat ceiling, and between two beams a shallow barrel vault along the hall, over the way between the columns.
+  # A bay ends at the beam over each pair of columns and at the ticket office of a gate line.
   ceiling:
-    baffle_depth:
-      value: 0.1
+    hall_height:
+      value: 3.1
       unit: m
-      assumption: "DESIGN 3D look: aluminium baffles 100 mm deep (interior text, geometry assumed)"
-    baffle_pitch:
-      value: 0.2
+      assumption: "clear height of the flat part of the hall's ceiling, judged from photos; unpublished"
+    vault_width:
+      value: 7.4
       unit: m
-      assumption: "DESIGN 3D look: baffles at 200 mm pitch (interior text, geometry assumed)"
+      assumption: "width of a vault across the hall, a little more than the pair of columns, seen in photos; unpublished"
+    vault_side:
+      value: 0.35
+      unit: m
+      assumption: "upright edge from the flat ceiling to where the vault starts, seen in photos; unpublished"
+    vault_crown:
+      value: 4.4
+      unit: m
+      assumption: "clear height under the middle of a vault, judged from photos; unpublished"
+    vault_segments:
+      value: 12
+      assumption: "flat panels across one vault; rendering choice"
+    beam_width:
+      value: 1.8
+      unit: m
+      assumption: "flat ceiling between two vaults, over each pair of columns, seen in photos; unpublished"
+    office_margin:
+      value: 0.45
+      unit: m
+      assumption: "a vault ends this far before the ticket office of a gate line; unpublished"
+    vault_light_pitch:
+      value: 4.3
+      unit: m
+      assumption: "one light strip across a vault, from edge to edge, for about every so many metres of it: two in a bay between two pairs of columns, seen in photos, and one in the short bays before the gate lines, whose floor two would make far too bright"
+
+# Round columns in pairs, on the platform right under those of the hall. Their places follow from the gate lines: pairs_between_gates pairs at one
+# pitch between them, none in a gate line itself (its ticket office stands there), and with the same pitch on beyond.
+columns:
+  thickness:
+    value: 1.15
+    unit: m
+    assumption: "diameter judged from photos; unpublished"
+  across:
+    value: 5.0
+    unit: m
+    assumption: "between the middles of a pair: 4.7 to 4.9 m in photos, a little more here so that the railing round the stairs fits between them; unpublished"
+  pairs_between_gates:
+    value: 5
+    assumption: "every 9 to 10 m in photos and on the plan in the station, between the gate lines; pending the owner's count"
+  pairs_beyond_gates:
+    value: 1
+    assumption: "pairs in the hall outside each gate line, on the plan in the station"
+  platform_margin:
+    value: 2.0
+    unit: m
+    assumption: "no pair on the platform nearer than this to an end wall; unpublished"
+  sides:
+    value: 24
+    assumption: "flat sides of a round column, shaded smooth; rendering choice"
 
 tiles:
   concourse:
@@ -232,8 +305,8 @@ stair:
     unit: m
     assumption: "tread depth (2 x riser + tread = 0.63 m, comfortable step length); unpublished"
   flight_risers_max:
-    value: 12
-    assumption: "risers per flight before an intermediate landing (common limits are 12 to 18); unpublished"
+    value: 13
+    assumption: "risers per flight before an intermediate landing (common limits are 12 to 18); 48 and 60 steps make flights of 12, and 49 to 52 keep to four flights; unpublished"
   landing_depth:
     value: 1.2
     unit: m
@@ -241,7 +314,7 @@ stair:
   headroom_min:
     value: 2.1
     unit: m
-    assumption: "clear height above every nosing and landing (asserted by tests/shell.test.ts); unpublished"
+    assumption: "clear height above every nosing and landing (asserted by tests/shell.test.ts); the opening over a platform stair starts where the ceiling would leave less; unpublished"
   nosing_depth:
     value: 0.05
     unit: m
@@ -280,9 +353,9 @@ tactile:
     unit: m
     assumption: "clear floor between the first step or comb plate and the strip; unpublished"
   height:
-    value: 0.01
+    value: 0.0125
     unit: m
-    assumption: "strip stands proud of the floor (real studs are ~5 mm; 10 mm keeps it clear of depth-buffer fighting at viewing distance); rendering choice"
+    assumption: "strip stands proud of the floor (real studs are ~5 mm; more keeps it clear of depth-buffer fighting at viewing distance) and 4.5 mm over the guide strips, because the file rounds their heights to steps of 3 and 3.5 mm (tests/shell-layers.test.ts); rendering choice"
 
 # Concourse and passage floor finish (owner review 2026-12-15): light warm-grey granite tiles of tiles.concourse with
 # subtle joints, a base-colour texture on the metre box projection (TEXCOORD_0) repeating every tiles_per_side tiles.
@@ -313,8 +386,8 @@ floor_texture:
     value: 11
     assumption: "fixed seed so the texture is reproducible (NFR-21)"
 
-# Glass balustrades round the concourse-floor voids of the ESC-P escalators and STR-P stairs (decision 86) and round
-# the entrance wells in the street plinths. The head end of each opening (escalator upper landing / stair top) stays
+# Glass balustrades round the openings of the ESC-P escalators and STR-P stairs in the concourse floor (decision 86; the units of one
+# group share one opening) and round the entrance wells in the street plinths. The head end of each opening (escalator upper landing / stair top) stays
 # open, the lifts have their own shafts. The stair balustrades (stair) use the same dims above the nosing line.
 railings:
   height:
@@ -375,8 +448,12 @@ staff_door:
 staff_doors:
   - {x: -140.32, z: -6.1, rotation_deg: 90,
      assumption: "S staff door in the corridor's south-end wall, layout v2 trace (header mapping), moved with that wall; pending owner site check"}
-  - {x: 68.96, z: 5.0, rotation_deg: -90,
-     assumption: "N staff door in the hall's north wall, layout v2 trace (header mapping); pending owner site check"}
+  - {x: 52.0, z: 6.6, rotation_deg: -90,
+     assumption: "N staff door in the hall's north wall, layout v2 trace (header mapping), beside the shop there; pending owner site check"}
+  - {x: -73.0, z: -2.5, rotation_deg: 180,
+     assumption: "door of the prayer room in the corridor's east wall: the room lies behind it on the plan in the station; its door as a staff door's"}
+  - {x: -78.0, z: -2.5, rotation_deg: 180,
+     assumption: "door of the health post in the corridor's east wall, south of the prayer room: on the plan in the station; its door as a staff door's"}
 
 # Ticket offices (decision 86) on the unpaid side: a room against a public wall with a counter and a glazed window in
 # its front wall; no signage text. Shared dims here; positions in ticket_offices.
@@ -419,10 +496,10 @@ ticket_office:
 # kiosk, counter, door swing or fence overlaps a concourse-floor void, a passage (or its box-wall mouth), a gate
 # footprint or another of them, or leaves the public rects.
 ticket_offices:
-  - {x: -69.0, z: 0.5, rotation_deg: 90,
-     assumption: "S ticket office on the hall's south wall, unpaid side of GATE-1, layout v2 trace (header mapping); pending owner site check"}
-  - {x: 68.96, z: -2.2, rotation_deg: -90,
-     assumption: "N ticket office on the hall's north wall, unpaid side of GATE-2, layout v2 trace (header mapping), set at z -2.2 so its side wall (z -0.2) clears the z 0 LED row by 0.15 m; pending owner site check"}
+  - {x: -49.7, z: -0.2, rotation_deg: 90,
+     assumption: "S ticket office on the hall's south wall, on the plan in the station; pending owner site check"}
+  - {x: 52.0, z: -5.0, rotation_deg: -90,
+     assumption: "N ticket office on the hall's north wall, on the plan in the station; pending owner site check"}
 
 # Shared dims of amenity rooms and retail units.
 room:
@@ -450,17 +527,17 @@ room:
 # Amenity rooms: solid front wall with door openings (doors = local x of each door centre along the front) and
 # closed static leaves.
 amenities:
-  - {kind: toilets, x: -7.5, z: 9.7, rotation_deg: 180, width: 18, depth: 3.7, doors: [-6, 0, 6],
-     assumption: "toilets on the +Z box wall in the paid area, layout v2 trace (header mapping); pending owner site check"}
-  - {kind: nursing, x: 4.5, z: 9.7, rotation_deg: 180, width: 6, depth: 3.7, doors: [0],
-     assumption: "nursing room beside the toilets in the paid area, layout v2 trace (header mapping); pending owner site check"}
+  - {kind: nursing, x: -9, z: 9.7, rotation_deg: 180, width: 6, depth: 3.7, doors: [0],
+     assumption: "nursing room on the +Z box wall in the paid area, south of the toilets as on the plan in the station; pending owner site check"}
+  - {kind: toilets, x: 3, z: 9.7, rotation_deg: 180, width: 18, depth: 3.7, doors: [-6, 0, 6],
+     assumption: "toilets north of the nursing room, from the south women, men, accessible as on the plan in the station; pending owner site check"}
 
 # Retail units: glass front (up to room.shopfront_head) with one door opening in the middle.
 retail_units:
-  - {id: R1, x: -95, z: -9.7, rotation_deg: 0, width: 6, depth: 2.5,
-     assumption: "retail unit on the corridor's -Z box wall, layout v2 trace (header mapping); pending owner site check"}
-  - {id: R2, x: -87, z: -9.7, rotation_deg: 0, width: 6, depth: 2.5,
-     assumption: "retail unit on the corridor's -Z box wall, layout v2 trace (header mapping); pending owner site check"}
+  - {id: R1, x: -49.7, z: 5.2, rotation_deg: 90, width: 6, depth: 2.5,
+     assumption: "shop on the hall's south wall, beside the ticket office, on the plan in the station; pending owner site check"}
+  - {id: R2, x: 52.0, z: 1.5, rotation_deg: -90, width: 6, depth: 2.5,
+     assumption: "shop on the hall's north wall, beside the ticket office, on the plan in the station; pending owner site check"}
 
 # Info counters and kiosks: generic boxes (mat.wall-panel) in SHELL-kiosks, back wall_gap off the wall at (x, z);
 # kiosks carry a dark screen panel (mat.sign-panel) on the front.
@@ -479,9 +556,9 @@ info_counter:
     assumption: "information counter depth; unpublished"
 
 info_points:
-  - {x: -41, z: 9.7, rotation_deg: 180,
+  - {x: -30.5, z: 9.7, rotation_deg: 180,
      assumption: "S info counter on the +Z box wall, paid side of GATE-1, layout v2 trace (header mapping); pending owner site check"}
-  - {x: 51.5, z: 9.7, rotation_deg: 180,
+  - {x: 31.5, z: 9.7, rotation_deg: 180,
      assumption: "N info counter on the +Z box wall beyond GATE-2, layout v2 trace (header mapping); pending owner site check"}
 
 kiosk:
@@ -548,26 +625,61 @@ kiosks:
   - {type: atm, x: -116, z: -9.7, rotation_deg: 0, assumption: "corridor -Z wall, layout v2 trace (header mapping), 24 m farther north since the corridor is shorter (batch A7.2); pending owner site check"}
   - {type: atm, x: -115, z: -9.7, rotation_deg: 0, assumption: "corridor -Z wall, layout v2 trace (header mapping), 24 m farther north since the corridor is shorter (batch A7.2); pending owner site check"}
   - {type: topup, x: -108, z: -9.7, rotation_deg: 0, assumption: "corridor -Z wall, layout v2 trace (header mapping), 24 m farther north since the corridor is shorter (batch A7.2); pending owner site check"}
-  - {type: vending, x: 48.5, z: -9.7, rotation_deg: 0, assumption: "hall -Z wall beyond GATE-2, layout v2 trace (header mapping); pending owner site check"}
-  - {type: atm, x: 66.5, z: -9.7, rotation_deg: 0, assumption: "hall -Z wall beyond GATE-2, layout v2 trace (header mapping); pending owner site check"}
+  - {type: vending, x: 45.0, z: -9.7, rotation_deg: 0, assumption: "hall -Z wall north of the Entrance B mouth; pending owner site check"}
+  - {type: atm, x: 46.2, z: -9.7, rotation_deg: 0, assumption: "hall -Z wall north of the Entrance B mouth; pending owner site check"}
 
 # Paid area between the gate lines (GATE-1 / GATE-2 x): a glass fence (railings dims) along side_fence_z from GATE-1
-# to GATE-2, and at each gate x from side_fence_z to the gate footprint and from the footprint to the +Z box wall.
+# to GATE-2, and in each gate line wherever neither gates nor the ticket office stand, from side_fence_z to the +Z box wall.
 paid_area:
   side_fence_z:
-    value: -6.74
+    value: -7.2
     unit: m-coord
-    assumption: "paid-area side fence line, layout v2 trace (header mapping); leaves an unpaid strip along the -Z wall; pending owner site check"
+    assumption: "paid-area side fence: a passage of 2 to 3 m stays free along the -Z wall, on the plan in the station; 2.5 m here; pending owner site check"
+
+# Each gate line, seen across the hall: gates, the ticket office, gates. A lane is the way between two cabinets, so n lanes take n + 1 of them, a
+# lane_pitch apart; the wide gate stands at the +Z end of its group. shell.py puts both groups against the office and raises when they do not fit
+# between the side fence and the box wall.
+gate_line:
+  lanes:
+    value: {west: 4, east: 4}
+    assumption: "lanes on both sides of the ticket office, together the 8 of before; pending the owner's count"
+  wide:
+    value: east
+    assumption: "side with the wide gate; pending owner site check"
+  lane_pitch:
+    value: 0.9
+    unit: m
+    assumption: "cabinet to cabinet, as params/props.yaml ticket-gate.lane_pitch (asserted by tests/placements.test.ts)"
+  cabinet_reach:
+    value: [0.45, 0.41]
+    unit: m
+    assumption: "from the root of the first and the last cabinet to the ends of its group: closed flaps 0.40 and 0.36 m, and 0.05 m clear of the office or the fence (tests/placements.test.ts)"
+  wide_length:
+    value: 2.14
+    unit: m
+    assumption: "what the wide gate adds to its group: 0.14 m gap and 2.0 m with closed leaves (tests/placements.test.ts)"
+  office_width:
+    value: 5.4
+    unit: m
+    assumption: "ticket office across the hall, its middle on z 0, on the plan in the station; pending owner site check"
+  office_outside:
+    value: 3.0
+    unit: m
+    assumption: "the office reaches this far out of the gate line into the unpaid hall, on the plan in the station; pending owner site check"
+  office_inside:
+    value: 1.0
+    unit: m
+    assumption: "and this far into the paid area; pending owner site check"
 
 # Partition between platform tracks 1 and 2 (decision 86): floor-to-ceiling wall segments on the platform
-# centreline over the platform minus end_margin at each end, kept end_clearance clear (along X) of every
+# centreline within `reach_x`, kept end_clearance clear (along X) of every
 # platform-level facility footprint on the centreline (stairs, lift and escalator landings stay approachable),
 # with mirror panels on both faces.
 partition:
-  end_margin:
-    value: 10
-    unit: m
-    assumption: "partition stops 10 m short of each platform end (platform decision 96 extent); unpublished"
+  reach_x:
+    value: [-52.5, 27.5]
+    unit: m-coord
+    assumption: "from 10 m before the south end of the platform to the foot of the north stair: north of that stair the wall was not seen (owner question Q3); [-52.5, 52.5] brings that piece back, [0, 0] is no wall at all"
   thickness:
     value: 0.3
     unit: m
@@ -619,13 +731,37 @@ lighting:
       unit: m
       assumption: "LED strip luminaire depth below the ceiling or baffles; unpublished"
     platform_edge_inset:
-      value: 0.5
+      value: 1.5
       unit: m
-      assumption: "platform ceiling strip distance inside the platform edge, above the PSD (platform photo); unpublished"
+      assumption: "platform ceiling strip distance inside the platform edge, beside the blades (platform photo); unpublished"
     concourse_rows_z:
       value: [-6.5, 0, 6.5]
       unit: m-coord
-      assumption: "three strip rows along the concourse under the baffles (DESIGN 3D look), each clipped to the public rects that contain it and cut over rooms; positions unpublished. Each entrance passage rect also gets one row along its walking direction (along Z where the rect reaches a long box wall, else along its longer side), on its centreline, or in the middle of the wider free side where a well lies on that line and leaves 1 m or more (D, B's escalator), under the passage ceiling, cut over wells and street lifts (else passages bake dark)"
+      assumption: "three strip rows along the concourse under the ceiling (DESIGN 3D look), each clipped to the public rects that contain it and cut over rooms and, in the hall, from its first beam to its last, where the vaults have their own; positions unpublished. Each entrance passage rect also gets one row along its walking direction (along Z where the rect reaches a long box wall, else along its longer side), on its centreline, or in the middle of the wider free side where a well lies on that line and leaves 1 m or more (D, B's escalator), under the passage ceiling, cut over wells and street lifts (else passages bake dark)"
+    room_margin:
+      value: 0.5
+      unit: m
+      assumption: "the lamp in every ticket office and shop runs along its longer side up to this far before the walls: one looks into them, and the rows of the hall stop there; unpublished"
+    before_doors:
+      value: 1.2
+      unit: m
+      assumption: "toilets and nursing room have no lamp inside, nobody looks in: one hangs this far before each of their doors, twice as long, because the row of the hall stops at them; a whole row there would be too bright beside the vaults; unpublished"
+    min_length:
+      value: 1.5
+      unit: m
+      assumption: "a piece of a row shorter than this is left out: such a stub stays between a room and a beam, or beside a well; unpublished"
+    trackway_pitch:
+      value: 10
+      unit: m
+      assumption: "small lamps along the long walls of the tunnel, one every 10 m: the ceiling over the platform is closed, so the tracks get little of its light; unpublished"
+    trackway_length:
+      value: 1.2
+      unit: m
+      assumption: "length of one such lamp; unpublished"
+    trackway_y:
+      value: 3.0
+      unit: m-coord
+      assumption: "height of these lamps over the platform floor; unpublished"
   world:
     colour:
       value: "#F4F6F8"
@@ -643,7 +779,7 @@ lightmap:
     assumption: "Cycles bake samples per texel and level; rendering choice. 64 spp alone left visible grain (seed-to-seed RMS 31/255 concourse), so the bake is denoised; layout v2 (light through the 3 m deep platform voids) left platform grain 3.59 /255 after denoise at 64 spp, 2.34 at 128 spp. Owner review 2026-12-15: at 128 spp the denoised passage walls kept cloudy patches (mottle RMS 3.1 /255 at 7.7 px/m), so the concourse bakes at 256"
   denoise:
     value: 8
-    assumption: "runs of OIDN (compositor Denoise, HDR, CPU) on the float bake before quantising, of which the light is the mean; 0 = none. Grain RMS 16.9 -> 1.3 /255 concourse, island-edge brightness unchanged; two runs byte-identical on macOS arm64 (2026-12-04). Eight since 2026-12-25, each with other noise for a margin, and with an even albedo and normal (scripts/blender/bake.py), for the stains along edges and on narrow strips; rendering choice"
+    assumption: "runs of OIDN (compositor Denoise, HDR, CPU) on the float bake before quantising, of which the light is the mean, twice: the second time they start from the light of the first; 0 = none. Grain RMS 16.9 -> 1.3 /255 concourse, island-edge brightness unchanged; two runs byte-identical on macOS arm64 (2026-12-04). Eight since 2026-12-25, each with other noise for a margin, and with an even albedo and normal (scripts/blender/bake.py), for the stains along edges and on narrow strips; rendering choice"
   seed:
     value: 1
     assumption: "fixed Cycles seed so the bake is reproducible (NFR-21)"
@@ -654,7 +790,7 @@ lightmap:
     value: 4
     assumption: "bake margin (EXTEND); UV islands are spaced 2 x margin so texels never bleed; rendering choice"
   island_cuts_x:
-    value: {concourse: [-69.0, 68.96], platform: [-70.0, 70.0]}
+    value: {concourse: [-49.7, 52.0], platform: [-62.5, 62.5]}
     unit: m-coord
     assumption: "owner review 2026-12-15 (wall blotches): the lightmap UV islands are cut at these x planes so no island spans the ~390 m box; one uniform-scale atlas otherwise caps every texel at 2048 px / 390 m = 5.1 px/m. Cuts on the hall's end wall lines (concourse) and the platform ends (platform), where a seam falls on a natural break; rendering choice"
   hidden_face_eps:
@@ -665,8 +801,8 @@ lightmap:
     value: 66
     assumption: "Blender smart-project default angle limit for the lightmap UV unwrap"
   exposure:
-    value: 16
-    assumption: "linear scale from baked irradiance to the 8-bit lightmap: first bake at 1.0 had median lit texels at 12/255, x16 puts lit floors near 0.75; rendering choice"
+    value: 12.8
+    assumption: "linear scale from baked irradiance to the 8-bit lightmap, 1 = the brightest it can hold: 16 put lit floors near 0.75 until the lamps came down with the ceilings of the second bake; under them the floor would now go over the top (estimate: 18 % of the hall floor), so a quarter more room. The viewer divides by it (extras lightMapExposure), so what is lit as before looks as before; rendering choice"
 
 facilities:
   - {id: ESC-C1, kind: escalator, level: concourse, x: -153.8, z: -23.66, length: 21, width: 1.6, rotation_deg: 180,
@@ -676,7 +812,7 @@ facilities:
   - {id: ESC-C3, kind: escalator, level: concourse, x: -74.4, z: 21.46, length: 21, width: 1.6, rotation_deg: 180,
      assumption: "Entrance D strip, layout v2 trace of the station plan (header mapping), place along x: map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755860; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: ESC-C4, kind: escalator, level: concourse, x: -14.6, z: 23.44, length: 21, width: 1.6, rotation_deg: 0,
-     assumption: "Entrance E strip, head in line with STR-C3's, inside the D/E connector's east wall line; on the side of the building, because the map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755853, has the stair on the side of the road and no escalator at E; pending owner site check (PRD Conventions, dossier Open question 7)"}
+     assumption: "Entrance E strip, head in line with STR-C3's, inside the D/E connector's east wall line; on the side of the building, because the map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755853, has the stair on the side of the road and no escalator at E; the other way round it is z 21.0 here and z 23.04 for STR-C3 (owner question Q5); pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: STR-C1, kind: stair, level: concourse, x: -153.5, z: -21.46, length: 21.6, width: 2.4, rotation_deg: 180,
      assumption: "Entrance A arm, the east side of its well, head in line with ESC-C1's; place along x and side: map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755844; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: STR-C2, kind: stair, level: concourse, x: 34.1, z: -35.7, length: 21.6, width: 2.4, rotation_deg: 90,
@@ -685,26 +821,26 @@ facilities:
      assumption: "Entrance E strip, 0.04 m beside ESC-C4; its head and its side, toward the road, from the map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755853; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: STR-C4, kind: stair, level: concourse, x: 54.3, z: 20.35, length: 21.6, width: 2.4, rotation_deg: 0,
      assumption: "Entrance F foot, layout v2 trace of the station plan (header mapping), place along x: map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755839; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: ESC-P1, kind: escalator, level: platform, x: -31.16, z: -1.4, length: 17.5, width: 1.6, rotation_deg: 0,
-     assumption: "layout v2 trace of the station plan (header mapping); platform group south, escalator and stair centred together on the platform, 2.8 m clear to each platform edge; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: ESC-P2, kind: escalator, level: platform, x: -3.38, z: -1.4, length: 17.5, width: 1.6, rotation_deg: 0,
-     assumption: "layout v2 trace of the station plan (header mapping); platform group middle, escalator and stair centred together on the platform, 2.8 m clear to each platform edge; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: STR-P1, kind: stair, level: platform, x: -30.96, z: 1.0, length: 17.1, width: 2.4, rotation_deg: 0,
-     assumption: "layout v2 trace of the station plan (header mapping); platform group south beside ESC-P1, heads in line; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: STR-P2, kind: stair, level: platform, x: -3.18, z: 1.0, length: 17.1, width: 2.4, rotation_deg: 0,
-     assumption: "layout v2 trace of the station plan (header mapping); platform group middle beside ESC-P2, heads in line; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: STR-P3, kind: stair, level: platform, x: 32.67, z: 0, length: 17.1, width: 2.4, rotation_deg: 180,
-     assumption: "layout v2 trace of the station plan (header mapping), platform group north (stair only); rises south as on the map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755827; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: LFT-1, kind: lift, level: platform, x: 19.36, z: 0, length: 2.0, width: 2.0, rotation_deg: -90,
-     assumption: "layout v2 trace of the station plan (header mapping), beside platform group north; rotation -90 turns the lift prop's door side (+Z) to face -X along the station axis; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: ESC-P1, kind: escalator, level: platform, x: -26.85, z: -1.0, length: 17.5, width: 1.6, rotation_deg: 0,
+     assumption: "platform group south: its place from the map of 24 December 2026 and the plan in the station, platform/docs/research/street-reality.md; shares one opening with STR-P1, pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: ESC-P2, kind: escalator, level: platform, x: -5.35, z: -1.0, length: 17.5, width: 1.6, rotation_deg: 0,
+     assumption: "platform group middle: foot and head from the map of 24 December 2026, platform/docs/research/street-reality.md, ends 2.5 m before the lift; shares one opening with STR-P2, pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: STR-P1, kind: stair, level: platform, x: -26.65, z: 0.8, length: 17.1, width: 2.0, rotation_deg: 0,
+     assumption: "platform group south beside ESC-P1, heads in line, the escalator on the west side; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: STR-P2, kind: stair, level: platform, x: -5.15, z: 0.8, length: 17.1, width: 2.0, rotation_deg: 0,
+     assumption: "platform group middle beside ESC-P2, heads in line, the escalator on the west side; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: STR-P3, kind: stair, level: platform, x: 18.95, z: 0, length: 17.1, width: 3.6, rotation_deg: 180, steps: 48, middle_rail: true,
+     assumption: "platform group north (stair only), its foot at x 27.5 and its width with a handrail in the middle: map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755827; rises south, 48 steps for 8 m (47 to 50 on the way, owner question Q2). Its foot stays at 27.5 and each step more or less moves the head by 0.3 m, so from 49 on the lift, ESC-P2, STR-P2, their band, guides and signs go south as far as the head. 47 steps: `length: 16.8, x: 19.1`. 49: `length: 17.4, x: 18.8`, the others 0.3 m south. 50: `length: 17.7, x: 18.65`, the others 0.6 m south; pending owner site check (PRD Conventions, dossier Open question 7)"}
+  - {id: LFT-1, kind: lift, level: platform, x: 6.9, z: 0, length: 2.0, width: 2.0, rotation_deg: -90, doors: both,
+     assumption: "between the head of STR-P2 / ESC-P2 and that of STR-P3, 2.5 m from both: x 8 to 13 on the map of 24 December 2026, platform/docs/research/street-reality.md; rotation -90 turns the lift prop's door side (+Z) to -X, and `doors: both` gives it a second one to +X (seen in one video, owner question); pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: LFT-2, kind: lift, level: concourse, x: -38.8, z: 21.6, length: 2.0, width: 2.0, rotation_deg: 90,
-     assumption: "Entrances D/E street lift in the Entrance E strip, place: map of 24 December 2026, platform/docs/research/street-reality.md, node 13736908074; door side assumed: to the north on both floors, footprint as LFT-1, lift-street prop; pending owner site check (PRD Conventions, dossier Open question 7)"}
+     assumption: "Entrances D/E street lift at the north side of their connector, place: map of 24 December 2026, platform/docs/research/street-reality.md, node 13736908074; door side assumed: to the north on both floors, footprint as LFT-1, lift-street prop; pending owner site check (PRD Conventions, dossier Open question 7)"}
   - {id: LFT-3, kind: lift, level: concourse, x: 30.4, z: -33.5, length: 2.0, width: 2.0, rotation_deg: 0,
      assumption: "Entrance B street lift between ESC-C2 and STR-C2, its door to the road on both floors: map of 24 December 2026, platform/docs/research/street-reality.md, node 14484570313, ways 1593755807 and 1593755808; footprint as LFT-1, lift-street prop; pending owner site check (PRD Conventions, dossier Open question 7)"}
-  - {id: GATE-1, kind: gate, level: concourse, x: -44.3, z: 1.05, length: 10.2, width: 3, rotation_deg: -90,
-     assumption: "south paid-area end (plan f 0.53), layout v2 trace; gate count pending owner site check (PRD Open question 4); length 10.2 sized from the gate array with flaps and leaves closed: 9 ticket-gate cabinets at 0.9 m pitch (closed extent -0.40..+0.36 about the root) + 0.14 m flap gap + ticket-gate-wide (closed +-1.0) = 10.1 m, plus 0.05 m clear of each gate-line fence (was 9.8 from the trace; tests/placements.test.ts)"}
-  - {id: GATE-2, kind: gate, level: concourse, x: 45.6, z: 1.05, length: 10.2, width: 3, rotation_deg: -90,
-     assumption: "north paid-area end (plan f 0.76), layout v2 trace; gate count pending owner site check (PRD Open question 4); length 10.2 sized from the gate array with flaps and leaves closed: 9 ticket-gate cabinets at 0.9 m pitch (closed extent -0.40..+0.36 about the root) + 0.14 m flap gap + ticket-gate-wide (closed +-1.0) = 10.1 m, plus 0.05 m clear of each gate-line fence (was 9.8 from the trace; tests/placements.test.ts)"}
+  - {id: GATE-1, kind: gate, level: concourse, x: -34.8, z: 1.05, length: 16.5, width: 3, rotation_deg: -90,
+     assumption: "south end of the paid area: gate lines 51 to 62 m apart on the map of 24 December 2026, platform/docs/research/street-reality.md, 62 m here, because stairs for 8 m of height are longer than the real ones; one gate line of the contract, both groups of gates and the ticket office between them (gate_line); its footprint runs from the side fence to the end of the east group; gate count pending owner site check (PRD Open question 4)"}
+  - {id: GATE-2, kind: gate, level: concourse, x: 27.2, z: 1.05, length: 16.5, width: 3, rotation_deg: -90,
+     assumption: "north end of the paid area, 62 m from GATE-1; one gate line of the contract, both groups of gates and the ticket office between them (gate_line); its footprint runs from the side fence to the end of the east group; gate count pending owner site check (PRD Open question 4)"}
 
 # Street entrances A-F: one ENT-<letter> anchor (empty node in shell.glb, extras facilityKind "entrance", level
 # "street") at y = levels.street_datum, where the entrance's street end lies. Not a facility (no simulator
@@ -750,11 +886,11 @@ entrances:
     x: 31.2
     z: -28.3
     rotation_deg: -90
-    assumption: "Entrance B at the middle one of its three doors to the road: map of 24 December 2026, platform/docs/research/street-reality.md, ways 1593755800, 1593755806 and 1593755867"
+    assumption: "Entrance B, from south to north ESC-C2, LFT-3, STR-C2. The other way round (owner question Q7) it is ESC-C2 at x 34.1, STR-C2 at 27.3, the wells ESC-C2 x 33.3..34.9 and STR-C2 x 26.1..28.5 with their z as now, and in params/signage.yaml SIGN-escalator-3 and SIGN-stair-4 change places. Its anchor stands at the middle one of its three doors to the road: map of 24 December 2026, platform/docs/research/street-reality.md, ways 1593755800, 1593755806 and 1593755867"
     style: portal
     passage:
-      - {name: B-neck, x0: 51.2, x1: 63.64, z0: -17.85, z1: -9.7, assumption: "Entrance B neck through the -Z box wall, layout v2 trace"}
-      - {name: B-forecourt, x0: 26.0, x1: 63.64, z0: -25.83, z1: -17.85, assumption: "Entrance B forecourt, layout v2 trace; from the neck's north side to past the escalator"}
+      - {name: B-neck, x0: 31.0, x1: 43.44, z0: -17.85, z1: -9.7, assumption: "Entrance B neck through the -Z box wall, width from the layout v2 trace, 20.2 m farther south than the trace: behind GATE-2, as on the plan in the station"}
+      - {name: B-forecourt, x0: 26.0, x1: 43.44, z0: -25.83, z1: -17.85, assumption: "Entrance B forecourt, layout v2 trace; from the neck's north side to past the escalator"}
       - {name: B-escalator, x0: 26.0, x1: 28.65, z0: -46.9, z1: -25.83, assumption: "Entrance B finger round ESC-C2; size assumed"}
       - {name: B-lift, x0: 29.35, x1: 31.45, z0: -34.7, z1: -25.83, assumption: "Entrance B bay to LFT-3; size assumed, 0.2 m behind the shaft so that no corner of its ceiling is smaller than a texel of the lightmap"}
       - {name: B-stair, x0: 32.5, x1: 35.7, z0: -46.9, z1: -25.83, assumption: "Entrance B finger round STR-C2; size assumed"}
@@ -785,19 +921,20 @@ entrances:
     rotation_deg: 180
     assumption: "Entrance D street end of the strip, layout v2 trace (header mapping), 22.6 m farther north than the trace (map of 24 December 2026, platform/docs/research/street-reality.md, ways 1593755860, 1593755858)"
     passage:
-      - {name: D-strip, x0: -89.0, x1: -64.56, z0: 19.24, z1: 24.24, assumption: "Entrance D strip, layout v2 trace, 22.6 m shorter; WIDENED from 3.2 to 5.0 m like the A arm (owner review 2026-12-15), its east side flush with the D/E connector's"}
-      - {name: D-connector, x0: -64.56, x1: -50.76, z0: 9.7, z1: 24.24, assumption: "Entrances D / E connector through the +Z box wall, layout v2 trace"}
+      - {name: D-strip, x0: -89.0, x1: -46.9, z0: 19.24, z1: 24.6, assumption: "Entrance D strip up to the D/E connector; WIDENED from 3.2 m like the A arm (owner review 2026-12-15), its east side flush with the connector's and E's strip's, so that one wall runs along all three"}
+      - {name: D-connector, x0: -46.9, x1: -36.9, z0: 9.7, z1: 24.6, assumption: "Entrances D / E connector through the +Z box wall: 10 m wide, at x -43 to -34 on the plan in the station, 3 m farther south here because GATE-1 is"}
     wells:
       - {x0: -84.9, x1: -63.9, z0: 20.66, z1: 22.26, assumption: "opening over ESC-C3 (its footprint)"}
     canopies:
-      - {x0: -89.0, x1: -81.4, z0: 19.24, z1: 24.24, assumption: "canopy over the strip's street end, the strip's full width; extent assumed"}
+      - {x0: -89.0, x1: -81.4, z0: 19.24, z1: 24.6, assumption: "canopy over the strip's street end, the strip's full width; extent assumed"}
   - id: ENT-E
     x: -2.3
     z: 22.2
     rotation_deg: 0
     assumption: "Entrance E street end of the strip, layout v2 trace (header mapping), 24.7 m farther north than the trace (map of 24 December 2026, platform/docs/research/street-reality.md, ways 1593755853, 1593755854); pending owner site check"
     passage:
-      - {name: E-strip, x0: -50.76, x1: 0.7, z0: 19.86, z1: 24.6, assumption: "Entrance E strip off the D/E connector, layout v2 trace; EXTENDED north to 4.8 m behind the heads and 0.36 m wider so ESC-C4 and STR-C3 fit"}
+      - {name: E-strip, x0: -36.9, x1: 0.7, z0: 19.86, z1: 24.6, assumption: "Entrance E strip off the D/E connector, layout v2 trace; EXTENDED north to 4.8 m behind the heads and 0.36 m wider so ESC-C4 and STR-C3 fit"}
+      - {name: E-turn, x0: -36.9, x1: -31.0, z0: 16.5, z1: 19.86, assumption: "the strip is wider on the road side beside LFT-2, so people who come from the hall need not go round the lift; size assumed"}
       - {name: E-lift-bay, x0: -42.8, x1: -34.8, z0: 24.6, z1: 26.1, assumption: "the strip is wider on the building side beside LFT-2, so 3.5 m stay free to pass it; size assumed"}
     wells:
       - {x0: -25.7, x1: -4.1, z0: 20.2, z1: 24.24, assumption: "opening over ESC-C4 and STR-C3 (their joint footprint)"}
@@ -809,10 +946,8 @@ entrances:
     rotation_deg: 0
     assumption: "Entrance F street end of the foot, layout v2 trace (header mapping), 19.5 m farther south than the trace (map of 24 December 2026, platform/docs/research/street-reality.md, way 1593755839); pending owner site check"
     passage:
-      - {name: F-drop, x0: 55.04, x1: 63.52, z0: 9.7, z1: 18.08, assumption: "Entrance F drop through the +Z box wall, layout v2 trace; 0.6 m shorter: it ends at a wall, not at the bare side of STR-C4"}
-      - {name: F-foot, x0: 40.5, x1: 68.1, z0: 18.68, z1: 22.01, assumption: "Entrance F foot, layout v2 trace; EXTENDED both ways so STR-C4 fits, with 3.0 m before its foot and behind its head"}
-      - {name: F-walk, x0: 43.5, x1: 55.04, z0: 14.78, z1: 18.08, assumption: "way back from the drop along the west side of STR-C4 to its foot, a wall between them: GATE-2 keeps the drop from going south with the stair; width as F-foot's, assumed"}
-      - {name: F-turn, x0: 40.5, x1: 43.5, z0: 14.78, z1: 18.68, assumption: "the turn from the walk to the foot of STR-C4, 3.0 m wide like the floor before the foot; assumed"}
+      - {name: F-drop, x0: 35.0, x1: 43.48, z0: 9.7, z1: 18.68, assumption: "Entrance F drop through the +Z box wall, width from the layout v2 trace, 20 m farther south than the trace: at about x 37 on the plan in the station, straight to the foot of STR-C4"}
+      - {name: F-foot, x0: 35.0, x1: 68.1, z0: 18.68, z1: 22.01, assumption: "Entrance F foot, layout v2 trace; EXTENDED both ways so STR-C4 fits, with 8.5 m before its foot and 3.0 m behind its head"}
     wells:
       - {x0: 43.5, x1: 65.1, z0: 19.15, z1: 21.55, assumption: "opening over STR-C4 (its footprint)"}
     canopies:
@@ -840,29 +975,29 @@ floor_bands:
   guide_height:
     value: 0.008
     unit: m
-    assumption: "tactile guide strip stands proud of the floor and the bands, below the 10 mm warning strips; rendering choice"
+    assumption: "tactile guide strip stands proud of the floor and the bands, below the 12.5 mm warning strips; rendering choice"
   items:
-    - {level: concourse, kind: guide, x0: -138.3, x1: -47.3, z0: -6.25, z1: -5.95, assumption: "guide strip along the south corridor centre into the hall, to the GATE-1 approach; 0.3 m wide; positions assumption"}
-    - {level: concourse, kind: guide, x0: -47.6, x1: -47.3, z0: -5.95, z1: 5.0, assumption: "guide strip along the GATE-1 front (unpaid side); positions assumption"}
-    - {level: concourse, kind: guide, x0: 48.3, x1: 48.6, z0: -6.25, z1: 5.0, assumption: "guide strip along the GATE-2 front (unpaid side); positions assumption"}
-    - {level: concourse, kind: guide, x0: 48.6, x1: 57.3, z0: -6.25, z1: -5.95, assumption: "guide strip from GATE-2 to the north cross corridor; positions assumption"}
-    - {level: concourse, kind: guide, x0: 57.3, x1: 57.6, z0: -9.7, z1: 9.7, assumption: "guide strip across the hall between the Entrance F drop and the Entrance B neck; positions assumption"}
+    - {level: concourse, kind: guide, x0: -138.3, x1: -38.6, z0: -6.25, z1: -5.95, assumption: "guide strip along the south corridor centre into the hall, to the west gates of GATE-1; 0.3 m wide; positions assumption"}
+    - {level: concourse, kind: guide, x0: -38.9, x1: -38.6, z0: -5.95, z1: 5.0, assumption: "guide strip before GATE-1 and its ticket office (unpaid side), to the east gates; positions assumption"}
+    - {level: concourse, kind: guide, x0: 31.0, x1: 31.3, z0: -6.25, z1: 5.0, assumption: "guide strip before GATE-2 and its ticket office (unpaid side), from the west gates to the east ones; positions assumption"}
+    - {level: concourse, kind: guide, x0: 31.3, x1: 39.5, z0: -6.25, z1: -5.95, assumption: "guide strip from GATE-2 to the north cross corridor; positions assumption"}
+    - {level: concourse, kind: guide, x0: 39.5, x1: 39.8, z0: -9.7, z1: 9.7, assumption: "guide strip across the hall between the Entrance F drop and the Entrance B neck; positions assumption"}
     - {level: concourse, kind: band, x0: -133.8, x1: -132.6, z0: -9.7, z1: -2.5, assumption: "charcoal band across the corridor at the Entrance A mouth, two 0.6 m tiles deep; positions assumption"}
     - {level: concourse, kind: band, x0: -124.2, x1: -123.0, z0: -9.7, z1: -2.5, assumption: "charcoal band across the corridor at the Entrance C mouth, just north of the vending machine opposite its middle; positions assumption"}
-    - {level: concourse, kind: band, x0: -78.0, x1: -76.8, z0: -9.7, z1: -2.5, assumption: "charcoal band across the corridor before the hall; positions assumption"}
-    - {level: concourse, kind: band, x0: -51.0, x1: -49.8, z0: -9.7, z1: 9.7, assumption: "charcoal band across the south unpaid hall before GATE-1; positions assumption"}
-    - {level: concourse, kind: band, x0: 49.4, x1: 50.6, z0: -9.7, z1: 9.7, assumption: "charcoal band across the north unpaid hall beyond GATE-2; positions assumption"}
-    - {level: platform, kind: band, x0: -42.45, x1: -41.25, z0: -4.35, z1: 4.35, assumption: "charcoal band across the platform in front of ESC-P1 / STR-P1, queue line to queue line; positions assumption"}
-    - {level: platform, kind: guide, x0: -42.0, x1: -41.7, z0: -4.35, z1: 4.35, assumption: "guide strip from the south group to both PSD queue lines; positions assumption"}
-    - {level: platform, kind: guide, x0: -41.25, x1: -40.81, z0: -1.55, z1: -1.25, assumption: "guide strip from the band to the ESC-P1 warning strip; positions assumption"}
-    - {level: platform, kind: guide, x0: -41.25, x1: -40.41, z0: 0.85, z1: 1.15, assumption: "guide strip from the band to the STR-P1 warning strip; positions assumption"}
-    - {level: platform, kind: band, x0: -14.7, x1: -13.5, z0: -4.35, z1: 4.35, assumption: "charcoal band across the platform in front of ESC-P2 / STR-P2; positions assumption"}
-    - {level: platform, kind: guide, x0: -14.25, x1: -13.95, z0: -4.35, z1: 4.35, assumption: "guide strip from the middle group to both PSD queue lines; positions assumption"}
-    - {level: platform, kind: guide, x0: -13.5, x1: -13.03, z0: -1.55, z1: -1.25, assumption: "guide strip from the band to the ESC-P2 warning strip; positions assumption"}
-    - {level: platform, kind: guide, x0: -13.5, x1: -12.63, z0: 0.85, z1: 1.15, assumption: "guide strip from the band to the STR-P2 warning strip; positions assumption"}
-    - {level: platform, kind: band, x0: 42.54, x1: 43.74, z0: -4.35, z1: 4.35, assumption: "charcoal band across the platform before the STR-P3 foot; positions assumption"}
-    - {level: platform, kind: guide, x0: 42.99, x1: 43.29, z0: -4.35, z1: 4.35, assumption: "guide strip from the north group to both PSD queue lines; positions assumption"}
-    - {level: platform, kind: guide, x0: 42.12, x1: 42.54, z0: -0.15, z1: 0.15, assumption: "guide strip from the band to the STR-P3 warning strip; positions assumption"}
+    - {level: concourse, kind: band, x0: -58.8, x1: -57.6, z0: -9.7, z1: -2.5, assumption: "charcoal band across the corridor before the hall; positions assumption"}
+    - {level: concourse, kind: band, x0: -42.0, x1: -40.8, z0: -9.7, z1: 9.7, assumption: "charcoal band across the south unpaid hall before GATE-1; positions assumption"}
+    - {level: concourse, kind: band, x0: 33.0, x1: 34.2, z0: -9.7, z1: 9.7, assumption: "charcoal band across the north unpaid hall beyond GATE-2; positions assumption"}
+    - {level: platform, kind: band, x0: -38.12, x1: -36.92, z0: -4.35, z1: 4.35, assumption: "charcoal band across the platform in front of ESC-P1 / STR-P1, queue line to queue line; positions assumption"}
+    - {level: platform, kind: guide, x0: -37.67, x1: -37.37, z0: -4.35, z1: 4.35, assumption: "guide strip from the south group to both PSD queue lines; positions assumption"}
+    - {level: platform, kind: guide, x0: -36.92, x1: -36.5, z0: -1.15, z1: -0.85, assumption: "guide strip from the band to the ESC-P1 warning strip; positions assumption"}
+    - {level: platform, kind: guide, x0: -36.92, x1: -36.1, z0: 0.65, z1: 0.95, assumption: "guide strip from the band to the STR-P1 warning strip; positions assumption"}
+    - {level: platform, kind: band, x0: -16.5, x1: -15.42, z0: -4.35, z1: 4.35, assumption: "charcoal band across the platform in front of ESC-P2 / STR-P2, queue line to queue line, 12 cm narrower than the others so that six pairs of columns between the gate lines fit too; positions assumption"}
+    - {level: platform, kind: guide, x0: -16.17, x1: -15.87, z0: -4.35, z1: 4.35, assumption: "guide strip from the middle group to both PSD queue lines; positions assumption"}
+    - {level: platform, kind: guide, x0: -15.42, x1: -15.0, z0: -1.15, z1: -0.85, assumption: "guide strip from the band to the ESC-P2 warning strip; positions assumption"}
+    - {level: platform, kind: guide, x0: -15.42, x1: -14.6, z0: 0.65, z1: 0.95, assumption: "guide strip from the band to the STR-P2 warning strip; positions assumption"}
+    - {level: platform, kind: band, x0: 28.82, x1: 30.02, z0: -4.35, z1: 4.35, assumption: "charcoal band across the platform in front of STR-P3, queue line to queue line; positions assumption"}
+    - {level: platform, kind: guide, x0: 29.27, x1: 29.57, z0: -4.35, z1: 4.35, assumption: "guide strip from the north group to both PSD queue lines; positions assumption"}
+    - {level: platform, kind: guide, x0: 28.4, x1: 28.82, z0: -0.15, z1: 0.15, assumption: "guide strip from the band to the STR-P3 warning strip; positions assumption"}
 
 # E1 (decision 108): entrances with `style` get a styled street end instead of corner posts and a flat roof; all
 # assumption, generic, no lettering (the owner's own photos, not in this repo). The styled

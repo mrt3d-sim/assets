@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { srgbToLinear } from "../scripts/signage/build.ts";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { nodeNames, readGlb, countTriangles } from "../scripts/lib/gltf.ts";
@@ -92,6 +92,15 @@ test("signs in the hall and at Entrance B point to the lifts, the stair and the 
   }
 });
 
+// One walks up to these from both ends of the platform, and the views "Insiden", "Peron" and "Bangku peron" look at their backs.
+test("the numbers and the exit signs over the lanes of the platform have their face on both sides, never one that points left or right", () => {
+  assert.deepEqual(signs.filter((s) => s.both_sides).map((s) => s.id).sort(), ["SIGN-exit-1", "SIGN-exit-2", "SIGN-exit-3", "SIGN-exit-4", "SIGN-platform-1", "SIGN-platform-2"]);
+  const dir = mkdtempSync(join(tmpdir(), "signage-both-"));
+  const turned = readFileSync(join(root, "params/signage.yaml"), "utf8").replace(/(SIGN-exit-1,.*)arrow: ahead/, "$1arrow: left");
+  writeFileSync(join(dir, "signage.yaml"), turned);
+  assert.throws(() => loadSigns(join(dir, "signage.yaml")), /SIGN-exit-1: a sign with both_sides cannot point left or right/);
+});
+
 test("render options never use system fonts and embed Archivo semibold + condensed", () => {
   const o = renderOptions(512);
   assert.equal(o.font?.loadSystemFonts, false);
@@ -140,8 +149,15 @@ test("glb has SIGNAGE root and one textured quad node per sign; build is determi
     assert.ok(node);
     const [front, back] = node.getMesh()?.listPrimitives() ?? [];
     assert.equal(node.getMesh()?.listPrimitives().length, 2, `${s.id}: front + back`);
-    assert.equal(back?.getMaterial()?.getName(), "mat.sign-panel", `${s.id}: back is the plain sign-panel backing`);
-    assert.deepEqual(back?.getMaterial()?.getBaseColorFactor(), [...srgbToLinear("#111721"), 1]);
+    if (s.both_sides) {
+      assert.equal(back?.getMaterial(), front?.getMaterial(), `${s.id}: the same face on its back`);
+      // Seen from behind, +X is on the left: there the image starts.
+      const at = (i: number) => [Math.sign(back!.getAttribute("POSITION")!.getElement(i, [])[0]!), back!.getAttribute("TEXCOORD_0")!.getElement(i, [])[0]];
+      assert.deepEqual([0, 1, 2, 3].map(at), [[-1, 1], [1, 0], [1, 0], [-1, 1]], `${s.id}: readable from behind`);
+    } else {
+      assert.equal(back?.getMaterial()?.getName(), "mat.sign-panel", `${s.id}: back is the plain sign-panel backing`);
+      assert.deepEqual(back?.getMaterial()?.getBaseColorFactor(), [...srgbToLinear("#111721"), 1]);
+    }
     assert.deepEqual(Array.from(back?.getAttribute("NORMAL")?.getElement(0, []) ?? []), [0, 0, -1], `${s.id}: back faces -Z`);
     const mat = front?.getMaterial();
     assert.equal(mat?.getName(), `mat.sign-${s.id}`);

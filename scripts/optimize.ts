@@ -2,9 +2,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { type Document, getBounds, type vec3, Logger, type Mesh, type Node, Primitive, type Scene, type Texture, type Transform, type mat4, type vec4 } from "@gltf-transform/core";
 import { EXTMeshGPUInstancing, KHRTextureBasisu } from "@gltf-transform/extensions";
-import { cloneDocument, dedup, meshopt, prune, simplify, weld } from "@gltf-transform/functions";
+import { cloneDocument, dedup, listTextureInfoByMaterial, meshopt, prune, simplify, weld } from "@gltf-transform/functions";
 import { Ajv } from "ajv";
-import { encodeToKTX2 } from "ktx2-encoder";
+import { encodeToKTX2, NodeBasisEncoder } from "ktx2-encoder";
 import { MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
 import sharp from "sharp";
 import { countTriangles, createIO } from "./lib/gltf.ts";
@@ -262,6 +262,23 @@ async function quietly<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
+// The encoder makes the smaller sizes of a texture with a filter that sharpens. In a light map that left the ceiling beside a lamp far too
+// dark, brown spots some 25 m from the eye. ktx2-encoder has no option for the filter, so means are asked of its encoder itself.
+// shortcut: it still takes the light for sRGB, so the edge of a lamp is a little too bright from afar (some 1,700 texels of the second
+// size by more than 10 of 255); setMipSRGB(false) needs light in the gaps between the sheets first, or their black darkens the edges: with the next light.
+class LightmapEncoder extends NodeBasisEncoder {
+  override async init(): ReturnType<NodeBasisEncoder["init"]> {
+    const { BasisEncoder, initializeBasis } = await super.init();
+    const withMeans = function () {
+      const encoder = new BasisEncoder() as InstanceType<typeof BasisEncoder> & { setMipFilter(name: string): void };
+      encoder.setMipFilter("box");
+      return encoder;
+    };
+    return { BasisEncoder: withMeans as unknown as typeof BasisEncoder, initializeBasis };
+  }
+}
+const lightmapEncoder = new LightmapEncoder();
+
 function ktx2(textures: ClassConfig["textures"], maxSize: (map: MapKind) => MaxSize, normalMode: TextureMode, dataMode: TextureMode): Transform {
   if (textures.format !== "ktx2") throw new Error(`unsupported texture format ${String(textures.format)}`);
   return async (doc: Document): Promise<void> => {
@@ -283,8 +300,9 @@ function ktx2(textures: ClassConfig["textures"], maxSize: (map: MapKind) => MaxS
       const decoded = { width: w, height: h, data: resizeRgba(src.data, src.width, src.height, w, h) };
 
       const mode = isNormal ? normalMode : isColour ? textures.mode : dataMode;
+      const encode = label.startsWith("lightmap-") ? lightmapEncoder.encode.bind(lightmapEncoder) : encodeToKTX2;
       const out = await quietly(() =>
-        encodeToKTX2(image, {
+        encode(image, {
           isUASTC: mode === "uastc",
           isKTX2File: true,
           generateMipmap: true,
@@ -553,6 +571,16 @@ function shareGrid(doc: Document, { step, match }: { step: number; match: string
   };
 }
 
+// The metre box projection (TEXCOORD_0) is for tiled finishes. Every other lightmapped part has it too, where it splits vertices and costs bytes
+// before the first frame. It becomes zero and not nothing: without a TEXCOORD_0 the lightmap's TEXCOORD_1 would have to be renumbered.
+const zeroUnreadMetres: Transform = (doc) => {
+  for (const prim of doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives())) {
+    const [uv, material] = [prim.getAttribute("TEXCOORD_0"), prim.getMaterial()];
+    if (!uv || (material && listTextureInfoByMaterial(material).some((info) => info.getTexCoord() === 0))) continue;
+    prim.setAttribute("TEXCOORD_0", uv.clone().setArray(new Float32Array(uv.getCount() * 2)));
+  }
+};
+
 export async function optimizeAsset(
   input: string,
   out: string,
@@ -571,7 +599,7 @@ export async function optimizeAsset(
   const match = c.instance ? new RegExp(c.instance.match) : null;
   const names = doc.getRoot().listNodes().map((n) => n.getName());
   if (opts.textureEdits) await doc.transform(applyTextureEdits(opts.textureEdits));
-  if (cls === "shell") await doc.transform(lightHiddenFaces("lightmap-concourse"));
+  if (cls === "shell") await doc.transform(lightHiddenFaces("lightmap-concourse"), zeroUnreadMetres);
 
   if (c.dedup) await doc.transform(dedup({ keepUniqueNames: true }));
   if (c.weld) await doc.transform(weld());

@@ -93,12 +93,13 @@ test("applyTextureEdits refuses a texture of another size than the edits were ma
 
 test("the hidden faces of a lightmap get light where the last one baked left their square black, and nothing else changes", async () => {
   const doc = await bakedShell("lightmap-concourse");
+  doc.getRoot().listMaterials()[0]!.setExtras({ lightMapExposure: 12.8 });
   await doc.transform(lightHiddenFaces("lightmap-concourse"));
   const { data, info } = await sharp(doc.getRoot().listTextures()[0]!.getImage()!).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   for (let y = 0; y < info.height; y++) {
     for (let x = 0; x < info.width; x++) {
       const square = x >= 16 && x <= 24 && y >= 8 && y <= 16;
-      const light = square ? [178, 183, 191] : x < 8 && y < 8 ? [50, 50, 50] : [0, 0, 0];
+      const light = square ? [142, 146, 153] : x < 8 && y < 8 ? [50, 50, 50] : [0, 0, 0]; // 178, 183, 191 at exposure 16
       assert.deepEqual([...data.subarray((y * info.width + x) * 4, (y * info.width + x) * 4 + 3)], light, `texel ${x},${y}`);
     }
   }
