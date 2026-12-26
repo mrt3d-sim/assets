@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Document, Texture } from "@gltf-transform/core";
+import type { EmissiveStrength } from "@gltf-transform/extensions";
 import { createIO } from "./lib/gltf.ts";
 
 // Embeds the lightmaps baked by scripts/blender/bake.py into the raw shell GLB. Every material with
@@ -43,16 +44,19 @@ export function attachLightmaps(doc: Document, dir: string): string[] {
   return [...textures.keys()].sort();
 }
 
-/** A fingerprint of every part that has a place in a lightmap, and of the lamps. */
+/** A fingerprint of every part that has a place in a lightmap, and of the lamps: the shape, and the material, because the light takes its colour. */
 function litParts(doc: Document): Map<string, string> {
   const parts = new Map<string, string>();
   for (const node of doc.getRoot().listNodes()) {
     for (const prim of node.getMesh()?.listPrimitives() ?? []) {
-      const material = prim.getMaterial()?.getName();
-      if (!prim.getAttribute("TEXCOORD_1") && material !== "mat.led-strip") continue;
+      const mat = prim.getMaterial();
+      if (!prim.getAttribute("TEXCOORD_1") && mat?.getName() !== "mat.led-strip") continue;
       const hash = createHash("sha256").update(node.getWorldMatrix().join());
       for (const accessor of [...prim.listAttributes(), prim.getIndices()]) hash.update(accessor?.getArray() ?? "");
-      parts.set(`${node.getName()} (${material})`, hash.digest("hex"));
+      const strength = mat?.getExtension<EmissiveStrength>("KHR_materials_emissive_strength")?.getEmissiveStrength();
+      hash.update(JSON.stringify([mat?.getBaseColorFactor(), mat?.getMetallicFactor(), mat?.getRoughnessFactor(), mat?.getEmissiveFactor(), strength]));
+      hash.update(mat?.getBaseColorTexture()?.getImage() ?? "");
+      parts.set(`${node.getName()} (${mat?.getName()})`, hash.digest("hex"));
     }
   }
   return parts;

@@ -3,7 +3,8 @@ import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { Document } from "@gltf-transform/core";
+import { Document, type Material } from "@gltf-transform/core";
+import { KHRMaterialsEmissiveStrength } from "@gltf-transform/extensions";
 import { PNG } from "pngjs";
 import { readGlb } from "../scripts/lib/gltf.ts";
 import { attachLightmaps, keepLight, type LightMapExtras } from "../scripts/lightmap.ts";
@@ -70,6 +71,22 @@ test("keepLight gives a shell with another fence the maps of the last bake, and 
   longer.getRoot().listMeshes()[0]!.listPrimitives()[0]!.getAttribute("TEXCOORD_1")!.setElement(1, [0.5, 0]);
   assert.throws(() => keepLight(last, longer, dir), /make shell.*SHELL-floor/);
   assert.throws(() => keepLight(last, dry(1, 2), dir), /make shell.*SHELL-led-strips/);
+});
+
+test("keepLight asks for a bake when a lit mesh has another colour, or a lamp another colour or strength", () => {
+  const picture = (d: Document) => d.createTexture("floor-granite").setImage(new Uint8Array([1]));
+  const strong = (d: Document) => d.createExtension(KHRMaterialsEmissiveStrength).createEmissiveStrength().setEmissiveStrength(4);
+  const changes: [string, RegExp, (material: Material, d: Document) => unknown][] = [
+    ["mat.floor@platform", /SHELL-floor/, (m) => m.setBaseColorFactor([0, 0, 0, 1])],
+    ["mat.floor@platform", /SHELL-floor/, (m, d) => m.setBaseColorTexture(picture(d))],
+    ["mat.led-strip", /SHELL-led-strips/, (m) => m.setEmissiveFactor([1, 0, 0])],
+    ["mat.led-strip", /SHELL-led-strips/, (m, d) => m.setExtension("KHR_materials_emissive_strength", strong(d))],
+  ];
+  for (const [name, part, change] of changes) {
+    const fresh = dry(1);
+    change(fresh.getRoot().listMaterials().find((m) => m.getName() === name)!, fresh);
+    assert.throws(() => keepLight(dry(1), fresh, tmpdir()), part);
+  }
 });
 
 test("committed dist/shell.glb: every lightmapped material keeps materialToken and lightMapExposure", { skip: !existsSync(DIST_SHELL) }, async () => {

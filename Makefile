@@ -64,6 +64,7 @@ dry-run:
 # The parameters come first: a shell older than them would be baked by the next `make optimize`.
 .PHONY: shell-keep-light
 shell-keep-light: $(WORK)/shell.params.json dry-run
+	mkdir -p $(dir $(SHELL_OUT))
 	$(NODE) scripts/lightmap.ts $(WORK)/dry/shell.glb $(dir $(SHELL_OUT)) $(LAST_BAKE)
 	mv $(WORK)/dry/shell.glb $(SHELL_OUT)
 

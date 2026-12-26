@@ -230,8 +230,8 @@ call of Cycles (`scripts/blender/compat.py`) refuses.
   later `make optimize`, and a change of the plan still bakes. `make -o work/raw/shell.glb optimize manifest` holds for that one call only, and
   it takes the old shell also when the plan has changed. `make all` always bakes.
 - **When only glass or a rail moves:** `make shell-keep-light` makes the dry run and gives its shell the light of the last bake as the new `work/raw/shell.glb`
-  (`keepLight` in `scripts/lightmap.ts`). It refuses when a part with a place in a lightmap, or a lamp, is not the same to the last bit. What has changed keeps its old
-  shadow, so look at the floor there.
+  (`keepLight` in `scripts/lightmap.ts`). It refuses when a part with a place in a lightmap, or a lamp, is not the same to the last bit, colours included; the samples,
+  bounces, ambient light and exposure of the bake it cannot see. What has changed keeps its old shadow, so look at the floor there.
 - **At the end** it runs `tests/shell.test.ts` on the new shell, without the tests of the light, and fails when one fails.
 - **In a worktree** `dist/` may hold LFS pointers and there is no `work/raw/`: name the files with `DIST=<dir>` and `LAST_BAKE=<shell.glb>`. They are only read.
 
