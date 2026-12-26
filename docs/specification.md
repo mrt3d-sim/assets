@@ -163,6 +163,11 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   `lod1_warn_ratio` (90%) of LOD 0's triangles. `permissive` collapses across UV seams and may smear textures; only
   LOD 2 may use it. LOD 1 can stay close to LOD 0 when standard simplification stalls on UV seams. Coordinates are glTF metres, +X north, +Y up,
   +Z east, origin at the platform centre on the B2 platform floor (the box centre is at x -56.8).
+- Crowd figures: every vertex of the six figures on their feet (all `crowd-*` but `crowd-wheelchair`) has `_PART`, four unsigned bytes: the part of the
+  body (0 trunk, head and backpack; 1 thigh, 2 shin, 3 upper arm, 4 forearm on the left, +X; 5 to 8 the same on the right), then, in whole
+  centimetres over the soles, the joint it hangs on, the next joint (of the trunk: the neck) and the hip. With it an app can let them walk, run and ride in
+  its vertex shader, without a skeleton. `scripts/body-parts.ts` writes it on the fitted LOD 0, with the heights of each figure in `JOINTS`; the simplifier
+  keeps it, so all LODs agree.
 - Props follow the placement convention below. Tripo3D props carry `uniformScale` (the one uniform scale the
   pipeline applied to the raw model); other props have none.
 - Composite props (`ratangga-head`): `provenance.generator` is `composite` (script `scripts/compose.ts`) with
