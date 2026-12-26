@@ -22,7 +22,7 @@ it is a build step. See how the parts fit together on the [mrt3d-sim organisatio
 Renders of the scripted output (the preview page below, plain three.js):
 
 ![Bundaran HI platform level: thick round columns under a ceiling of blades, an escalator and a stair rising to the
-concourse behind two directional signs, and a yellow safety line along the platform edge](docs/media/station-platform.png)
+concourse between two walls and behind two directional signs, and a yellow safety line along the platform edge](docs/media/station-platform.png)
 
 ![Inside a scripted Ratangga car stopped at the platform: bench seats, grab poles and rails, ceiling light strips,
 door displays reading "Bundaran HI", and open doors onto the platform](docs/media/train-interior.png)
