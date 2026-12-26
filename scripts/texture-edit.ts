@@ -115,8 +115,8 @@ export function applyTextureEdits(e: TextureEdits): Transform {
 // bake.py shrinks the faces that nobody should see to one square of a quarter texel. All of them are baked into it and the last one decides its
 // light: that of the world if it looks out of the model, black if it lies against something solid. The floor views do show some of those faces: the
 // outer edge of the slab, the outer sides of the track beds. These are the lights of the last bake in which each square was not black, for each
-// unit of its exposure (16, 12.8).
-const HIDDEN_LIGHT = { "lightmap-concourse": [178 / 16, 183 / 16, 191 / 16], "lightmap-platform": [47 / 12.8, 48 / 12.8, 48 / 12.8] };
+// unit of its exposure (12.8): of the concourse 26 December 2026, of the platform the 25th.
+const HIDDEN_LIGHT = { "lightmap-concourse": [147 / 12.8, 150 / 12.8, 153 / 12.8], "lightmap-platform": [47 / 12.8, 48 / 12.8, 48 / 12.8] };
 const HIDDEN_MARGIN = 4; // a card reads one texel beside the square, and that texel's block of 4 x 4 reaches at most 3 further
 
 export function lightHiddenFaces(lightmap: keyof typeof HIDDEN_LIGHT): Transform {

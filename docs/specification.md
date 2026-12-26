@@ -118,8 +118,8 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   the float bake (`lightmap.denoise`; it gets an even albedo and normal wherever light falls, because with the light alone it takes noise for a
   texture here and there and leaves it in patches; and it gets noise like that of the face for the margin round every island, because the bake
   repeats the noise of an edge there in streaks, which stayed as stains; texels whose centre lies inside another part, like the top of a wall in the
-  ceiling or the floor under a stair, count as margin, because beside a black edge the stains stay too, and where a strip of such a texel is free, its little
-  light darkened the row beside it by a third; where the same surface goes on in another sheet of the lightmap, or at the
+  ceiling, or the floor under a stair or a thin wall, count as margin, because beside a black edge the stains stay too, and where a strip of such a texel is
+  free, its little light darkened the row beside it: by a third below the ceiling, by more on the floor along the walls round the stairs; where the same surface goes on in another sheet of the lightmap, or at the
   other end of its own, as round a column, the margin gets the light of that side, before each run and once more after the last, because with every sheet
   on its own both ends ran flat and a line stood on every column; the light is the mean of `lightmap.denoise` runs, eight, each with other
   noise in the margin; then all of it once more from that light, with the noise of the texels shuffled up to `lightmap.margin_px` far, because

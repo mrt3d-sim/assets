@@ -91,7 +91,7 @@ test("applyTextureEdits refuses a texture of another size than the edits were ma
   await assert.rejects(doc.transform(applyTextureEdits({ note: "n", size: [4096, 4096] })), /6x6.*4096x4096/);
 });
 
-for (const [level, hidden] of [["lightmap-concourse", [142, 146, 153]], ["lightmap-platform", [47, 48, 48]]] as const) {
+for (const [level, hidden] of [["lightmap-concourse", [147, 150, 153]], ["lightmap-platform", [47, 48, 48]]] as const) {
   test(`${level}: the hidden faces get light where the last one baked left their square black, and nothing else changes`, async () => {
     const doc = await bakedShell(level);
     doc.getRoot().listMaterials()[0]!.setExtras({ lightMapExposure: 12.8 });

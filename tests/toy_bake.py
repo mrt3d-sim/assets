@@ -56,29 +56,34 @@ def print_keys(p: dict[str, Any]) -> None:
 
 
 def print_strip(out_dir: Path) -> None:
-    """Three faces in noise around 0.5, as the bake leaves them, each with the noise of its edge in streaks round it: the side of a pillar, 3 texels
-    wide, a rim between two rows of texel centres, and a wall whose last row lies in the ceiling: in one half no light falls on it, in the other a strip is
-    free and has 5 %. Prints how much the denoiser changes the mean of the pillar and its spread, the mean of the rim, and the mean of the row below the
-    ceiling and its spread."""
-    size, margin, across = 64, 4, slice(8, 56)
+    """Four faces in noise around 0.5, as the bake leaves them, each with the noise of its edge in streaks round it: the side of a pillar, 3 texels
+    wide, a rim between two rows of texel centres, a wall whose last row lies in the ceiling: in one half no light falls on it, in the other a strip is
+    free and has 5 %, and a floor with light on both sides of a thin wall, which covers one row but for 15 % and half of the next. Prints how much the
+    denoiser changes the mean of the pillar and its spread, the mean of the rim, the mean of the row below the ceiling and its spread, and the mean of the
+    row that the thin wall half covers."""
+    size, margin, across = 84, 4, slice(8, 56)
     mesh = bpy.data.meshes.new("strip")
-    mesh.from_pydata([(x, y, 0) for lo, hi in ((30, 33), (10.55, 11), (42, 52)) for x, y in ((8, lo), (56, lo), (56, hi), (8, hi))], [], [(0, 1, 2, 3), (4, 5, 6, 7), (8, 9, 10, 11)])
+    mesh.from_pydata([(x, y, 0) for lo, hi in ((30, 33), (10.55, 11), (42, 52), (64, 75)) for x, y in ((8, lo), (56, lo), (56, hi), (8, hi))], [], [tuple(range(i, i + 4)) for i in range(0, 16, 4)])
     for loop, corner in zip(mesh.loops, mesh.uv_layers.new(name=bake.LIGHTMAP_UV).data):
         corner.uv = mesh.vertices[loop.vertex_index].co.xy / size
     noise, light = np.random.default_rng(1), np.zeros((size, size, 4), np.float32)
-    for lo, hi, even in ((30, 33, 1), (10, 11, 1), (42, 52, 20)):
+    for lo, hi, even in ((30, 33, 1), (10, 11, 1), (42, 52, 20), (64, 75, 20)):
         light[lo:hi, across] = noise.gamma(even, 0.5 / even, (hi - lo, 48, 1))
         light[lo - margin : lo, across], light[hi : hi + margin, across] = light[lo, across], light[hi - 1, across]
-    light[51:, across] = 0
+    light[51 : 52 + margin, across] = 0
     light[51, 32:56] = 0.05 * light[50, 32:56]
-    add_mesh_object("ceiling", box(7, 57, -1, 1, -53, -51.05), [TOKEN], {TOKEN: make_material(TOKEN)})
+    light[69, across] *= 0.15
+    light[68, across] *= 0.5
+    mats = {TOKEN: make_material(TOKEN)}
+    add_mesh_object("ceiling", box(7, 57, -1, 1, -53, -51.05), [TOKEN], mats)
+    add_mesh_object("thin wall", box(7, 57, 0, 1, -69.9, -68.52), [TOKEN], mats)
     image = bpy.data.images.new("strip", size, size, alpha=False, float_buffer=True)
     image.colorspace_settings.name = "Non-Color"
     image.pixels.foreach_set(light.ravel())
     bake.denoise(image, [link(bpy.data.objects.new("strip", mesh))], {"size": size, "margin_px": margin, "seed": 1, "denoise": 8}, out_dir / "strip.exr")
     out = np.array(image.pixels[:], np.float32).reshape(light.shape)
-    changes = [out[rows, across, 0].mean() - light[rows, across, 0].mean() for rows in (slice(30, 33), 10, 50)]
-    print(f"strip: {changes[0]:.3f} {out[30:33, across, 0].std():.3f} {changes[1]:.3f} {changes[2]:.3f} {out[50, across, 0].std():.3f}", flush=True)
+    changes = [out[rows, across, 0].mean() - light[rows, across, 0].mean() for rows in (slice(30, 33), 10, 50, 68)]
+    print(f"strip: {changes[0]:.3f} {out[30:33, across, 0].std():.3f} {changes[1]:.3f} {changes[2]:.3f} {out[50, across, 0].std():.3f} {changes[3]:.3f}", flush=True)
 
 
 def print_dark(out_dir: Path) -> None:
