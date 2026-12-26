@@ -190,7 +190,7 @@ Same settings; 4 tasks, 460 Studio credits recorded at 115 each (owner to confir
 | Prop | Task | Result |
 |---|---|---|
 | platform-bench attempt 1 | `01a25065-0a51` | **rejected**: four 0.45 m seats instead of three; noisy perforation |
-| platform-bench attempt 2 | `01a25083-9f5c` | shipped (prompt: "exactly three seats ... each about 0.6 m wide"); 1.80 x 0.91 x 0.70 m |
+| platform-bench attempt 2 | `01a25083-9f5c` | shipped (prompt: "exactly three seats ... each about 0.6 m wide"); 1.80 x 0.91 x 0.70 m. The real benches have no backrest: cut off above 0.50 m by `mesh_edits` (2026-12-26), 1.80 x 0.49 x 0.70 m |
 | crowd-casual, crowd-woman-casual | `01a25065-1495`, `01a25065-2048` | shipped; crowd LOD targets. crowd-woman-casual has the tote's shoulder strap but no bag body |
 
 Lessons: Studio does not count seats from "3 seats" alone; state the count twice and the per-seat width. It also

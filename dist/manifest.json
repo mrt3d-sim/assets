@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 14940965,
+  "payloadBytes": 14939533,
   "assets": [
     {
       "id": "shell",
@@ -549,7 +549,7 @@
         {
           "level": 0,
           "path": "props/crowd-wheelchair.lod0.glb",
-          "bytes": 363512,
+          "bytes": 366428,
           "triangles": 1499,
           "simplifier": {
             "mode": "standard",
@@ -561,7 +561,7 @@
         {
           "level": 1,
           "path": "props/crowd-wheelchair.lod1.glb",
-          "bytes": 145756,
+          "bytes": 147444,
           "triangles": 629,
           "simplifier": {
             "mode": "standard",
@@ -573,7 +573,7 @@
         {
           "level": 2,
           "path": "props/crowd-wheelchair.lod2.glb",
-          "bytes": 45792,
+          "bytes": 46584,
           "triangles": 350,
           "simplifier": {
             "mode": "permissive",
@@ -1007,37 +1007,37 @@
         {
           "level": 0,
           "path": "props/platform-bench.lod0.glb",
-          "bytes": 648908,
-          "triangles": 2000,
+          "bytes": 643844,
+          "triangles": 1600,
           "simplifier": {
             "mode": "standard",
             "error": 0.005,
-            "target": 2000,
-            "reached": 2000
+            "target": 1600,
+            "reached": 1600
           }
         },
         {
           "level": 1,
           "path": "props/platform-bench.lod1.glb",
-          "bytes": 237360,
-          "triangles": 1000,
+          "bytes": 234500,
+          "triangles": 799,
           "simplifier": {
             "mode": "standard",
             "error": 0.005,
-            "target": 1000,
-            "reached": 1000
+            "target": 800,
+            "reached": 799
           }
         },
         {
           "level": 2,
           "path": "props/platform-bench.lod2.glb",
-          "bytes": 74264,
-          "triangles": 399,
+          "bytes": 75360,
+          "triangles": 320,
           "simplifier": {
-            "mode": "permissive",
-            "error": 0.01,
-            "target": 400,
-            "reached": 399
+            "mode": "standard",
+            "error": 0.02,
+            "target": 320,
+            "reached": 320
           }
         }
       ],
@@ -1061,7 +1061,10 @@
           "attribution": [],
           "channel": "studio",
           "license": "CC BY 4.0"
-        }
+        },
+        "modifications": [
+          "backrests cut off above 0.50 m, the cut edge of each seat closed with a thin rim"
+        ]
       }
     },
     {

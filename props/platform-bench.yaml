@@ -1,7 +1,7 @@
 # Tripo Studio MCP config (ADR 0001 amendment 2026-12-06). Concept/demo, data simulated.
 # platform row seating: platform decision 86 realism pass, Studio batch 2 under decision 85 (owner 2026-12-07). Generic,
 # no MRT logos or branding (decision 58); text prompt only (decision 82). P2.0 Smart Mesh, triangles, face_limit 4000 near
-# the 2000-triangle face budget (ADR 0001 "Lesson from the TVM A/B": budget >= about 40% of face_limit). texture_quality
+# the then 2000-triangle face budget (ADR 0001 "Lesson from the TVM A/B": budget >= about 40% of face_limit). texture_quality
 # standard (2K): the final textures are 1024 px or smaller. Remove Lighting (delight) + PBR.
 # credits_estimate 115: owner's Studio usage history (text_to_model 100 + texture 10 + PBR 5).
 # Attempt 1 (task 01a25065-0a51, key platform-bench-1, 115 credits, rejected): came back with four 0.45 m seats and
@@ -21,7 +21,7 @@ request:
   delight: true
   pbr: true
 # Size for the budget check: config/budget.yaml props.platform-bench (assumption).
-face_budget: 2000
+face_budget: 1600
 credits_estimate: 115
 max_attempts: 2
 # Post-processing only (not in the config hash): rawFront from the raw model (2026-12-07): backrest vertices sit at
@@ -29,3 +29,14 @@ max_attempts: 2
 orientation:
   front: seat side
   rawFront: "+x"
+# Post-processing only (scripts/mesh-edit.ts, applied by optimize after the uniform fit; not in the config hash). Owner
+# 2026-12-26: the real benches have no backrest. Seat and backrest are one shell; below 0.50 m the seats, the beam and the
+# feet stay. A lower cut (0.46 m) takes the corners of the seats with it.
+# The shape is an assumption too. A photo of this platform of 30 March 2019, not a free one and so for looking only
+# (https://railtravelstation.com/mrt-jakarta-bundaran-hi-to-lebak-bulus-grab-by-ratangga-train/), shows a bench without a
+# backrest, in the middle between the columns, but as one flat steel slab on square legs, without separate seats, at the
+# north end. The owner kept our seats and took their backs off.
+mesh_edits:
+  note: "backrests cut off above 0.50 m, the cut edge of each seat closed with a thin rim"
+  # assumption: tried by eye (owner 2026-12-26); the seats end in a lip at 0.49 m
+  cut_above: 0.50
