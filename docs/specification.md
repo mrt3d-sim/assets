@@ -167,7 +167,7 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   body (0 trunk, head and backpack; 1 thigh, 2 shin, 3 upper arm, 4 forearm on the left, +X; 5 to 8 the same on the right), then, in whole
   centimetres over the soles, the joint it hangs on, the next joint (of the trunk: the neck) and the hip. With it an app can let them walk, run and ride in
   its vertex shader, without a skeleton. `scripts/body-parts.ts` writes it on the fitted LOD 0, with the heights of each figure in `JOINTS`; the simplifier
-  keeps it, so all LODs agree. Nothing else in the files changes.
+  keeps it, so all LODs agree.
 - Props follow the placement convention below. Tripo3D props carry `uniformScale` (the one uniform scale the
   pipeline applied to the raw model); other props have none.
 - Composite props (`ratangga-head`): `provenance.generator` is `composite` (script `scripts/compose.ts`) with

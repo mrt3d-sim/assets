@@ -1,6 +1,6 @@
 // Which part of the body every corner of a crowd figure belongs to, so that the viewer can bend the figures in its vertex shader: people who walk,
 // run and ride in the street need no skeleton. Written by scripts/optimize.ts on the fitted LOD0; the simplifier keeps some of its corners and
-// moves none, so every LOD has it. Nothing else in the files changes.
+// moves none, so every LOD has it.
 import type { Document } from "@gltf-transform/core";
 
 /** Heights over the soles in centimetres, looked up on the fitted figures (2026-12-26). */
@@ -16,11 +16,11 @@ export interface Joints {
   pack?: true;
 }
 export const JOINTS: Record<string, Joints> = {
-  "crowd-casual": { neck: 136, shoulder: 128, elbow: 103, hip: 80, knee: 45, pit: [1.1, 0.19], pack: true },
+  "crowd-casual": { neck: 136, shoulder: 128, elbow: 103, hip: 80, knee: 45, pit: [1.1, 0.213], pack: true },
   "crowd-elder": { neck: 127, shoulder: 117, elbow: 93, hip: 78, knee: 44, pit: [1.12, 0.16] },
   "crowd-hijab": { neck: 131, shoulder: 119, elbow: 97, hip: 80, knee: 45, pit: [1.04, 0.147] },
   "crowd-office": { neck: 142, shoulder: 133, elbow: 107, hip: 88, knee: 44, pit: [1.19, 0.185] },
-  "crowd-student": { neck: 131, shoulder: 122, elbow: 100, hip: 78, knee: 42, pit: [0.99, 0.193], pack: true },
+  "crowd-student": { neck: 131, shoulder: 122, elbow: 100, hip: 78, knee: 42, pit: [1.02, 0.1905], pack: true },
   "crowd-woman-casual": { neck: 130, shoulder: 123, elbow: 98, hip: 83, knee: 38, pit: [1.17, 0.125] },
 };
 
@@ -67,8 +67,8 @@ export function bodyParts(joints: Joints, pos: ArrayLike<number>, index: ArrayLi
     const pack = joints.pack === true && pos[3 * i + 2]! < BACK && y(i) > KNEES;
     const arm = low(i) ? inside[piece(i)]! > ARM.inside && outside[piece(i)]! > ARM.outside : !pack && y(i) < shoulder + OVER_SHOULDER && wide(i) > joints.pit[1];
     if (arm) return (y(i) > elbow ? 3 : 4) + right;
-    // The seam between the legs stays where it is.
-    return y(i) < hip && wide(i) > 0.012 && !pack ? (y(i) > knee ? 1 : 2) + right : 0;
+    // The seam between the legs stays where it is, but trouser legs under a dress go to their middle.
+    return y(i) < hip && (wide(i) > 0.012 || y(i) < KNEES) && !pack ? (y(i) > knee ? 1 : 2) + right : 0;
   });
 }
 

@@ -59,12 +59,17 @@ test("the attribute has the part, its two joints and the hip, in whole centimetr
   assert.deepEqual([...rows].sort(), ["0,0,140,85", "1,85,45,85", "2,85,45,85", "3,130,105,85", "4,130,105,85", "5,85,45,85", "6,85,45,85", "7,130,105,85", "8,130,105,85"]);
 });
 
-/** What may share a triangle: neighbours in a body, both legs of a skirt or at the crotch, and at a coarse level the hem with a shin. */
+/** Under this height every corner belongs to a leg; what lies behind the back is a backpack; between the last two an arm hangs, before it straps and shirt. */
+const LEGS = 0.55;
+const BACK = -0.12;
+const ARM_Z = [-0.09, 0.118] as const;
+
+/** What may share a triangle in LOD 0 and 1: neighbours in a body, both legs of a skirt or at the crotch, and a long triangle from the crotch or a hem to a shin. */
 const JOINED = new Set(["0-1", "0-2", "0-5", "0-6", "1-2", "5-6", "1-5", "1-6", "2-5", "2-6", "0-3", "3-4", "0-7", "7-8"]);
 
 for (const [id, joints] of Object.entries(JOINTS)) {
   for (const lod of [0, 1, 2]) {
-    test(`${id} LOD ${lod}: every corner knows its part, and no hand hangs on a hip`, async () => {
+    test(`${id} LOD ${lod}: every corner knows its part: legs to the ground, a backpack on the trunk${lod < 2 ? ", no hand on a hip" : ""}`, async () => {
       const doc = await readGlb(join(root, "dist/props", `${id}.lod${lod}.glb`));
       const seen = new Set<number>();
       const wrong: string[] = [];
@@ -77,11 +82,14 @@ for (const [id, joints] of Object.entries(JOINTS)) {
           for (let i = 0; i < part.getCount(); i++) {
             const [p, , , hip] = part.getElement(i, [0, 0, 0, 0]) as [number, number, number, number];
             const at = [...position.getElement(i, []), 1];
-            const [side, high] = [0, 1].map((r) => at.reduce((sum, v, c) => sum + m[4 * c + r]! * v, 0)) as [number, number];
+            const [side, high, front] = [0, 1, 2].map((r) => at.reduce((sum, v, c) => sum + m[4 * c + r]! * v, 0)) as [number, number, number];
             seen.add(p);
             assert.equal(hip, joints.hip);
             if (p > 0 && p <= 4 ? side < 0 : p > 4 && side > 0) wrong.push(`${p} at ${side.toFixed(2)} ${high.toFixed(2)}: wrong side`);
             if ([1, 2, 5, 6].includes(p) && high * 100 > joints.hip) wrong.push(`${p} at ${side.toFixed(2)} ${high.toFixed(2)}: over the hip`);
+            if (p === 0 && high < LEGS) wrong.push(`trunk at ${side.toFixed(3)} ${high.toFixed(2)}: a leg`);
+            if (joints.pack && p !== 0 && front < BACK && high > LEGS) wrong.push(`${p} at ${side.toFixed(2)} ${high.toFixed(2)} ${front.toFixed(2)}: the backpack`);
+            if (joints.pack && p % 4 === 3 && (front < ARM_Z[0] || front > ARM_Z[1])) wrong.push(`${p} at ${side.toFixed(2)} ${high.toFixed(2)} ${front.toFixed(3)}: a strap or the pack`);
           }
           if (lod === 2) continue;
           for (let t = 0; t < index.getCount(); t += 3) {
@@ -94,7 +102,7 @@ for (const [id, joints] of Object.entries(JOINTS)) {
       // Where a wide sleeve touches the shirt, a few triangles reach from the elbow to it.
       const sleeves = wrong.filter((what) => /^0-[48] /.test(what));
       assert.deepEqual(wrong.filter((what) => !sleeves.includes(what)), []);
-      assert.ok(sleeves.length <= 12, `${sleeves.length} triangles from a forearm to the trunk`);
+      assert.ok(sleeves.length <= 5, `${sleeves.length} triangles from a forearm to the trunk`);
     });
   }
 }

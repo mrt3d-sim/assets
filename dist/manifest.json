@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 14941477,
+  "payloadBytes": 14940965,
   "assets": [
     {
       "id": "shell",
@@ -234,7 +234,7 @@
         {
           "level": 0,
           "path": "props/crowd-casual.lod0.glb",
-          "bytes": 275116,
+          "bytes": 274952,
           "triangles": 1499,
           "simplifier": {
             "mode": "standard",
@@ -246,7 +246,7 @@
         {
           "level": 1,
           "path": "props/crowd-casual.lod1.glb",
-          "bytes": 106688,
+          "bytes": 106616,
           "triangles": 1211,
           "simplifier": {
             "mode": "standard",
@@ -258,7 +258,7 @@
         {
           "level": 2,
           "path": "props/crowd-casual.lod2.glb",
-          "bytes": 31956,
+          "bytes": 31908,
           "triangles": 199,
           "simplifier": {
             "mode": "permissive",
@@ -360,7 +360,7 @@
         {
           "level": 0,
           "path": "props/crowd-hijab.lod0.glb",
-          "bytes": 241272,
+          "bytes": 241212,
           "triangles": 1499,
           "simplifier": {
             "mode": "standard",
@@ -372,7 +372,7 @@
         {
           "level": 1,
           "path": "props/crowd-hijab.lod1.glb",
-          "bytes": 82184,
+          "bytes": 82124,
           "triangles": 599,
           "simplifier": {
             "mode": "standard",
@@ -486,7 +486,7 @@
         {
           "level": 0,
           "path": "props/crowd-student.lod0.glb",
-          "bytes": 278848,
+          "bytes": 278796,
           "triangles": 1499,
           "simplifier": {
             "mode": "standard",
@@ -498,7 +498,7 @@
         {
           "level": 1,
           "path": "props/crowd-student.lod1.glb",
-          "bytes": 103900,
+          "bytes": 103844,
           "triangles": 1027,
           "simplifier": {
             "mode": "standard",

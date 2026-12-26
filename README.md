@@ -148,7 +148,6 @@ below the colour textures; it is set only where a comparison showed no differenc
 - `splash-light.lottie`, `splash-dark.lottie`: dotLottie splash, 480x480, 30 fps, drawn from the original "MRT3D Sim"
   project mark (wordmark from Archivo SemiBold outlines plus a simplified train front; no MRT Jakarta logo). Same
   geometry and timing; colours per the project identity: light ink `#161C1B` + accent `#086A71`, dark `#E5ECE9` + `#5BC4C9`.
-  No app plays them since December 2026: `viewer` and `dashboard` draw the same picture as SVG, moved by CSS, and need no player.
 - `brand/logo-light.png`, `brand/logo-dark.png` (+ `.svg`, `.provenance.json`): the header project mark for light and
   dark grounds in the same colour sets, built by `make logo` (not listed in the manifest). Provenance records variant,
   colours, generator, font URL, font licence and the PNG sha256.
