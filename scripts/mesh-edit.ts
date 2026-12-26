@@ -2,7 +2,7 @@
 // the orientation and uniform fit (metres, front +Z, base y = 0, centred on X) and before the face-budget fit.
 // The raw GLB stays as generated; the manifest records `note`.
 import type { Accessor, Document, Node, Primitive } from "@gltf-transform/core";
-import { clearNodeTransform, dequantizePrimitive } from "@gltf-transform/functions";
+import { clearNodeTransform, compactPrimitive, dequantizePrimitive } from "@gltf-transform/functions";
 
 // Thicken single-sided sheets near the sides: every triangle whose three vertices lie at |x| >= min_abs_x is
 // closed into a slab `depth` deep towards x = 0 (a mirrored back face plus side walls along the sheet's open
@@ -15,13 +15,16 @@ export interface ThickenX {
 export interface MeshEdits {
   note: string;
   thicken_x?: ThickenX;
+  // Height in metres: every triangle that reaches above it goes, and the openings this leaves are closed.
+  cut_above?: number;
 }
 
 export function validateMeshEdits(e: MeshEdits): string[] {
   const out: string[] = [];
   if (typeof e.note !== "string" || e.note.trim() === "") out.push("mesh_edits.note must describe the edit (recorded in the manifest)");
+  if (e.cut_above !== undefined && !(typeof e.cut_above === "number" && e.cut_above > 0)) out.push("mesh_edits.cut_above must be a number > 0");
   const t = e.thicken_x;
-  if (t === undefined) return [...out, "mesh_edits needs an edit (thicken_x)"];
+  if (t === undefined) return e.cut_above === undefined ? [...out, "mesh_edits needs an edit (thicken_x, cut_above)"] : out;
   for (const k of ["min_abs_x", "depth"] as const) if (typeof t[k] !== "number" || !(t[k] > 0)) out.push(`mesh_edits.thicken_x.${k} must be a number > 0`);
   if (t.depth >= t.min_abs_x) out.push("mesh_edits.thicken_x.depth must be < min_abs_x (the slab may not cross x = 0)");
   return out;
@@ -35,6 +38,8 @@ const unit = (a: V3): V3 => {
   const l = Math.hypot(...a) || 1;
   return [a[0] / l, a[1] / l, a[2] / l];
 };
+
+const positionKey = (p: V3): string => p.map((c) => c.toFixed(6)).join(",");
 
 // Bakes every node transform into the geometry (top-down), so positions are in the fitted metre frame.
 function bakeTransforms(doc: Document): void {
@@ -83,7 +88,7 @@ export function thickenX(doc: Document, t: ThickenX): number {
       }
       if (tris.length === 0) continue;
       // Open edges by position (UV seams split vertices that share a position).
-      const key = (v: number): string => P(v).map((c) => c.toFixed(6)).join(",");
+      const key = (v: number): string => positionKey(P(v));
       const count = new Map<string, number>();
       const ek = (a: number, b: number): string => [key(a), key(b)].sort().join("|");
       for (const [a, b, c] of tris) for (const [u, w] of [[a, b], [b, c], [c, a]]) count.set(ek(u, w), (count.get(ek(u, w)) ?? 0) + 1);
@@ -120,4 +125,57 @@ export function thickenX(doc: Document, t: ThickenX): number {
     }
   }
   return added;
+}
+
+// Returns the number of triangles dropped over the whole document.
+export function cutAbove(doc: Document, height: number): number {
+  bakeTransforms(doc);
+  let dropped = 0;
+  for (const prim of doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives())) {
+    const posAcc = prim.getAttribute("POSITION");
+    const idxAcc = prim.getIndices();
+    if (prim.getMode() !== 4 || !posAcc || !idxAcc) continue;
+    const P = (v: number): V3 => posAcc.getElement(v, [0, 0, 0]) as V3;
+    const key = (v: number): string => positionKey(P(v));
+    const idx = Array.from(idxAcc.getArray() as ArrayLike<number>);
+    const kept: number[] = [];
+    const gone = new Set<string>();
+    for (let i = 0; i < idx.length; i += 3) {
+      const [a, b, c] = idx.slice(i, i + 3) as [number, number, number];
+      if ([a, b, c].every((v) => P(v)[1] <= height)) kept.push(a, b, c);
+      else [[a, b], [b, c], [c, a]].forEach(([u, w]) => gone.add(`${key(u!)}>${key(w!)}`));
+    }
+    if (kept.length === idx.length) continue;
+    dropped += (idx.length - kept.length) / 3;
+    // The edges that lost their neighbour, in the direction that neighbour had them: position -> the vertex that follows.
+    const next = new Map<string, number>();
+    for (let i = 0; i < kept.length; i++) {
+      const [u, w] = [kept[i]!, kept[i % 3 === 2 ? i - 2 : i + 1]!];
+      if (gone.has(`${key(w)}>${key(u)}`)) next.set(key(w), u);
+    }
+    for (const start of next.keys()) {
+      const loop: number[] = [];
+      for (let at = start; next.has(at); at = key(loop.at(-1)!)) {
+        loop.push(next.get(at)!);
+        next.delete(at);
+      }
+      if (key(loop.at(-1)!) !== start) throw new Error(`mesh_edits.cut_above: the opening at ${start} is not a closed loop`);
+      // A face of its own, flat and with one point of the texture: between the two sides of a sheet the texture would smear.
+      const normal = unit(loop.reduce<V3>((sum, v, i) => sub(sum, cross(P(v), P(loop.at(i - 1)!))), [0, 0, 0]));
+      const first = posAcc.getCount();
+      appendVertices(prim, loop.map(() => loop[0]!), loop.map(P), loop.map(() => normal));
+      // The shortest diagonal first closes a slit from its ends, triangle by triangle.
+      const rim = loop.map((_, i) => first + i);
+      while (rim.length > 2) {
+        const at = (i: number): number => rim[(i + rim.length) % rim.length]!;
+        const gaps = rim.map((_, i) => Math.hypot(...sub(P(at(i - 1)), P(at(i + 1)))));
+        const i = gaps.indexOf(Math.min(...gaps));
+        kept.push(at(i - 1), at(i), at(i + 1));
+        rim.splice(i, 1);
+      }
+    }
+    idxAcc.setArray(posAcc.getCount() > 65535 ? Uint32Array.from(kept) : Uint16Array.from(kept));
+    compactPrimitive(prim);
+  }
+  return dropped;
 }

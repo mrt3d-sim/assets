@@ -130,7 +130,8 @@ API cap. A config's `texture_edits` (`scripts/texture-edit.ts`) are applied by `
 `fill` paints out marks from the surrounding texels, `panels` clamps metalness and raises roughness in texel
 rects; the raw model is never changed and the manifest records the edit under `provenance.modifications`.
 `mesh_edits` (`scripts/mesh-edit.ts`) change geometry the same way, after the uniform fit: `thicken_x` closes
-single-sided sheets at |x| >= `min_abs_x` into `depth`-deep slabs towards x = 0 (crowd-wheelchair rear wheels).
+single-sided sheets at |x| >= `min_abs_x` into `depth`-deep slabs towards x = 0 (crowd-wheelchair rear wheels), and `cut_above` drops
+every triangle that reaches above a height in metres and closes the edge with a thin rim (platform-bench, whose raw model has backrests).
 `config/optimize.yaml` `propOverrides.<id>` may also set `simplify.ratios` (one per LOD) for a prop's own LOD targets:
 the seven crowd figures aim at 1,500 / 600 / 200 triangles with textures of at most 512 / 256 / 128 px.
 Material maps (roughness, metalness, occlusion) use the small texture format ETC1S, except on the service booth, the waste bin, the

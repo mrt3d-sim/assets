@@ -13,7 +13,7 @@ import { scriptedPropIds } from "./lib/scripted.ts";
 import { loadSourced } from "./lib/sourced.ts";
 import type { Orientation, RawFront } from "./tripo/estimate.ts";
 import { JOINTS, writeBodyParts } from "./body-parts.ts";
-import { type MeshEdits, thickenX } from "./mesh-edit.ts";
+import { type MeshEdits, cutAbove, thickenX } from "./mesh-edit.ts";
 import { type TextureEdits, applyTextureEdits, lightHiddenFaces } from "./texture-edit.ts";
 import { loadPropSource } from "./tripo/studio.ts";
 
@@ -626,6 +626,11 @@ export async function optimizeAsset(
       const added = thickenX(doc, opts.meshEdits.thicken_x);
       if (added === 0) throw new Error(`${id}: mesh_edits.thicken_x matched no triangles`);
       if (lod === 0) console.log(`${id} mesh edit: thicken_x added ${added} triangles`);
+    }
+    if (opts.meshEdits?.cut_above) {
+      const dropped = cutAbove(doc, opts.meshEdits.cut_above);
+      if (dropped === 0) throw new Error(`${id}: mesh_edits.cut_above matched no triangles`);
+      if (lod === 0) console.log(`${id} mesh edit: cut_above dropped ${dropped} triangles`);
     }
     const before = countTriangles(doc);
     const fitted = await simplifyTo(doc, faces, c.simplify.budgetErrors ?? [c.simplify.error]);
