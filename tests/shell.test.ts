@@ -77,7 +77,7 @@ type Params = {
   kiosks: (Placed & { type: string })[];
   kiosk: { wall_gap: number; types: Record<string, { width: number; height: number; depth: number }> };
   info_counter: { width: number; height: number; depth: number };
-  paid_area: { side_fence_z: number };
+  paid_area: { side_fence_z: number; side_exit: { x0: number; x1: number; depth: number } };
   facilities: { id: string; kind: string; level: string; x: number; z: number; length: number; width: number; rotation_deg: number; steps?: number; middle_rail?: boolean; doors?: string }[];
   entrances: { id: string; x: number; z: number; rotation_deg: number; style?: string; passage: Rect[]; wells: Rect[]; canopies?: Rect[]; plinth?: Rect[] }[];
   entrance: { canopy_height: number; plinth_thickness: number };
@@ -510,14 +510,18 @@ test("railings, rooms and staff doors: one glass and one steel mesh, door leaf n
     assert.equal(+(leaf.max[1]! - leaf.min[1]!).toFixed(4), d.height);
   });
 
-  // Paid-area fence: glass along the side fence from GATE-1 to GATE-2, none inside the gates.
-  const pos = node(doc, "SHELL-glass").getMesh()!.listPrimitives()[0]!.getAttribute("POSITION")!;
-  const verts = Array.from({ length: pos.getCount() }, (_, i) => pos.getElement(i, [0, 0, 0]) as [number, number, number]);
+  // Paid-area fence: glass and rail along the side fence from GATE-1 to GATE-2 but for the side exit, none inside the gates.
+  const vertsOf = (name: string) => {
+    const pos = node(doc, name).getMesh()!.listPrimitives()[0]!.getAttribute("POSITION")!;
+    return Array.from({ length: pos.getCount() }, (_, i) => pos.getElement(i, [0, 0, 0]) as [number, number, number]);
+  };
+  const verts = vertsOf("SHELL-glass");
   const gates = params.facilities.filter((f) => f.id.startsWith("GATE-"));
-  const fz = params.paid_area.side_fence_z;
-  // The -Z face of the side fence glass (the gate-line glass starts at its +Z face).
-  const onFence = verts.filter(([, , z]) => z < fz - 1e-4 && z > fz - 0.01).map(([x]) => x);
-  assert.deepEqual([Math.min(...onFence), Math.max(...onFence)].map((v) => +v.toFixed(4)), [gates[0]!.x, gates[1]!.x]);
+  const { side_fence_z: fz, side_exit: exit } = params.paid_area, half = params.railings.rail_width / 2;
+  // On the -Z face of the glass and of the rail (the pieces in the gate lines start at the +Z face).
+  const endsAt = (all: [number, number, number][], z: number) => [...new Set(all.filter((v) => Math.abs(v[2] - z) < 1e-3).map(([x]) => +x.toFixed(4)))].sort((a, b) => a - b);
+  assert.deepEqual(endsAt(verts, fz - 0.006), [gates[0]!.x, exit.x0, exit.x1, gates[1]!.x]);
+  assert.deepEqual(endsAt(vertsOf("SHELL-steel"), fz - half), [gates[0]!.x - half, exit.x0, exit.x1, gates[1]!.x + half].map((v) => +v.toFixed(4)));
   for (const g of gates) for (const [, z0, z1] of gateGroups(g)) {
     const inside = verts.find(([x, , z]) => Math.abs(x - g.x) < g.width / 2 - 1e-4 && z > z0 + 1e-4 && z < z1 - 1e-4);
     assert.equal(inside, undefined, `${g.id}: fence glass between its gates`);
@@ -593,6 +597,7 @@ test("rooms: overlapping a void, a passage mouth, a gate or another room fails t
     ["retail-on-mouth", (p) => Object.assign(p.retail_units[0]!, { x: 37, z: -9.7, rotation_deg: 0 }), /RuntimeError: shopfront room at \(37, -9.7\): .* overlaps passage mouth/],
     ["counter-on-gate", (p) => Object.assign(p.info_points[0]!, { x: -34.8, z: 4.5 }), /RuntimeError: info counter at \(-34.8, 4.5\): .* overlaps gates of GATE-1/],
     ["counter-in-column", (p) => Object.assign(p.info_points[0]!, { x: gateX[0]! + PITCH, z: 3.3 }), /RuntimeError: info counter at \(-2.*, 3.3\): .* overlaps column at/],
+    ["counter-in-side-exit", (p) => Object.assign(p.info_points[0]!, { x: -3, z: -6 }), /RuntimeError: info counter at \(-3, -6\): .* overlaps gates of the side exit/],
     ["kiosk-on-kiosk", (p) => (p.kiosks[1]!.x = -125.5), /RuntimeError: vending kiosk at \(-126, -9.7\): .* overlaps vending kiosk at \(-125.5, -9.7\)/],
     ["office-off-public", (p) => (p.ticket_offices[0]!.z = 8), /RuntimeError: window room at \(-49.7, 8\): .* must lie inside the public concourse rects/],
     ["office-door-at-gates", (p) => (p.gate_line.office_outside = 2.4), /RuntimeError: ticket office door at .* overlaps gates of GATE-1/],

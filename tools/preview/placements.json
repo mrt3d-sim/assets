@@ -141,6 +141,34 @@
       "_note": "Wide gate at the +Z end of the east group, as in GATE-1; assumption (plan of the second bake, not from a site survey)"
     },
     {
+      "id": "ticket-gate",
+      "position": [
+        -5.7,
+        8.0,
+        -6.425
+      ],
+      "yaw": 90,
+      "repeat": {
+        "count": 3,
+        "step": [
+          0.9,
+          0,
+          0
+        ]
+      },
+      "_note": "The way out in the side fence (params/shell.yaml paid_area.side_exit), for leaving only and no facility: 3 cabinets and the wide gate make 3 lanes and a wide one, at lane_pitch 0.9 m from x -5.70 to -3.90. yaw 90: passengers walk -Z into the free passage, reader pads on the paid side; the ends lie flush with the rail of the fence (z -7.225), so nothing stands in the passage. The flaps towards the fence close no lane; owner, 26 December 2026, by eye, assumption"
+    },
+    {
+      "id": "ticket-gate-wide",
+      "position": [
+        -2.4,
+        8.0,
+        -6.225
+      ],
+      "yaw": 90,
+      "_note": "Wide gate of the side exit at its +X end, on the side of the lift: 1.5 m from the last cabinet as in the gate lines, 2.0 m long, so z -7.225..-5.225; assumption"
+    },
+    {
       "id": "escalator",
       "anchors": [
         "ESC-P1",

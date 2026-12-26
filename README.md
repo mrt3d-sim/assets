@@ -98,6 +98,7 @@ it is produced by script, with no manual Blender or After Effects step:
 ```bash
 make all      # params, shell, placeholders, scripted-props, signage, splash, logo, optimize, manifest, budget (from committed inputs)
 make dry-run  # Blender, about a minute: the station shell without its light; prints what moves against dist/ and how long a bake would take
+make shell-keep-light        # the dry run, and its shell gets the light of the last bake: for glass and rails, which have none; refuses when a lit part has changed
 make scripted-props          # Blender: scripted props and composite parts from params/props.yaml into the build folder, then scripts/compose.ts (ratangga-head = body + nose)
 make check    # no Blender: validate dist/manifest.json (schema, files, bytes) and the budget
 make clean    # remove the build folder (WORK, default work) and dist/
@@ -157,7 +158,7 @@ below the colour textures; it is set only where a comparison showed no differenc
 - `simplify.json`, `scale.json`: per-output simplifier records and per-Tripo3D-prop uniform scale (whole Tripo3D props only;
   a composite's nose scale is in its manifest `parts.nose.uniformScale`), written by
   `make optimize` and read into the manifest (not listed in it).
-- `manifest.json`: the contract below. Current payload: 14.9 MB of the 40 MB budget, see `payloadBytes` in the manifest (shell with its two lightmaps 4.4 MB, Tripo3D bench 0.9 MB).
+- `manifest.json`: the contract below. Current payload: 15.0 MB of the 40 MB budget, see `payloadBytes` in the manifest (shell with its two lightmaps 4.4 MB, Tripo3D bench 0.9 MB).
 
 ## Specification
 

@@ -89,7 +89,9 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   escalator or stair lands, set back `railings.setback` outside the edge. Static glass and stainless are
   merged by material: `SHELL-glass` (railings, paid-area fences, ticket office windows, shopfronts) and
   `SHELL-steel` (railing and fence rails, office counters, amenity door leaves, staff door frames). Paid area: a
-  glass fence (railings dims) along z -7.2 from GATE-1 to GATE-2, and in each gate line wherever neither gates nor its ticket office stand, up to the +Z box wall. A gate line
+  glass fence (railings dims) along z -7.2 from GATE-1 to GATE-2, and in each gate line wherever neither gates nor its ticket office stand, up to the +Z box wall. Its one opening is
+  the side exit (`paid_area.side_exit`, x -5.85..-1.65): three gates and a wide one, no facility, turned so that one walks out into the free passage; they are placed by
+  `tools/preview/placements.json` and stand inside the paid area. A gate line
   (`gate_line`) is one facility: a group of gates on each side of a ticket office, `lanes` (4 and 4) and the side of the `wide` gate as numbers; shell.py raises when they do
   not fit between the fence and the wall. Staff doors: nodes `SHELL-staff-door-1` (S, corridor end wall
   x -140.32, hinge z -6.6), `SHELL-staff-door-2` (N, hall wall x 52, hinge z 7.1), and in the corridor's east wall, z -2.5, `SHELL-staff-door-3` (prayer room, hinge x -73.5) and
@@ -146,8 +148,8 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   (then its own `envMapIntensity` applies), as `viewer` does; or lower `scene.environmentIntensity` for all.
 - Signage nodes are `SIGN-*` (for example `SIGN-entrance-A`, `SIGN-station-code-1`) with `widthM` and `kind` extras
   (`entrance | exit | escalator | stair | lift | platform | station-code | toilets | nursing | prayer | health |
-  info`). Signs carry letters, numerals and original pictograms only, no words: a badge letter A-F, platform 1/2,
-  or the station code "BHI". Directional signs carry a white arrow (`arrow` in `params/signage.yaml`: left, right
+  info`). Signs carry letters, numerals and original pictograms, no words: a badge letter A-F, platform 1/2,
+  or the station code "BHI". Only the sign over the side exit has words, "Keluar / Exit" (`text`). Directional signs carry a white arrow (`arrow` in `params/signage.yaml`: left, right
   or ahead); entrance signs point to the side on which their stair or escalator starts. Each
   sign mesh has two primitives: the textured front (`mat.sign-<id>`, facing +Z) and a plain back
   (`mat.sign-panel`, facing -Z; with `both_sides`, as the numbers and the exit signs over the lanes of the platform have it, the same face), so it stays visible from behind with back-face culling on. Both are matt (roughness 1), or a sign
@@ -227,6 +229,9 @@ call of Cycles (`scripts/blender/compat.py`) refuses.
   same shapes and layout as in the last bake, and no lamp or colour has changed either, run `touch work/raw/shell.glb` once. It holds for every
   later `make optimize`, and a change of the plan still bakes. `make -o work/raw/shell.glb optimize manifest` holds for that one call only, and
   it takes the old shell also when the plan has changed. `make all` always bakes.
+- **When only glass or a rail moves:** `make shell-keep-light` makes the dry run and gives its shell the light of the last bake as the new `work/raw/shell.glb`
+  (`keepLight` in `scripts/lightmap.ts`). It refuses when a part with a place in a lightmap, or a lamp, is not the same to the last bit, colours included; the samples,
+  bounces, ambient light and exposure of the bake it cannot see. What has changed keeps its old shadow, so look at the floor there.
 - **At the end** it runs `tests/shell.test.ts` on the new shell, without the tests of the light, and fails when one fails.
 - **In a worktree** `dist/` may hold LFS pointers and there is no `work/raw/`: name the files with `DIST=<dir>` and `LAST_BAKE=<shell.glb>`. They are only read.
 

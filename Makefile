@@ -17,7 +17,7 @@ clean:
 	rm -rf $(WORK) $(DIST)
 
 help:
-	@echo "targets: all clean manifest budget check params shell dry-run placeholders scripted-props signage splash logo optimize props props-estimate test typecheck reproducible help"
+	@echo "targets: all clean manifest budget check params shell dry-run shell-keep-light placeholders scripted-props signage splash logo optimize props props-estimate test typecheck reproducible help"
 
 typecheck:
 	pnpm typecheck
@@ -59,6 +59,14 @@ dry-run:
 	$(BLENDER) -b --factory-startup --python-exit-code 1 --python scripts/blender/shell.py -- --dry-run $(WORK)/dry/shell.params.json $(WORK)/dry/shell.glb
 	$(NODE) scripts/dry-run.ts $(WORK)/dry $(DIST)/shell.glb $(LAST_BAKE)
 	SHELL_GLB=$(abspath $(WORK)/dry/shell.glb) $(NODE) --test --test-skip-pattern='committed dist' tests/shell.test.ts
+
+# The shell from the plan with the light of the last bake, for a change of what has no lightmap (glass, rails). It refuses when a lit part or a lamp has changed.
+# The parameters come first: a shell older than them would be baked by the next `make optimize`.
+.PHONY: shell-keep-light
+shell-keep-light: $(WORK)/shell.params.json dry-run
+	mkdir -p $(dir $(SHELL_OUT))
+	$(NODE) scripts/lightmap.ts $(WORK)/dry/shell.glb $(dir $(SHELL_OUT)) $(LAST_BAKE)
+	mv $(WORK)/dry/shell.glb $(SHELL_OUT)
 
 $(WORK)/budget.json: config/budget.yaml scripts/lib/sourced.ts
 	mkdir -p $(WORK)

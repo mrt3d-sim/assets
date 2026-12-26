@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { PNG } from "pngjs";
 import { nodeNames, readGlb, countTriangles } from "../scripts/lib/gltf.ts";
 import { loadSourced } from "../scripts/lib/sourced.ts";
 import { buildSignage } from "../scripts/signage/build.ts";
@@ -22,12 +23,13 @@ type Climb = { id?: string; kind?: string; x: number; z: number; length: number;
 const shell = loadSourced(join(root, "params/shell.yaml")).plain as {
   box: { length: number; width: number; centre_x: number };
   finishes: { wall_thickness: number };
+  paid_area: { side_fence_z: number; side_exit: { x0: number; x1: number } };
   facilities: Climb[];
   street_stairs: Climb[];
   entrances: { id: string; passage: Rect[]; wells: Rect[] }[];
 };
 
-test("signage params: letters, numerals and pictograms only, unique ids, provenance", () => {
+test("signage params: letters, numerals and pictograms, words over the side exit only, unique ids, provenance", () => {
   const raw = loadSourced(join(root, "params/signage.yaml"));
   assert.deepEqual(raw.issues, []);
   const ids = signs.map((s) => s.id);
@@ -51,6 +53,7 @@ test("signage params: letters, numerals and pictograms only, unique ids, provena
   assert.ok(codes.every((s) => s.badge === "BHI" && Math.abs(Math.abs(s.position[2]) - 9.68) < 1e-9), "station code on both track walls");
   assert.ok(codes.some((s) => s.position[2] < 0) && codes.some((s) => s.position[2] > 0), "station code both sides");
   for (const s of signs.filter((x) => !["entrance", "platform", "station-code"].includes(x.kind))) assert.equal(s.badge, "", `${s.id}: pictogram only`);
+  assert.deepEqual(signs.filter((s) => s.text).map((s) => [s.id, s.text]), [["SIGN-exit-5", "Keluar / Exit"]]);
 });
 
 test("every sign lies inside the box or an entrance passage", () => {
@@ -92,6 +95,16 @@ test("signs in the hall and at Entrance B point to the lifts, the stair and the 
   }
 });
 
+test("the way out in the side fence has its sign over the middle, read from the paid area, its words clear of the arrow", () => {
+  const sign = signs.find((s) => s.id === "SIGN-exit-5")!, { side_fence_z: fence, side_exit: exit } = shell.paid_area;
+  assert.equal(sign.position[0], (exit.x0 + exit.x1) / 2);
+  assert.ok(sign.position[2] > fence && sign.rotation_deg === 0 && sign.arrow === "ahead" && !sign.both_sides);
+  const { png } = renderSign(sign), { width: w, height: h, data } = PNG.sync.read(png);
+  // The arrow stands h * 0.68 from the right edge.
+  const column = Math.round(w - h * 0.68) - 8;
+  for (let y = 0; y < h; y++) assert.ok(data[(y * w + column) * 4]! < 40, `a letter reaches the arrow at row ${y}`);
+});
+
 // One walks up to these from both ends of the platform, and the views "Insiden", "Peron" and "Bangku peron" look at their backs.
 test("the numbers and the exit signs over the lanes of the platform have their face on both sides, never one that points left or right", () => {
   assert.deepEqual(signs.filter((s) => s.both_sides).map((s) => s.id).sort(), ["SIGN-exit-1", "SIGN-exit-2", "SIGN-exit-3", "SIGN-exit-4", "SIGN-platform-1", "SIGN-platform-2"]);
@@ -109,15 +122,15 @@ test("render options never use system fonts and embed Archivo semibold + condens
   assert.deepEqual(o.fitTo, { mode: "width", value: 512 });
 });
 
-test("every sign meets px per metre and mod-4 width; its only SVG text is its badge", () => {
+test("every sign meets px per metre and mod-4 width; its only SVG text is its badge or its words", () => {
   for (const s of signs) {
     const r = renderSign(s);
     assert.equal(r.widthPx % 4, 0);
     assert.equal(pngWidth(r.png), r.widthPx);
     assert.ok(r.widthPx / s.width_m >= budget.sign_px_per_m, `${s.id} px/m`);
     const texts = [...r.svg.matchAll(/<text\b[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]);
-    assert.deepEqual(texts, s.badge ? [s.badge] : [], `${s.id}: text elements`);
-    for (const t of texts) assert.ok(t!.length === 1 || t === "BHI", `${s.id}: text ${t}`);
+    assert.deepEqual(texts, [s.badge, s.text].filter(Boolean), `${s.id}: text elements`);
+    for (const t of texts) assert.ok(t!.length === 1 || t === "BHI" || t === s.text, `${s.id}: text ${t}`);
     assert.ok(r.svg.includes("#111721"));
     for (const hex of ["#4AAB48", "#24478C", "#F5C662"]) assert.ok(!r.svg.toUpperCase().includes(hex), `${s.id}: removed brand colour ${hex}`);
     for (const m of r.svg.matchAll(/<text\b[^>]*font-family="([^"]+)"[^>]*>([^<]*)</g)) {
