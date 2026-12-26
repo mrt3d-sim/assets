@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 14939533,
+  "payloadBytes": 14963301,
   "assets": [
     {
       "id": "shell",
@@ -15,8 +15,8 @@
         {
           "level": 0,
           "path": "shell.glb",
-          "bytes": 4367136,
-          "triangles": 41840,
+          "bytes": 4367268,
+          "triangles": 41864,
           "simplifier": {
             "mode": "none",
             "error": null,
@@ -112,8 +112,8 @@
         {
           "level": 0,
           "path": "signage.glb",
-          "bytes": 252108,
-          "triangles": 132,
+          "bytes": 275744,
+          "triangles": 136,
           "simplifier": {
             "mode": "none",
             "error": null,
@@ -136,6 +136,7 @@
         "SIGN-exit-2",
         "SIGN-exit-3",
         "SIGN-exit-4",
+        "SIGN-exit-5",
         "SIGN-health",
         "SIGN-info-1",
         "SIGN-info-2",

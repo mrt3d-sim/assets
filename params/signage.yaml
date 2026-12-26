@@ -2,8 +2,8 @@
 # Frame of params/shell.yaml and dist/: metres, glTF frame, origin = platform centre on the B2 platform floor, +X north, +Y up,
 # +Z east; box inner faces x -256.5..142.9, z -9.7..9.7 (docs/specification.md "Frame and sources of the plan").
 # rotation_deg is about +Y; a sign faces (sin r, 0, cos r): 0 faces +Z, 180 faces -Z, 90 faces +X, -90 faces -X.
-# Letters, numerals and pictograms only, no words (layout v2): `badge` is one letter A-F, a numeral 1-2, the
-# station code "BHI", or "" for a pure pictogram; pictograms are original shapes in scripts/signage/render.ts.
+# Letters, numerals and pictograms, no words (layout v2) but on the sign over the side exit (`text`; owner, 26 December 2026): `badge` is one letter A-F,
+# a numeral 1-2, the station code "BHI", or "" for a pure pictogram; pictograms are original shapes in scripts/signage/render.ts.
 # Wall signs sit 0.02 m off the wall face; hung concourse signs at y 10.75 (concourse floor 8, ceiling from 11.1),
 # hung platform signs at y 2.95 (platform ceiling 3.4, its blades from 3.3). Sizes and positions are unpublished, so every sign carries
 # one `assumption`.
@@ -63,6 +63,9 @@ signs:
      assumption: "hung over the middle of the D/E connector mouth, Entrance E runs north, facing -Z; size unpublished"}
   - {id: SIGN-entrance-F, kind: entrance, badge: "F", width_m: 1.6, height_m: 0.6, position: [39.24, 10.75, 9.4], arrow: left, rotation_deg: 180,
      assumption: "hung over the Entrance F mouth (F-drop x 35..43.48) in the hall, facing -Z; the foot of its stair (x 43.5) lies north of the middle of the mouth; size unpublished"}
+  # Over the gates of the side exit (params/shell.yaml paid_area.side_exit), before the fence as the letters hang before their walls.
+  - {id: SIGN-exit-5, kind: exit, badge: "", text: "Keluar / Exit", width_m: 2.8, height_m: 0.6, position: [-3.75, 10.75, -6.9], arrow: ahead, rotation_deg: 0,
+     assumption: "hung over the middle of the side exit (x -5.85..-1.65), facing +Z, so read inside the paid area; from the passage one sees its plain back; size and position by eye"}
   # The way to the lift between D and E (owner 2026-12-25), beside the letters.
   - {id: SIGN-lift-3, kind: lift, badge: "", width_m: 1.2, height_m: 0.6, position: [-40.9, 10.75, 9.4], arrow: left, rotation_deg: 180,
      assumption: "hung beside the letter E over the D/E connector mouth, pointing north (+X) to LFT-2 (x -38.8); size and position unpublished"}

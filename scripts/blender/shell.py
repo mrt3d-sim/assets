@@ -641,12 +641,18 @@ def gate_groups(p: Params, g: Params) -> list[Rect]:
     return rects
 
 
+def side_exit_rect(p: Params) -> Rect:
+    """The opening in the side fence and the gates in it, which stand inside the paid area."""
+    q, fz = p["paid_area"]["side_exit"], p["paid_area"]["side_fence_z"]
+    return (q["x0"], q["x1"], fz, fz + q["depth"])
+
+
 def fence_runs(p: Params) -> list[tuple[str, float, float, float]]:
     """(axis, fixed coordinate, start, end) of each paid-area fence line: along X at side_fence_z between the gate
-    lines, along Z at each gate x wherever neither gates nor the ticket office stand up to the +Z box wall; no piece is shorter than the rail is wide."""
+    lines but for the side exit, along Z at each gate x wherever neither gates nor the ticket office stand up to the +Z box wall; no piece is shorter than the rail is wide."""
     g1, g2 = gate_line(p)
     fz, hz, office = p["paid_area"]["side_fence_z"], inner_z(p), p["gate_line"]["office_width"] / 2
-    runs = [("x", fz, g1["x"], g2["x"])]
+    runs = [("x", fz, a, b) for a, b in subtract((g1["x"], g2["x"]), [side_exit_rect(p)[:2]])]
     for g in (g1, g2):
         taken = [(r[2], r[3]) for r in gate_groups(p, g)] + [(-office, office)]
         runs += [("z", g["x"], a, b) for a, b in subtract((fz, hz), taken) if b - a > p["railings"]["rail_width"]]
@@ -654,18 +660,19 @@ def fence_runs(p: Params) -> list[tuple[str, float, float, float]]:
 
 
 def fences(p: Params) -> tuple[MeshData, MeshData]:
-    """Glass panels and stainless top rail (railings dims) along the paid-area fence runs. The X run's rail reaches
-    rail_width / 2 past its ends over the corners, the Z runs start short of side_fence_z, so no two parts overlap."""
+    """Glass panels and stainless top rail (railings dims) along the paid-area fence runs. The rail along X reaches
+    rail_width / 2 over the corners at the gate lines, the Z runs start short of side_fence_z, so no two parts overlap."""
     r = p["railings"]
     g, w = r["glass_thickness"] / 2, r["rail_width"] / 2
     y0 = p["levels"]["concourse_ffl"]
     under, top = y0 + r["height"] - r["rail_depth"], y0 + r["height"]
     fz = p["paid_area"]["side_fence_z"]
+    corners = [line["x"] for line in gate_line(p)]
     glass, rail = MeshData(), MeshData()
     for axis, c, a, b in fence_runs(p):
         if axis == "x":
             glass.extend(box(a, b, y0, under, c - g, c + g))
-            rail.extend(box(a - w, b + w, under, top, c - w, c + w))
+            rail.extend(box(a - w if a in corners else a, b + w if b in corners else b, under, top, c - w, c + w))
         else:
             ga, ra = (a + g, a + w) if abs(a - fz) < EPS else (a, a)
             glass.extend(box(c - g, c + g, y0, under, ga, b))
@@ -714,7 +721,7 @@ def check_rooms(p: Params) -> None:
 
 
 def gate_rects(p: Params) -> list[tuple[str, Rect]]:
-    return [(f"gates of {g['id']}", r) for g in gate_line(p) for r in gate_groups(p, g)]
+    return [(f"gates of {g['id']}", r) for g in gate_line(p) for r in gate_groups(p, g)] + [("gates of the side exit", side_exit_rect(p))]
 
 
 # ---------- columns ----------

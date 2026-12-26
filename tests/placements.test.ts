@@ -16,6 +16,7 @@ const shell = loadSourced(join(root, "params/shell.yaml")).plain as {
   facilities: (Footprint & { id: string; kind: string; level: string })[]; street_stairs: Footprint[]; tactile: { gap: number; depth: number };
   concourse: { public: Area[] }; entrances: { passage: Area[] }[];
   gate_line: { lanes: Record<Side, number>; wide: Side; lane_pitch: number; cabinet_reach: [number, number]; wide_length: number; office_width: number; office_outside: number; office_inside: number };
+  paid_area: { side_fence_z: number; side_exit: { x0: number; x1: number; depth: number } }; railings: { rail_width: number };
   columns: { thickness: number; across: number; pairs_between_gates: number; platform_margin: number }; platform: { length: number };
 };
 // Where a passage opens in a long wall of the hall.
@@ -67,6 +68,25 @@ test("both groups of gates of a line, flaps and leaves closed, fit beside the ti
       for (let i = 1; i < here.length; i++) assert.ok(here[i]!.span[0] >= here[i - 1]!.span[1] - 1e-6, `${gate} ${side}: closed parts overlap at z ${here[i]!.span[0]}`);
     }
   }
+});
+
+// Turned by 90 degrees one walks -Z: the lanes of a prop lie along X, its length along Z.
+test("the side exit: three gates and a wide one stand in the paid area and close the opening in the fence without a slit", async () => {
+  const { side_fence_z: fence, side_exit: exit } = shell.paid_area;
+  const cabinets = [];
+  for (const p of placements.props.filter((q) => /^ticket-gate/.test(q.id) && !q.anchor)) {
+    assert.equal(p.yaw, 90, `${p.id}: walks into the passage`);
+    const doc = await readGlb(join(root, `dist/props/${p.id}.lod0.glb`));
+    const { min, max } = getBounds(doc.getRoot().listNodes().find((n) => n.getName() === `${p.id}-body`)!);
+    for (let i = 0; i < (p.repeat?.count ?? 1); i++) {
+      const [x, z] = [p.position[0] + (p.repeat?.step[0] ?? 0) * i, p.position[2]];
+      cabinets.push({ id: p.id, x0: x + min[2], x1: x + max[2], z0: z - max[0], z1: z - min[0] });
+    }
+  }
+  assert.deepEqual(cabinets.map((c) => c.id), ["ticket-gate", "ticket-gate", "ticket-gate", "ticket-gate-wide"]);
+  for (const c of cabinets) assert.ok(c.z0 >= fence - shell.railings.rail_width / 2 - 1e-6 && c.z1 <= fence + exit.depth + 1e-6, `${c.id}: z ${c.z0}..${c.z1}`);
+  for (let i = 1; i < cabinets.length; i++) assert.ok(Math.abs(cabinets[i]!.x0 - cabinets[i - 1]!.x1 - 0.64) < 0.01, `lane ${i}: from x ${cabinets[i - 1]!.x1} to ${cabinets[i]!.x0}`);
+  for (const [name, inside] of [["south", exit.x0 - cabinets[0]!.x0], ["north", cabinets.at(-1)!.x1 - exit.x1]] as const) assert.ok(inside > 0.01 && inside < 0.03, `${name}: the fence ends ${inside} m inside the outer cabinet`);
 });
 
 // Props standing on a floor stay off every stair, escalator and lift footprint and its approach up to the end of the

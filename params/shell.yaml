@@ -631,12 +631,17 @@ kiosks:
   - {type: atm, x: 46.2, z: -9.7, rotation_deg: 0, assumption: "hall -Z wall north of the Entrance B mouth; pending owner site check"}
 
 # Paid area between the gate lines (GATE-1 / GATE-2 x): a glass fence (railings dims) along side_fence_z from GATE-1
-# to GATE-2, and in each gate line wherever neither gates nor the ticket office stand, from side_fence_z to the +Z box wall.
+# to GATE-2, open at side_exit, and in each gate line wherever neither gates nor the ticket office stand, from side_fence_z to the +Z box wall.
 paid_area:
   side_fence_z:
     value: -7.2
     unit: m-coord
     assumption: "paid-area side fence: a passage of 2 to 3 m stays free along the -Z wall, on the plan in the station; 2.5 m here; pending owner site check"
+  # A third way out, for leaving only: three gates and a wide one stand in the opening, turned so that one walks -Z into the free passage.
+  side_exit:
+    value: {x0: -5.83, x1: -1.67, depth: 2.0}
+    unit: m-coord
+    assumption: "the opening ends 2 cm inside the outer cabinets, so that no slit stays, and the gates reach this far into the paid area, none into the passage (tests/placements.test.ts); the owner chose its place in the middle of the fence on 26 December 2026, by eye, not from a site survey"
 
 # Each gate line, seen across the hall: gates, the ticket office, gates. A lane is the way between two cabinets, so n lanes take n + 1 of them, a
 # lane_pitch apart; the wide gate stands at the +Z end of its group. shell.py puts both groups against the office and raises when they do not fit

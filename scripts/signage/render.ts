@@ -16,12 +16,14 @@ export type SignKind =
   | "health"
   | "info";
 
-// Letters, numerals and pictograms only (no words): badge is one letter A-F, a numeral 1-2, the station code
+// Letters, numerals and pictograms, and words on one sign only: badge is one letter A-F, a numeral 1-2, the station code
 // "BHI", or empty for a pure pictogram.
 export interface Sign {
   id: string;
   kind: SignKind;
   badge: string;
+  /** Words between the pictogram and the arrow. */
+  text?: string;
   width_m: number;
   height_m: number;
   position: [number, number, number];
@@ -154,6 +156,7 @@ function body(sign: Sign, w: number, h: number): string {
     out += `<rect x="${bx}" y="${(h - size) / 2}" width="${size}" height="${size}" rx="${size * 0.12}" fill="${WHITE}"/>`;
     out += text(bx + size / 2, h / 2 + size * 0.34, size * 0.9, DARK, sign.badge, "middle");
   }
+  if (sign.text) out += text(x0 + pad * 2 + pic, h / 2 + h * 0.22, h * 0.62, WHITE, sign.text);
   if (dir) out += arrow(dir === "left" ? pad : w - pad - h * 0.5, h / 2, h, dir);
   return out;
 }
