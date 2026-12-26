@@ -43,7 +43,7 @@
     { label: "3 Vertical datum: middle-car rear end, track bed, platform edge", eye: [16.5, 1.0, -9.4], at: [20.5, 0.3, -5.5], fov: 60 },
     { label: "4 Concourse: GATE-1 line (x -34.8) from the paid side, between its gates the ticket office", eye: [-13, 10.1, -6.4], at: [-34.8, 8.9, -2], fov: 60 },
     { label: "5 ESC-P1 from the platform, through the opening it shares with STR-P1", eye: [-41.5, 1.8, -3.4], at: [-27, 4.2, -0.6], fov: 70 },
-    { label: "6 Platform: the benches back to back at the south end", eye: [-39.5, 1.7, 3.9], at: [-50, 1.2, 0], fov: 65 },
+    { label: "6 Platform: the row of benches at the south end", eye: [-39.5, 1.7, 3.9], at: [-49, 1.2, -2.5], fov: 65 },
     { label: "7 Entrance A: ESC-C1 and STR-C1 in the arm, from the drop (passage LED rows)", eye: [-132.8, 9.6, -21], at: [-153.8, 12, -22], fov: 65 },
     { label: "8 Street: Entrance A canopy and well from above", eye: [-144.8, 28, -38], at: [-160.8, 18, -22], fov: 50 },
     { label: "9 Platform: LFT-1 glazed shaft, front door facing -X, a second one +X", eye: [4.3, 1.7, 4.4], at: [6.9, 1.9, 0], fov: 70 },
@@ -326,9 +326,6 @@
 
     const bench = worldBox(placed["platform-bench"][0]), sign = worldBox(placed["sign-frame"][0]);
     const ceil = worldBox(node("SHELL-platform-ceiling"));
-    const benchSrc = placed["platform-bench"][0], inv = benchSrc.matrixWorld.clone().invert(), back = [];
-    benchSrc.traverse((o) => { if (o.isMesh) back.push(...worldVerts(o).filter((p) => p.y > 0.6).map((p) => p.applyMatrix4(inv))); });
-    out(`platform-bench backrest (y > 0.6, ${back.length} verts): mean local z ${f3(back.reduce((a, p) => a + p.z, 0) / back.length)} (front +Z expects backrest at -Z)`);
     out(`platform-bench: x ${f3(bench.min.x)}..${f3(bench.max.x)} y ${f3(bench.min.y)}..${f3(bench.max.y)} z ${f3(bench.min.z)}..${f3(bench.max.z)}`);
     out(`sign-frame: y ${f3(sign.min.y)}..${f3(sign.max.y)} (platform ceiling slab y ${f3(ceil.min.y)}..${f3(ceil.max.y)})`);
 

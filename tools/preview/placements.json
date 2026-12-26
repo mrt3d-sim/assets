@@ -176,38 +176,20 @@
     {
       "id": "platform-bench",
       "position": [
-        -51.35,
+        -56.5,
         0,
-        0.56
+        0
       ],
       "yaw": 0,
       "repeat": {
-        "count": 5,
+        "count": 4,
         "step": [
-          3.0,
+          5.0,
           0,
           0
         ]
       },
-      "_note": "South end of the platform, between the end wall and the south stairs: 5 benches at 3.0 m pitch (1.8 m bench + 1.2 m gap) on each side of the centreline, back to back (centre z 0.56, half depth 0.35), facing the east track; no wall between them (owner, 26 December 2026); assumption (plan of the second bake, not from a site survey)"
-    },
-    {
-      "id": "platform-bench",
-      "position": [
-        -51.35,
-        0,
-        -0.56
-      ],
-      "yaw": 180,
-      "repeat": {
-        "count": 5,
-        "step": [
-          3.0,
-          0,
-          0
-        ]
-      },
-      "_note": "South end of the platform, between the end wall and the south stairs: 5 benches at 3.0 m pitch (1.8 m bench + 1.2 m gap) on each side of the centreline, back to back (centre z -0.56, half depth 0.35), facing the west track; no wall between them (owner, 26 December 2026); assumption (plan of the second bake, not from a site survey)"
+      "_note": "South end of the platform, between the end wall and the south stairs: one row of 4 benches on the centreline at 5.0 m pitch (1.8 m bench + 3.2 m free floor); without a backrest each serves both sides (owner, 26 December 2026); by eye, assumption"
     },
     {
       "id": "sign-frame",
