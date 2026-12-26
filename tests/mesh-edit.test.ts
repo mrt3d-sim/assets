@@ -42,6 +42,19 @@ test("thicken_x closes the side sheet into a slab towards x = 0 and leaves the b
   }
 });
 
+test("an edit keeps the normals of a raw model, which take 8 bits", () => {
+  const d = doc();
+  const mesh = d.getRoot().listMeshes()[0]!;
+  const raw = mesh.listPrimitives()[0]!.getAttribute("NORMAL")!;
+  raw.setArray(Int8Array.from(raw.getArray()!, (c) => c * 127)).setNormalized(true);
+  const node = d.createNode().setTranslation([0, 1, 0]).setMesh(mesh);
+  d.createScene().addChild(node);
+  thickenX(d, { min_abs_x: 0.3, depth: 0.05 });
+  const normal = node.getMesh()!.listPrimitives()[0]!.getAttribute("NORMAL")!;
+  const lengths = Array.from({ length: normal.getCount() }, (_, v) => Math.hypot(...normal.getElement(v, [0, 0, 0])).toFixed(2));
+  assert.deepEqual(new Set(lengths), new Set(["1.00"]));
+});
+
 test("validateMeshEdits needs a note and a slab that stays on its side", () => {
   assert.deepEqual(validateMeshEdits({ note: "n", thicken_x: { min_abs_x: 0.3, depth: 0.03 } }), []);
   assert.equal(validateMeshEdits({ note: "", thicken_x: { min_abs_x: 0.3, depth: 0.4 } }).length, 2);

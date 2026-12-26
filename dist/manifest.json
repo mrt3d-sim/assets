@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 14940965,
+  "payloadBytes": 14946361,
   "assets": [
     {
       "id": "shell",
@@ -549,7 +549,7 @@
         {
           "level": 0,
           "path": "props/crowd-wheelchair.lod0.glb",
-          "bytes": 363512,
+          "bytes": 366428,
           "triangles": 1499,
           "simplifier": {
             "mode": "standard",
@@ -561,7 +561,7 @@
         {
           "level": 1,
           "path": "props/crowd-wheelchair.lod1.glb",
-          "bytes": 145756,
+          "bytes": 147444,
           "triangles": 629,
           "simplifier": {
             "mode": "standard",
@@ -573,7 +573,7 @@
         {
           "level": 2,
           "path": "props/crowd-wheelchair.lod2.glb",
-          "bytes": 45792,
+          "bytes": 46584,
           "triangles": 350,
           "simplifier": {
             "mode": "permissive",

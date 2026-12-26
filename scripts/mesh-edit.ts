@@ -2,7 +2,7 @@
 // the orientation and uniform fit (metres, front +Z, base y = 0, centred on X) and before the face-budget fit.
 // The raw GLB stays as generated; the manifest records `note`.
 import type { Accessor, Document, Node, Primitive } from "@gltf-transform/core";
-import { clearNodeTransform } from "@gltf-transform/functions";
+import { clearNodeTransform, dequantizePrimitive } from "@gltf-transform/functions";
 
 // Thicken single-sided sheets near the sides: every triangle whose three vertices lie at |x| >= min_abs_x is
 // closed into a slab `depth` deep towards x = 0 (a mirrored back face plus side walls along the sheet's open
@@ -36,6 +36,17 @@ const unit = (a: V3): V3 => {
   return [a[0] / l, a[1] / l, a[2] / l];
 };
 
+// Bakes every node transform into the geometry (top-down), so positions are in the fitted metre frame.
+function bakeTransforms(doc: Document): void {
+  // clearNodeTransform of gltf-transform 4.5.1 writes normals of 8 bits back as zero, so they are floats before it; meshopt packs them again.
+  doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives()).forEach((p) => dequantizePrimitive(p, { pattern: /^NORMAL$/ }));
+  const clear = (n: Node): void => {
+    clearNodeTransform(n);
+    n.listChildren().forEach(clear);
+  };
+  doc.getRoot().listScenes().forEach((s) => s.listChildren().forEach(clear));
+}
+
 // Appends vertices that copy `src` vertices' attributes, with POSITION and NORMAL overridden per new vertex.
 function appendVertices(prim: Primitive, src: number[], pos: V3[], nrm: V3[]): void {
   const base = (prim.getAttribute("POSITION") as Accessor).getCount();
@@ -56,12 +67,7 @@ function appendVertices(prim: Primitive, src: number[], pos: V3[], nrm: V3[]): v
 
 // Returns the number of triangles added over the whole document.
 export function thickenX(doc: Document, t: ThickenX): number {
-  // Bake every node transform into the geometry (top-down), so positions are in the fitted metre frame.
-  const clear = (n: Node): void => {
-    clearNodeTransform(n);
-    n.listChildren().forEach(clear);
-  };
-  doc.getRoot().listScenes().forEach((s) => s.listChildren().forEach(clear));
+  bakeTransforms(doc);
   let added = 0;
   for (const mesh of doc.getRoot().listMeshes()) {
     for (const prim of mesh.listPrimitives()) {
