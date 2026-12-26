@@ -1,4 +1,5 @@
-import { existsSync, readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Document, Texture } from "@gltf-transform/core";
 import { createIO } from "./lib/gltf.ts";
@@ -42,15 +43,49 @@ export function attachLightmaps(doc: Document, dir: string): string[] {
   return [...textures.keys()].sort();
 }
 
+/** A fingerprint of every part that has a place in a lightmap, and of the lamps. */
+function litParts(doc: Document): Map<string, string> {
+  const parts = new Map<string, string>();
+  for (const node of doc.getRoot().listNodes()) {
+    for (const prim of node.getMesh()?.listPrimitives() ?? []) {
+      const material = prim.getMaterial()?.getName();
+      if (!prim.getAttribute("TEXCOORD_1") && material !== "mat.led-strip") continue;
+      const hash = createHash("sha256").update(node.getWorldMatrix().join());
+      for (const accessor of [...prim.listAttributes(), prim.getIndices()]) hash.update(accessor?.getArray() ?? "");
+      parts.set(`${node.getName()} (${material})`, hash.digest("hex"));
+    }
+  }
+  return parts;
+}
+
+/**
+ * Gives a shell without light (`make dry-run`) that of the last bake: its extras, and its maps as PNG in `dir`, where attachLightmaps finds them. It fits only while
+ * nothing with a place in a lightmap and no lamp has changed, not by a bit. Glass and rails may.
+ */
+export function keepLight(lastBake: Document, fresh: Document, dir: string): void {
+  const [was, is] = [litParts(lastBake), litParts(fresh)];
+  const changed = [...new Set([...was.keys(), ...is.keys()])].filter((part) => was.get(part) !== is.get(part));
+  if (changed.length > 0) throw new Error(`only a new bake (make shell) fits: other than in the last one are ${changed.join(", ")}`);
+  const baked = new Map(lastBake.getRoot().listMaterials().map((m) => [m.getName(), m]));
+  for (const mat of fresh.getRoot().listMaterials()) {
+    const last = baked.get(mat.getName());
+    const image = last?.getOcclusionTexture()?.getImage();
+    if (!last || !image) continue;
+    mat.setExtras(last.getExtras());
+    writeFileSync(join(dir, `${(last.getExtras() as LightMapExtras).lightMap}.png`), image);
+  }
+}
+
 if (import.meta.main) {
-  const [glb, dir] = process.argv.slice(2);
+  const [glb, dir, lastBake] = process.argv.slice(2);
   if (!glb || !dir) {
-    console.error("usage: node scripts/lightmap.ts <shell.glb> <png-dir>");
+    console.error("usage: node scripts/lightmap.ts <shell.glb> <png-dir> [<shell.glb of the last bake, whose light to keep>]");
     process.exit(2);
   }
   try {
     const io = await createIO();
     const doc = await io.read(glb);
+    if (lastBake) keepLight(await io.read(lastBake), doc, dir);
     const names = attachLightmaps(doc, dir);
     if (names.length === 0) throw new Error(`${glb}: no material carries extras.lightMap`);
     await io.write(glb, doc);

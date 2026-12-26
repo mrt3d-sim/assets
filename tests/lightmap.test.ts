@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { Document } from "@gltf-transform/core";
 import { PNG } from "pngjs";
 import { readGlb } from "../scripts/lib/gltf.ts";
-import { attachLightmaps, type LightMapExtras } from "../scripts/lightmap.ts";
+import { attachLightmaps, keepLight, type LightMapExtras } from "../scripts/lightmap.ts";
 
 const DIST_SHELL = join(import.meta.dirname, "..", "dist/shell.glb");
 
@@ -42,6 +42,34 @@ test("attachLightmaps wires extras.lightMap PNG as occlusionTexture on TEXCOORD_
 test("attachLightmaps fails on a lightmapped primitive without TEXCOORD_1 or a missing PNG", () => {
   assert.throws(() => attachLightmaps(doc(false), pngDir()), /TEXCOORD_1/);
   assert.throws(() => attachLightmaps(doc(true), mkdtempSync(join(tmpdir(), "lightmap-"))), /missing baked lightmap/);
+});
+
+/** `doc` as a dry run leaves it: no light. With a fence and a lamp, which have no place in a lightmap. */
+function dry(fenceTo: number, lampTo = 1): Document {
+  const d = doc(true);
+  d.getRoot().listMaterials()[0]!.setExtras({ materialToken: "mat.floor" });
+  for (const [name, material, x] of [["SHELL-glass", "mat.psd-glass", fenceTo], ["SHELL-led-strips", "mat.led-strip", lampTo]] as const) {
+    const at = d.createAccessor().setType("VEC3").setArray(new Float32Array([0, 0, 0, x, 0, 0, 0, 1, 0])).setBuffer(d.getRoot().listBuffers()[0]!);
+    d.getRoot().listScenes()[0]!.addChild(d.createNode(name).setMesh(d.createMesh(name).addPrimitive(d.createPrimitive().setAttribute("POSITION", at).setMaterial(d.createMaterial(material)))));
+  }
+  return d;
+}
+
+test("keepLight gives a shell with another fence the maps of the last bake, and asks for a bake when a lit mesh or a lamp has changed", () => {
+  const last = dry(1);
+  last.getRoot().listMaterials()[0]!.setExtras(doc(true).getRoot().listMaterials()[0]!.getExtras());
+  attachLightmaps(last, pngDir());
+  const [fresh, dir] = [dry(0.5), mkdtempSync(join(tmpdir(), "keep-light-"))];
+  keepLight(last, fresh, dir);
+  assert.deepEqual(attachLightmaps(fresh, dir), ["lightmap-platform"]);
+  const [was, is] = [last, fresh].map((d) => d.getRoot().listMaterials()[0]!);
+  assert.deepEqual(is!.getOcclusionTexture()!.getImage(), was!.getOcclusionTexture()!.getImage());
+  assert.deepEqual(is!.getExtras(), was!.getExtras());
+
+  const longer = dry(1);
+  longer.getRoot().listMeshes()[0]!.listPrimitives()[0]!.getAttribute("TEXCOORD_1")!.setElement(1, [0.5, 0]);
+  assert.throws(() => keepLight(last, longer, dir), /make shell.*SHELL-floor/);
+  assert.throws(() => keepLight(last, dry(1, 2), dir), /make shell.*SHELL-led-strips/);
 });
 
 test("committed dist/shell.glb: every lightmapped material keeps materialToken and lightMapExposure", { skip: !existsSync(DIST_SHELL) }, async () => {
