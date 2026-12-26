@@ -63,11 +63,13 @@ function columns(level: "concourse" | "platform"): Rect[] {
     return [x - r, x + r, z - r, z + r];
   }));
 }
-/** The walls round the stairs of the platform: along both sides up to the columns, past the handrails and past the line where a column beside the front touches them, and across the end under the head. Only the front is open. */
+/** The walls round the stairs of the platform: along both sides, up to the columns, and across the end under the head. Only the front is open; there they end with the escalator or the handrails, or past the line where a column touches them. */
 const stairWalls: Rect[] = [["ESC-P1", "STR-P1"], ["ESC-P2", "STR-P2"], ["STR-P3"]].flatMap((ids) => {
   const group = units.filter((u) => ids.includes(u.id)), rects = group.map(footprint), face = (params.columns.across - params.columns.thickness) / 2;
-  const [x0, x1, z0, z1] = [0, 1, 2, 3].map((k) => Math[k % 2 ? "max" : "min"](...rects.map((r) => r[k]!))) as Rect, t = face - z1, front = params.stair.handrail_extension;
-  const [long, back]: [[number, number], Rect] = group[0]!.rotation_deg === 0 ? [[x0 - front, x1], [x1, x1 + t, -face, face]] : [[x0, x1 + front], [x0 - t, x0, -face, face]];
+  const [x0, x1, z0, z1] = [0, 1, 2, 3].map((k) => Math[k % 2 ? "max" : "min"](...rects.map((r) => r[k]!))) as Rect, t = face - z1, up = group[0]!.rotation_deg === 0 ? 1 : -1;
+  const foot = Math.min(...group.map((u) => up * u.x - u.length / 2 - (u.kind === "stair" ? params.stair.handrail_extension : 0)));
+  const front = Math.min(foot, ...columns("platform").map(([a, b]) => (up * (a + b) - t) / 2).filter((x) => x < foot && foot < x + params.columns.thickness / 2));
+  const [long, back]: [[number, number], Rect] = up === 1 ? [[front, x1], [x1, x1 + t, -face, face]] : [[x0, -front], [x0 - t, x0, -face, face]];
   return [[...long, -face, z0], [...long, z1, face], back] as Rect[];
 });
 const platformFloor: Rect = [-params.platform.length / 2, params.platform.length / 2, -params.platform.width / 2, params.platform.width / 2];
@@ -119,13 +121,13 @@ test("every stair and escalator has 2.5 m of free floor before its foot and behi
   }
 });
 
-test("the platform lift has 2.3 m of free floor before every door on both floors", () => {
+test("the platform lift has 2.3 m of free floor before every door between the stair walls, and 2.5 m on the concourse", () => {
   const lift = units.find((u) => u.id === "LFT-1")!;
   const others = units.filter((u) => u.level === "platform" && u.id !== lift.id).map(footprint);
   for (const side of lift.doors === "both" ? [1, -1] : [1]) {
-    const room = turned(lift, -lift.length / 2, lift.length / 2, ...([side * (lift.width / 2), side * (lift.width / 2 + 2.3)].sort((a, b) => a - b) as [number, number]));
-    assert.ok(free(room, [platformFloor], [...others, ...columns("platform"), ...stairWalls]), `platform, side ${side}`);
-    assert.ok(free(room, concourse, [...onConcourse, ...others]), `concourse, side ${side}`);
+    const before = (m: number): Rect => turned(lift, -lift.length / 2, lift.length / 2, ...([side * (lift.width / 2), side * (lift.width / 2 + m)].sort((a, b) => a - b) as [number, number]));
+    assert.ok(free(before(2.3), [platformFloor], [...others, ...columns("platform"), ...stairWalls]), `platform, side ${side}`);
+    assert.ok(free(before(2.5), concourse, [...onConcourse, ...others]), `concourse, side ${side}`);
   }
 });
 

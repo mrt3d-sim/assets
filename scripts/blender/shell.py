@@ -1200,8 +1200,8 @@ def led_strips(p: Params) -> MeshData:
     hall, m = hall_rect(p), led["room_margin"]
     for wall, into in ((hall[0], 1), (hall[1], -1)):
         beside = [r for r in [room_rect(r) for r, _ in rooms(p)] + public_rects(p) if r != hall and min(abs(r[0] - wall), abs(r[1] - wall)) < EPS]
-        deep = max(r[1] - r[0] for r in beside if contains(hall, r))
-        for z0, z1 in subtract(hall[2:], [r[2:] for r in beside]):
+        deep = max((r[1] - r[0] for r in beside if contains(hall, r)), default=0)  # without a room there is no niche
+        for z0, z1 in subtract(hall[2:], [r[2:] for r in beside]) if deep else []:
             if z1 - z0 >= led["niche_min"] and not any(z0 < zc < z1 for zc in led["concourse_rows_z"]):
                 zc = (z0 + z1) / 2
                 out.extend(box(*sorted((wall + into * m, wall + into * (deep - m))), hall_ceiling_y(p) - led["depth"], hall_ceiling_y(p), zc - led["width"] / 2, zc + led["width"] / 2))
