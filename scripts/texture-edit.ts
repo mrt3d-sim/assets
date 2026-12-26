@@ -113,13 +113,13 @@ export function applyTextureEdits(e: TextureEdits): Transform {
 }
 
 // bake.py shrinks the faces that nobody should see to one square of a quarter texel. All of them are baked into it and the last one decides its
-// light: that of the world if it looks out of the model, black if it lies against something solid, as in the bake of 25 December 2026. The floor
-// views do show one of those faces, the outer edge of the slab. This is the light of the bake before, for each unit of its exposure (16). Not for
-// the platform: its hidden faces have been black in every bake.
-const HIDDEN_LIGHT = [178 / 16, 183 / 16, 191 / 16];
+// light: that of the world if it looks out of the model, black if it lies against something solid. The floor views do show some of those faces: the
+// outer edge of the slab, the outer sides of the track beds. These are the lights of the last bake in which each square was not black, for each
+// unit of its exposure (12.8): of the concourse 26 December 2026, of the platform the 25th.
+const HIDDEN_LIGHT = { "lightmap-concourse": [147 / 12.8, 150 / 12.8, 153 / 12.8], "lightmap-platform": [47 / 12.8, 48 / 12.8, 48 / 12.8] };
 const HIDDEN_MARGIN = 4; // a card reads one texel beside the square, and that texel's block of 4 x 4 reaches at most 3 further
 
-export function lightHiddenFaces(lightmap: string): Transform {
+export function lightHiddenFaces(lightmap: keyof typeof HIDDEN_LIGHT): Transform {
   return async (doc: Document): Promise<void> => {
     const tex = doc.getRoot().listTextures().find((t) => t.getName() === lightmap);
     const img = tex?.getImage();
@@ -129,7 +129,7 @@ export function lightHiddenFaces(lightmap: string): Transform {
     const us: number[] = [];
     const vs: number[] = [];
     const exposure = Number(doc.getRoot().listMaterials().find((m) => m.getOcclusionTexture() === tex)?.getExtras().lightMapExposure);
-    const light = [...HIDDEN_LIGHT.map((v) => Math.round(v * exposure)), 255];
+    const light = [...HIDDEN_LIGHT[lightmap].map((v) => Math.round(v * exposure)), 255];
     for (const prim of doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives())) {
       if (prim.getMaterial()?.getOcclusionTexture() !== tex) continue;
       const [pos, uv, idx] = [prim.getAttribute("POSITION")!, prim.getAttribute("TEXCOORD_1")!, prim.getIndices()!];

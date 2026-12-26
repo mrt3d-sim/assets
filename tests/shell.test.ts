@@ -996,12 +996,13 @@ test("stairs: footprints and approaches clear of facilities, walls, rooms, kiosk
     "import shell",
     `p = json.load(open(${JSON.stringify(json)}))`,
     "a, b = shell.public_and_passage_walls(p)",
-    "print('STAIRS ' + json.dumps({'concourse': a + b + [[x0, x1, *zs] for side, zs in zip((-1, 1), shell.box_shell(p)) for x0, x1 in shell.subtract(shell.outer_x(p, 'concourse'), [(m0, m1) for sd, m0, m1 in shell.passage_mouths(p) if sd == side])] + [r for _, r in shell.item_rects(p)], 'platform': []}))",
+    "print('STAIRS ' + json.dumps({'concourse': a + b + [[x0, x1, *zs] for side, zs in zip((-1, 1), shell.box_shell(p)) for x0, x1 in shell.subtract(shell.outer_x(p, 'concourse'), [(m0, m1) for sd, m0, m1 in shell.passage_mouths(p) if sd == side])] + [r for _, r in shell.item_rects(p)], 'platform': [r for o, i in shell.stair_walls(p) for r in ([*o[:3], i[2]], [*o[:2], i[3], o[3]], [o[0], i[0], *i[2:]], [i[1], o[1], *i[2:]])]}))",
   ].join("\n");
   const out = await run(blender, ["-b", "--factory-startup", "--python-exit-code", "1", "--python-expr", expr], root, 240_000);
   const obstacles = JSON.parse(out.split("\n").find((l) => l.startsWith("STAIRS "))!.slice(7)) as Record<string, [number, number, number, number][]>;
   const reach = params.tactile.gap + params.tactile.depth;
   const hit = (a: number[], b: number[]) => Math.min(a[1]!, b[1]!) - Math.max(a[0]!, b[0]!) > 1e-6 && Math.min(a[3]!, b[3]!) - Math.max(a[2]!, b[2]!) > 1e-6;
+  assert.equal(obstacles.platform!.length, 12, "two sides, an end and an open front round each group of the platform");
   // The floor before the foot and behind the head; the head comes up on another floor than the walls and rooms round the foot.
   const rectOf = (f: { x: number; z: number; length: number; width: number; rotation_deg: number }, foot = 0, head = foot) => {
     const [a, b] = [frame(f).at(-f.length / 2 - foot, 0, -f.width / 2), frame(f).at(f.length / 2 + head, 0, f.width / 2)];
@@ -1145,9 +1146,9 @@ function lightmappedMaterials(doc: Document): Map<Material, string> {
 
 // Bake grain: RMS (8-bit) of texel minus its 3x3 mean over lit texels whose 5x5 neighbourhood is lit and
 // whose 3x3 mean is within 3 of the 9x9 mean (flat, no edges). Beside a thin lamp the two means are often alike too, and the few hundred
-// texels there outweighed all grain, so a texel counts with 10 at most. Concourse and platform now 0.66 / 0.70, before 25 December 2026
+// texels there outweighed all grain, so a texel counts with 10 at most. Concourse and platform now 0.55 / 0.47, before 25 December 2026
 // 1.13 / 1.37, without the denoiser 4.9 / 6.0.
-const GRAIN_MAX = 0.9;
+const GRAIN_MAX = 0.7;
 function grainRms(pngPath: string): number {
   const png = PNG.sync.read(readFileSync(pngPath));
   const { width: w, height: h } = png;
@@ -1266,12 +1267,12 @@ function lightmapPxPerMetre(doc: Document, name: string, size: number): number[]
 const COLLAPSED_UV = 5e-4; // ~1 px at 2048: the 1e-4 collapse square after the pack's rescale
 
 const MIN_PX_PER_M = 7;
-// The light of 26 December 2026 measures passage walls 1.02 / 3.73, concourse walls 1.83 / 4.40. When a row of texels that lies in the ceiling but for a
-// strip counts as wall, the grain of the concourse walls is 2.02. Mottle also counts real light falloff: almost half of it is that of the lamps in the
-// rooms at both ends of the hall. The stained first try of the second bake fails both bounds (2.36 / 3.09 and 4.74 / 4.68), the layout v2 bake that
-// on grain on both, and the density bound above is the guard on the cause.
-const WALL_GRAIN_MAX = 1.9;
-const WALL_MOTTLE_MAX = 4.6;
+// The light of 26 December 2026 measures passage walls 1.04 / 3.74, concourse walls 1.59 / 4.07. When the texels inside another part that have light on
+// all sides count as wall, the concourse walls have 1.83 / 4.40; with the row that lies in the ceiling but for a strip their grain is 2.02. Mottle also
+// counts real light falloff: almost half of it is that of the lamps in the rooms at both ends of the hall. The stained first try of the second bake
+// fails both bounds (2.36 / 3.09 and 4.74 / 4.68), the layout v2 bake that on grain on both, and the density bound above is the guard on the cause.
+const WALL_GRAIN_MAX = 1.7;
+const WALL_MOTTLE_MAX = 4.3;
 
 test("lightmap: >= 7 px/m on every visible face", { skip: noShell }, async () => {
   const doc = await readGlb(SHELL);

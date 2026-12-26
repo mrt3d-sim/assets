@@ -187,19 +187,24 @@ def face_texels(objects: list[bpy.types.Object], size: int) -> tuple[np.ndarray,
 
 
 def free_texels(face: np.ndarray, places: np.ndarray, light: np.ndarray) -> np.ndarray:
-    """The texels `face` without those that lie inside another part, like the top of a wall in the ceiling or the floor under a stair. Those have no light,
-    or little where a strip of the texel is free: then the way from the centre to the next one goes out through the back of a surface."""
+    """The texels `face` without those whose centre lies inside another part, like the top of a wall in the ceiling, or the floor under a stair or a thin
+    wall. Those have no light, or little where a strip of the texel is free: then the way from the centre to the next one goes out through the back of a surface."""
+    corners, polygons = [], []
+    for obj in bpy.context.scene.objects:
+        if obj.type == "MESH":
+            polygons += [[len(corners) + i for i in poly.vertices] for poly in obj.data.polygons]
+            corners += [obj.matrix_world @ v.co for v in obj.data.vertices]
+    tree = BVHTree.FromPolygons(corners, polygons)
     free = face & (light > 0)
-    inner = free.copy()
-    for axis in (0, 1):
-        inner &= np.roll(free, 1, axis) & np.roll(free, -1, axis)
-    for texel in np.argwhere(free & ~inner & ~np.isnan(places[..., 0, 0])):
-        here, looks = places[tuple(texel)].astype(np.float64)
-        for way in ((0, 1), (0, -1), (1, 0), (-1, 0)):
-            forth = places[tuple((texel + way) % len(face))][0] - here
-            ahead = None if np.isnan(forth[0]) else compat.ray_hit(tuple(here + looks * 0.002), tuple(forth), float(np.linalg.norm(forth)))
-            if ahead is not None and np.dot(ahead, forth) > 0:
-                free[tuple(texel)] = False
+    for row, column in np.argwhere(free & ~np.isnan(places[..., 0, 0])):
+        here, looks = places[row, column].astype(np.float64)
+        start = Vector(here + looks * 0.002)
+        for down, right in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+            forth = Vector(places[(row + down) % len(face), (column + right) % len(face), 0] - here)
+            ahead = None if np.isnan(forth.x) else tree.ray_cast(start, forth, forth.length)[1]
+            if ahead is not None and ahead.dot(forth) > 0:
+                free[row, column] = False
+                break
     return free
 
 

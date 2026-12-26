@@ -600,7 +600,7 @@ export async function optimizeAsset(
   const match = c.instance ? new RegExp(c.instance.match) : null;
   const names = doc.getRoot().listNodes().map((n) => n.getName());
   if (opts.textureEdits) await doc.transform(applyTextureEdits(opts.textureEdits));
-  if (cls === "shell") await doc.transform(lightHiddenFaces("lightmap-concourse"), zeroUnreadMetres);
+  if (cls === "shell") await doc.transform(lightHiddenFaces("lightmap-concourse"), lightHiddenFaces("lightmap-platform"), zeroUnreadMetres);
 
   if (c.dedup) await doc.transform(dedup({ keepUniqueNames: true }));
   if (c.weld) await doc.transform(weld());
