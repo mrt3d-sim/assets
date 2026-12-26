@@ -143,12 +143,12 @@ below the colour textures; it is set only where a comparison showed no differenc
 - `signage.glb`: textured `SIGN-*` planes (KTX2 textures).
 - `props/<id>.lod0.glb`, `.lod1.glb`, `.lod2.glb`: per-prop LODs (bench (available, not placed in the preview), escalator, escalator-concourse, lift,
   lift-street, psd-panel, ratangga-head (composite: scripted body + nose), ratangga-middle, sign-frame, ticket-gate, ticket-gate-wide; Tripo Studio: tvm, waste-bin, planter, service-booth, extinguisher-cabinet, platform-bench (preview: a row on each side of the platform's centreline, back to back), and the crowd figures
-  crowd-office, crowd-hijab, crowd-student, crowd-elder, crowd-casual, crowd-woman-casual, crowd-wheelchair, which the viewer instances and the preview does not place).
+  crowd-office, crowd-hijab, crowd-student, crowd-elder, crowd-casual, crowd-woman-casual, crowd-wheelchair, which the viewer instances and the preview does not place;
+  all but the last know their body parts, `_PART`, so that they can walk without a skeleton).
 - `splash-light.lottie`, `splash-dark.lottie`: dotLottie splash, 480x480, 30 fps, drawn from the original "MRT3D Sim"
   project mark (wordmark from Archivo SemiBold outlines plus a simplified train front; no MRT Jakarta logo). Same
   geometry and timing; colours per the project identity: light ink `#161C1B` + accent `#086A71`, dark `#E5ECE9` + `#5BC4C9`.
-  The app picks the variant by resolved theme. The dashboard plays it at its start and the `viewer` on its loading screen, each
-  from its own copy; the landing page has no splash.
+  No app plays them since December 2026: `viewer` and `dashboard` draw the same picture as SVG, moved by CSS, and need no player.
 - `brand/logo-light.png`, `brand/logo-dark.png` (+ `.svg`, `.provenance.json`): the header project mark for light and
   dark grounds in the same colour sets, built by `make logo` (not listed in the manifest). Provenance records variant,
   colours, generator, font URL, font licence and the PNG sha256.
