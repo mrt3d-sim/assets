@@ -22,7 +22,7 @@ it is a build step. See how the parts fit together on the [mrt3d-sim organisatio
 Renders of the scripted output (the preview page below, plain three.js):
 
 ![Bundaran HI platform level: thick round columns under a ceiling of blades, an escalator and a stair rising to the
-concourse behind two directional signs, and a yellow safety line along the platform edge](docs/media/station-platform.png)
+concourse between two walls and behind two directional signs, and a yellow safety line along the platform edge](docs/media/station-platform.png)
 
 ![Inside a scripted Ratangga car stopped at the platform: bench seats, grab poles and rails, ceiling light strips,
 door displays reading "Bundaran HI", and open doors onto the platform](docs/media/train-interior.png)
@@ -156,7 +156,7 @@ below the colour textures; it is set only where a comparison showed no differenc
 - `simplify.json`, `scale.json`: per-output simplifier records and per-Tripo3D-prop uniform scale (whole Tripo3D props only;
   a composite's nose scale is in its manifest `parts.nose.uniformScale`), written by
   `make optimize` and read into the manifest (not listed in it).
-- `manifest.json`: the contract below. Current payload: 14.9 MB of the 40 MB budget, see `payloadBytes` in the manifest (shell with its two lightmaps 4.3 MB, Tripo3D bench 0.9 MB).
+- `manifest.json`: the contract below. Current payload: 14.9 MB of the 40 MB budget, see `payloadBytes` in the manifest (shell with its two lightmaps 4.4 MB, Tripo3D bench 0.9 MB).
 
 ## Specification
 

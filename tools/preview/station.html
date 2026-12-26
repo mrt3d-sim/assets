@@ -270,7 +270,7 @@
       for (let i = 0; i < count; i++) {
         const g = i === 0 ? src : src.clone(true);
         g.position.set(p.position[0] + step[0] * i, p.position[1] + step[1] * i, p.position[2] + step[2] * i);
-        g.rotation.y = THREE.MathUtils.degToRad(p.yaw);
+        g.rotation.set(0, THREE.MathUtils.degToRad(p.yaw), 0); // not .y alone: a clone of a piece turned by 180° has x and z at -π
         scene.add(g);
         placed[p.id].push(g);
       }
