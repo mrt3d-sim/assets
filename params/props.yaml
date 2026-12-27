@@ -771,7 +771,7 @@ props:
       assumption: "sides of the rounded handrail cross-section"
     handrail_arc_segments:
       value: 24
-      assumption: "segments per semicircular newel end (owner, platform batch A7.10: about 22); even, so the glass edge meets the arc vertices. With 22 the simplified LOD2 ends 5.04 mm short of the budget length, over scripted_lod_tolerance_m"
+      assumption: "segments per semicircular newel end (owner, platform batch A7.10: about 22); even, so the glass edge meets the arc vertices. With 22 and the LOD ratios of the prop class the LOD2 ended 5.04 mm short of the budget length, over scripted_lod_tolerance_m"
     handrail_texture_repeat:
       value: 0.25
       unit: m

@@ -133,7 +133,8 @@ rects; the raw model is never changed and the manifest records the edit under `p
 `mesh_edits` (`scripts/mesh-edit.ts`) change geometry the same way, after the uniform fit: `thicken_x` closes
 single-sided sheets at |x| >= `min_abs_x` into `depth`-deep slabs towards x = 0 (crowd-wheelchair rear wheels).
 `config/optimize.yaml` `propOverrides.<id>` may also set `simplify.ratios` (one per LOD) for a prop's own LOD targets:
-the seven crowd figures aim at 1,500 / 600 / 200 triangles with textures of at most 512 / 256 / 128 px.
+the seven crowd figures aim at 1,500 / 600 / 200 triangles with textures of at most 512 / 256 / 128 px; the two escalators keep
+85 and 80 % of theirs on LOD 1 and 2, because with less the handrail comes out of its side panel.
 Material maps (roughness, metalness, occlusion) use the small texture format ETC1S, except on the service booth, the waste bin, the
 wheelchair figure and the lightmaps of the shell. `textures.mapMaxSize` caps the material maps, and on some props the normal maps too,
 below the colour textures; it is set only where a comparison showed no difference.
@@ -157,7 +158,7 @@ below the colour textures; it is set only where a comparison showed no differenc
 - `simplify.json`, `scale.json`: per-output simplifier records and per-Tripo3D-prop uniform scale (whole Tripo3D props only;
   a composite's nose scale is in its manifest `parts.nose.uniformScale`), written by
   `make optimize` and read into the manifest (not listed in it).
-- `manifest.json`: the contract below. Current payload: 14.0 MB of the 40 MB budget, see `payloadBytes` in the manifest (shell with its two lightmaps 4.4 MB; the older Tripo3D `bench`, which no app loads and the tests use as their sample, 1.3 MB).
+- `manifest.json`: the contract below. Current payload: 14.2 MB of the 40 MB budget, see `payloadBytes` in the manifest (shell with its two lightmaps 4.4 MB; the older Tripo3D `bench`, which no app loads and the tests use as their sample, 1.3 MB).
 
 ## Specification
 

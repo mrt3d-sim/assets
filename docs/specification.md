@@ -324,7 +324,8 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   door_opening / 2): translating a leaf by it opens it. Leaves run in front of the jambs and the fixed glass, so
   they slide without touching any part.
 - Scripted props never use Permissive simplification (`config/optimize.yaml` `scriptedPermissiveLods: []`), and
-  `make budget` checks their LOD1/LOD2 size too, within `scripted_lod_tolerance_m` (5 mm).
+  `make budget` checks their LOD1/LOD2 size too, within `scripted_lod_tolerance_m` (5 mm). What this page says of the escalators
+  holds on every LOD; only points of the round bends and ends are left out on LOD1/LOD2 (`tests/scripted.test.ts`).
 
 ## Ratangga cars
 

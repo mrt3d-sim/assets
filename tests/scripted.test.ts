@@ -321,8 +321,8 @@ function assertLeavesSlideClear(doc: Document): void {
 }
 
 // One line for everything: level, a bend, the incline, the same bend back, level. The steps move along it; skirts, glass, brushes and handrails stand
-// over it, each at a height of its own. `tol` in metres: the finished files are quantised.
-function assertEscalator(doc: Document, id: string, tol: number): void {
+// over it, each at a height of its own. `tol` in metres: the finished files are quantised. LOD1 and LOD2 may leave out points of a bend, but nothing else.
+function assertEscalator(doc: Document, id: string, tol: number, lod = 0): void {
   const p = propParams(loadScriptedProps(root), id) as Record<string, number>;
   const [sx, sy, sz] = budget.props[id]!.size;
   const [rise, inner, comb, depth, deck] = [sy - p.balustrade_height!, sz / 2 - p.skirt_width!, sx / 2 - p.comb_setback!, p.step_depth!, p.deck_height!];
@@ -390,7 +390,7 @@ function assertEscalator(doc: Document, id: string, tol: number): void {
   // Skirts, brushes, glass and both runs of the handrail over every point of the bends.
   const [top, back] = [p.balustrade_height! - p.handrail_height! / 2, deck / 2];
   const [body, rails] = [nodeVerts(doc, `${id}-body`), nodeVerts(doc, `${id}-handrails`)];
-  for (const [part, verts, heights] of [["body", body, [deck, p.tread_height! + p.brush_height!]], ["balustrades", nodeVerts(doc, `${id}-balustrades`), [deck, top]], ["handrails", rails, [top, back]]] as const) {
+  if (lod === 0) for (const [part, verts, heights] of [["body", body, [deck, p.tread_height! + p.brush_height!]], ["balustrades", nodeVerts(doc, `${id}-balustrades`), [deck, top]], ["handrails", rails, [top, back]]] as const) {
     for (const [x, y] of [...lower, ...upper]) for (const h of heights) assert.ok(verts.some((v) => Math.abs(v[0] - x) <= tol && Math.abs(v[1] - y - h) <= tol), `${id}-${part}: nothing ${h} m over the bend at x ${x}`);
   }
   const bodyColour = prim("body").getAttribute("COLOR_0")!;
@@ -417,12 +417,29 @@ function assertEscalator(doc: Document, id: string, tol: number): void {
   near(Math.max(...rails.map(([, y]) => y)), sy, "top of the handrail");
   const run = rails.filter(([x]) => Math.abs(x) < sx / 2 - 1).map(([x, y]) => y - floorAt(x));
   assert.ok(run.every((h) => Math.abs(h - top) <= hh / cos + tol || (h >= -tol && h <= deck + tol)), `${id}: the handrail runs over the line or in the side panel`);
+  // Between the points too: the highest face of a part over x, z, below `limit`.
+  const faces = (part: string, verts: [number, number, number][]) => {
+    const index = prim(part).getIndices()!;
+    const corner = (i: number) => verts[index.getScalar(i)]!;
+    return Array.from({ length: index.getCount() / 3 }, (_, t) => [corner(3 * t), corner(3 * t + 1), corner(3 * t + 2)] as const);
+  };
+  const highest = (tris: ReturnType<typeof faces>, x: number, z: number, limit: number): number => Math.max(...tris.map(([a, b, c]) => {
+    const d = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]);
+    const [u, v] = [((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / d, ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / d];
+    const y = u * a[1] + v * b[1] + (1 - u - v) * c[1];
+    return u >= 0 && v >= 0 && u + v <= 1 && y < limit ? y : -Infinity;
+  }));
+  const [railFaces, bodyFaces] = [faces("handrails", rails), faces("body", body)];
+  for (const z of [-1, 1].map((side) => side * (sz / 2 - p.skirt_width! / 2))) for (let x = 1 - sx / 2; x <= sx / 2 - 1; x += 0.05) {
+    const out = highest(railFaces, x, z, floorAt(x) + top / 2) - highest(bodyFaces, x, z, Infinity);
+    assert.ok(out < 0 && out > -deck, `${id} LOD${lod}: the way back of the handrail is ${(1000 * out).toFixed(1)} mm over the side panel at x ${x.toFixed(2)}`);
+  }
   const xs = rails.map(([x]) => x);
   near(Math.min(...xs), -sx / 2, "lower end of the handrail"), near(Math.max(...xs), sx / 2, "upper end of the handrail");
   const [segments, radius] = [p.handrail_arc_segments!, (top - back) / 2];
   const cx = sx / 2 - radius - hh / Math.cos(Math.PI / (2 * segments));
   const outline = rails.filter(([x, y, z]) => Math.abs(z - sz / 2 + p.skirt_width! / 2) <= tol && x > cx - 0.01 && Math.hypot(x - cx, y - rise - (top + back) / 2) > radius);
-  assert.equal(new Set(outline.map(([, y]) => Math.round(y * 1000))).size, segments + 1, `${id}: ${segments} segments round the end`);
+  if (lod === 0) assert.equal(new Set(outline.map(([, y]) => Math.round(y * 1000))).size, segments + 1, `${id}: ${segments} segments round the end`);
   // Scrolling handrail: own material and UVs (U = metres along the loop x uPerMetre), extras for the viewer.
   const node = doc.getRoot().listNodes().find((x) => x.getName() === `${id}-handrails`)!;
   assert.deepEqual(node.getExtras(), { materialToken: "mat.handrail-rubber", scrollAxis: "u", speedMatchesSteps: true, uPerMetre: 1 / p.handrail_texture_repeat! });
@@ -684,9 +701,11 @@ test("the finished platform bench has the shape of the real one in every LOD", a
   for (const lod of [0, 1, 2]) assertBench(await readGlb(join(root, `dist/props/platform-bench.lod${lod}.glb`)));
 });
 
-test("the finished escalators: one line for steps, skirts, glass, brushes and handrails, no gap between the steps", async () => {
-  for (const id of ["escalator", "escalator-concourse"]) assertEscalator(await readGlb(join(root, `dist/props/${id}.lod0.glb`)), id, 1.5e-3);
-});
+for (const id of ["escalator", "escalator-concourse"]) for (const lod of [0, 1, 2]) {
+  test(`the finished ${id}, LOD${lod}: one line for steps, skirts, glass, brushes and handrails, no gap between the steps`, async () => {
+    assertEscalator(await readGlb(join(root, `dist/props/${id}.lod${lod}.glb`)), id, 1.5e-3, lod);
+  });
+}
 
 test("committed escalator LODs keep handrails and balustrades over both landings at full height (review I-4)", async () => {
   for (const id of ["escalator", "escalator-concourse"]) {

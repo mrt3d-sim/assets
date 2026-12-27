@@ -56,14 +56,14 @@
   "props/escalator.lod1.glb": {
     "mode": "standard",
     "error": 0.02,
-    "target": 2656,
-    "reached": 2680
+    "target": 4515,
+    "reached": 4518
   },
   "props/escalator.lod2.glb": {
     "mode": "standard",
     "error": 0.02,
-    "target": 1062,
-    "reached": 1285
+    "target": 4249,
+    "reached": 4255
   },
   "props/escalator-concourse.lod0.glb": {
     "mode": "none",
@@ -74,14 +74,14 @@
   "props/escalator-concourse.lod1.glb": {
     "mode": "standard",
     "error": 0.02,
-    "target": 2656,
-    "reached": 2680
+    "target": 4515,
+    "reached": 4519
   },
   "props/escalator-concourse.lod2.glb": {
     "mode": "standard",
     "error": 0.02,
-    "target": 1062,
-    "reached": 1285
+    "target": 4249,
+    "reached": 4255
   },
   "props/lift.lod0.glb": {
     "mode": "none",
