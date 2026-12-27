@@ -56,10 +56,13 @@ export const COMPOSE_SCRIPT = "scripts/compose.ts";
 
 // Ratangga cars get params/props.yaml `ratangga` (shared cross-section, doors, livery) merged under their entry.
 export const CAR_PROPS = ["ratangga-middle", "ratangga-head"];
+const ESCALATOR_COLOURS = ["plate", "rail", "tread", "riser", "line", "brush", "lamp", "glow"];
 const LIVERY = ["stripe", "window_band", "glass", "door", "skirt", "cab_upper", "cab_lower", "headlight"];
 
 const num = (p: Params, k: string): number => (typeof p[k] === "number" ? (p[k] as number) : Number.NaN);
 const near = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-9;
+const isHex = (v: unknown): boolean => typeof v === "string" && /^#[0-9A-Fa-f]{6}$/.test(v);
+const isFinish = (v: unknown): boolean => Array.isArray(v) && v.length === 2 && v.every((n) => typeof n === "number" && n >= 0 && n <= 1);
 
 function common(p: Params, numbers: string[], integers: string[], materials: string[]): string[] {
   const e: string[] = [];
@@ -157,12 +160,16 @@ function ticketGateWide(p: Params, size: Size, shell: ShellLinks, ctx: Context):
 function escalator(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
   if (p.level !== "platform" && p.level !== "concourse") return [`level must be platform or concourse, got ${JSON.stringify(p.level)}`];
   const level = p.level;
-  const keys = ["balustrade_height", "incline_deg", "max_incline_deg", "standard_incline_deg", "max_rise_above_standard", "min_landing", "truss_depth", "deck_height", "skirt_width", "step_depth", "plate_thickness", "glass_thickness", "handrail_height", "handrail_width", "handrail_texture_repeat"];
-  const e = common(p, [...keys, "handrail_texture_contrast", "handrail_texture_grain"], ["handrail_segments", "handrail_arc_segments", "handrail_texture_px", "handrail_texture_ribs", "handrail_texture_seed"], ["material_truss", "material_steps", "material_glass", "material_handrail"]);
+  const keys = ["balustrade_height", "incline_deg", "max_incline_deg", "standard_incline_deg", "max_rise_above_standard", "min_landing", "bend_radius", "truss_depth", "deck_height", "skirt_width", "step_depth", "tread_height", "line_back", "line_side", "rib_pitch", "comb_setback", "comb_depth", "comb_tip", "comb_glow", "plate_thickness", "lamp_width", "lamp_height", "lamp_depth", "lamp_emission", "rail_start", "rail_height", "rail_depth", "brush_height", "brush_thickness", "brush_reach", "glass_thickness", "handrail_height", "handrail_width", "handrail_texture_repeat"];
+  const e = common(p, [...keys, "rib_groove", "handrail_texture_contrast", "handrail_texture_grain"], ["bend_segments", "riser_segments", "rib_texture_px", "handrail_segments", "handrail_arc_segments", "handrail_texture_px", "handrail_texture_ribs", "handrail_texture_seed"], ["material_truss", "material_glass", "material_handrail"]);
   if (!(num(p, "handrail_segments") >= 3)) e.push("handrail_segments must be >= 3");
   if (num(p, "handrail_arc_segments") % 2 !== 0) e.push("handrail_arc_segments must be even (the glass edge meets the arc vertices)");
   for (const k of ["handrail_texture_contrast", "handrail_texture_grain"]) if (!(num(p, k) >= 0 && num(p, k) < 0.5)) e.push(`${k} must be in [0, 0.5)`);
   if (keys.some((k) => !(num(p, k) > 0))) e.push(`${keys.join(", ")} must be > 0`);
+  if (!isFinish(p.finish)) e.push("finish must be [metallic, roughness] in 0..1");
+  for (const k of ESCALATOR_COLOURS) if (!isHex((p.colours as Params | undefined)?.[k])) e.push(`colours.${k} must be an sRGB hex colour #RRGGBB`);
+  if (num(p, "rib_texture_px") % 8 !== 0) e.push("rib_texture_px must be a multiple of 8 (the groove is the quarter in the middle)");
+  if (!(num(p, "rib_groove") > 0 && num(p, "rib_groove") < 1)) e.push("rib_groove must be in (0, 1)");
   const rise = sy - num(p, "balustrade_height");
   const [shellRise, formula, tag] = level === "platform" ? [shell.levels.concourse_ffl - shell.levels.platform_ffl, "concourse_ffl - platform_ffl", "ESC-P"] : [shell.levels.street_datum - shell.levels.concourse_ffl, "street_datum - concourse_ffl", "ESC-C"];
   if (!near(rise, shellRise)) e.push(`rise ${+rise.toFixed(6)} (budget height ${sy} - balustrade_height ${num(p, "balustrade_height")}) must equal params/shell.yaml ${formula} ${+shellRise.toFixed(6)} (${tag} rise)`);
@@ -175,23 +182,35 @@ function escalator(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
   const angle = num(p, "incline_deg");
   if (!(angle > 0 && angle <= num(p, "max_incline_deg"))) e.push(`incline_deg must be in (0, max_incline_deg ${num(p, "max_incline_deg")}]`);
   if (angle > num(p, "standard_incline_deg") && !(rise <= num(p, "max_rise_above_standard"))) e.push(`incline_deg ${angle} > ${num(p, "standard_incline_deg")} needs rise <= max_rise_above_standard ${num(p, "max_rise_above_standard")} (rise ${rise})`);
-  const slope = Math.tan((angle * Math.PI) / 180);
+  const incline = (angle * Math.PI) / 180;
+  const slope = Math.tan(incline);
   const run = rise / slope;
   const landing = (sx - run) / 2;
   if (!(landing >= num(p, "min_landing"))) e.push(`landing length ${landing} must be >= min_landing ${num(p, "min_landing")}`);
   // Newel end length on the landing: loop radius + half the rail (scripts/blender/props.py handrail_loop).
   const newel = (num(p, "balustrade_height") + num(p, "handrail_height") / 2 - num(p, "deck_height") / 2) / 2;
   if (!(newel <= landing)) e.push(`handrail newel (${newel} m long) must fit on the ${landing} m landing`);
-  const steps = Math.max(1, Math.round(run / num(p, "step_depth")));
-  const riser = rise / steps;
+  const depth = num(p, "step_depth");
+  const [setback, plate, deck] = [num(p, "comb_setback"), num(p, "plate_thickness"), num(p, "deck_height")];
+  const flat = landing - num(p, "bend_radius") * Math.tan(incline / 2) - setback;
+  if (!(flat >= 2 * depth)) e.push(`comb_setback ${setback} and bend_radius ${num(p, "bend_radius")} must leave two level steps (${+flat.toFixed(4)} m for ${2 * depth})`);
+  // The path of the steps ends at most half a pitch behind the comb line (scripts/blender/props.py), and a whole step must be hidden there.
+  if (!(setback >= 1.5 * depth)) e.push(`comb_setback ${setback} must be >= 1.5 x step_depth, or one sees steps appear`);
+  if (!(num(p, "comb_depth") < setback)) e.push("comb_depth must be < comb_setback (the landing plate behind the comb)");
+  if (!(num(p, "comb_glow") < sz / 2 - num(p, "skirt_width"))) e.push("comb_glow must be < half the width between the skirts");
+  if (!(num(p, "tread_height") + num(p, "comb_tip") < plate)) e.push(`plate_thickness ${plate} must be > tread_height + comb_tip (the comb slopes down to the steps)`);
+  if (!(plate + num(p, "lamp_height") <= deck)) e.push(`lamp_height ${num(p, "lamp_height")} must fit the skirt over the landing plate`);
+  if (!(num(p, "tread_height") + num(p, "brush_height") + num(p, "rail_height") <= deck)) e.push("brush_height + rail_height must fit the skirt over the steps (deck_height)");
+  if (!(num(p, "line_back") < depth && 2 * num(p, "line_side") < sz - 2 * num(p, "skirt_width"))) e.push("line_back and line_side must leave a tread between the yellow lines");
+  // The riser goes on under the tread before it (props.py `turns`): that end is the lowest point of a step under the floor line.
+  const turn = (incline * num(p, "riser_segments")) / (num(p, "riser_segments") - 1);
+  const lowest = depth * (Math.sin(turn) + (1 - Math.cos(turn)) * slope);
   if (!(num(p, "truss_depth") / slope < run)) e.push("truss_depth must leave an inclined truss underside");
-  if (!(num(p, "truss_depth") > riser)) e.push(`truss_depth must exceed one step riser ${riser}`);
+  if (!(num(p, "truss_depth") > lowest)) e.push(`truss_depth must be > ${+lowest.toFixed(4)}, or the steps show below (riser_segments >= 2)`);
   if (!(num(p, "truss_depth") < rise)) e.push(`truss_depth must be < rise ${rise}`);
   if (!(num(p, "handrail_height") < num(p, "balustrade_height") - num(p, "deck_height"))) e.push("handrail_height must be < balustrade_height - deck_height (room for the glass)");
   if (!(2 * num(p, "skirt_width") < sz)) e.push(`2 x skirt_width must be < depth ${sz}`);
   if (!(num(p, "glass_thickness") < num(p, "skirt_width") && num(p, "handrail_width") <= num(p, "skirt_width"))) e.push("glass_thickness and handrail_width must fit on the skirt (skirt_width)");
-  if (!(num(p, "step_depth") < run)) e.push("step_depth must be < the inclined run");
-  if (!(num(p, "plate_thickness") < Math.min(num(p, "deck_height"), riser))) e.push("plate_thickness must be < deck_height and < one step riser");
   return e;
 }
 
@@ -257,9 +276,8 @@ function car(p: Params, [sx, sy, sz]: Size, shell: ShellLinks, ctx: Context): st
   const livery = (p.livery ?? {}) as Record<string, unknown>;
   const finish = (p.finish ?? {}) as Record<string, unknown>;
   for (const k of LIVERY) {
-    if (typeof livery[k] !== "string" || !/^#[0-9A-Fa-f]{6}$/.test(livery[k] as string)) e.push(`livery.${k} must be an sRGB hex colour #RRGGBB`);
-    const f = finish[k];
-    if (!(Array.isArray(f) && f.length === 2 && f.every((v) => typeof v === "number" && v >= 0 && v <= 1))) e.push(`finish.${k} must be [metallic, roughness] in 0..1`);
+    if (!isHex(livery[k])) e.push(`livery.${k} must be an sRGB hex colour #RRGGBB`);
+    if (!isFinish(finish[k])) e.push(`finish.${k} must be [metallic, roughness] in 0..1`);
   }
   for (const k of [...Object.keys(livery), ...Object.keys(finish)]) if (!LIVERY.includes(k)) e.push(`livery/finish ${k} is not a livery colour (${LIVERY.join(", ")})`);
   const doorTop = num(p, "floor_height") + num(p, "door_height");

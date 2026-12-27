@@ -559,18 +559,54 @@ props:
     # Lower landing on y = 0 at -X, upper landing at +X on the
     # shell's concourse floor. Rise = budget height - balustrade_height, asserted equal to the shell's
     # levels.concourse_ffl - platform_ffl (8.0 m); length/width asserted equal to every ESC-P facility (17.5 x 1.6 m).
-    # Landing length = (length - rise / tan(incline)) / 2 (1.822 m at 30 deg). Truss side panels, inclined
-    # steps between the skirts, landing plates, glass balustrades and handrails on both sides.
+    # Landing length = (length - rise / tan(incline)) / 2 (1.822 m at 30 deg). Truss side panels, moving steps between
+    # the skirts, landing plates with a comb, glass balustrades, brushes and handrails on both sides.
+    # Everything called "video" below was read off two public videos of this station's escalators on 27 December 2026: `brush_shape` names
+    # the one of 27 August 2022, `steps_shape` a later one (no date read). They are a source of facts only: nothing of them is in this repo.
     front: right-hand side when riding up (passenger rides towards +X; lower landing at -X, upper at +X)
+    steps_shape:
+      value: "two to three level steps, then dark risers that grow; treads with ribs along the way of travel and a yellow line along the back edge and both sides; comb and landing plate of bare ribbed metal, an amber lamp in each skirt beside the comb"
+      source: https://www.youtube.com/watch?v=mOhUauDHUfU
+    brush_shape:
+      value: "a bright aluminium rail on each skirt with a dark brush under it, from just behind the comb to just before the other one"
+      source: https://www.youtube.com/watch?v=iO763f796lU
     # Which rise the budget height must match: platform = levels.concourse_ffl - platform_ffl (ESC-P),
     # concourse = levels.street_datum - concourse_ffl (ESC-C, street).
     level: platform
     material_truss:
       value: mat.stainless
       assumption: "stainless side cladding and skirts; DESIGN mat.stainless lists the escalator balustrade"
-    material_steps:
-      value: mat.ceiling-baffle
-      assumption: "grooved aluminium steps and landing plates; reuses the DESIGN aluminium token"
+    # All the metal is one material (`mat.escalator`), so that what stands costs one draw call: the ribs are its texture, the colours below
+    # are vertex colours over it (a rib in full, a groove darker, the mean of both from afar). The steps are a draw call of their own and
+    # have a copy of it (`mat.escalator-step`) that is not drawn from behind.
+    finish:
+      value: [0.6, 0.4]
+      assumption: "[metallic, roughness] of brushed metal, by eye in the viewer"
+    colours:
+      plate:
+        value: "#B0B3B9"
+        assumption: "landing plate and comb: bare light metal (video), by eye"
+      rail:
+        value: "#D7DADF"
+        assumption: "bright rail over the brush (video); the grey of DESIGN mat.ceiling-baffle"
+      tread:
+        value: "#8E9298"
+        assumption: "light grey metal (video), by eye; also the sheet under the steps, which the views of one floor cut open"
+      riser:
+        value: "#7C7E84"
+        assumption: "clearly darker than the tread (video), by eye"
+      line:
+        value: "#C8A01E"
+        assumption: "yellow line of the treads (video), by eye"
+      brush:
+        value: "#17181A"
+        assumption: "black bristles (video), by eye"
+      lamp:
+        value: "#FFB000"
+        assumption: "amber lamp beside the comb (video), by eye"
+      glow:
+        value: "#FF9A1F"
+        assumption: "warm edge that the lamps give the comb (video), by eye"
     material_glass:
       value: mat.psd-glass
       assumption: "clear glass balustrade; reuses the DESIGN glass token (alpha blend)"
@@ -601,6 +637,15 @@ props:
       value: 1.5
       unit: m
       assumption: "flat steps, comb plate and newel before the incline starts; the 30 deg layouts give 1.822 m (ESC-P) and 1.840 m (ESC-C)"
+    # The floor line: level, a bend, the incline, a bend, level. Steps, skirts, glass, brushes and handrails follow it, each straight above it
+    # at a height of its own, which leaves the radius as it is.
+    bend_radius:
+      value: 1.35
+      unit: m
+      assumption: "both bends, about 1.35 m (owner, platform batch A7.10)"
+    bend_segments:
+      value: 6
+      assumption: "5 deg for each segment of a 30 deg bend: the rail leaves the arc by 1.3 mm, as much as on the half circles at its ends"
     truss_depth:
       value: 1.0
       unit: m
@@ -613,14 +658,97 @@ props:
       value: 0.15
       unit: m
       assumption: "truss side panel plus skirt width on each side; steps 1.3 m wide between the skirts"
+    # A step is a level tread whose front edge runs along the floor line, and a riser: an arc round the back edge of the tread, so that the
+    # back edge of the step below touches it at every height. They are step_depth apart along the line, so level steps touch, too.
     step_depth:
       value: 0.4
       unit: m
-      assumption: "nominal step depth (EN 115-1 >= 0.38 m); the inclined run is split into whole steps"
+      assumption: "tread depth and distance of the steps along the line (EN 115-1 >= 0.38 m, not verified against the standard)"
+    riser_segments:
+      value: 6
+      assumption: "6 deg each on the 30 deg of the incline and one more under the next tread"
+    tread_height:
+      value: 0.008
+      unit: m
+      assumption: "level treads above the floor line: at the same height the floor would cover them"
+    line_back:
+      value: 0.04
+      unit: m
+      assumption: "yellow line along the back edge of the tread (video: 0.043 and 0.045 m against a step of 0.4 m)"
+    line_side:
+      value: 0.033
+      unit: m
+      assumption: "yellow line along both sides of the tread (owner, platform batch A7.10)"
+    rib_pitch:
+      value: 0.0095
+      unit: m
+      assumption: "ribs of treads, risers, comb and landing plate (video: 0.009 to 0.010 m)"
+    rib_texture_px:
+      value: 8
+      assumption: "texture of one rib, the groove is the quarter in the middle: both texels of its mipmap with 2 texels are the mean, so the ribs are gone before they get finer than 2 pixels"
+    rib_groove:
+      value: 0.25
+      assumption: "grey of the groove against 1.0 on the rib (sRGB), by eye"
+    # The comb line lies 0.66 m before the end of the escalator; from there on the steps are hidden, and there they appear and vanish.
+    comb_setback:
+      value: 0.66
+      unit: m
+      assumption: "the handrail ends 0.6 to 0.7 m before the comb line (video); leaves two level steps on both landings"
+    comb_depth:
+      value: 0.19
+      unit: m
+      assumption: "comb between the landing plate and the steps, sloping down to them (owner, platform batch A7.10)"
+    comb_tip:
+      value: 0.002
+      unit: m
+      assumption: "front edge of the comb above the treads"
+    comb_glow:
+      value: 0.25
+      unit: m
+      assumption: "how far the light of a lamp shows on the comb (video), by eye"
     plate_thickness:
       value: 0.02
       unit: m
-      assumption: "landing / comb plate thickness on the floor"
+      assumption: "landing plate above the floor line"
+    lamp_width:
+      value: 0.025
+      unit: m
+      assumption: "amber lamp in the skirt, just before the comb line (video)"
+    lamp_height:
+      value: 0.07
+      unit: m
+      assumption: "upright (video); fits the skirt over the landing plate"
+    lamp_depth:
+      value: 0.003
+      unit: m
+      assumption: "how far the lamp stands out of the skirt, by eye"
+    lamp_emission:
+      value: 1.0
+      assumption: "emissive strength, by eye in the viewer"
+    rail_start:
+      value: 0.1
+      unit: m
+      assumption: "rail and brush begin just behind the comb line (video)"
+    rail_height:
+      value: 0.025
+      unit: m
+      assumption: "aluminium rail on the skirt (video), by eye"
+    rail_depth:
+      value: 0.012
+      unit: m
+      assumption: "how far the rail stands out of the skirt, by eye"
+    brush_height:
+      value: 0.05
+      unit: m
+      assumption: "brush above the treads (owner, platform batch A7.10)"
+    brush_thickness:
+      value: 0.012
+      unit: m
+      assumption: "by eye"
+    brush_reach:
+      value: 0.04
+      unit: m
+      assumption: "rail and brush over the edge of the steps (owner, platform batch A7.10)"
     glass_thickness:
       value: 0.012
       unit: m
@@ -642,8 +770,8 @@ props:
       value: 12
       assumption: "sides of the rounded handrail cross-section"
     handrail_arc_segments:
-      value: 12
-      assumption: "segments per semicircular newel end (even, so the glass edge meets the arc vertices)"
+      value: 24
+      assumption: "segments per semicircular newel end (owner, platform batch A7.10: about 22); even, so the glass edge meets the arc vertices. With 22 the simplified LOD2 ends 5.04 mm short of the budget length, over scripted_lod_tolerance_m"
     handrail_texture_repeat:
       value: 0.25
       unit: m
@@ -665,7 +793,7 @@ props:
       assumption: "fixed seed for the rubber grain (deterministic rebuild)"
     smooth_angle_deg:
       value: 30
-      assumption: "flat-shaded boxes and prisms: every bend of 35 deg or more stays sharp"
+      assumption: "the bends are smooth (5 deg a segment), every edge stays sharp"
   escalator-concourse:
     # ESC-C1..C4 (concourse to street, platform decision 53): the escalator above with every value inherited
     # (`variant_of`: same builder, style, incline and step setup); only the level, and so the rise and the budget
