@@ -747,6 +747,48 @@ props:
     variant_of: lift
     front: landing doors (passengers enter the car from +Z at the concourse floor and at the street)
     level: concourse
+  platform-bench:
+    # The benches on the platform, after the first photo of the page under `shape`: RailTravel Station, taken on 30 March 2019, read on
+    # 27 December 2026. It is not a free photo: a source of facts only, nothing of it is in this repo. Everything called "photo" below was
+    # measured in it against the floor tiles, which are taken as 0.6 m (params/shell.yaml tiles, an assumption). The overall size in
+    # config/budget.yaml is the box over the foot plates: they stand out of the slab by plate_width / 2 - leg_width / 2 - leg_inset.
+    front: one long side; the other is the same, people sit on both
+    shape:
+      value: "one flat steel slab on four square legs, each on a dark foot plate; no backrest and no separate seats; in the middle between the columns"
+      source: https://railtravelstation.com/mrt-jakarta-bundaran-hi-to-lebak-bulus-grab-by-ratangga-train/
+    material_steel:
+      value: mat.stainless
+      assumption: "slab and legs of brushed steel (photo); DESIGN mat.stainless, the steel of the gates and the lift"
+    material_plate:
+      value: mat.sign-panel
+      assumption: "nearly black foot plates (photo); reuses the DESIGN dark token"
+    slab_thickness:
+      value: 0.06
+      unit: m
+      assumption: "photo: 0.060 to 0.068 m"
+    leg_width:
+      value: 0.06
+      unit: m
+      assumption: "photo: square legs, 0.060 to 0.064 m"
+    leg_inset:
+      value: 0.01
+      unit: m
+      assumption: "photo: the legs stand flush with the long sides and the end of the slab, less than 0.01 m inside its rounded edge"
+    plate_width:
+      value: 0.15
+      unit: m
+      assumption: "photo: square foot plates, the leg in their middle"
+    plate_thickness:
+      value: 0.015
+      unit: m
+      assumption: "photo, by eye; the bolts in it are too small to show"
+    bevel_width:
+      value: 0.006
+      unit: m
+      assumption: "small bevel on every edge; the edges of the slab are slightly rounded (photo), the radius is by eye"
+    smooth_angle_deg:
+      value: 10
+      assumption: "no smoothing, not even across the bevel (45 deg): it would bend the light over the whole flat slab"
   ratangga-middle:
     # Intermediate car: full 20 m body from the shared `ratangga` block, gangway at both ends.
     front: body side with doors (right-hand side in the direction of travel; the car is symmetric)

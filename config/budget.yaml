@@ -158,12 +158,12 @@ props:
 
   platform-bench:
     faces:
-      value: 1600
-      assumption: "platform row seating (3 perforated steel seats); 40% of the Studio P2.0 face_limit 4,000 (ADR 0001), was 2,000 with the backrests, which were 30% of the raw triangles (owner 2026-12-26)"
+      value: 2000
+      assumption: "face budget from ../platform/docs/research/3d-tooling.md (scripted budget assumption); the bench needs about a fifth of it"
     size:
-      value: [1.8, 0.49, 0.70]
+      value: [1.57, 0.5, 0.47]
       unit: m
-      assumption: "3-seat row 1.8 m long (owner brief); 0.49 m high without the backrests (owner 2026-12-26, mesh_edits.cut_above in props/platform-bench.yaml) and 0.70 m deep over the feet from the Studio output after the uniform scale; the seats at 0.42-0.45 m. Not an MRT figure"
+      assumption: "overall box over the foot plates; the slab in it is 1.50 x 0.40 m, its top 0.50 m over the floor. Measured in a photo of this platform of 30 March 2019 (address in params/props.yaml platform-bench) against the floor tiles, taken as 0.6 m: 0.40 to 0.41 m deep, 0.50 to 0.53 m high, the two pairs of legs 1.41 to 1.52 m apart. People hide its far end, so it ends with the legs, as at the near end. Scripted prop, exact size; not an MRT figure"
   crowd-office:
     faces:
       value: 1500

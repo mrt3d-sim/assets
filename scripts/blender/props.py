@@ -27,7 +27,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import compat  # noqa: E402
 import ratangga  # noqa: E402
-from common import MATERIALS, MeshData, add_mesh_object, box, link, make_material, run_main, to_blender  # noqa: E402
+from common import MATERIALS, MeshData, add_mesh_object, box, hex_to_linear, link, make_material, run_main, to_blender  # noqa: E402
 
 Size = tuple[float, float, float]
 Params = dict[str, Any]
@@ -510,6 +510,31 @@ def lift(prop_id: str, size: Size, p: Params) -> None:
     mesh_part(f"{prop_id}-car-door", car_doors, p["material_frame"], mats, car, angle)
 
 
+def platform_bench(prop_id: str, size: Size, p: Params) -> None:
+    """One flat slab on four square legs, each on a dark foot plate; no backrest, no separate seats. The budget size is
+    the box over the plates, which stand out round the slab. One mesh with one material, as the viewer draws every small
+    prop, so the plates are dark by vertex colour (COLOR_0, like the door leaves of the train). The legs reach a bevel into
+    slab and plate, so their own blunted ends do not show as a groove."""
+    sx, sy, sz = size
+    bevel, foot = p["bevel_width"], p["plate_thickness"]
+    leg, plate = p["leg_width"] / 2, p["plate_width"] / 2
+    slab_y = sy - p["slab_thickness"]
+    out = plate - leg - p["leg_inset"]
+    hx, hz = sx / 2 - out, sz / 2 - out
+    data = box(-hx, hx, slab_y, sy, -hz, hz)
+    for cx in (plate - sx / 2, sx / 2 - plate):
+        for cz in (plate - sz / 2, sz / 2 - plate):
+            data.extend(box(cx - leg, cx + leg, foot - bevel, slab_y + bevel, cz - leg, cz + leg))
+            data.extend(box(cx - plate, cx + plate, 0.0, foot, cz - plate, cz + plate))
+
+    steel, metallic, roughness, _ = MATERIALS[p["material_steel"]]
+    dark = MATERIALS[p["material_plate"]][0]
+    mats = {prop_id: compat.vertex_colour_material(prop_id, metallic, roughness)}
+    root = link(bpy.data.objects.new(prop_id, None))
+    body = mesh_part(f"{prop_id}-body", data, prop_id, mats, root, p["smooth_angle_deg"], bevel, 1)
+    compat.set_face_colours(body.data, [hex_to_linear(dark if face.center.z < foot + 1e-6 else steel) for face in body.data.polygons])
+
+
 def ratangga_head(prop_id: str, size: Size, p: Params, parts: dict[str, Any]) -> dict[str, Callable[[], None]]:
     """Head car parts: body (car length - nose length) and the scripted nose (budget.json parts.<id>-nose)."""
     body_id, nose_id = f"{prop_id}-body", f"{prop_id}-nose"
@@ -529,6 +554,7 @@ BUILDERS: dict[str, Callable[[str, Size, Params], None]] = {
     "escalator-concourse": escalator,
     "lift": lift,
     "lift-street": lift,
+    "platform-bench": platform_bench,
     "ratangga-middle": ratangga.ratangga_middle,
 }
 

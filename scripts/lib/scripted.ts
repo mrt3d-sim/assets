@@ -234,6 +234,18 @@ const ordered = (p: Params, keys: string[]): string[] => {
   return e;
 };
 
+// Platform bench: one flat slab on four legs, each on a foot plate. The budget size is the box over the plates.
+function platformBench(p: Params, [, sy, sz]: Size): string[] {
+  const keys = ["slab_thickness", "leg_width", "leg_inset", "plate_width", "plate_thickness", "bevel_width"];
+  const e = common(p, keys, [], ["material_steel", "material_plate"]);
+  if (keys.some((k) => !(num(p, k) > 0))) e.push(`${keys.join(", ")} must be > 0`);
+  if (!(num(p, "plate_width") >= num(p, "leg_width") + 2 * num(p, "leg_inset"))) e.push(`plate_width ${num(p, "plate_width")} must reach the edge of the slab (leg_width + 2 x leg_inset)`);
+  if (!(2 * num(p, "plate_width") < sz)) e.push(`two foot plates (2 x plate_width) must fit in the budget depth ${sz}`);
+  if (!(num(p, "slab_thickness") + num(p, "plate_thickness") < sy)) e.push(`slab_thickness + plate_thickness must leave room for the legs under ${sy}`);
+  if (!(2 * num(p, "bevel_width") < Math.min(num(p, "slab_thickness"), num(p, "leg_width"), num(p, "plate_thickness")))) e.push(`bevel_width ${num(p, "bevel_width")} must leave flat faces on the slab, the legs and the plates`);
+  return e;
+}
+
 // Shared Ratangga car (both cars): cross-section, doors aligned to the PSD bays, livery. A car of length L has
 // doors_per_side doors at pitch L / doors_per_side, centred at -L/2 + pitch (i + 0.5): the pitch must equal the
 // shell's PSD door pitch and the train (track.train_cars cars) must have exactly psd.door_count_per_side doors,
@@ -334,6 +346,7 @@ export const SCRIPTED_VALIDATORS: Record<string, (p: Params, size: Size, shell: 
   "escalator-concourse": escalator,
   lift,
   "lift-street": lift,
+  "platform-bench": platformBench,
   "ratangga-middle": ratanggaMiddle,
   "ratangga-head": ratanggaHead,
 };
