@@ -159,7 +159,7 @@ props:
   platform-bench:
     faces:
       value: 2000
-      assumption: "face budget from ../platform/docs/research/3d-tooling.md (scripted budget assumption); the bench needs about a quarter of it"
+      assumption: "face budget from ../platform/docs/research/3d-tooling.md (scripted budget assumption); the bench needs about a fifth of it"
     size:
       value: [1.57, 0.5, 0.47]
       unit: m

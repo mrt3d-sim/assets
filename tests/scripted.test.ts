@@ -390,13 +390,15 @@ function assertBench(doc: Document): void {
   assert.deepEqual([prims[0]!.getMaterial()!.getMetallicFactor(), +prims[0]!.getMaterial()!.getRoughnessFactor().toFixed(4)], [1, 0.25], "the finish of mat.stainless");
   const [normal, colour] = [prims[0]!.getAttribute("NORMAL")!, prims[0]!.getAttribute("COLOR_0")!];
   const verts = nodeVerts(doc, "platform-bench-body").map((at, i) => ({ at, up: normal.getElement(i, [0, 0, 0])[1]! > 0.99, dark: colour.getElement(i, [0, 0, 0, 0])[0]! < 0.1 }));
-  const box = (part: typeof verts): number[] => Object.values(boxOf(part.map((v) => v.at))).flat().map((v) => +v.toFixed(4));
-  assert.deepEqual(box(verts.filter((v) => v.at[1] > slabY - 1e-4)), [-0.75, 0.44, -0.2, 0.75, 0.5, 0.2], "slab 1.5 x 0.4 m, 0.06 m thick, its top at 0.5 m");
-  assert.equal(verts.filter((v) => v.up && v.at[1] > sy - 1e-4).length, 4, "one flat face on top, up to its bevel");
+  // To the millimetre: the finished files are quantised.
+  const mm = (v: number): number => +v.toFixed(3) + 0;
+  const box = (part: typeof verts): number[] => Object.values(boxOf(part.map((v) => v.at))).flat().map(mm);
+  assert.deepEqual(box(verts.filter((v) => v.at[1] > slabY - 1e-3)), [-0.75, 0.44, -0.2, 0.75, 0.5, 0.2], "slab 1.5 x 0.4 m, 0.06 m thick, its top at 0.5 m");
+  assert.equal(verts.filter((v) => v.up && v.at[1] > sy - 1e-3).length, 4, "one flat face on top, up to its bevel");
   for (const x of [-1, 1]) for (const z of [-1, 1]) {
     const [cx, cz] = [x * (sx - p.plate_width!) / 2, z * (sz - p.plate_width!) / 2];
-    const near = (width: number, dark: boolean): typeof verts => verts.filter((v) => v.dark === dark && Math.max(Math.abs(v.at[0] - cx), Math.abs(v.at[2] - cz)) < width / 2 + 1e-4);
-    const around = (width: number, y0: number, y1: number): number[] => [cx - width / 2, y0, cz - width / 2, cx + width / 2, y1, cz + width / 2].map((v) => +v.toFixed(4));
+    const near = (width: number, dark: boolean): typeof verts => verts.filter((v) => v.dark === dark && Math.max(Math.abs(v.at[0] - cx), Math.abs(v.at[2] - cz)) < width / 2 + 1e-3);
+    const around = (width: number, y0: number, y1: number): number[] => [cx - width / 2, y0, cz - width / 2, cx + width / 2, y1, cz + width / 2].map(mm);
     assert.deepEqual(box(near(p.leg_width!, false)), around(p.leg_width!, foot, slabY + bevel), "a steel leg from its plate into the slab");
     assert.deepEqual(box(near(p.plate_width!, true)), around(p.plate_width!, 0, foot), "a dark plate round the foot of the leg");
   }
@@ -599,6 +601,10 @@ test("scripted props: exact budget size, placement convention, within face budge
   } finally {
     for (const d of dirs) rmSync(d, { recursive: true, force: true });
   }
+});
+
+test("the finished platform bench has the shape of the real one in every LOD", async () => {
+  for (const lod of [0, 1, 2]) assertBench(await readGlb(join(root, `dist/props/platform-bench.lod${lod}.glb`)));
 });
 
 test("committed escalator LODs keep handrails and balustrades over both landings at full height (review I-4)", async () => {
