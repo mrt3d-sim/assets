@@ -228,22 +228,22 @@
     "reached": 1994
   },
   "props/platform-bench.lod0.glb": {
-    "mode": "standard",
-    "error": 0.005,
-    "target": 1600,
-    "reached": 1600
+    "mode": "none",
+    "error": null,
+    "target": 2000,
+    "reached": 396
   },
   "props/platform-bench.lod1.glb": {
-    "mode": "standard",
-    "error": 0.005,
-    "target": 800,
-    "reached": 799
+    "mode": "none",
+    "error": null,
+    "target": 198,
+    "reached": 396
   },
   "props/platform-bench.lod2.glb": {
-    "mode": "standard",
-    "error": 0.02,
-    "target": 320,
-    "reached": 320
+    "mode": "none",
+    "error": null,
+    "target": 79,
+    "reached": 396
   },
   "props/crowd-office.lod0.glb": {
     "mode": "standard",

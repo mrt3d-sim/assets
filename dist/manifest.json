@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 14963301,
+  "payloadBytes": 14032025,
   "assets": [
     {
       "id": "shell",
@@ -1008,64 +1008,47 @@
         {
           "level": 0,
           "path": "props/platform-bench.lod0.glb",
-          "bytes": 643844,
-          "triangles": 1600,
+          "bytes": 7476,
+          "triangles": 396,
           "simplifier": {
-            "mode": "standard",
-            "error": 0.005,
-            "target": 1600,
-            "reached": 1600
+            "mode": "none",
+            "error": null,
+            "target": 2000,
+            "reached": 396
           }
         },
         {
           "level": 1,
           "path": "props/platform-bench.lod1.glb",
-          "bytes": 234500,
-          "triangles": 799,
+          "bytes": 7476,
+          "triangles": 396,
           "simplifier": {
-            "mode": "standard",
-            "error": 0.005,
-            "target": 800,
-            "reached": 799
+            "mode": "none",
+            "error": null,
+            "target": 198,
+            "reached": 396
           }
         },
         {
           "level": 2,
           "path": "props/platform-bench.lod2.glb",
-          "bytes": 75360,
-          "triangles": 320,
+          "bytes": 7476,
+          "triangles": 396,
           "simplifier": {
-            "mode": "standard",
-            "error": 0.02,
-            "target": 320,
-            "reached": 320
+            "mode": "none",
+            "error": null,
+            "target": 79,
+            "reached": 396
           }
         }
       ],
-      "uniformScale": 1.8008793356130919,
       "provenance": {
-        "generator": "tripo3d",
-        "script": "scripts/tripo/studio.ts",
+        "generator": "blender-script",
+        "script": "scripts/blender/props.py",
         "references": [
-          "https://studio.tripo3d.ai"
+          "https://railtravelstation.com/mrt-jakarta-bundaran-hi-to-lebak-bulus-grab-by-ratangga-train/"
         ],
-        "params": "props/platform-bench.yaml",
-        "tripo": {
-          "taskIds": [
-            "01a25065-0a51-7224-b469-d92fce909783",
-            "01a25083-9f5c-7b45-8785-251d7a8daa5e"
-          ],
-          "model": "P2.0",
-          "textureModel": "P2.0",
-          "configHash": "b1d295143d22e38f05d3e8ee6f87d7da0c6f41c4e1bf64c718d382ba073bffb3",
-          "creditsUsed": 230,
-          "attribution": [],
-          "channel": "studio",
-          "license": "CC BY 4.0"
-        },
-        "modifications": [
-          "backrests cut off above 0.50 m, the cut edge of each seat closed with a thin rim"
-        ]
+        "params": "params/props.yaml"
       }
     },
     {

@@ -108,11 +108,8 @@ classes:
       maxSize: [1024, 512, 256]
 
 # mapMaxSize (platform batch A3, comparison 2026-12-22, same camera from 1 m): only where no difference shows. Not smaller: normal maps of
-# platform-bench (the holes), waste-bin, tvm, extinguisher-cabinet, service-booth and of the other figures (eyes, scarf).
+# waste-bin, tvm, extinguisher-cabinet, service-booth and of the other figures (eyes, scarf).
 propOverrides:
-  platform-bench:
-    textures:
-      mapMaxSize: { data: 512 }
   planter:
     textures:
       mapMaxSize: { data: 512, normal: 512 }

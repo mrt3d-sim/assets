@@ -24,7 +24,7 @@ const shell = loadSourced(join(root, "params/shell.yaml")).plain as {
   facilities: { id: string; kind: string; level: string; x: number; z: number; length: number; width: number; rotation_deg: number; doors?: string }[];
 };
 
-const IDS = ["sign-frame", "psd-panel", "ticket-gate", "ticket-gate-wide", "escalator", "escalator-concourse", "lift", "lift-street", "ratangga-middle", "ratangga-head"];
+const IDS = ["sign-frame", "psd-panel", "ticket-gate", "ticket-gate-wide", "escalator", "escalator-concourse", "lift", "lift-street", "platform-bench", "ratangga-middle", "ratangga-head"];
 
 type Doc = { ratangga?: Record<string, unknown>; props: Record<string, Record<string, unknown>> };
 type ShellDoc = Record<string, Record<string, unknown>>;
@@ -202,6 +202,10 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
     [(d) => ((d.props["lift-street"] as Record<string, unknown>).level = "street"), /lift-street: level must be platform or concourse/],
     [() => {}, /lift-street: params\/shell\.yaml has no concourse-level lift to fit/, (s) => (s.facilities = (s.facilities as unknown as Record<string, unknown>[]).filter((f) => !/^LFT-[23]$/.test(f.id as string)) as unknown as Record<string, unknown>)],
     [() => {}, /lift: params\/shell\.yaml has no platform-level lift to fit/, (s) => (s.facilities = (s.facilities as unknown as Record<string, unknown>[]).filter((f) => f.id !== "LFT-1") as unknown as Record<string, unknown>)],
+    [set("platform-bench", "plate_width", 0.07), /platform-bench: plate_width 0\.07 must reach the edge of the slab/],
+    [set("platform-bench", "plate_width", 0.24), /platform-bench: two foot plates \(2 x plate_width\) must fit in the budget depth 0\.47/],
+    [set("platform-bench", "slab_thickness", 0.49), /platform-bench: slab_thickness \+ plate_thickness must leave room for the legs under 0\.5/],
+    [set("platform-bench", "bevel_width", 0.008), /platform-bench: bevel_width 0\.008 must leave flat faces/],
     [(d) => delete d.props["ratangga-middle"]?.front, /ratangga-middle: front missing/],
     [() => {}, /ratangga-middle: door pitch 5 \(budget length 20 \/ doors_per_side 4\) must equal params\/shell\.yaml psd\.door_pitch 4\.5/, (s) => ((s.psd?.door_pitch as Record<string, unknown>).value = 4.5)],
     [() => {}, /ratangga-head: doors_per_side 4 x track\.train_cars 6 must equal params\/shell\.yaml psd\.door_count_per_side 20/, (s) => ((s.psd?.door_count_per_side as Record<string, unknown>).value = 20)],
@@ -375,6 +379,29 @@ async function assertLift(doc: Document, id = "lift", upper = shell.levels.conco
   assert.deepEqual([...materials(doc).keys()].sort(), ["mat.psd-glass", "mat.stainless", "mat.wall-panel"]);
 }
 
+// Platform bench: one flat slab with nothing over it, so no backrest and no separate seats; four steel legs under its corners, each in
+// the middle of a dark plate. All of it in one primitive, because the viewer draws a small prop from its first mesh.
+function assertBench(doc: Document): void {
+  const p = loadScriptedProps(root).props["platform-bench"] as Record<string, number>;
+  const [sx, sy, sz] = budget.props["platform-bench"]?.size ?? [0, 0, 0];
+  const [slabY, foot, bevel] = [sy - p.slab_thickness!, p.plate_thickness!, p.bevel_width!];
+  const prims = doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives());
+  assert.deepEqual(prims.map((prim) => prim.getMaterial()?.getName()), ["platform-bench"]);
+  assert.deepEqual([prims[0]!.getMaterial()!.getMetallicFactor(), +prims[0]!.getMaterial()!.getRoughnessFactor().toFixed(4)], [1, 0.25], "the finish of mat.stainless");
+  const [normal, colour] = [prims[0]!.getAttribute("NORMAL")!, prims[0]!.getAttribute("COLOR_0")!];
+  const verts = nodeVerts(doc, "platform-bench-body").map((at, i) => ({ at, up: normal.getElement(i, [0, 0, 0])[1]! > 0.99, dark: colour.getElement(i, [0, 0, 0, 0])[0]! < 0.1 }));
+  const box = (part: typeof verts): number[] => Object.values(boxOf(part.map((v) => v.at))).flat().map((v) => +v.toFixed(4));
+  assert.deepEqual(box(verts.filter((v) => v.at[1] > slabY - 1e-4)), [-0.75, 0.44, -0.2, 0.75, 0.5, 0.2], "slab 1.5 x 0.4 m, 0.06 m thick, its top at 0.5 m");
+  assert.equal(verts.filter((v) => v.up && v.at[1] > sy - 1e-4).length, 4, "one flat face on top, up to its bevel");
+  for (const x of [-1, 1]) for (const z of [-1, 1]) {
+    const [cx, cz] = [x * (sx - p.plate_width!) / 2, z * (sz - p.plate_width!) / 2];
+    const near = (width: number, dark: boolean): typeof verts => verts.filter((v) => v.dark === dark && Math.max(Math.abs(v.at[0] - cx), Math.abs(v.at[2] - cz)) < width / 2 + 1e-4);
+    const around = (width: number, y0: number, y1: number): number[] => [cx - width / 2, y0, cz - width / 2, cx + width / 2, y1, cz + width / 2].map((v) => +v.toFixed(4));
+    assert.deepEqual(box(near(p.leg_width!, false)), around(p.leg_width!, foot, slabY + bevel), "a steel leg from its plate into the slab");
+    assert.deepEqual(box(near(p.plate_width!, true)), around(p.plate_width!, 0, foot), "a dark plate round the foot of the leg");
+  }
+}
+
 // Gate moving parts (decision 86): flaps retracted at rest inside the cabinet, closed = slid flap_reach into
 // the lane; wide-gate leaves along the cabinet at rest, closed = swung 90 deg across the lane at the hinge.
 async function assertGateMoves(doc: Document, id: string): Promise<void> {
@@ -404,6 +431,7 @@ const CHILDREN: Record<string, string[]> = {
   "escalator-concourse": ["escalator-concourse-truss", "escalator-concourse-steps", "escalator-concourse-step", "escalator-concourse-landings", "escalator-concourse-balustrades", "escalator-concourse-handrails"],
   lift: ["lift-frame", "lift-glass", "lift-doors", "lift-car", "lift-car-body", "lift-car-door"],
   "lift-street": ["lift-street-frame", "lift-street-glass", "lift-street-doors", "lift-street-car", "lift-street-car-body", "lift-street-car-door"],
+  "platform-bench": ["platform-bench-body"],
   "psd-panel": ["psd-panel-jambs", "psd-panel-frame", "psd-panel-fixed-glass", "psd-panel-header-strip", "psd-panel-leaf-left", "psd-panel-leaf-right"],
   "ratangga-middle": ["ratangga-middle-shell", "ratangga-middle-skirt", "ratangga-middle-gangway", "ratangga-middle-vestibules", "ratangga-middle-interior", "ratangga-middle-interior-saloon", "ratangga-middle-interior-display-right", "ratangga-middle-interior-display-left"],
   "ratangga-head": ["ratangga-head-body", "ratangga-head-body-shell", "ratangga-head-body-skirt", "ratangga-head-body-gangway", "ratangga-head-body-vestibules", "ratangga-head-body-interior", "ratangga-head-body-interior-saloon", "ratangga-head-body-interior-display-right", "ratangga-head-body-interior-display-left", "ratangga-head-nose", "ratangga-head-nose-shell", "ratangga-head-nose-skirt"],
@@ -567,6 +595,7 @@ test("scripted props: exact budget size, placement convention, within face budge
     assert.deepEqual([...materials(escC).keys()].sort(), [...esc.keys()].sort(), "ESC-C: same style as the ESC-P prop");
     await assertLift(await readGlb(join(a, "lift.glb")));
     await assertLift(await readGlb(join(a, "lift-street.glb")), "lift-street", shell.levels.street_datum - shell.levels.concourse_ffl);
+    assertBench(await readGlb(join(a, "platform-bench.glb")));
   } finally {
     for (const d of dirs) rmSync(d, { recursive: true, force: true });
   }
