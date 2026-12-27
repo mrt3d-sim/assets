@@ -143,7 +143,7 @@ below the colour textures; it is set only where a comparison showed no differenc
 - `shell.glb`: Bundaran HI station shell (one file, LOD 0).
 - `signage.glb`: textured `SIGN-*` planes (KTX2 textures).
 - `props/<id>.lod0.glb`, `.lod1.glb`, `.lod2.glb`: per-prop LODs (bench (available, not placed in the preview), escalator, escalator-concourse, lift,
-  lift-street, platform-bench (preview: one row at the south end and one bench in the north), psd-panel, ratangga-head (composite: scripted body + nose), ratangga-middle, sign-frame, ticket-gate, ticket-gate-wide; Tripo Studio: tvm, waste-bin, planter, service-booth, extinguisher-cabinet, and the crowd figures
+  lift-street, platform-bench (preview: one row at the south end and one bench in the north), psd-panel, ratangga-head (composite: scripted body + nose), ratangga-middle, sign-frame, ticket-gate, ticket-gate-wide; Tripo Studio: tvm, waste-bin (one, before Entrance B: the viewer makes the sorted bins of the hall itself), planter, service-booth, extinguisher-cabinet, and the crowd figures
   crowd-office, crowd-hijab, crowd-student, crowd-elder, crowd-casual, crowd-woman-casual, crowd-wheelchair, which the viewer instances and the preview does not place;
   all but the last know their body parts, `_PART`, so that they can walk without a skeleton).
 - `splash-light.lottie`, `splash-dark.lottie`: dotLottie splash, 480x480, 30 fps, drawn from the original "MRT3D Sim"
