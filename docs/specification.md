@@ -273,7 +273,7 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   psd-panel width/height = `params/shell.yaml` `psd.door_pitch` / `psd.height` (the shell's PSD header beam sits
   above the 2.4 m); ticket-gate length (along the passage) fits every `GATE-n` facility width; escalator length and
   width = the footprint shared by every ESC-P facility (17.5 x 1.6 m) and rise = `levels.concourse_ffl - platform_ffl`
-  (8.0 m), so its overall height is 9.0 m (rise + 1.0 m balustrade above the step nosings), at 30 deg with 1.822 m
+  (8.0 m), so its overall height is 9.0 m (rise + 1.0 m balustrade), at 30 deg with 1.822 m
   landings.
 - **Two escalator props.** `escalator` fits ESC-P1..P2 (platform to concourse, 8.0 m rise). `escalator-concourse`
   fits ESC-C1..C4 (concourse to street, `levels.street_datum - concourse_ffl` = 10.0 m): `variant_of: escalator` in
@@ -281,15 +281,22 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   rise and length, differ. Overall [21, 11.0, 1.6] m with 1.840 m landings. Each prop's length and width are asserted
   against the ESC facilities of its own level. Its nodes are `escalator-concourse-*` (steps node
   `escalator-concourse-steps`). Place each at its shell anchor.
-- **Moving escalator steps** (both escalator props). `<id>-steps` is an empty node (prop frame) with
-  extras `pathStart` / `pathEnd` ([x, y, z] on the nosing line: the first incline step's nosing and the upper
-  landing edge), `inclineDeg`, `stepPitch` (along the path) and `stepCount` (= path length / stepPitch). Its one
-  child `<id>-step` is a single step mesh whose node origin is the step nosing, placed at `pathStart`. Draw it at
-  `pathStart + (k * stepPitch + phase) * dir`, k = 0..stepCount-1, phase in [0, stepPitch), wrapping past
-  `pathEnd`. The landing plates stay in `<id>-landings`.
+- **One line for each escalator prop**, the floor line: level, a bend of 1.35 m radius (6 straight pieces of 5 deg), the
+  incline, the same bend back, level. Steps, skirts, glass, brushes and handrails lie straight above it, each at its own height.
+- **Moving escalator steps** (both escalator props). `<id>-steps` is an empty node (prop frame) with the extras `path`, the
+  points that the front edge of a tread runs through as x, y, x, y, ... (z = 0, from the lower landing to the upper one), and
+  `stepPitch`, the distance of the steps along it (0.4 m, the depth of a tread). The path is a whole number of pitches long
+  (47 steps, `escalator-concourse` 57). Its one child `<id>-step` is a single step with its front edge on the last point.
+  Draw it, always level, `k * stepPitch + phase` along the path, k = 0..steps-1, phase in [0, stepPitch), wrapping past the
+  last point. Both ends of the path lie under the landing plates, so nobody sees a step appear or vanish, and the first two
+  to three steps are level. A riser is an arc round the back edge of its own tread: the step below touches it at every height.
+- **The metal of an escalator** is one material, `mat.escalator`: a repeating texture of one rib (U counts the ribs, V stands
+  still) times the vertex colours, which hold the yellow lines, the darker risers and the warm edges of the combs. What stands
+  is `<id>-body` (side panels, landing plates with their combs, rails, brushes). The step has a copy, `mat.escalator-step`,
+  that is not drawn from behind. The amber lamps beside the combs are `<id>-lamps` (`mat.escalator-lamp`, emissive).
 - **Moving escalator handrails** (both escalator props). `<id>-handrails` is one primitive
   with its own material `mat.handrail-rubber` (a 64 px repeating rubber texture): per side one closed rounded loop
-  whose top run is 1.0 m over the nosing line and whose ends turn down round semicircular newels into a return run
+  whose top run is 1.0 m over the floor line and whose ends turn down round semicircular newels into a return run
   hidden in the truss side panel. TEXCOORD_0 U = metres along the loop centre line x `uPerMetre` (U grows along the
   top run in +X, the riding-up direction); V runs round the section. Extras `scrollAxis: "u"`,
   `speedMatchesSteps: true`, `uPerMetre` (4): offset U by `stepSpeed * uPerMetre * t` in the steps' travel direction.
