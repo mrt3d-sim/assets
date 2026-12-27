@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { type Document, type Material, getBounds } from "@gltf-transform/core";
+import { type Accessor, type Document, type Material, getBounds } from "@gltf-transform/core";
 import { parse, stringify } from "yaml";
 import { countTriangles, nodeNames, readGlb } from "../scripts/lib/gltf.ts";
 import { SCRIPTED_VALIDATORS, loadScriptedProps, propParams, scriptedPropIds } from "../scripts/lib/scripted.ts";
@@ -175,6 +175,19 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
     [set("escalator", "incline_deg", 35), /escalator: incline_deg 35 > 30 needs rise <= max_rise_above_standard 6 \(rise 8\)/],
     [set("escalator", "max_incline_deg", 28), /escalator: incline_deg must be in \(0, max_incline_deg 28\]/],
     [set("escalator", "handrail_height", 1.0), /escalator: handrail_height must be < balustrade_height - deck_height/],
+    [set("escalator", "bend_radius", 1.4), /escalator: comb_setback 0\.66 and bend_radius 1\.4 must leave two level steps \(0\.7867 m for 0\.8\)/],
+    [set("escalator", "comb_setback", 0.55), /escalator: comb_setback 0\.55 must be >= 1\.5 x step_depth, or one sees steps appear/],
+    [set("escalator", "comb_depth", 0.7), /escalator: comb_depth must be < comb_setback/],
+    [set("escalator", "comb_glow", 0.65), /escalator: comb_glow must be < half the width between the skirts/],
+    [set("escalator", "tread_height", 0.02), /escalator: plate_thickness 0\.02 must be > tread_height \+ comb_tip/],
+    [set("escalator", "lamp_height", 0.09), /escalator: lamp_height 0\.09 must fit the skirt over the landing plate/],
+    [set("escalator", "brush_height", 0.07), /escalator: brush_height \+ rail_height must fit the skirt over the steps/],
+    [set("escalator", "line_side", 0.7), /escalator: line_back and line_side must leave a tread between the yellow lines/],
+    [set("escalator", "truss_depth", 0.25), /escalator: truss_depth must be > 0\.2792, or the steps show below/],
+    [set("escalator", "rib_texture_px", 12), /escalator: rib_texture_px must be a multiple of 8/],
+    [set("escalator", "rib_groove", 1), /escalator: rib_groove must be in \(0, 1\)/],
+    [set("escalator", "finish", [0.6]), /escalator: finish must be \[metallic, roughness\] in 0\.\.1/],
+    [(d) => ((d.props.escalator!.colours as Record<string, Record<string, unknown>>).glow!.value = "amber"), /escalator: colours\.glow must be an sRGB hex colour/],
     [() => {}, /escalator: budget length 17\.5 must equal ESC-P1 length 17 \(shared ESC footprint\)/, (s) => ((s.facilities as unknown as Record<string, unknown>[]).find((f) => f.id === "ESC-P1")!.length = 17)],
     // A 16.5 m ESC-P footprint (budget and every ESC-P) leaves (16.5 - 8 / tan 30) / 2 = 1.322 m landings at the 8 m rise.
     [() => {}, /escalator: landing length 1\.32\d* must be >= min_landing 1\.5/, (s) => {
@@ -307,53 +320,138 @@ function assertLeavesSlideClear(doc: Document): void {
   }
 }
 
-// I-1: step nosings lie on the step line (no tread above it), the handrail is balustrade_height above it.
-async function assertEscalatorGeometry(doc: Document, id = "escalator"): Promise<void> {
+// One line for everything: level, a bend, the incline, the same bend back, level. The steps move along it; skirts, glass, brushes and handrails stand
+// over it, each at a height of its own. `tol` in metres: the finished files are quantised. LOD1 and LOD2 may leave out points of a bend, but nothing else.
+function assertEscalator(doc: Document, id: string, tol: number, lod = 0): void {
   const p = propParams(loadScriptedProps(root), id) as Record<string, number>;
-  const [sx, sy] = budget.props[id]?.size ?? [0, 0, 0];
-  const rise = sy - p.balustrade_height!;
-  const slope = Math.tan((p.incline_deg! * Math.PI) / 180);
-  const xa = -rise / slope / 2;
-  const stepLine = (x: number): number => Math.min(Math.max((x - xa) * slope, 0), rise);
-  const tol = 1e-4;
-  // Moving steps: the one template step instanced along the path from the `<id>-steps` extras.
-  const path = doc.getRoot().listNodes().find((n) => n.getName() === `${id}-steps`)!;
-  const e = path.getExtras() as { pathStart: number[]; pathEnd: number[]; inclineDeg: number; stepPitch: number; stepCount: number };
-  assert.equal(e.inclineDeg, 30, `${id}: inclineDeg`);
-  assert.equal(+e.pathEnd[1]!.toFixed(4), id === "escalator" ? 8 : 10, `${id}: path rises to the upper floor`);
-  assert.ok(Math.abs(e.pathStart[1]! - stepLine(e.pathStart[0]!)) <= tol && Math.abs(e.pathEnd[1]! - rise) <= tol, `${id}: path on the nosing line`);
-  const len = Math.hypot(e.pathEnd[0]! - e.pathStart[0]!, e.pathEnd[1]! - e.pathStart[1]!);
-  assert.ok(Math.abs(len - e.stepCount * e.stepPitch) <= tol, `${id}: stepCount x stepPitch = path length`);
-  const [dx, dy] = [(e.pathEnd[0]! - e.pathStart[0]!) / len, (e.pathEnd[1]! - e.pathStart[1]!) / len];
-  const template = nodeVerts(doc, `${id}-step`);
-  assert.ok(template.some(([x, y]) => Math.abs(x - e.pathStart[0]!) <= tol && Math.abs(y - e.pathStart[1]!) <= tol), `${id}: template nosing at pathStart`);
-  const steps = Array.from({ length: e.stepCount }, (_, k) => template.map(([x, y, z]) => [x + k * e.stepPitch * dx, y + k * e.stepPitch * dy, z] as const)).flat();
-  const over = Math.max(...steps.map(([x, y]) => y - stepLine(x)));
-  assert.ok(over <= tol, `${id}: step tops ${over} m above the nosing line`);
-  const skirt = (x: number): number => stepLine(x) + p.deck_height!;
-  assert.ok(steps.every(([x, y]) => y <= skirt(x) + tol), "no tread above the skirt deck");
-  const rails = nodeVerts(doc, `${id}-handrails`);
-  const heights = rails.map(([x, y]) => y - stepLine(x));
-  assert.ok(Math.abs(Math.max(...heights) - p.balustrade_height!) <= tol, `handrail top ${Math.max(...heights)} above the nosing line`);
-  assert.ok(Math.min(...heights) >= -tol, "handrail loop never dips below the nosing line (return run inside the truss)");
-  // Visible top run follows the nosing line over the whole incline; the newel ends turn down to the deck.
-  const mid = rails.filter(([x, y]) => Math.abs(x) < sx / 2 - 1 && y - stepLine(x) > p.deck_height!);
-  assert.ok(mid.length > 0 && mid.every(([x, y]) => y - stepLine(x) >= p.balustrade_height! - p.handrail_height! / Math.cos((p.incline_deg! * Math.PI) / 180) - tol), "top run follows the nosing line");
-  const ends = rails.filter(([x]) => Math.abs(x) > sx / 2 - 0.01);
-  assert.ok(ends.length > 0 && ends.every(([x, y]) => Math.abs(y - stepLine(x) - (p.balustrade_height! + p.deck_height! / 2) / 2) < p.handrail_height!), "newel ends: the rail turns down at both ends");
+  const [sx, sy, sz] = budget.props[id]!.size;
+  const [rise, inner, comb, depth, deck] = [sy - p.balustrade_height!, sz / 2 - p.skirt_width!, sx / 2 - p.comb_setback!, p.step_depth!, p.deck_height!];
+  const near = (got: number, want: number, what: string, by = tol): void => assert.ok(Math.abs(got - want) <= by, `${id}: ${what} ${got}, not ${want}`);
+  const prim = (part: string) => doc.getRoot().listNodes().find((n) => n.getName() === `${id}-${part}`)!.getMesh()!.listPrimitives()[0]!;
+  const { path, stepPitch, ...more } = doc.getRoot().listNodes().find((n) => n.getName() === `${id}-steps`)!.getExtras() as { path: number[]; stepPitch: number };
+  assert.deepEqual([stepPitch, more], [depth, {}], `${id}: extras of the steps`);
+  const line = Array.from({ length: path.length / 2 }, (_, i) => [path[2 * i]!, path[2 * i + 1]! - p.tread_height!] as const);
+  const n = p.bend_segments! + 1;
+  const [start, lower, upper, end] = [line[0]!, line.slice(1, n + 1), line.slice(n + 1, 2 * n + 1), line.at(-1)!];
+  assert.ok(line.length === 2 * n + 2 && p.incline_deg! / p.bend_segments! <= 5, `${id}: at most 5 degrees from one piece of a bend to the next`);
+  for (const [bend, cx, cy] of [[lower, lower[0]![0], p.bend_radius!], [upper, upper.at(-1)![0], rise - p.bend_radius!]] as const) {
+    for (const [x, y] of bend) near(Math.hypot(x - cx, y - cy), p.bend_radius!, "radius of a bend");
+  }
+  const [foot, head] = [lower.at(-1)!, upper[0]!];
+  near((head[1] - foot[1]) / (head[0] - foot[0]), Math.tan((p.incline_deg! * Math.PI) / 180), "slope");
+  for (const [q, y] of [[start, 0], [lower[0]!, 0], [upper.at(-1)!, rise], [end, rise]] as const) near(q[1], y, "level part of the line");
+  const floorAt = (x: number): number => {
+    const i = line.findIndex((q) => q[0] > x);
+    if (i <= 0) return x < 0 ? 0 : rise;
+    const [[x0, y0], [x1, y1]] = [line[i - 1]!, line[i]!];
+    return y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
+  };
+
+  // Steps: level at both ends, out of sight where they appear and vanish, and never a gap between the riser and the tread below it.
+  for (const flat of [lower[0]![0] + comb, comb - upper.at(-1)![0]]) assert.ok(flat >= 2 * depth - tol && flat <= 3 * depth, `${id}: two to three level steps, not ${flat / depth}`);
+  assert.ok(start[0] >= -sx / 2 && start[0] + depth <= -comb && end[0] >= comb && end[0] + depth <= sx / 2, `${id}: a step appears and vanishes under a landing plate`);
+  const step = nodeVerts(doc, `${id}-step`).map(([x, y, z]) => [x - end[0], y - end[1] - p.tread_height!, z] as const);
+  const riser = step.filter(([x]) => x < depth / 2).sort((a, b) => b[1] - a[1]);
+  const riserAt = (y: number): number => {
+    const i = riser.findIndex((q) => q[1] <= y);
+    assert.ok(i >= 0, `${id}: no riser ${-y} m under its tread`);
+    const [a, b] = [riser[Math.max(i - 1, 0)]!, riser[i]!];
+    return a[1] - b[1] < 1e-6 ? b[0] : b[0] + ((a[0] - b[0]) * (y - b[1])) / (a[1] - b[1]);
+  };
+  const lengths = line.slice(1).map((q, i) => Math.hypot(q[0] - line[i]![0], q[1] - line[i]![1]));
+  const count = lengths.reduce((a, b) => a + b) / depth;
+  near(count, Math.round(count), "steps on the line, not a whole number:", 0.003);
+  const at = (s: number): [number, number] => {
+    const i = lengths.findIndex((_, k) => k === lengths.length - 1 || lengths.slice(0, k + 1).reduce((a, b) => a + b) >= s);
+    const f = (s - lengths.slice(0, i).reduce((a, b) => a + b, 0)) / lengths[i]!;
+    return [0, 1].map((k) => line[i]![k]! + (line[i + 1]![k]! - line[i]![k]!) * f) as [number, number];
+  };
+  for (let s = 0; s < (Math.round(count) - 1) * depth; s += depth / 7) {
+    const [below, above] = [at(s), at(s + depth)];
+    const gap = above[0] + riserAt(below[1] - above[1]) - (below[0] + depth);
+    assert.ok(Math.abs(gap) <= 2e-3 + tol, `${id}: ${gap} m between the tread at ${below} and the next riser`);
+  }
+
+  // Treads: a yellow line along the back edge and both sides, none in front; darker risers; ribs along the way of travel, one v for all, so that the mipmap follows them alone.
+  const [normal, colour, uv] = ["NORMAL", "COLOR_0", "TEXCOORD_0"].map((a) => prim("step").getAttribute(a)!) as [Accessor, Accessor, Accessor];
+  const rgb = step.map((_, i) => colour.getElement(i, []));
+  const treads = step.map((v, i) => i).filter((i) => normal.getElement(i, [])[1]! > 0.99);
+  const [yellow, grey] = [true, false].map((want) => treads.filter((i) => rgb[i]![0]! > 5 * rgb[i]![2]! === want)) as [number[], number[]];
+  const area = (part: number[]): number[] => { const b = boxOf(part.map((i) => [...step[i]!])); return [b.min[0]!, b.max[0]!, b.max[2]!]; };
+  area(grey).forEach((v, i) => near(v, [0, depth - p.line_back!, inner - p.line_side!][i]!, "tread between the yellow lines"));
+  area(yellow).forEach((v, i) => near(v, [0, depth, inner][i]!, "tread with its yellow lines"));
+  assert.ok(step.every((_, i) => treads.includes(i) || rgb[i]![0]! < rgb[grey[0]!]![0]!), `${id}: risers darker than the treads`);
+  for (const [i, [, , z]] of step.entries()) {
+    const [[u, v], [u0, v0]] = [uv.getElement(i, [0, 0]), uv.getElement(0, [0, 0])] as [number[], number[]];
+    near(u! - u0!, (z - step[0]![2]) / p.rib_pitch!, "ribs", 0.2);
+    assert.equal(v, v0, `${id}: one v on every step`);
+  }
+
+  // Skirts, brushes, glass and both runs of the handrail over every point of the bends.
+  const [top, back] = [p.balustrade_height! - p.handrail_height! / 2, deck / 2];
+  const [body, rails] = [nodeVerts(doc, `${id}-body`), nodeVerts(doc, `${id}-handrails`)];
+  if (lod === 0) for (const [part, verts, heights] of [["body", body, [deck, p.tread_height! + p.brush_height!]], ["balustrades", nodeVerts(doc, `${id}-balustrades`), [deck, top]], ["handrails", rails, [top, back]]] as const) {
+    for (const [x, y] of [...lower, ...upper]) for (const h of heights) assert.ok(verts.some((v) => Math.abs(v[0] - x) <= tol && Math.abs(v[1] - y - h) <= tol), `${id}-${part}: nothing ${h} m over the bend at x ${x}`);
+  }
+  const bodyColour = prim("body").getAttribute("COLOR_0")!;
+  const brush = boxOf(body.filter(([, , z], i) => z > 0 && bodyColour.getElement(i, [])[0]! < 0.02));
+  [comb - p.rail_start!, inner - p.brush_reach!, inner].forEach((v, i) => near([brush.max[0]!, brush.min[2]!, brush.max[2]!][i]!, v, "brush"));
+  near(brush.min[0]!, p.rail_start! - comb, "brush");
+
+  // The comb: a plate over the floor that slopes down to just over the treads. Beside it, in both skirts, a lamp.
+  const lamps = nodeVerts(doc, `${id}-lamps`);
+  for (const [s, floor] of [[-1, 0], [1, rise]] as const) {
+    const high = (x: number): number => Math.max(...body.filter((v) => Math.abs(v[0] - s * x) <= tol).map((v) => v[1])) - floor;
+    near(high(comb), p.tread_height! + p.comb_tip!, "edge of the comb");
+    assert.ok(high(comb) > p.tread_height!, `${id}: the comb lies over the treads`);
+    near(high(comb + p.comb_depth!), p.plate_thickness!, "landing plate");
+    for (const side of [-1, 1]) {
+      const lamp = boxOf(lamps.filter(([x, , z]) => s * x > 0 && side * z > 0));
+      [p.lamp_width!, p.lamp_height!, p.lamp_depth!].forEach((v, i) => near(lamp.max[i]! - lamp.min[i]!, v, "lamp", 2 * tol));
+      assert.ok(Math.abs(s * lamp.min[0]! - comb) < 0.05 && lamp.min[1]! > floor + p.plate_thickness! - tol && lamp.max[1]! < floor + deck + tol, `${id}: a lamp in the skirt beside the comb`);
+    }
+  }
+
+  // The handrail loop: its top on the budget height, the run back inside the side panel, round ends.
+  const hh = p.handrail_height! / 2, cos = Math.cos((p.incline_deg! * Math.PI) / 180);
+  near(Math.max(...rails.map(([, y]) => y)), sy, "top of the handrail");
+  const run = rails.filter(([x]) => Math.abs(x) < sx / 2 - 1).map(([x, y]) => y - floorAt(x));
+  assert.ok(run.every((h) => Math.abs(h - top) <= hh / cos + tol || (h >= -tol && h <= deck + tol)), `${id}: the handrail runs over the line or in the side panel`);
+  // Between the points too: the highest face of a part over x, z, below `limit`.
+  const faces = (part: string, verts: [number, number, number][]) => {
+    const index = prim(part).getIndices()!;
+    const corner = (i: number) => verts[index.getScalar(i)]!;
+    return Array.from({ length: index.getCount() / 3 }, (_, t) => [corner(3 * t), corner(3 * t + 1), corner(3 * t + 2)] as const);
+  };
+  const highest = (tris: ReturnType<typeof faces>, x: number, z: number, limit: number): number => Math.max(...tris.map(([a, b, c]) => {
+    const d = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]);
+    const [u, v] = [((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / d, ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / d];
+    const y = u * a[1] + v * b[1] + (1 - u - v) * c[1];
+    return u >= 0 && v >= 0 && u + v <= 1 && y < limit ? y : -Infinity;
+  }));
+  const [railFaces, bodyFaces] = [faces("handrails", rails), faces("body", body)];
+  for (const z of [-1, 1].map((side) => side * (sz / 2 - p.skirt_width! / 2))) for (let x = 1 - sx / 2; x <= sx / 2 - 1; x += 0.05) {
+    const out = highest(railFaces, x, z, floorAt(x) + top / 2) - highest(bodyFaces, x, z, Infinity);
+    assert.ok(out < 0 && out > -deck, `${id} LOD${lod}: the way back of the handrail is ${(1000 * out).toFixed(1)} mm over the side panel at x ${x.toFixed(2)}`);
+  }
   const xs = rails.map(([x]) => x);
-  assert.ok(Math.abs(Math.min(...xs) + sx / 2) <= tol && Math.abs(Math.max(...xs) - sx / 2) <= tol, "handrails run over both landings");
+  near(Math.min(...xs), -sx / 2, "lower end of the handrail"), near(Math.max(...xs), sx / 2, "upper end of the handrail");
+  const [segments, radius] = [p.handrail_arc_segments!, (top - back) / 2];
+  const cx = sx / 2 - radius - hh / Math.cos(Math.PI / (2 * segments));
+  const outline = rails.filter(([x, y, z]) => Math.abs(z - sz / 2 + p.skirt_width! / 2) <= tol && x > cx - 0.01 && Math.hypot(x - cx, y - rise - (top + back) / 2) > radius);
+  if (lod === 0) assert.equal(new Set(outline.map(([, y]) => Math.round(y * 1000))).size, segments + 1, `${id}: ${segments} segments round the end`);
   // Scrolling handrail: own material and UVs (U = metres along the loop x uPerMetre), extras for the viewer.
-  const node = doc.getRoot().listNodes().find((n) => n.getName() === `${id}-handrails`)!;
+  const node = doc.getRoot().listNodes().find((x) => x.getName() === `${id}-handrails`)!;
   assert.deepEqual(node.getExtras(), { materialToken: "mat.handrail-rubber", scrollAxis: "u", speedMatchesSteps: true, uPerMetre: 1 / p.handrail_texture_repeat! });
-  const prims = node.getMesh()!.listPrimitives();
-  assert.equal(prims.length, 1, "handrail: one primitive");
-  assert.ok(prims[0]!.getMaterial()?.getBaseColorTexture(), "handrail: rubber texture");
-  const uv = prims[0]!.getAttribute("TEXCOORD_0")!;
-  const us = Array.from({ length: uv.getCount() }, (_, i) => uv.getElement(i, [0, 0])[0]!);
-  assert.ok(Math.min(...us) >= -1e-6 && Math.max(...us) > 2 * (sx - 1) / p.handrail_texture_repeat!, "U runs along the whole loop (top and return runs)");
-  const lower = nodeVerts(doc, `${id}-landings`).filter(([x]) => x < 0);
-  assert.ok(Math.max(...lower.map(([, y]) => y)) <= p.plate_thickness! + tol, "flat lower landing: no block at the comb");
+  assert.equal(node.getMesh()!.listPrimitives().length, 1, "handrail: one primitive");
+  assert.ok(prim("handrails").getMaterial()?.getBaseColorTexture(), "handrail: rubber texture");
+  const us = Array.from({ length: prim("handrails").getAttribute("TEXCOORD_0")!.getCount() }, (_, i) => prim("handrails").getAttribute("TEXCOORD_0")!.getElement(i, [])[0]!);
+  assert.ok(Math.min(...us) >= -1e-6 && Math.max(...us) > (2 * (sx - 1)) / p.handrail_texture_repeat!, "U runs along the whole loop (top and return runs)");
+
+  const mats = materials(doc);
+  assert.deepEqual([...mats.keys()].sort(), ["mat.escalator", "mat.escalator-lamp", "mat.escalator-step", "mat.handrail-rubber", "mat.psd-glass"]);
+  assert.ok(mats.get("mat.escalator-lamp")!.getEmissiveFactor()[0]! > 0, `${id}: the lamps are lit`);
+  assert.equal(mats.get("mat.escalator-step")!.getDoubleSided(), false, `${id}: the underside of a tread is not drawn`);
 }
 
 // Lift: closed landing doors on the front (+Z), at the back too with `doors: both`, at both floors (LFT-1: platform and
@@ -429,8 +527,8 @@ const CHILDREN: Record<string, string[]> = {
   "sign-frame": ["sign-frame-panel", "sign-frame-rods"],
   "ticket-gate": ["ticket-gate-body", "ticket-gate-top", "ticket-gate-reader-pad", "ticket-gate-flap-a", "ticket-gate-flap-a-panel", "ticket-gate-flap-b", "ticket-gate-flap-b-panel"],
   "ticket-gate-wide": ["ticket-gate-wide-body", "ticket-gate-wide-top", "ticket-gate-wide-reader-pad", "ticket-gate-wide-flap-a", "ticket-gate-wide-flap-a-panel", "ticket-gate-wide-flap-b", "ticket-gate-wide-flap-b-panel", "ticket-gate-wide-leaf-a", "ticket-gate-wide-leaf-a-glass", "ticket-gate-wide-leaf-b", "ticket-gate-wide-leaf-b-glass"],
-  escalator: ["escalator-truss", "escalator-steps", "escalator-step", "escalator-landings", "escalator-balustrades", "escalator-handrails"],
-  "escalator-concourse": ["escalator-concourse-truss", "escalator-concourse-steps", "escalator-concourse-step", "escalator-concourse-landings", "escalator-concourse-balustrades", "escalator-concourse-handrails"],
+  escalator: ["escalator-body", "escalator-steps", "escalator-step", "escalator-lamps", "escalator-balustrades", "escalator-handrails"],
+  "escalator-concourse": ["escalator-concourse-body", "escalator-concourse-steps", "escalator-concourse-step", "escalator-concourse-lamps", "escalator-concourse-balustrades", "escalator-concourse-handrails"],
   lift: ["lift-frame", "lift-glass", "lift-doors", "lift-car", "lift-car-body", "lift-car-door"],
   "lift-street": ["lift-street-frame", "lift-street-glass", "lift-street-doors", "lift-street-car", "lift-street-car-body", "lift-street-car-door"],
   "platform-bench": ["platform-bench-body"],
@@ -549,7 +647,8 @@ test("scripted props: exact budget size, placement convention, within face budge
       assert.ok(Math.abs(min[1]) <= tol, `${id}: base on y = 0`);
       assert.ok(Math.abs(min[0] + max[0]) <= tol && Math.abs(min[2] + max[2]) <= tol, `${id}: centred on X/Z`);
       const tris = countTriangles(doc);
-      assert.ok(tris > 0 && tris <= (budget.props[id]?.faces ?? 0) / 4, `${id}: ${tris} triangles, want well under the face budget`);
+      // The escalators may use all of theirs: four round ends of a handrail.
+      assert.ok(tris > 0 && tris <= (budget.props[id]?.faces ?? 0) / (id.startsWith("escalator") ? 1 : 4), `${id}: ${tris} triangles, want well under the face budget`);
       assert.ok(readFileSync(join(a, `${id}.glb`)).equals(readFileSync(join(b, `${id}.glb`))), `${id}: rebuild is byte-identical`);
     }
     const sign = materials(await readGlb(join(a, "sign-frame.glb")));
@@ -589,12 +688,7 @@ test("scripted props: exact budget size, placement convention, within face budge
     const hex = (m: string) => car.get(m)!.getBaseColorFactor().slice(0, 3).map((c) => Math.round(255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055)));
     assert.deepEqual(hex("livery.stripe"), [0x15, 0x4d, 0x95], "one livery: stripe colour from params");
     assert.deepEqual(materials(await readGlb(join(a, "ratangga-middle.glb"))).get("livery.stripe")?.getBaseColorFactor(), car.get("livery.stripe")?.getBaseColorFactor(), "same livery on both cars");
-    await assertEscalatorGeometry(await readGlb(join(a, "escalator.glb")));
-    const esc = materials(await readGlb(join(a, "escalator.glb")));
-    assert.deepEqual([...esc.keys()].sort(), ["mat.ceiling-baffle", "mat.handrail-rubber", "mat.psd-glass", "mat.stainless"]);
-    const escC = await readGlb(join(a, "escalator-concourse.glb"));
-    await assertEscalatorGeometry(escC, "escalator-concourse");
-    assert.deepEqual([...materials(escC).keys()].sort(), [...esc.keys()].sort(), "ESC-C: same style as the ESC-P prop");
+    for (const id of ["escalator", "escalator-concourse"]) assertEscalator(await readGlb(join(a, `${id}.glb`)), id, 1e-4);
     await assertLift(await readGlb(join(a, "lift.glb")));
     await assertLift(await readGlb(join(a, "lift-street.glb")), "lift-street", shell.levels.street_datum - shell.levels.concourse_ffl);
     assertBench(await readGlb(join(a, "platform-bench.glb")));
@@ -606,6 +700,12 @@ test("scripted props: exact budget size, placement convention, within face budge
 test("the finished platform bench has the shape of the real one in every LOD", async () => {
   for (const lod of [0, 1, 2]) assertBench(await readGlb(join(root, `dist/props/platform-bench.lod${lod}.glb`)));
 });
+
+for (const id of ["escalator", "escalator-concourse"]) for (const lod of [0, 1, 2]) {
+  test(`the finished ${id}, LOD${lod}: one line for steps, skirts, glass, brushes and handrails, no gap between the steps`, async () => {
+    assertEscalator(await readGlb(join(root, `dist/props/${id}.lod${lod}.glb`)), id, 1.5e-3, lod);
+  });
+}
 
 test("committed escalator LODs keep handrails and balustrades over both landings at full height (review I-4)", async () => {
   for (const id of ["escalator", "escalator-concourse"]) {

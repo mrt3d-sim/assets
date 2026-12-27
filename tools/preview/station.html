@@ -190,13 +190,14 @@
   function showClosed(root) {
     // Escalator steps: one template `<id>-step` under `<id>-steps`, instanced along the path in its extras.
     const paths = [];
-    root.traverse((o) => { if (o.userData.stepCount) paths.push(o); });
+    root.traverse((o) => { if (o.userData.stepPitch) paths.push(o); });
     for (const path of paths) {
       const e = path.userData, step = path.children.find((c) => c.name.endsWith("-step"));
-      const dir = new THREE.Vector3(...e.pathEnd).sub(new THREE.Vector3(...e.pathStart)).normalize();
-      for (let k = 1; k < e.stepCount; k++) {
-        const c = step.clone();
-        c.position.addScaledVector(dir, k * e.stepPitch);
+      const line = new THREE.Path(Array.from({ length: e.path.length / 2 }, (_, i) => new THREE.Vector2(e.path[2 * i], e.path[2 * i + 1])));
+      const count = Math.round(line.getLength() / e.stepPitch), end = line.getPoint(1);
+      for (let k = 1; k < count; k++) {
+        const c = step.clone(), at = line.getPoint(k / count).sub(end);
+        c.position.add(new THREE.Vector3(at.x, at.y, 0));
         path.add(c);
       }
     }
@@ -319,11 +320,10 @@
     out(`ticket-gate x${gates.length}: union x ${f3(gU.min.x)}..${f3(gU.max.x)} z ${f3(gU.min.z)}..${f3(gU.max.z)} base y ${f3(gU.min.y)}; GATE-1 footprint x -36.3..-33.3 z -7.20..9.30, concourse floor top ${f3(worldBox(node("SHELL-concourse-floor")).max.y)}; lane gap ${f3(gates[1].min.z - gates[0].max.z)}`);
 
     const esc = placed["escalator"][0], eb = worldBox(esc);
-    const land = worldBox(esc.getObjectByName("escalator-landings"));
-    const upper = []; esc.getObjectByName("escalator-landings").traverse((o) => { if (o.isMesh) upper.push(...worldVerts(o).filter((p) => p.x > -20.7)); });
-    const upperTop = Math.max(...upper.map((p) => p.y));
-    const lower = []; esc.getObjectByName("escalator-landings").traverse((o) => { if (o.isMesh) lower.push(...worldVerts(o).filter((p) => p.x < -32.7)); });
-    out(`escalator ESC-P1: box x ${f3(eb.min.x)}..${f3(eb.max.x)} y ${f3(eb.min.y)}..${f3(eb.max.y)} z ${f3(eb.min.z)}..${f3(eb.max.z)}; opening x -33.40..-18.10 z -1.80..1.80, shared with STR-P1; upper landing top y ${f3(upperTop)} (concourse 8.000), lower landing top y ${f3(Math.max(...lower.map((p) => p.y)))}, landings box y ${f3(land.min.y)}..${f3(land.max.y)}`);
+    // Between the skirts the body has nothing over its two landing plates.
+    const plates = []; esc.getObjectByName("escalator-body").traverse((o) => { if (o.isMesh) plates.push(...worldVerts(o).filter((p) => Math.abs(p.z + 1) < 0.5)); });
+    const plateTop = (landing) => f3(Math.max(...plates.filter(landing).map((p) => p.y)));
+    out(`escalator ESC-P1: box x ${f3(eb.min.x)}..${f3(eb.max.x)} y ${f3(eb.min.y)}..${f3(eb.max.y)} z ${f3(eb.min.z)}..${f3(eb.max.z)}; opening x -33.40..-18.10 z -1.80..1.80, shared with STR-P1; upper landing plate top y ${plateTop((p) => p.x > -20.7)} (concourse 8.000), lower ${plateTop((p) => p.x < -32.7)}`);
 
     const bench = worldBox(placed["platform-bench"][0]), sign = worldBox(placed["sign-frame"][0]);
     const ceil = worldBox(node("SHELL-platform-ceiling"));

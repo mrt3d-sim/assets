@@ -258,17 +258,37 @@ def profile_prism(xs: list[float], bottom: Callable[[float], float], top: Callab
     return out
 
 
+def floor_line(p: Params, run: float, rise: float) -> tuple[Callable[[float], float], list[float]]:
+    """The line that steps, skirts, glass, brushes and handrails follow, each straight above it at its own height, which leaves the radius as
+    it is: level at 0, a bend of bend_radius, the incline, the same bend back, level at `rise`. Also the x of the points on both bends."""
+    angle, radius = math.radians(p["incline_deg"]), p["bend_radius"]
+    start = run / 2 + radius * math.tan(angle / 2)
+
+    def climb(d: float) -> float:
+        """Height d metres behind the start of the lower bend."""
+        if d < radius * math.sin(angle):
+            return radius - math.sqrt(radius**2 - max(d, 0.0) ** 2)
+        return (d - radius * math.tan(angle / 2)) * math.tan(angle)
+
+    def line(x: float) -> float:
+        return climb(start + x) if x < 0 else rise - climb(start - x)
+
+    n = p["bend_segments"]
+    bend = [start - radius * math.sin(angle * k / n) for k in range(n + 1)]
+    return line, sorted([*(-x for x in bend), *bend])
+
+
 class HandrailLoop:
     """Centre line of one closed handrail loop in the XY plane (glTF frame) and the glass outline inside it. The top
-    run is handrail_height / 2 below balustrade_height over the step line; at each landing it turns down round a
-    semicircular newel into a return run deck_height / 2 over the step line, inside the truss side panel. The loop
+    run is handrail_height / 2 below balustrade_height over the floor line; at each landing it turns down round a
+    semicircular newel into a return run deck_height / 2 over the floor line, inside the truss side panel. The loop
     starts at the foot of the lower newel (hidden in the truss) and runs up the top run in +X, the riding direction."""
 
     def __init__(self, path: list[tuple[float, float]], glass_xs: list[float], glass_bottom: Callable[[float], float], glass_top: Callable[[float], float]):
         self.path, self.glass_xs, self.glass_bottom, self.glass_top = path, glass_xs, glass_bottom, glass_top
 
 
-def handrail_loop(p: Params, hx: float, xa: float, xb: float, step_line: Callable[[float], float]) -> HandrailLoop:
+def handrail_loop(p: Params, hx: float, line: Callable[[float], float], bends: list[float]) -> HandrailLoop:
     hh = p["handrail_height"] / 2
     top, ret = p["balustrade_height"] - hh, p["deck_height"] / 2
     radius = (top - ret) / 2
@@ -277,43 +297,38 @@ def handrail_loop(p: Params, hx: float, xa: float, xb: float, step_line: Callabl
     # The mitred ring at the arc's outermost vertex reaches hh / cos(half the chord angle): keep it on the budget length.
     reach = hh / math.cos(math.pi / (2 * n)) + radius
     ends = (-hx + reach, hx - reach)
-    if not (ends[0] <= xa and xb <= ends[1]):
+    if not (ends[0] <= bends[0] and bends[-1] <= ends[1]):
         raise RuntimeError(f"newel radius {radius:.3f} m does not fit on the landings")
 
     def arc(cx: float, start: float) -> list[tuple[float, float]]:
-        cy = step_line(cx) + mid
+        cy = line(cx) + mid
         return [(cx + radius * math.cos(start - math.pi * k / n), cy + radius * math.sin(start - math.pi * k / n)) for k in range(1, n)]
 
-    path = [(ends[0], step_line(ends[0]) + ret), *arc(ends[0], -math.pi / 2)]
-    # On the incline the section is perpendicular to the rail, so its top sits hh / cos(incline) above the centre:
-    # that run is lowered to keep the top balustrade_height above the nosing line, which moves both kinks up-slope.
-    incline = math.atan2(step_line(xb) - step_line(xa), xb - xa)
-    shift = hh * (1 / math.cos(incline) - 1) / math.tan(incline)
-    path += [(ends[0], step_line(ends[0]) + top), (xa + shift, step_line(xa) + top), (xb + shift, step_line(xb) + top), (ends[1], step_line(ends[1]) + top)]
-    path += arc(ends[1], math.pi / 2)
-    path += [(x, step_line(x) + ret) for x in (ends[1], xb, xa)]
+    xs = [ends[0], *bends, ends[1]]
+    path = [(ends[0], line(ends[0]) + ret), *arc(ends[0], -math.pi / 2), *((x, line(x) + top) for x in xs)]
+    path += [*arc(ends[1], math.pi / 2), *((x, line(x) + ret) for x in reversed(xs[1:]))]
 
     def newel(x: float) -> tuple[float, float] | None:
         """(dx, centre y) when x is past a newel centre, outward."""
         for cx, outward in ((ends[0], -1), (ends[1], 1)):
             if (x - cx) * outward > 0:
-                return x - cx, step_line(cx) + mid
+                return x - cx, line(cx) + mid
         return None
 
     def glass_top(x: float) -> float:
         e = newel(x)
-        return step_line(x) + top if e is None else e[1] + math.sqrt(max(radius**2 - e[0] ** 2, 0.0))
+        return line(x) + top if e is None else e[1] + math.sqrt(max(radius**2 - e[0] ** 2, 0.0))
 
     def glass_bottom(x: float) -> float:
         e = newel(x)
-        deck = step_line(x) + p["deck_height"]
+        deck = line(x) + p["deck_height"]
         return deck if e is None else max(deck, e[1] - math.sqrt(max(radius**2 - e[0] ** 2, 0.0)))
 
     # Glass edge = loop centre line: sample the newel arcs where the rail does, plus where the lower arc meets the deck.
     deck_dx = math.sqrt(max(radius**2 - (mid - p["deck_height"]) ** 2, 0.0))
-    xs = {xa, xb, *(c + s * radius * math.cos(math.pi * k / n) for c, s in ((ends[0], -1), (ends[1], 1)) for k in range(n // 2 + 1))}
-    xs |= {ends[0] - deck_dx, ends[1] + deck_dx}
-    return HandrailLoop(path, sorted(xs), glass_bottom, glass_top)
+    glass = {*bends, *(c + s * radius * math.cos(math.pi * k / n) for c, s in ((ends[0], -1), (ends[1], 1)) for k in range(n // 2 + 1))}
+    glass |= {ends[0] - deck_dx, ends[1] + deck_dx}
+    return HandrailLoop(path, sorted(glass), glass_bottom, glass_top)
 
 
 def sweep_tube(path: list[tuple[float, float]], zc: float, ry: float, rz: float, segments: int, u_per_metre: float) -> tuple[MeshData, list[dict[int, tuple[float, float]]]]:
@@ -342,7 +357,8 @@ def sweep_tube(path: list[tuple[float, float]], zc: float, ry: float, rz: float,
             face = tuple(r * segments + c for r, c in corners)
             out.faces.append(face)
             u = (s[i] * u_per_metre, s[i + 1] * u_per_metre)
-            uvs.append({face[k]: (u[k in (1, 2)], (j + (k in (2, 3))) / segments) for k in range(4)})
+            # Whole 1/256 of the texture (1 mm of rail): the file shrinks, as they stay 32 bit floats beyond 0..1.
+            uvs.append({face[k]: (round(u[k in (1, 2)] * 256) / 256, round((j + (k in (2, 3))) / segments * 256) / 256) for k in range(4)})
     out.slots = [0] * len(out.faces)
     return out, uvs
 
@@ -368,71 +384,145 @@ def rubber_pixels(p: Params) -> np.ndarray:
     return (np.round(rgba * 255) / 255).astype(np.float32)
 
 
+def rib_pixels(p: Params) -> np.ndarray:
+    """RGBA (0..1, sRGB, rows bottom-up) of one rib: the groove over the quarter in the middle. So both texels of the mipmap
+    that has two for a rib are the mean: the ribs fade out before they get finer than two pixels, and nothing shimmers."""
+    size = p["rib_texture_px"]
+    grey = np.where(np.abs(np.arange(size) + 0.5 - size / 2) < size / 8, p["rib_groove"], 1.0)
+    rgba = np.ones((size, size, 4), dtype=np.float32)
+    rgba[:, :, :3] = np.round(grey * 255)[None, :, None] / 255
+    return rgba
+
+
+def ribbed_metal(name: str, p: Params) -> bpy.types.Material:
+    """All the metal of an escalator: the ribs times the vertex colour. Its node is made here and not in compat.py, which is a source of the
+    shell: a newer one starts a bake."""
+    metallic, roughness = p["finish"]
+    mat = compat.vertex_colour_material(name, metallic, roughness)
+    colour = compat.principled_bsdf(mat).inputs["Base Color"]
+    painted = colour.links[0].from_socket
+    compat.base_colour_texture(mat, compat.packed_image("escalator-ribs", rib_pixels(p), p["rib_texture_px"]), "UVMap", 1.0)
+    ribs = colour.links[0].from_socket
+    both = mat.node_tree.nodes.new("ShaderNodeMix")
+    both.data_type, both.blend_type = "RGBA", "MULTIPLY"
+    sockets = {s.identifier: s for s in (*both.inputs, *both.outputs)}
+    sockets["Factor_Float"].default_value = 1.0
+    for source, target in ((painted, sockets["A_Color"]), (ribs, sockets["B_Color"]), (sockets["Result_Color"], colour)):
+        mat.node_tree.links.new(source, target)
+    return mat
+
+
+def sheet(profile: list[tuple[float, float]], zs: list[float]) -> MeshData:
+    """Open surface: the XY polyline `profile` drawn out along Z, a column of faces between each two of `zs`."""
+    n = len(zs)
+    faces = [(i * n + j, i * n + j + 1, (i + 1) * n + j + 1, (i + 1) * n + j) for i in range(len(profile) - 1) for j in range(n - 1)]
+    # A face is cut into triangles from its first corner to its third: left and right are mirrored, or the light on the comb is not.
+    faces = [f if f[0] % n >= n // 2 else (*f[1:], f[0]) for f in faces]
+    return MeshData([(x, y, z) for x, y in profile for z in zs], faces, [0] * len(faces))
+
+
+class Metal:
+    """Metal of one mesh: per face a colour and the axis along which the ribs follow one another (0 = x, 2 = z, None = plain)."""
+
+    def __init__(self) -> None:
+        self.data, self.colours, self.across = MeshData(), [], []  # type: ignore[var-annotated]
+
+    def add(self, part: MeshData, colours: str | list[str], across: int | None | list[int | None] = None) -> None:
+        n = len(part.faces)
+        self.data.extend(part)
+        self.colours += colours if isinstance(colours, list) else [colours] * n
+        self.across += across if isinstance(across, list) else [across] * n
+
+
 def escalator(prop_id: str, size: Size, p: Params) -> None:
-    """Platform-to-concourse escalator, travel along X: lower landing on y = 0 at -X, upper landing at +X at
-    rise = size y - balustrade_height (the shell's concourse floor). Truss side panels with skirts, a centre
-    truss under the steps, whole steps whose nosings lie on the step line, landing plates flush with the
-    floors, glass balustrades and handrails (balustrade_height above the nosing line) on both skirts.
-    Front (+Z) = right-hand side when riding up."""
+    """Escalator, travel along X: lower landing on y = 0 at -X, upper landing at +X at rise = size y - balustrade_height (the shell's floor
+    above). Front (+Z) = right-hand side when riding up. `<id>-body` is all the metal that stands: truss side panels with skirts, the sheet
+    under the steps, landing plates with their combs, rails and brushes. `<id>-steps` carries what the viewer needs to move the steps (decision
+    86): extras `path`, the way of a step's front edge as x, y, x, y ..., and `stepPitch`, the distance of the steps along it. Its child
+    `<id>-step` is ONE step, its front edge on the last point of the path."""
     sx, sy, sz = size
     hx, hz = sx / 2, sz / 2
     angle = p["smooth_angle_deg"]
     rise = sy - p["balustrade_height"]
-    slope = math.tan(math.radians(p["incline_deg"]))
-    run = rise / slope
-    xa = -run / 2
-    xb = run / 2
-    truss_foot = xa + p["truss_depth"] / slope
-    xs = [-hx, xa, truss_foot, xb, hx]
+    incline = math.radians(p["incline_deg"])
+    run = rise / math.tan(incline)
+    line, bends = floor_line(p, run, rise)
     inner = hz - p["skirt_width"]
-    mats: dict[str, bpy.types.Material] = {}
+    depth = p["step_depth"]
+    comb = hx - p["comb_setback"]
+    linear = {k: hex_to_linear(v) for k, v in {**p["colours"], "truss": MATERIALS[p["material_truss"]][0]}.items()}
+    mats: dict[str, bpy.types.Material] = {"mat.escalator": ribbed_metal("mat.escalator", p)}
+    # Seen from below, the light underside of a tread would shine through in single pixels along the edge of its dark riser.
+    mats["mat.escalator-step"] = mats["mat.escalator"].copy()
+    mats["mat.escalator-step"].name = "mat.escalator-step"
+    mats["mat.escalator-step"].use_backface_culling = True
     root = link(bpy.data.objects.new(prop_id, None))
 
-    def step_line(x: float) -> float:
-        return min(max((x - xa) * slope, 0.0), rise)
+    def metal(name: str, m: Metal, parent: bpy.types.Object, token: str = "mat.escalator") -> bpy.types.Object:
+        obj = mesh_part(name, m.data, token, mats, parent, angle)
+        compat.set_face_colours(obj.data, [linear[c] for c in m.colours])
+        set_corner_uvs(obj.data, [{v: (0.0 if a is None else m.data.verts[v][a] / p["rib_pitch"], 0.0) for v in f} for f, a in zip(m.data.faces, m.across)])
+        return obj
+
+    def above(dy: float) -> Callable[[float], float]:
+        return lambda x: line(x) + dy
 
     def underside(x: float) -> float:
-        return min(max((x - xa) * slope - p["truss_depth"], 0.0), rise - p["truss_depth"])
+        return max(line(x) - p["truss_depth"], 0.0)
 
-    def offset(dy: float) -> Callable[[float], float]:
-        return lambda x: step_line(x) + dy
-
-    n = max(1, round(run / p["step_depth"]))
-    tread, riser = run / n, rise / n
-    first_nosing = xa + tread
-
-    def tread_underside(x: float) -> float:
-        return max(step_line(x) - riser, 0.0)
-
-    truss = MeshData()
+    body = Metal()
+    foot = p["truss_depth"] / math.tan(incline) - run / 2
     for z0, z1 in ((-hz, -inner), (inner, hz)):
-        truss.extend(profile_prism(xs, underside, offset(p["deck_height"]), z0, z1))
-    truss.extend(profile_prism([first_nosing, *xs[2:]], underside, tread_underside, -inner, inner))
-    mesh_part(f"{prop_id}-truss", truss, p["material_truss"], mats, root, angle)
+        body.add(profile_prism(sorted([-hx, *bends, foot, hx]), underside, above(p["deck_height"]), z0, z1), "truss")
+    glow = [-inner, -inner + p["comb_glow"], inner - p["comb_glow"], inner]
+    plate, tip = p["plate_thickness"], p["tread_height"] + p["comb_tip"]
+    for s in (-1, 1):
+        floor = line(s * hx)
+        profile = [(hx, underside(s * hx)), (hx, floor + plate), (comb + p["comb_depth"], floor + plate), (comb, floor + tip), (comb, floor)]
+        across = [None, 0, 2, None]
+        body.add(sheet([(s * x, y) for x, y in profile], glow), "plate", [a for a in across for _ in glow[1:]])
+    body.add(sheet([(x, underside(x)) for x in (foot, *bends[-p["bend_segments"] - 1 :], hx)], [-inner, inner]), "tread")
+    rail = p["tread_height"] + p["brush_height"]
+    lengthwise = [p["rail_start"] - comb, *bends, comb - p["rail_start"]]
+    for s in (-1, 1):
+        for colour, out, y0, y1 in (("rail", p["rail_depth"], rail, rail + p["rail_height"]), ("brush", p["brush_reach"], rail - p["brush_thickness"], rail)):
+            body.add(profile_prism(lengthwise, above(y0), above(y1), *sorted((s * inner, s * (inner - out)))), colour)
+    body_obj = metal(f"{prop_id}-body", body, root)
+    # The light of the lamps on the comb: its corners beside them.
+    colour = body_obj.data.color_attributes["Color"].data
+    for loop in body_obj.data.loops:
+        x, z, y = body_obj.data.vertices[loop.vertex_index].co
+        if math.isclose(abs(x), comb, abs_tol=1e-4) and math.isclose(abs(z), inner, abs_tol=1e-4) and math.isclose(y - line(x), tip, abs_tol=1e-4):
+            colour[loop.index].color = (*linear["glow"], 1.0)
 
-    # Nosing line = step_line: a step's nosing (its -X top edge) lies on it, tread i spanning [x_i, x_i+1] with
-    # its top at step_line(x_i) = i * riser; tread 0 is the lower landing plate. Moving steps (decision 86):
-    # `<id>-steps` carries the path in extras (pathStart = nosing of the first incline step, pathEnd = the upper
-    # landing edge, inclineDeg, stepPitch along the path, stepCount = (pathEnd - pathStart) / stepPitch); its child
-    # `<id>-step` is ONE step mesh with its nosing at its node origin, placed at pathStart. The viewer instances
-    # it at pathStart + k * stepPitch along the path, k = 0..stepCount-1, shifted by a phase in [0, stepPitch).
-    start, end = (first_nosing, riser, 0.0), (xb, rise, 0.0)
+    # The way of a step: hidden under the plates at both ends, as many whole pitches as it takes.
+    way = [(-comb - depth, 0.0), *((x, line(x)) for x in bends), (comb, rise)]
+    length = sum(math.dist(a, b) for a, b in zip(way, way[1:]))
+    spare = (math.ceil(length / depth) * depth - length) / 2
+    way = [(way[0][0] - spare, 0.0), *way[1:-1], (comb + spare, rise)]
     path = link(bpy.data.objects.new(f"{prop_id}-steps", None), root)
-    path["pathStart"] = [round(v, 6) for v in start]
-    path["pathEnd"] = [round(v, 6) for v in end]
-    path["inclineDeg"] = p["incline_deg"]
-    path["stepPitch"] = round(math.hypot(tread, riser), 6)
-    path["stepCount"] = n - 1
-    step = mesh_part(f"{prop_id}-step", box(0.0, tread, -riser, 0.0, -inner, inner), p["material_steps"], mats, path, angle)
-    step.location = to_blender(start)
+    path["path"] = [round(v, 4) for x, y in way for v in (x, y + p["tread_height"])]
+    path["stepPitch"] = depth
+    n = p["riser_segments"]
+    turns = [incline * k / (n - 1) for k in range(n, 0, -1)]
+    profile = [*((depth * (1 - math.cos(a)), -depth * math.sin(a)) for a in turns), (0.0, 0.0), (depth - p["line_back"], 0.0), (depth, 0.0)]
+    step = Metal()
+    side = inner - p["line_side"]
+    step.add(sheet(profile, [-inner, -side, side, inner]), [*["riser"] * (3 * n), "line", "tread", "line", *["line"] * 3], 2)
+    step_obj = metal(f"{prop_id}-step", step, path, "mat.escalator-step")
+    step_obj.location = to_blender((way[-1][0], rise + p["tread_height"], 0.0))
 
-    plates = MeshData()
-    plates.extend(box(-hx, first_nosing, 0.0, p["plate_thickness"], -inner, inner))
-    plates.extend(box(xb, hx, rise - p["plate_thickness"], rise, -inner, inner))
-    plates.extend(box(xb, hx, rise - riser, rise - p["plate_thickness"], -inner, inner))
-    mesh_part(f"{prop_id}-landings", plates, p["material_steps"], mats, root, angle)
+    lamps = MeshData()
+    for sx_, sz_ in ((-1, -1), (-1, 1), (1, -1), (1, 1)):
+        x0, z0, y0 = comb + p["lamp_width"] / 2, inner - p["lamp_depth"], line(sx_ * hx) + (plate + p["deck_height"] - p["lamp_height"]) / 2
+        lamps.extend(box(*sorted((sx_ * x0, sx_ * (x0 + p["lamp_width"]))), y0, y0 + p["lamp_height"], *sorted((sz_ * z0, sz_ * inner))))
+    lamp = bpy.data.materials.new("mat.escalator-lamp")
+    compat.principled_bsdf(lamp).inputs["Base Color"].default_value = (*linear["lamp"], 1.0)
+    compat.set_emission(lamp, linear["lamp"], p["lamp_emission"])
+    mats["mat.escalator-lamp"] = lamp
+    mesh_part(f"{prop_id}-lamps", lamps, "mat.escalator-lamp", mats, root, angle)
 
-    loop = handrail_loop(p, hx, xa, xb, step_line)
+    loop = handrail_loop(p, hx, line, bends)
     glass, rails = MeshData(), MeshData()
     corner_uvs: list[dict[int, tuple[float, float]]] = []
     for zc in (-hz + p["skirt_width"] / 2, hz - p["skirt_width"] / 2):

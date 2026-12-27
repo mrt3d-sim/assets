@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 14032025,
+  "payloadBytes": 14160217,
   "assets": [
     {
       "id": "shell",
@@ -679,37 +679,37 @@
         {
           "level": 0,
           "path": "props/escalator.lod0.glb",
-          "bytes": 22640,
-          "triangles": 1848,
+          "bytes": 42432,
+          "triangles": 5312,
           "simplifier": {
             "mode": "none",
             "error": null,
             "target": 10000,
-            "reached": 1848
+            "reached": 5312
           }
         },
         {
           "level": 1,
           "path": "props/escalator.lod1.glb",
-          "bytes": 17704,
-          "triangles": 976,
+          "bytes": 38612,
+          "triangles": 4518,
           "simplifier": {
             "mode": "standard",
             "error": 0.02,
-            "target": 924,
-            "reached": 976
+            "target": 4515,
+            "reached": 4518
           }
         },
         {
           "level": 2,
           "path": "props/escalator.lod2.glb",
-          "bytes": 14060,
-          "triangles": 498,
+          "bytes": 37528,
+          "triangles": 4255,
           "simplifier": {
             "mode": "standard",
             "error": 0.02,
-            "target": 369,
-            "reached": 498
+            "target": 4249,
+            "reached": 4255
           }
         }
       ],
@@ -717,7 +717,9 @@
         "generator": "blender-script",
         "script": "scripts/blender/props.py",
         "references": [
-          "https://en.wikipedia.org/wiki/Escalator"
+          "https://en.wikipedia.org/wiki/Escalator",
+          "https://www.youtube.com/watch?v=iO763f796lU",
+          "https://www.youtube.com/watch?v=mOhUauDHUfU"
         ],
         "params": "params/props.yaml"
       }
@@ -729,37 +731,37 @@
         {
           "level": 0,
           "path": "props/escalator-concourse.lod0.glb",
-          "bytes": 22660,
-          "triangles": 1848,
+          "bytes": 42296,
+          "triangles": 5312,
           "simplifier": {
             "mode": "none",
             "error": null,
             "target": 10000,
-            "reached": 1848
+            "reached": 5312
           }
         },
         {
           "level": 1,
           "path": "props/escalator-concourse.lod1.glb",
-          "bytes": 17808,
-          "triangles": 976,
+          "bytes": 38748,
+          "triangles": 4519,
           "simplifier": {
             "mode": "standard",
             "error": 0.02,
-            "target": 924,
-            "reached": 976
+            "target": 4515,
+            "reached": 4519
           }
         },
         {
           "level": 2,
           "path": "props/escalator-concourse.lod2.glb",
-          "bytes": 14200,
-          "triangles": 498,
+          "bytes": 37648,
+          "triangles": 4255,
           "simplifier": {
             "mode": "standard",
             "error": 0.02,
-            "target": 369,
-            "reached": 498
+            "target": 4249,
+            "reached": 4255
           }
         }
       ],
@@ -767,7 +769,9 @@
         "generator": "blender-script",
         "script": "scripts/blender/props.py",
         "references": [
-          "https://en.wikipedia.org/wiki/Escalator"
+          "https://en.wikipedia.org/wiki/Escalator",
+          "https://www.youtube.com/watch?v=iO763f796lU",
+          "https://www.youtube.com/watch?v=mOhUauDHUfU"
         ],
         "params": "params/props.yaml"
       }

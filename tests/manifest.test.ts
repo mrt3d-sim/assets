@@ -99,7 +99,11 @@ test("scripted props: blender-script provenance with their own sources from para
     references: ["https://commons.wikimedia.org/wiki/File:Bundaran_HI_Bank_DKI_MRT_station_signage.jpg"],
     params: "params/props.yaml",
   });
-  assert.deepEqual(propProvenance(root, "escalator").references, ["https://en.wikipedia.org/wiki/Escalator"]);
+  assert.deepEqual(propProvenance(root, "escalator").references, [
+    "https://en.wikipedia.org/wiki/Escalator",
+    "https://www.youtube.com/watch?v=iO763f796lU",
+    "https://www.youtube.com/watch?v=mOhUauDHUfU",
+  ]);
   assert.equal(propProvenance(root, "escalator").generator, "blender-script");
   assert.deepEqual(propProvenance(root, "psd-panel"), {
     generator: "blender-script",
