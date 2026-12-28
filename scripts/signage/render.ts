@@ -32,8 +32,17 @@ export interface Sign {
   arrow?: "left" | "right" | "ahead";
   /** The same face on the back instead of the plain panel, for a sign that one walks up to from both sides. */
   both_sides?: boolean;
+  /** A face of its own on the back. */
+  back?: Back;
   source?: string;
   assumption?: string;
+}
+
+/** As those see it who come from behind: a pictogram, and an arrow to its left or right with the number of the platform there ("" for none). */
+export interface Back {
+  kind: Exclude<SignKind, "station-code">;
+  left?: string;
+  right?: string;
 }
 
 export interface Rendered {
@@ -132,6 +141,33 @@ function pictogram(kind: Exclude<SignKind, "station-code">, x: number, y: number
   return `<g transform="translate(${x} ${y}) scale(${s / 100})" fill="${WHITE}">${PICTOGRAMS[kind]}</g>`;
 }
 
+function plate(x: number, h: number, badge: string): string {
+  const size = h * 0.64;
+  return (
+    `<rect x="${x}" y="${(h - size) / 2}" width="${size}" height="${size}" rx="${size * 0.12}" fill="${WHITE}"/>` +
+    text(x + size / 2, h / 2 + size * 0.34, size * 0.9, DARK, badge, "middle")
+  );
+}
+
+// One row in the middle of the panel, drawn smaller where the panel is too narrow for it.
+function row({ kind, left, right }: Back, w: number, h: number): string {
+  const s = h * 0.64;
+  const gap = h * 0.18;
+  const parts: [width: number, draw: (x: number) => string][] = [[s, (x) => pictogram(kind, x, (h - s) / 2, s)]];
+  if (left) parts.unshift([s, (x) => plate(x, h, left)]);
+  if (left !== undefined) parts.unshift([h * 0.5, (x) => arrow(x, h / 2, h, "left")]);
+  if (right) parts.push([s, (x) => plate(x, h, right)]);
+  if (right !== undefined) parts.push([h * 0.5, (x) => arrow(x, h / 2, h, "right")]);
+  let x = 0;
+  const drawn = parts.map(([width, draw]) => {
+    const part = draw(x);
+    x += width + gap;
+    return part;
+  });
+  const scale = Math.min(1, (w - h * 0.2) / (x - gap));
+  return `<g transform="translate(${(w - (x - gap) * scale) / 2} ${(h * (1 - scale)) / 2}) scale(${scale})">${drawn.join("")}</g>`;
+}
+
 const DIRECTIONAL: ReadonlySet<SignKind> = new Set(["entrance", "exit", "escalator", "stair", "lift"]);
 
 function body(sign: Sign, w: number, h: number): string {
@@ -150,25 +186,28 @@ function body(sign: Sign, w: number, h: number): string {
   // A left arrow leads the sign, so the pictogram and badge move right by its width plus pad.
   const x0 = dir === "left" ? pad + h * 0.5 : 0;
   let out = pictogram(sign.kind, x0 + pad, (h - pic) / 2, pic);
-  if (sign.badge) {
-    const size = h * 0.64;
-    const bx = x0 + pad * 2 + pic;
-    out += `<rect x="${bx}" y="${(h - size) / 2}" width="${size}" height="${size}" rx="${size * 0.12}" fill="${WHITE}"/>`;
-    out += text(bx + size / 2, h / 2 + size * 0.34, size * 0.9, DARK, sign.badge, "middle");
-  }
+  if (sign.badge) out += plate(x0 + pad * 2 + pic, h, sign.badge);
   if (sign.text) out += text(x0 + pad * 2 + pic, h / 2 + h * 0.22, h * 0.62, WHITE, sign.text);
   if (dir) out += arrow(dir === "left" ? pad : w - pad - h * 0.5, h / 2, h, dir);
   return out;
 }
 
 export function renderSign(sign: Sign): Rendered {
+  return render(sign, (w, h) => body(sign, w, h));
+}
+
+export function renderBack(sign: Sign, back: Back): Rendered {
+  return render(sign, (w, h) => row(back, w, h));
+}
+
+function render(sign: Sign, draw: (w: number, h: number) => string): Rendered {
   const ppm = pxPerMetre();
   const widthPx = Math.ceil(Math.ceil(sign.width_m * ppm) / 4) * 4;
   const heightPx = Math.ceil((sign.height_m * widthPx) / sign.width_m);
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="${widthPx}" height="${heightPx}" viewBox="0 0 ${widthPx} ${heightPx}">` +
     `<rect width="${widthPx}" height="${heightPx}" fill="${PANEL}"/>` +
-    body(sign, widthPx, heightPx) +
+    draw(widthPx, heightPx) +
     `</svg>`;
   const png = Buffer.from(new Resvg(svg, renderOptions(widthPx)).render().asPng());
   return { svg, png, widthPx, heightPx, pxPerMetre: widthPx / sign.width_m };
