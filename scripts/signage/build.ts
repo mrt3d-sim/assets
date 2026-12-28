@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { Document, NodeIO } from "@gltf-transform/core";
-import { loadSigns, renderSign, type Sign } from "./render.ts";
+import { Document, type Material, NodeIO } from "@gltf-transform/core";
+import { loadSigns, renderBack, renderSign, type Sign } from "./render.ts";
 
 const root = join(import.meta.dirname, "..", "..");
 
@@ -37,10 +37,16 @@ export async function buildSignage(signs: Sign[], glbPath: string, pngDir: strin
     .setBaseColorFactor([...srgbToLinear(BACK.colour), 1])
     .setMetallicFactor(BACK.metallic)
     .setRoughnessFactor(BACK.roughness);
+  const face = (name: string, png: Buffer): Material => {
+    writeFileSync(join(pngDir, `${name}.png`), png);
+    const texture = doc.createTexture(`tex.sign-${name}`).setImage(png).setMimeType("image/png");
+    return doc.createMaterial(`mat.sign-${name}`).setBaseColorTexture(texture).setMetallicFactor(0).setRoughnessFactor(ROUGHNESS);
+  };
+  // Backs that look alike share one picture: the file comes before the first frame.
+  const backs = new Map<string, Material>();
 
   for (const sign of signs) {
     const r = renderSign(sign);
-    writeFileSync(join(pngDir, `${sign.id}.png`), r.png);
 
     const w = sign.width_m / 2;
     const h = sign.height_m / 2;
@@ -61,12 +67,13 @@ export async function buildSignage(signs: Sign[], glbPath: string, pngDir: strin
       .setType("SCALAR")
       .setArray(new Uint16Array([0, 1, 2, 0, 2, 3]));
 
-    const texture = doc.createTexture(`tex.sign-${sign.id}`).setImage(r.png).setMimeType("image/png");
-    const material = doc
-      .createMaterial(`mat.sign-${sign.id}`)
-      .setBaseColorTexture(texture)
-      .setMetallicFactor(0)
-      .setRoughnessFactor(ROUGHNESS);
+    const material = face(sign.id, r.png);
+    let behind = sign.both_sides ? material : backMaterial;
+    if (sign.back) {
+      const { svg, png } = renderBack(sign, sign.back);
+      behind = backs.get(svg) ?? face(`${sign.id}-back`, png);
+      backs.set(svg, behind);
+    }
     const prim = doc
       .createPrimitive()
       .setAttribute("POSITION", position)
@@ -74,14 +81,14 @@ export async function buildSignage(signs: Sign[], glbPath: string, pngDir: strin
       .setAttribute("TEXCOORD_0", uv)
       .setIndices(indices)
       .setMaterial(material);
-    // Single-sided front plus a reversed quad facing -Z, so the sign does not vanish from behind: the plain panel, or the same face, its image the other way round.
+    // Single-sided front plus a reversed quad facing -Z, so the sign does not vanish from behind: the plain panel, or a face, its image the other way round.
     const back = doc
       .createPrimitive()
       .setAttribute("POSITION", position)
       .setAttribute("NORMAL", doc.createAccessor(`${sign.id}-nrm-back`, buffer).setType("VEC3").setArray(new Float32Array([0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1])))
       .setIndices(doc.createAccessor(`${sign.id}-idx-back`, buffer).setType("SCALAR").setArray(new Uint16Array([0, 2, 1, 0, 3, 2])))
-      .setMaterial(sign.both_sides ? material : backMaterial);
-    if (sign.both_sides) back.setAttribute("TEXCOORD_0", doc.createAccessor(`${sign.id}-uv-back`, buffer).setType("VEC2").setArray(new Float32Array([1, 1, 0, 1, 0, 0, 1, 0])));
+      .setMaterial(behind);
+    if (behind !== backMaterial) back.setAttribute("TEXCOORD_0", doc.createAccessor(`${sign.id}-uv-back`, buffer).setType("VEC2").setArray(new Float32Array([1, 1, 0, 1, 0, 0, 1, 0])));
     const mesh = doc.createMesh(sign.id).addPrimitive(prim).addPrimitive(back);
     const node = doc
       .createNode(sign.id)
