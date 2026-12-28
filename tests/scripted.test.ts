@@ -187,7 +187,8 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
     [set("escalator", "rib_texture_px", 12), /escalator: rib_texture_px must be a multiple of 8/],
     [set("escalator", "rib_groove", 1), /escalator: rib_groove must be in \(0, 1\)/],
     [set("escalator", "inlet_width", 0.16), /escalator: glass_thickness, handrail_width and inlet_width must fit on the skirt/],
-    [set("escalator", "inlet_segments", 10), /escalator: inlet_segments must be a multiple of 4 and >= 8/],
+    [set("escalator", "inlet_segments", 12), /escalator: inlet_segments must be a multiple of 4 and >= 16/],
+    [set("escalator", "inlet_segments", 18), /escalator: inlet_segments must be a multiple of 4 and >= 16/],
     [set("escalator", "finish", [0.6]), /escalator: finish must be \[metallic, roughness\] in 0\.\.1/],
     [(d) => ((d.props.escalator!.colours as Record<string, Record<string, unknown>>).glow!.value = "amber"), /escalator: colours\.glow must be an sRGB hex colour/],
     [() => {}, /escalator: budget length 17\.5 must equal ESC-P1 length 17 \(shared ESC footprint\)/, (s) => ((s.facilities as unknown as Record<string, unknown>[]).find((f) => f.id === "ESC-P1")!.length = 17)],
@@ -441,9 +442,15 @@ function assertEscalator(doc: Document, id: string, tol: number, lod = 0): void 
   near(Math.min(...xs), -sx / 2, "lower end of the handrail"), near(Math.max(...xs), sx / 2, "upper end of the handrail");
   const [segments, radius] = [p.handrail_arc_segments!, (top - back) / 2];
   const cx = sx / 2 - radius - hh / Math.cos(Math.PI / (2 * segments));
-  // It goes into the panel at so flat an angle that it would end in a point: a round black inlet hides it until it is 3 cm over the panel, and reaches past the place where its lower side leaves it.
+  // It goes into the panel at so flat an angle that it would end in a point: a round black inlet hides it until it is 3 cm over the panel, and reaches past the place where its lower side leaves it. Looked at along the middle of the rail and 2 mm inside both its edges.
   const inlets = bodyFaces.filter((corners) => corners.every((v) => black[body.indexOf(v)] && Math.abs(v[0]) > comb));
-  for (const [s, floor] of [[-1, 0], [1, rise]] as const) for (const side of [-1, 1]) for (const dz of [-0.02, 0, 0.02]) {
+  const normals = new Map<string, string>();
+  for (const v of inlets.flat()) {
+    const [at, normal] = [v, prim("body").getAttribute("NORMAL")!.getElement(body.indexOf(v), [])].map((n) => n.map((c) => c.toFixed(3)).join()) as [string, string];
+    assert.equal(normals.get(at) ?? normal, normal, `${id} LOD${lod}: an edge shows on an inlet at ${at}`);
+    normals.set(at, normal);
+  }
+  for (const [s, floor] of [[-1, 0], [1, rise]] as const) for (const side of [-1, 1]) for (const dz of [-0.038, 0, 0.038]) {
     const z = side * (sz / 2 - p.skirt_width! / 2) + dz;
     const over = (tris: typeof inlets, out: number, limit: number): number => highest(tris, s * (cx + out), z, floor + limit) - floor - deck;
     let below = 0;

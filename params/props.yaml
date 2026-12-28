@@ -792,7 +792,7 @@ props:
       assumption: "over the panel, by eye; with 0.09 the grid of the finished file would make the taller escalator 1 mm too high for its budget"
     inlet_segments:
       value: 16
-      assumption: "22.5 deg from one face to the next, less than smooth_angle_deg, so that it looks round"
+      assumption: "at most 29.7 deg from one face to the next, just under smooth_angle_deg, so that it looks round; with fewer faces, or much narrower or lower, it would show edges (tests/scripted.test.ts)"
     handrail_texture_repeat:
       value: 0.25
       unit: m

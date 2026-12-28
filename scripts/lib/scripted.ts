@@ -164,7 +164,7 @@ function escalator(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
   const e = common(p, [...keys, "rib_groove", "handrail_texture_contrast", "handrail_texture_grain"], ["bend_segments", "riser_segments", "rib_texture_px", "handrail_segments", "handrail_arc_segments", "inlet_segments", "handrail_texture_px", "handrail_texture_ribs", "handrail_texture_seed"], ["material_truss", "material_glass", "material_handrail"]);
   if (!(num(p, "handrail_segments") >= 3)) e.push("handrail_segments must be >= 3");
   if (num(p, "handrail_arc_segments") % 2 !== 0) e.push("handrail_arc_segments must be even (the glass edge meets the arc vertices)");
-  if (!(num(p, "inlet_segments") >= 8 && num(p, "inlet_segments") % 4 === 0)) e.push("inlet_segments must be a multiple of 4 and >= 8");
+  if (!(num(p, "inlet_segments") >= 16 && num(p, "inlet_segments") % 4 === 0)) e.push("inlet_segments must be a multiple of 4 and >= 16");
   for (const k of ["handrail_texture_contrast", "handrail_texture_grain"]) if (!(num(p, k) >= 0 && num(p, k) < 0.5)) e.push(`${k} must be in [0, 0.5)`);
   if (keys.some((k) => !(num(p, k) > 0))) e.push(`${keys.join(", ")} must be > 0`);
   if (!isFinish(p.finish)) e.push("finish must be [metallic, roughness] in 0..1");

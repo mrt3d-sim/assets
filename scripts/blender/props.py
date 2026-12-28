@@ -427,7 +427,7 @@ def sheet(profile: list[tuple[float, float]], zs: list[float]) -> MeshData:
 
 
 def dome(cx: float, y0: float, cz: float, half: tuple[float, float, float], segments: int) -> MeshData:
-    """Upper half of an ellipsoid on the height y0. From one face to the next the normal turns by the same angle, so all of it shades smooth."""
+    """Upper half of an ellipsoid on the height y0. Its points are spread by the direction of their normal, so that no two faces beside each other differ by much more than 360 deg / segments."""
     out = MeshData()
     rings = segments // 4
     for i in range(rings + 1):
