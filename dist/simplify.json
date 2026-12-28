@@ -51,37 +51,37 @@
     "mode": "none",
     "error": null,
     "target": 10000,
-    "reached": 5312
+    "reached": 5760
   },
   "props/escalator.lod1.glb": {
     "mode": "standard",
     "error": 0.02,
-    "target": 4515,
-    "reached": 4518
+    "target": 4896,
+    "reached": 4899
   },
   "props/escalator.lod2.glb": {
     "mode": "standard",
     "error": 0.02,
-    "target": 4249,
-    "reached": 4255
+    "target": 4608,
+    "reached": 4613
   },
   "props/escalator-concourse.lod0.glb": {
     "mode": "none",
     "error": null,
     "target": 10000,
-    "reached": 5312
+    "reached": 5760
   },
   "props/escalator-concourse.lod1.glb": {
     "mode": "standard",
     "error": 0.02,
-    "target": 4515,
-    "reached": 4519
+    "target": 4896,
+    "reached": 4900
   },
   "props/escalator-concourse.lod2.glb": {
     "mode": "standard",
     "error": 0.02,
-    "target": 4249,
-    "reached": 4255
+    "target": 4608,
+    "reached": 4614
   },
   "props/lift.lod0.glb": {
     "mode": "none",

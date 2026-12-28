@@ -56,7 +56,7 @@ export const COMPOSE_SCRIPT = "scripts/compose.ts";
 
 // Ratangga cars get params/props.yaml `ratangga` (shared cross-section, doors, livery) merged under their entry.
 export const CAR_PROPS = ["ratangga-middle", "ratangga-head"];
-const ESCALATOR_COLOURS = ["plate", "rail", "tread", "riser", "line", "brush", "lamp", "glow"];
+const ESCALATOR_COLOURS = ["plate", "rail", "tread", "riser", "line", "brush", "inlet", "lamp", "glow"];
 const LIVERY = ["stripe", "window_band", "glass", "door", "skirt", "cab_upper", "cab_lower", "headlight"];
 
 const num = (p: Params, k: string): number => (typeof p[k] === "number" ? (p[k] as number) : Number.NaN);
@@ -161,10 +161,11 @@ function ticketGateWide(p: Params, size: Size, shell: ShellLinks, ctx: Context):
 function escalator(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
   if (p.level !== "platform" && p.level !== "concourse") return [`level must be platform or concourse, got ${JSON.stringify(p.level)}`];
   const level = p.level;
-  const keys = ["balustrade_height", "incline_deg", "max_incline_deg", "standard_incline_deg", "max_rise_above_standard", "min_landing", "bend_radius", "truss_depth", "deck_height", "skirt_width", "step_depth", "tread_height", "line_back", "line_side", "rib_pitch", "comb_setback", "comb_depth", "comb_tip", "comb_glow", "plate_thickness", "lamp_width", "lamp_height", "lamp_depth", "lamp_emission", "rail_start", "rail_height", "rail_depth", "brush_height", "brush_thickness", "brush_reach", "glass_thickness", "handrail_height", "handrail_width", "handrail_texture_repeat"];
-  const e = common(p, [...keys, "rib_groove", "handrail_texture_contrast", "handrail_texture_grain"], ["bend_segments", "riser_segments", "rib_texture_px", "handrail_segments", "handrail_arc_segments", "handrail_texture_px", "handrail_texture_ribs", "handrail_texture_seed"], ["material_truss", "material_glass", "material_handrail"]);
+  const keys = ["balustrade_height", "incline_deg", "max_incline_deg", "standard_incline_deg", "max_rise_above_standard", "min_landing", "bend_radius", "truss_depth", "deck_height", "skirt_width", "step_depth", "tread_height", "line_back", "line_side", "rib_pitch", "comb_setback", "comb_depth", "comb_tip", "comb_glow", "plate_thickness", "lamp_width", "lamp_height", "lamp_depth", "lamp_emission", "rail_start", "rail_height", "rail_depth", "brush_height", "brush_thickness", "brush_reach", "glass_thickness", "handrail_height", "handrail_width", "inlet_length", "inlet_width", "inlet_height", "handrail_texture_repeat"];
+  const e = common(p, [...keys, "rib_groove", "handrail_texture_contrast", "handrail_texture_grain"], ["bend_segments", "riser_segments", "rib_texture_px", "handrail_segments", "handrail_arc_segments", "inlet_segments", "handrail_texture_px", "handrail_texture_ribs", "handrail_texture_seed"], ["material_truss", "material_glass", "material_handrail"]);
   if (!(num(p, "handrail_segments") >= 3)) e.push("handrail_segments must be >= 3");
   if (num(p, "handrail_arc_segments") % 2 !== 0) e.push("handrail_arc_segments must be even (the glass edge meets the arc vertices)");
+  if (!(num(p, "inlet_segments") >= 16 && num(p, "inlet_segments") % 4 === 0)) e.push("inlet_segments must be a multiple of 4 and >= 16");
   for (const k of ["handrail_texture_contrast", "handrail_texture_grain"]) if (!(num(p, k) >= 0 && num(p, k) < 0.5)) e.push(`${k} must be in [0, 0.5)`);
   if (keys.some((k) => !(num(p, k) > 0))) e.push(`${keys.join(", ")} must be > 0`);
   if (!isFinish(p.finish)) e.push("finish must be [metallic, roughness] in 0..1");
@@ -211,7 +212,7 @@ function escalator(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
   if (!(num(p, "truss_depth") < rise)) e.push(`truss_depth must be < rise ${rise}`);
   if (!(num(p, "handrail_height") < num(p, "balustrade_height") - num(p, "deck_height"))) e.push("handrail_height must be < balustrade_height - deck_height (room for the glass)");
   if (!(2 * num(p, "skirt_width") < sz)) e.push(`2 x skirt_width must be < depth ${sz}`);
-  if (!(num(p, "glass_thickness") < num(p, "skirt_width") && num(p, "handrail_width") <= num(p, "skirt_width"))) e.push("glass_thickness and handrail_width must fit on the skirt (skirt_width)");
+  if (!(num(p, "glass_thickness") < num(p, "skirt_width") && num(p, "handrail_width") <= num(p, "skirt_width") && num(p, "inlet_width") <= num(p, "skirt_width"))) e.push("glass_thickness, handrail_width and inlet_width must fit on the skirt (skirt_width)");
   return e;
 }
 

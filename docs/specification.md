@@ -151,9 +151,11 @@ Per asset: `id`, `kind` (`shell` | `signage` | `prop`), `lods[]` (`level`, `path
   info`). Signs carry letters, numerals and original pictograms, no words: a badge letter A-F, platform 1/2,
   or the station code "BHI". Only the sign over the side exit has words, "Keluar / Exit" (`text`). Directional signs carry a white arrow (`arrow` in `params/signage.yaml`: left, right
   or ahead); entrance signs point to the side on which their stair or escalator starts. Each
-  sign mesh has two primitives: the textured front (`mat.sign-<id>`, facing +Z) and a plain back
-  (`mat.sign-panel`, facing -Z; with `both_sides`, as the numbers and the exit signs over the lanes of the platform have it, the same face), so it stays visible from behind with back-face culling on. Both are matt (roughness 1), or a sign
-  would mirror a lamp and turn grey.
+  sign mesh has two primitives: the textured front (`mat.sign-<id>`, facing +Z) and the back, facing -Z, so it stays visible from behind with
+  back-face culling on. Every sign that hangs has a face there too: with `both_sides` the same one (the numbers and the exit signs over the lanes of the
+  platform), with `back` one of its own (`mat.sign-<id>-back`; backs that look alike share one picture): at the foot of a stair or escalator the train, the platform
+  and an arrow to its side, behind the letter of an entrance the train and an arrow to the nearest gates, behind the others their own symbol without an
+  arrow. The back of a sign on a wall is plain (`mat.sign-panel`). All are matt (roughness 1), or a sign would mirror a lamp and turn grey.
 - LOD naming: `props/<id>.lod<N>.glb`, level 0 is the most detailed. Prop textures are at most 1024 / 512 /
   256 px for LOD 0 / 1 / 2 (ratangga-head LOD 0: 2048; some material and normal maps are smaller, `mapMaxSize`;
   `config/optimize.yaml`). `lods[].simplifier` is
@@ -292,7 +294,7 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   to three steps are level. A riser is an arc round the back edge of its own tread: the step below touches it at every height.
 - **The metal of an escalator** is one material, `mat.escalator`: a repeating texture of one rib (U counts the ribs, V stands
   still) times the vertex colours, which hold the yellow lines, the darker risers and the warm edges of the combs. What stands
-  is `<id>-body` (side panels, landing plates with their combs, rails, brushes). The step has a copy, `mat.escalator-step`,
+  is `<id>-body` (side panels, landing plates with their combs, rails, brushes, and where a handrail goes into the side panel a round black inlet, which hides the point that it would end in). The step has a copy, `mat.escalator-step`,
   that is not drawn from behind. The amber lamps beside the combs are `<id>-lamps` (`mat.escalator-lamp`, emissive).
 - **Moving escalator handrails** (both escalator props). `<id>-handrails` is one primitive
   with its own material `mat.handrail-rubber` (a 64 px repeating rubber texture): per side one closed rounded loop

@@ -607,6 +607,9 @@ props:
       brush:
         value: "#17181A"
         assumption: "black bristles (video), by eye"
+      inlet:
+        value: "#17181A"
+        assumption: "black rubber (video), by eye"
       lamp:
         value: "#FFB000"
         assumption: "amber lamp beside the comb (video), by eye"
@@ -778,6 +781,24 @@ props:
     handrail_arc_segments:
       value: 24
       assumption: "segments per semicircular newel end (owner, platform batch A7.10: about 22); even, so the glass edge meets the arc vertices. With 22 and the LOD ratios of the prop class the LOD2 ended 5.04 mm short of the budget length, over scripted_lod_tolerance_m"
+    # Where the handrail goes into the side panel stands a black inlet of rubber (both videos), or the rail would end in a point there: it
+    # meets the top of the panel at 13 to 35 deg. Ours is a dome on the panel, its middle halfway between the two places where the upper and
+    # the lower side of the rail go through it.
+    inlet_length:
+      value: 0.28
+      unit: m
+      assumption: "round (owner, platform batch A8), size by eye; it hides the rail until that is 3 cm over the panel (tests/scripted.test.ts)"
+    inlet_width:
+      value: 0.13
+      unit: m
+      assumption: "by eye: wider than the handrail, narrower than the panel"
+    inlet_height:
+      value: 0.089
+      unit: m
+      assumption: "over the panel, by eye; with 0.09 the grid of the finished file would make the taller escalator 1 mm too high for its budget"
+    inlet_segments:
+      value: 16
+      assumption: "at most 29.7 deg from one face to the next, just under smooth_angle_deg, so that it looks round; with fewer faces, or much narrower or lower, it would show edges (tests/scripted.test.ts)"
     handrail_texture_repeat:
       value: 0.25
       unit: m
