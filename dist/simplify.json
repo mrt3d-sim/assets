@@ -159,19 +159,19 @@
     "mode": "none",
     "error": null,
     "target": 10000,
-    "reached": 228
+    "reached": 216
   },
   "props/psd-panel.lod1.glb": {
     "mode": "none",
     "error": null,
-    "target": 114,
-    "reached": 228
+    "target": 108,
+    "reached": 216
   },
   "props/psd-panel.lod2.glb": {
     "mode": "none",
     "error": null,
-    "target": 45,
-    "reached": 228
+    "target": 43,
+    "reached": 216
   },
   "props/bench.lod0.glb": {
     "mode": "standard",

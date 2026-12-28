@@ -417,10 +417,10 @@ props:
       assumption: "door threshold / guide track at floor level"
     sill_roughness:
       value: 1.0
-      assumption: "a matt sill, worn by shoes: lying steel as smooth as the posts mirrors the ceiling lights as a white strip in front of every door"
+      assumption: "matt on its lying face, worn by shoes: as smooth as the posts, it mirrors the light panels of the viewer's surroundings as a white strip in front of every door"
     sill_tone:
       value: 0.45
-      assumption: "colour of the sill as a share of the colour of material_frame; with it the matt sill looks as light as the posts and jambs beside it"
+      assumption: "colour of the lying face of the sill as a share of the colour of material_frame; with it the matt sill looks as light as the posts and jambs beside it"
     header_height:
       value: 0.3
       unit: m
