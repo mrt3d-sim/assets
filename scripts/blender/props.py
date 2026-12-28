@@ -88,7 +88,7 @@ def mesh_part(
 
 
 def psd_panel(prop_id: str, size: Size, p: Params) -> None:
-    """One platform-screen-door bay, front (+Z) = platform side: end posts, sill, header with a dark strip
+    """One platform-screen-door bay, front (+Z) = platform side: end posts, matt sill, header with a dark strip
     set into its front, fixed side glass behind the bay centre plane and two closed sliding leaves in front
     of it. Each leaf is its own node with extras slideAxis / slideDistance (open = translate by it); the
     jambs stop behind the leaf plane, so a leaf slides over the jamb and the fixed glass without touching."""
@@ -104,14 +104,18 @@ def psd_panel(prop_id: str, size: Size, p: Params) -> None:
 
     s, d = p["leaf_stile"], p["leaf_depth"] / 2
     z0, z1 = p["leaf_offset"] - d, p["leaf_offset"] + d
-    frame, jambs = MeshData(), MeshData()
+    frame = MeshData()
     for sign in (-1, 1):
         frame.extend(box(*sorted((sign * hx, sign * inner)), 0.0, sy, -hz, hz))
-        jambs.extend(box(*sorted((sign * half_door, sign * jamb_out)), p["sill_height"], door_top, -hz, z0))
-    frame.extend(box(-inner, inner, 0.0, p["sill_height"], -hz, hz))
+        frame.extend(box(*sorted((sign * half_door, sign * jamb_out)), p["sill_height"], door_top, -hz, z0))
     frame.extend(box(-inner, inner, door_top, sy, -hz, hz - p["header_strip_depth"]))
     mesh_part(f"{prop_id}-frame", frame, p["material_frame"], mats, root, angle)
-    mesh_part(f"{prop_id}-jambs", jambs, p["material_frame"], mats, root, angle)
+
+    mats["mat.psd-sill"] = make_material(p["material_frame"], "mat.psd-sill")
+    steel = compat.principled_bsdf(mats["mat.psd-sill"]).inputs
+    steel["Roughness"].default_value = p["sill_roughness"]
+    steel["Base Color"].default_value = (*(p["sill_tone"] * c for c in steel["Base Color"].default_value[:3]), 1.0)
+    mesh_part(f"{prop_id}-sill", box(-inner, inner, 0.0, p["sill_height"], -hz, hz), "mat.psd-sill", mats, root, angle)
 
     strip_y0 = door_top + (p["header_height"] - p["header_strip_height"]) / 2
     strip = box(-inner, inner, strip_y0, strip_y0 + p["header_strip_height"], hz - p["header_strip_depth"], hz)

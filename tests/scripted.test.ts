@@ -156,6 +156,7 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
     [(d) => delete d.props["psd-panel"]?.front, /psd-panel: front missing/],
     [set("psd-panel", "door_opening", 4.8), /psd-panel: door_opening \+ 2 x \(jamb_width \+ post_width\) must be < budget width 5/],
     [set("psd-panel", "header_strip_height", 0.5), /psd-panel: header_strip_height must be < header_height/],
+    [set("psd-panel", "sill_tone", 1.2), /psd-panel: sill_roughness and sill_tone must be at most 1/],
     [set("psd-panel", "leaf_offset", 0.09), /psd-panel: leaf_offset \+ leaf_depth \/ 2 must stay inside/],
     [set("psd-panel", "leaf_offset", 0.015), /psd-panel: leaf band \(leaf_offset - leaf_depth \/ 2\) must clear the fixed glass plane/],
     [set("psd-panel", "door_opening", 2.45), /psd-panel: an open leaf \(door_opening 2\.45\) must stay inside the posts/],
@@ -302,7 +303,8 @@ const overlaps = (a: Box, b: Box, tol = 1e-4): boolean => [0, 1, 2].every((i) =>
 function assertLeavesSlideClear(doc: Document): void {
   const p = loadScriptedProps(root).props["psd-panel"] as Record<string, number>;
   const [sx, sy] = budget.props["psd-panel"]?.size ?? [0, 0, 0];
-  const jambs = nodeVerts(doc, "psd-panel-jambs");
+  const jambs = nodeVerts(doc, "psd-panel-frame").filter(([x]) => Math.abs(x) < sx / 2 - p.post_width! - 1e-4);
+  assert.ok(jambs.length > 0, "the frame holds the jambs");
   const halfJambs = [jambs.filter(([x]) => x < 0), jambs.filter(([x]) => x > 0)].map(boxOf);
   const fixed = nodeVerts(doc, "psd-panel-fixed-glass");
   const halfFixed = [fixed.filter(([x]) => x < 0), fixed.filter(([x]) => x > 0)].map(boxOf);
@@ -532,7 +534,7 @@ const CHILDREN: Record<string, string[]> = {
   lift: ["lift-frame", "lift-glass", "lift-doors", "lift-car", "lift-car-body", "lift-car-door"],
   "lift-street": ["lift-street-frame", "lift-street-glass", "lift-street-doors", "lift-street-car", "lift-street-car-body", "lift-street-car-door"],
   "platform-bench": ["platform-bench-body"],
-  "psd-panel": ["psd-panel-jambs", "psd-panel-frame", "psd-panel-fixed-glass", "psd-panel-header-strip", "psd-panel-leaf-left", "psd-panel-leaf-right"],
+  "psd-panel": ["psd-panel-sill", "psd-panel-frame", "psd-panel-fixed-glass", "psd-panel-header-strip", "psd-panel-leaf-left", "psd-panel-leaf-right"],
   "ratangga-middle": ["ratangga-middle-shell", "ratangga-middle-skirt", "ratangga-middle-gangway", "ratangga-middle-vestibules", "ratangga-middle-interior", "ratangga-middle-interior-saloon", "ratangga-middle-interior-display-right", "ratangga-middle-interior-display-left"],
   "ratangga-head": ["ratangga-head-body", "ratangga-head-body-shell", "ratangga-head-body-skirt", "ratangga-head-body-gangway", "ratangga-head-body-vestibules", "ratangga-head-body-interior", "ratangga-head-body-interior-saloon", "ratangga-head-body-interior-display-right", "ratangga-head-body-interior-display-left", "ratangga-head-nose", "ratangga-head-nose-shell", "ratangga-head-nose-skirt"],
 };
@@ -658,13 +660,16 @@ test("scripted props: exact budget size, placement convention, within face budge
 
     assertLeavesSlideClear(await readGlb(join(a, "psd-panel.glb")));
     const psd = materials(await readGlb(join(a, "psd-panel.glb")));
-    assert.deepEqual([...psd.keys()].sort(), ["mat.psd-glass", "mat.sign-panel", "mat.stainless"]);
+    assert.deepEqual([...psd.keys()].sort(), ["mat.psd-glass", "mat.psd-sill", "mat.sign-panel", "mat.stainless"]);
     const glass = psd.get("mat.psd-glass");
     assert.equal(glass?.getAlphaMode(), "BLEND");
     assert.ok(Math.abs((glass?.getBaseColorFactor()[3] ?? 0) - 0.25) < 1e-6);
     assert.equal(glass?.getMetallicFactor(), 0);
     assert.ok(Math.abs((glass?.getRoughnessFactor() ?? 0) - 0.05) < 1e-6);
-    assert.equal(psd.get("mat.stainless")?.getMetallicFactor(), 1);
+    const [steel, sill] = [psd.get("mat.stainless")!, psd.get("mat.psd-sill")!];
+    assert.deepEqual([steel.getMetallicFactor(), sill.getMetallicFactor()], [1, 1]);
+    assert.ok(sill.getRoughnessFactor() > 0.9, "a lying sill as smooth as the posts mirrors the ceiling lights as a white strip");
+    assert.ok(sill.getBaseColorFactor()[1]! < 0.6 * steel.getBaseColorFactor()[1]!, "matt steel lying flat is lighter than the posts beside it unless its colour is darker");
 
     const gate = materials(await readGlb(join(a, "ticket-gate.glb")));
     assert.deepEqual([...gate.keys()].sort(), ["mat.psd-glass", "mat.queue-line", "mat.sign-panel", "mat.stainless"]);
