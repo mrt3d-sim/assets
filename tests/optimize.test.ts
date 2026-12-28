@@ -30,7 +30,7 @@ import {
 } from "../scripts/optimize.ts";
 import { buildSignage } from "../scripts/signage/build.ts";
 import { run } from "./run.ts";
-import { loadSigns } from "../scripts/signage/render.ts";
+import { loadSigns, renderBack } from "../scripts/signage/render.ts";
 import { lightHiddenFaces } from "../scripts/texture-edit.ts";
 import { bakedShell } from "./baked-shell.ts";
 
@@ -129,7 +129,7 @@ test("signage: KTX2 UASTC textures, meshopt, names and pxPerMetre extras survive
 
   const doc = await readGlb(a);
   assert.ok(usedExtensions(doc).includes("EXT_meshopt_compression"));
-  assert.equal(doc.getRoot().listTextures().length, signs.length);
+  assert.equal(doc.getRoot().listTextures().length, signs.length + new Set(signs.flatMap((s) => (s.back ? [renderBack(s, s.back).svg] : []))).size);
   assertKtx2(doc, "signage");
   for (const t of doc.getRoot().listTextures()) {
     const img = t.getImage();

@@ -8,7 +8,7 @@ import { PNG } from "pngjs";
 import { nodeNames, readGlb, countTriangles } from "../scripts/lib/gltf.ts";
 import { loadSourced } from "../scripts/lib/sourced.ts";
 import { buildSignage } from "../scripts/signage/build.ts";
-import { loadSigns, renderOptions, renderSign, type Sign } from "../scripts/signage/render.ts";
+import { loadSigns, renderBack, renderOptions, renderSign, type Sign } from "../scripts/signage/render.ts";
 
 const root = join(import.meta.dirname, "..");
 const budget = loadSourced(join(root, "config/budget.yaml")).plain as { sign_px_per_m: number };
@@ -67,6 +67,9 @@ test("every sign lies inside the box or an entrance passage", () => {
   }
 });
 
+// Those that hang: all that are not on a wall.
+const hung = signs.filter((s) => !["station-code", "toilets", "nursing", "prayer", "health", "info"].includes(s.kind));
+
 // Image right is world (cos r, 0, -sin r) (build.ts: quad local +X = texture u 1, front +Z, rotated by r about +Y).
 const pointsX = (s: Sign): number => Math.sign((s.arrow === "right" ? 1 : s.arrow === "left" ? -1 : 0) * Math.cos((s.rotation_deg * Math.PI) / 180));
 
@@ -112,6 +115,49 @@ test("the numbers and the exit signs over the lanes of the platform have their f
   const turned = readFileSync(join(root, "params/signage.yaml"), "utf8").replace(/(SIGN-exit-1,.*)arrow: ahead/, "$1arrow: left");
   writeFileSync(join(dir, "signage.yaml"), turned);
   assert.throws(() => loadSigns(join(dir, "signage.yaml")), /SIGN-exit-1: a sign with both_sides cannot point left or right/);
+});
+
+// World x and z to that side of somebody who reads the back: there the image runs the other way.
+const towards = (s: Sign, side: "left" | "right"): [number, number] => {
+  const r = (s.rotation_deg * Math.PI) / 180, turn = side === "right" ? 1 : -1;
+  return [Math.round(-Math.cos(r)) * turn, Math.round(Math.sin(r)) * turn];
+};
+
+test("a hung sign tells those who come from behind something too: at the foot of a stair the platforms, behind a letter the way to the nearest gates, else its own symbol", () => {
+  const gates = shell.facilities.filter((f) => f.kind === "gate");
+  for (const s of hung) {
+    assert.ok(Boolean(s.both_sides) !== Boolean(s.back), `${s.id}: its back is blank, or has two faces`);
+    if (!s.back) continue;
+    const arrows = (["left", "right"] as const).filter((side) => s.back![side] !== undefined);
+    if (s.position[1] === 2.95 && (s.kind === "stair" || s.kind === "escalator")) {
+      assert.equal(s.back.kind, "platform", `${s.id}: the train`);
+      for (const side of arrows) assert.equal(s.back[side], towards(s, side)[1] < 0 ? "1" : "2", `${s.id}: ${side} of the reader`);
+    } else if (s.kind === "entrance") {
+      const x = s.position[0], nearest = gates.toSorted((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0]!;
+      assert.equal(s.back.kind, "platform", `${s.id}: the train`);
+      assert.deepEqual(arrows.map((side) => [towards(s, side)[0], s.back![side]]), [[Math.sign(nearest.x - x), ""]], `${s.id}: ${nearest.id} at x ${nearest.x}`);
+    } else assert.deepEqual(s.back, { kind: s.kind }, `${s.id}: its own symbol, no arrow`);
+  }
+  for (const foot of [["SIGN-escalator-1", "SIGN-stair-1"], ["SIGN-escalator-2", "SIGN-stair-2"], ["SIGN-stair-3"]]) {
+    const numbers = signs.filter((s) => foot.includes(s.id)).flatMap((s) => [s.back?.left, s.back?.right].filter(Boolean));
+    assert.deepEqual(numbers.sort(), ["1", "2"], `${foot.join(" and ")}: both platforms, each once`);
+  }
+});
+
+test("what a back shows lies in the middle of its panel, clear of the edges, and its only text is the number of a platform", () => {
+  for (const s of hung.filter((x) => x.back)) {
+    const back = renderBack(s, s.back!), front = renderSign(s);
+    assert.deepEqual([back.widthPx, back.heightPx], [front.widthPx, front.heightPx], s.id);
+    assert.deepEqual([...back.svg.matchAll(/<text\b[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]), [s.back!.left, s.back!.right].filter(Boolean), `${s.id}: text`);
+    const { width: w, height: h, data } = PNG.sync.read(back.png);
+    const bright = Array.from({ length: w }, (_, x) => x).filter((x) => Array.from({ length: h }, (_, y) => data[(y * w + x) * 4]!).some((v) => v > 128));
+    const [left, right] = [bright[0]!, w - 1 - bright.at(-1)!];
+    assert.ok(Math.min(left, right) > h * 0.09, `${s.id}: ${left} and ${right} px to the edges`);
+    assert.ok(Math.abs(left - right) < h * 0.08, `${s.id}: not in the middle, ${left} and ${right} px to the edges`);
+    // An arrow that points outwards ends in a tip of a few pixels; a train, a number or a shaft in an upright edge.
+    const tip = (x: number) => Array.from({ length: h }, (_, y) => data[(y * w + x) * 4]!).filter((v) => v > 128).length < h * 0.03;
+    if (s.back!.kind === "platform") assert.deepEqual([tip(bright[0]!), tip(bright.at(-1)!)], [s.back!.left !== undefined, s.back!.right !== undefined], `${s.id}: arrows drawn`);
+  }
 });
 
 test("render options never use system fonts and embed Archivo semibold + condensed", () => {
@@ -162,11 +208,12 @@ test("glb has SIGNAGE root and one textured quad node per sign; build is determi
     assert.ok(node);
     const [front, back] = node.getMesh()?.listPrimitives() ?? [];
     assert.equal(node.getMesh()?.listPrimitives().length, 2, `${s.id}: front + back`);
-    if (s.both_sides) {
-      assert.equal(back?.getMaterial(), front?.getMaterial(), `${s.id}: the same face on its back`);
-      // Seen from behind, +X is on the left: there the image starts.
-      const at = (i: number) => [Math.sign(back!.getAttribute("POSITION")!.getElement(i, [])[0]!), back!.getAttribute("TEXCOORD_0")!.getElement(i, [])[0]];
-      assert.deepEqual([0, 1, 2, 3].map(at), [[-1, 1], [1, 0], [1, 0], [-1, 1]], `${s.id}: readable from behind`);
+    if (s.both_sides || s.back) {
+      const image = s.back ? renderBack(s, s.back).png : renderSign(s).png;
+      assert.ok(image.equals(back?.getMaterial()?.getBaseColorTexture()?.getImage() ?? Buffer.alloc(0)), `${s.id}: the picture on its back`);
+      // x and y of a corner, u and v there. Seen from behind, +X is on the left: there the image starts, with its first row on top.
+      const at = (i: number) => [...back!.getAttribute("POSITION")!.getElement(i, []).slice(0, 2).map(Math.sign), ...back!.getAttribute("TEXCOORD_0")!.getElement(i, [])];
+      assert.deepEqual([0, 1, 2, 3].map(at), [[-1, -1, 1, 1], [1, -1, 0, 1], [1, 1, 0, 0], [-1, 1, 1, 0]], `${s.id}: readable from behind`);
     } else {
       assert.equal(back?.getMaterial()?.getName(), "mat.sign-panel", `${s.id}: back is the plain sign-panel backing`);
       assert.deepEqual(back?.getMaterial()?.getBaseColorFactor(), [...srgbToLinear("#111721"), 1]);
@@ -184,4 +231,6 @@ test("glb has SIGNAGE root and one textured quad node per sign; build is determi
     node.getTranslation().forEach((v, i) => assert.ok(Math.abs(v - (s.position[i] as number)) < 1e-4));
   }
   assert.equal(countTriangles(doc), signs.length * 4);
+  const pictures = new Set(signs.flatMap((s) => (s.back ? [renderBack(s, s.back).svg] : [])));
+  assert.equal(doc.getRoot().listTextures().length, signs.length + pictures.size, "backs that look alike share one picture");
 });
