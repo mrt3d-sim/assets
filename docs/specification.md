@@ -292,7 +292,7 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   to three steps are level. A riser is an arc round the back edge of its own tread: the step below touches it at every height.
 - **The metal of an escalator** is one material, `mat.escalator`: a repeating texture of one rib (U counts the ribs, V stands
   still) times the vertex colours, which hold the yellow lines, the darker risers and the warm edges of the combs. What stands
-  is `<id>-body` (side panels, landing plates with their combs, rails, brushes). The step has a copy, `mat.escalator-step`,
+  is `<id>-body` (side panels, landing plates with their combs, rails, brushes, and where a handrail goes into the side panel a round black inlet, which hides the point that it would end in). The step has a copy, `mat.escalator-step`,
   that is not drawn from behind. The amber lamps beside the combs are `<id>-lamps` (`mat.escalator-lamp`, emissive).
 - **Moving escalator handrails** (both escalator props). `<id>-handrails` is one primitive
   with its own material `mat.handrail-rubber` (a 64 px repeating rubber texture): per side one closed rounded loop

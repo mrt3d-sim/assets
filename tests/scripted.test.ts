@@ -186,6 +186,8 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
     [set("escalator", "truss_depth", 0.25), /escalator: truss_depth must be > 0\.2792, or the steps show below/],
     [set("escalator", "rib_texture_px", 12), /escalator: rib_texture_px must be a multiple of 8/],
     [set("escalator", "rib_groove", 1), /escalator: rib_groove must be in \(0, 1\)/],
+    [set("escalator", "inlet_width", 0.16), /escalator: glass_thickness, handrail_width and inlet_width must fit on the skirt/],
+    [set("escalator", "inlet_segments", 10), /escalator: inlet_segments must be a multiple of 4 and >= 8/],
     [set("escalator", "finish", [0.6]), /escalator: finish must be \[metallic, roughness\] in 0\.\.1/],
     [(d) => ((d.props.escalator!.colours as Record<string, Record<string, unknown>>).glow!.value = "amber"), /escalator: colours\.glow must be an sRGB hex colour/],
     [() => {}, /escalator: budget length 17\.5 must equal ESC-P1 length 17 \(shared ESC footprint\)/, (s) => ((s.facilities as unknown as Record<string, unknown>[]).find((f) => f.id === "ESC-P1")!.length = 17)],
@@ -394,7 +396,8 @@ function assertEscalator(doc: Document, id: string, tol: number, lod = 0): void 
     for (const [x, y] of [...lower, ...upper]) for (const h of heights) assert.ok(verts.some((v) => Math.abs(v[0] - x) <= tol && Math.abs(v[1] - y - h) <= tol), `${id}-${part}: nothing ${h} m over the bend at x ${x}`);
   }
   const bodyColour = prim("body").getAttribute("COLOR_0")!;
-  const brush = boxOf(body.filter(([, , z], i) => z > 0 && bodyColour.getElement(i, [])[0]! < 0.02));
+  const black = body.map((_, i) => bodyColour.getElement(i, [])[0]! < 0.02);
+  const brush = boxOf(body.filter(([x, , z], i) => black[i] && z > 0 && Math.abs(x) <= comb));
   [comb - p.rail_start!, inner - p.brush_reach!, inner].forEach((v, i) => near([brush.max[0]!, brush.min[2]!, brush.max[2]!][i]!, v, "brush"));
   near(brush.min[0]!, p.rail_start! - comb, "brush");
 
@@ -438,6 +441,19 @@ function assertEscalator(doc: Document, id: string, tol: number, lod = 0): void 
   near(Math.min(...xs), -sx / 2, "lower end of the handrail"), near(Math.max(...xs), sx / 2, "upper end of the handrail");
   const [segments, radius] = [p.handrail_arc_segments!, (top - back) / 2];
   const cx = sx / 2 - radius - hh / Math.cos(Math.PI / (2 * segments));
+  // It goes into the panel at so flat an angle that it would end in a point: a round black inlet hides it until it is 3 cm over the panel, and reaches past the place where its lower side leaves it.
+  const inlets = bodyFaces.filter((corners) => corners.every((v) => black[body.indexOf(v)] && Math.abs(v[0]) > comb));
+  for (const [s, floor] of [[-1, 0], [1, rise]] as const) for (const side of [-1, 1]) for (const dz of [-0.02, 0, 0.02]) {
+    const z = side * (sz / 2 - p.skirt_width! / 2) + dz;
+    const over = (tris: typeof inlets, out: number, limit: number): number => highest(tris, s * (cx + out), z, floor + limit) - floor - deck;
+    let below = 0;
+    for (let out = 0; out < radius; out += 0.004) {
+      const [rail, inlet] = [over(railFaces, out, (top + back) / 2), over(inlets, out, Infinity)];
+      if (rail > 0 && rail < 0.03) assert.ok(inlet > rail, `${id} LOD${lod}: a point of the handrail shows ${out.toFixed(3)} m past the middle of its end, ${(1000 * rail).toFixed(0)} mm over the panel`);
+      if (over(railFaces, out, deck) > -Infinity) below = out;
+    }
+    assert.ok(over(inlets, below, Infinity) > 0.01, `${id} LOD${lod}: the lower side of the handrail meets the panel ${below.toFixed(3)} m past the middle of its end, beside the inlet`);
+  }
   const outline = rails.filter(([x, y, z]) => Math.abs(z - sz / 2 + p.skirt_width! / 2) <= tol && x > cx - 0.01 && Math.hypot(x - cx, y - rise - (top + back) / 2) > radius);
   if (lod === 0) assert.equal(new Set(outline.map(([, y]) => Math.round(y * 1000))).size, segments + 1, `${id}: ${segments} segments round the end`);
   // Scrolling handrail: own material and UVs (U = metres along the loop x uPerMetre), extras for the viewer.

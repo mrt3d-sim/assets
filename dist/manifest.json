@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 14160217,
+  "payloadBytes": 14171601,
   "assets": [
     {
       "id": "shell",
@@ -679,37 +679,37 @@
         {
           "level": 0,
           "path": "props/escalator.lod0.glb",
-          "bytes": 42432,
-          "triangles": 5312,
+          "bytes": 44532,
+          "triangles": 5760,
           "simplifier": {
             "mode": "none",
             "error": null,
             "target": 10000,
-            "reached": 5312
+            "reached": 5760
           }
         },
         {
           "level": 1,
           "path": "props/escalator.lod1.glb",
-          "bytes": 38612,
-          "triangles": 4518,
+          "bytes": 40436,
+          "triangles": 4899,
           "simplifier": {
             "mode": "standard",
             "error": 0.02,
-            "target": 4515,
-            "reached": 4518
+            "target": 4896,
+            "reached": 4899
           }
         },
         {
           "level": 2,
           "path": "props/escalator.lod2.glb",
-          "bytes": 37528,
-          "triangles": 4255,
+          "bytes": 39252,
+          "triangles": 4613,
           "simplifier": {
             "mode": "standard",
             "error": 0.02,
-            "target": 4249,
-            "reached": 4255
+            "target": 4608,
+            "reached": 4613
           }
         }
       ],
@@ -731,37 +731,37 @@
         {
           "level": 0,
           "path": "props/escalator-concourse.lod0.glb",
-          "bytes": 42296,
-          "triangles": 5312,
+          "bytes": 44416,
+          "triangles": 5760,
           "simplifier": {
             "mode": "none",
             "error": null,
             "target": 10000,
-            "reached": 5312
+            "reached": 5760
           }
         },
         {
           "level": 1,
           "path": "props/escalator-concourse.lod1.glb",
-          "bytes": 38748,
-          "triangles": 4519,
+          "bytes": 40636,
+          "triangles": 4900,
           "simplifier": {
             "mode": "standard",
             "error": 0.02,
-            "target": 4515,
-            "reached": 4519
+            "target": 4896,
+            "reached": 4900
           }
         },
         {
           "level": 2,
           "path": "props/escalator-concourse.lod2.glb",
-          "bytes": 37648,
-          "triangles": 4255,
+          "bytes": 39376,
+          "triangles": 4614,
           "simplifier": {
             "mode": "standard",
             "error": 0.02,
-            "target": 4249,
-            "reached": 4255
+            "target": 4608,
+            "reached": 4614
           }
         }
       ],
