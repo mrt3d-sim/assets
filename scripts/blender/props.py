@@ -27,7 +27,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import compat  # noqa: E402
 import ratangga  # noqa: E402
-from common import MATERIALS, MeshData, add_mesh_object, box, hex_to_linear, link, make_material, run_main, to_blender  # noqa: E402
+from common import MATERIALS, MeshData, add_mesh_object, box, hex_to_linear, link, make_material, run_main, slab, to_blender  # noqa: E402
 
 Size = tuple[float, float, float]
 Params = dict[str, Any]
@@ -87,11 +87,19 @@ def mesh_part(
     return obj
 
 
+def open_at(y: float, data: MeshData) -> MeshData:
+    """`data` without the faces that lie at the height y."""
+    kept = [i for i, face in enumerate(data.faces) if any(abs(data.verts[v][1] - y) > 1e-9 for v in face)]
+    return MeshData(data.verts, [data.faces[i] for i in kept], [data.slots[i] for i in kept])
+
+
 def psd_panel(prop_id: str, size: Size, p: Params) -> None:
-    """One platform-screen-door bay, front (+Z) = platform side: end posts, sill, header with a dark strip
+    """One platform-screen-door bay, front (+Z) = platform side: end posts, matt sill, header with a dark strip
     set into its front, fixed side glass behind the bay centre plane and two closed sliding leaves in front
     of it. Each leaf is its own node with extras slideAxis / slideDistance (open = translate by it); the
-    jambs stop behind the leaf plane, so a leaf slides over the jamb and the fixed glass without touching."""
+    jambs stop behind the leaf plane, so a leaf slides over the jamb and the fixed glass without touching.
+    The rail at the foot of a leaf is a channel, open at its top, and no pane has an underside: whatever lies there shows
+    through the glass as a white line."""
     sx, sy, sz = size
     hx, hz = sx / 2, sz / 2
     angle = p["smooth_angle_deg"]
@@ -104,14 +112,19 @@ def psd_panel(prop_id: str, size: Size, p: Params) -> None:
 
     s, d = p["leaf_stile"], p["leaf_depth"] / 2
     z0, z1 = p["leaf_offset"] - d, p["leaf_offset"] + d
-    frame, jambs = MeshData(), MeshData()
+    frame = MeshData()
     for sign in (-1, 1):
         frame.extend(box(*sorted((sign * hx, sign * inner)), 0.0, sy, -hz, hz))
-        jambs.extend(box(*sorted((sign * half_door, sign * jamb_out)), p["sill_height"], door_top, -hz, z0))
-    frame.extend(box(-inner, inner, 0.0, p["sill_height"], -hz, hz))
+        frame.extend(box(*sorted((sign * half_door, sign * jamb_out)), p["sill_height"], door_top, -hz, z0))
     frame.extend(box(-inner, inner, door_top, sy, -hz, hz - p["header_strip_depth"]))
-    mesh_part(f"{prop_id}-frame", frame, p["material_frame"], mats, root, angle)
-    mesh_part(f"{prop_id}-jambs", jambs, p["material_frame"], mats, root, angle)
+    # The lying face only: on one that stands, the darker steel is half as light as the posts.
+    frame.extend(slab((-inner, inner, -hz, hz), 0.0, p["sill_height"], inlays=[(-inner, inner, -hz, hz)]), None)
+    mats[p["material_frame"]] = make_material(p["material_frame"])
+    mats["mat.psd-sill"] = make_material(p["material_frame"], "mat.psd-sill")
+    steel = compat.principled_bsdf(mats["mat.psd-sill"]).inputs
+    steel["Roughness"].default_value = p["sill_roughness"]
+    steel["Base Color"].default_value = (*(p["sill_tone"] * c for c in steel["Base Color"].default_value[:3]), 1.0)
+    finish(add_mesh_object(f"{prop_id}-frame", frame, [p["material_frame"], "mat.psd-sill"], mats, root), 0.0, 0, angle)
 
     strip_y0 = door_top + (p["header_height"] - p["header_strip_height"]) / 2
     strip = box(-inner, inner, strip_y0, strip_y0 + p["header_strip_height"], hz - p["header_strip_depth"], hz)
@@ -120,7 +133,7 @@ def psd_panel(prop_id: str, size: Size, p: Params) -> None:
     g = p["glass_thickness"] / 2
     fixed = MeshData()
     for sign in (-1, 1):
-        fixed.extend(box(*sorted((sign * jamb_out, sign * inner)), p["sill_height"], door_top, -p["leaf_offset"] - g, -p["leaf_offset"] + g))
+        fixed.extend(open_at(p["sill_height"], box(*sorted((sign * jamb_out, sign * inner)), p["sill_height"], door_top, -p["leaf_offset"] - g, -p["leaf_offset"] + g)))
     mesh_part(f"{prop_id}-fixed-glass", fixed, p["material_glass"], mats, root, angle)
 
     y0, y1 = p["sill_height"], door_top
@@ -131,10 +144,10 @@ def psd_panel(prop_id: str, size: Size, p: Params) -> None:
         stiles = MeshData()
         stiles.extend(box(x0, x0 + s, y0, y1, z0, z1))
         stiles.extend(box(x1 - s, x1, y0, y1, z0, z1))
-        stiles.extend(box(x0 + s, x1 - s, y0, y0 + s, z0, z1))
+        stiles.extend(open_at(y0 + s, box(x0 + s, x1 - s, y0, y0 + s, z0, z1)))
         stiles.extend(box(x0 + s, x1 - s, y1 - s, y1, z0, z1))
         mesh_part(f"{prop_id}-leaf-{side}-frame", stiles, p["material_frame"], mats, leaf, angle)
-        pane = box(x0 + s, x1 - s, y0 + s, y1 - s, p["leaf_offset"] - g, p["leaf_offset"] + g)
+        pane = open_at(y0 + s, box(x0 + s, x1 - s, y0 + s, y1 - s, p["leaf_offset"] - g, p["leaf_offset"] + g))
         mesh_part(f"{prop_id}-leaf-{side}-glass", pane, p["material_glass"], mats, leaf, angle)
 
 

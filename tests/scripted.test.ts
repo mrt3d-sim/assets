@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { type Accessor, type Document, type Material, getBounds } from "@gltf-transform/core";
+import { type Accessor, type Document, type Material, type Primitive, getBounds } from "@gltf-transform/core";
 import { parse, stringify } from "yaml";
 import { countTriangles, nodeNames, readGlb } from "../scripts/lib/gltf.ts";
 import { SCRIPTED_VALIDATORS, loadScriptedProps, propParams, scriptedPropIds } from "../scripts/lib/scripted.ts";
@@ -156,6 +156,7 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
     [(d) => delete d.props["psd-panel"]?.front, /psd-panel: front missing/],
     [set("psd-panel", "door_opening", 4.8), /psd-panel: door_opening \+ 2 x \(jamb_width \+ post_width\) must be < budget width 5/],
     [set("psd-panel", "header_strip_height", 0.5), /psd-panel: header_strip_height must be < header_height/],
+    [set("psd-panel", "sill_tone", 1.2), /psd-panel: sill_roughness and sill_tone must be at most 1/],
     [set("psd-panel", "leaf_offset", 0.09), /psd-panel: leaf_offset \+ leaf_depth \/ 2 must stay inside/],
     [set("psd-panel", "leaf_offset", 0.015), /psd-panel: leaf band \(leaf_offset - leaf_depth \/ 2\) must clear the fixed glass plane/],
     [set("psd-panel", "door_opening", 2.45), /psd-panel: an open leaf \(door_opening 2\.45\) must stay inside the posts/],
@@ -305,7 +306,8 @@ const overlaps = (a: Box, b: Box, tol = 1e-4): boolean => [0, 1, 2].every((i) =>
 function assertLeavesSlideClear(doc: Document): void {
   const p = loadScriptedProps(root).props["psd-panel"] as Record<string, number>;
   const [sx, sy] = budget.props["psd-panel"]?.size ?? [0, 0, 0];
-  const jambs = nodeVerts(doc, "psd-panel-jambs");
+  const jambs = nodeVerts(doc, "psd-panel-frame").filter(([x]) => Math.abs(x) < sx / 2 - p.post_width! - 1e-4);
+  assert.ok(jambs.length > 0, "the frame holds the jambs");
   const halfJambs = [jambs.filter(([x]) => x < 0), jambs.filter(([x]) => x > 0)].map(boxOf);
   const fixed = nodeVerts(doc, "psd-panel-fixed-glass");
   const halfFixed = [fixed.filter(([x]) => x < 0), fixed.filter(([x]) => x > 0)].map(boxOf);
@@ -320,6 +322,31 @@ function assertLeavesSlideClear(doc: Document): void {
     for (const b of [...halfJambs, ...halfFixed]) assert.ok(!overlaps(sweep, b), `${side} leaf sweep hits ${JSON.stringify(b)}`);
     assert.ok(sweep.min[0]! >= -(sx / 2 - p.post_width!) - 1e-4 && sweep.max[0]! <= sx / 2 - p.post_width! + 1e-4, `${side}: inside the posts`);
     assert.ok(sweep.min[1]! >= p.sill_height! - 1e-4 && sweep.max[1]! <= sy - p.header_height! + 1e-4, `${side}: between sill and header`);
+  }
+}
+
+// Steel that lies flat mirrors the light panels of the viewer's surroundings as a white strip. So the top of the sill is darker, and only its top: on its front
+// the darker steel is a black band. The leaves and the panes have nothing that lies at their foot. `tol` in metres: the finished files are quantised.
+function assertDoorFeet(doc: Document, tol: number): void {
+  const p = loadScriptedProps(root).props["psd-panel"] as Record<string, number>;
+  const [sx, , sz] = budget.props["psd-panel"]?.size ?? [0, 0, 0];
+  const inner = sx / 2 - p.post_width!;
+  const up = (prim: Primitive, i: number): boolean => prim.getAttribute("NORMAL")!.getElement(i, [0, 0, 0])[1]! > 0.99;
+  const parts = (name: string): Primitive[] => doc.getRoot().listNodes().find((n) => n.getName() === name)!.getMesh()!.listPrimitives();
+
+  const frame = parts("psd-panel-frame");
+  const sill = frame.findIndex((prim) => prim.getMaterial()!.getName() === "mat.psd-sill");
+  assert.ok(sill >= 0, "the lying face of the sill has a steel of its own, in the frame");
+  const count = frame[sill]!.getAttribute("POSITION")!.getCount();
+  const before = frame.slice(0, sill).reduce((sum, prim) => sum + prim.getAttribute("POSITION")!.getCount(), 0);
+  const { min, max } = boxOf(nodeVerts(doc, "psd-panel-frame").slice(before, before + count));
+  assert.ok(Array.from({ length: count }, (_, i) => up(frame[sill]!, i)).every(Boolean), "nothing that stands has the darker steel");
+  for (const [is, wanted] of [[min, [-inner, p.sill_height!, -sz / 2]], [max, [inner, p.sill_height!, sz / 2]]] as const) is.forEach((v, i) => assert.ok(Math.abs(v - wanted[i]!) <= tol, `sill ${is} is not ${wanted}`));
+
+  for (const name of ["fixed-glass", "leaf-left-glass", "leaf-right-glass", "leaf-left-frame", "leaf-right-frame"]) {
+    const lies = parts(`psd-panel-${name}`).map((prim) => prim.getAttribute("NORMAL")!).flatMap((normal) => Array.from({ length: normal.getCount() }, (_, i) => normal.getElement(i, [0, 0, 0])[1]!));
+    const low = nodeVerts(doc, `psd-panel-${name}`).filter(([, y], i) => y < 1 && (name.endsWith("glass") ? Math.abs(lies[i]!) : lies[i]!) > 0.99);
+    assert.equal(low.length, 0, `${name}: a lying face at the foot shows through the glass as a white line`);
   }
 }
 
@@ -555,7 +582,7 @@ const CHILDREN: Record<string, string[]> = {
   lift: ["lift-frame", "lift-glass", "lift-doors", "lift-car", "lift-car-body", "lift-car-door"],
   "lift-street": ["lift-street-frame", "lift-street-glass", "lift-street-doors", "lift-street-car", "lift-street-car-body", "lift-street-car-door"],
   "platform-bench": ["platform-bench-body"],
-  "psd-panel": ["psd-panel-jambs", "psd-panel-frame", "psd-panel-fixed-glass", "psd-panel-header-strip", "psd-panel-leaf-left", "psd-panel-leaf-right"],
+  "psd-panel": ["psd-panel-frame", "psd-panel-fixed-glass", "psd-panel-header-strip", "psd-panel-leaf-left", "psd-panel-leaf-right"],
   "ratangga-middle": ["ratangga-middle-shell", "ratangga-middle-skirt", "ratangga-middle-gangway", "ratangga-middle-vestibules", "ratangga-middle-interior", "ratangga-middle-interior-saloon", "ratangga-middle-interior-display-right", "ratangga-middle-interior-display-left"],
   "ratangga-head": ["ratangga-head-body", "ratangga-head-body-shell", "ratangga-head-body-skirt", "ratangga-head-body-gangway", "ratangga-head-body-vestibules", "ratangga-head-body-interior", "ratangga-head-body-interior-saloon", "ratangga-head-body-interior-display-right", "ratangga-head-body-interior-display-left", "ratangga-head-nose", "ratangga-head-nose-shell", "ratangga-head-nose-skirt"],
 };
@@ -681,13 +708,17 @@ test("scripted props: exact budget size, placement convention, within face budge
 
     assertLeavesSlideClear(await readGlb(join(a, "psd-panel.glb")));
     const psd = materials(await readGlb(join(a, "psd-panel.glb")));
-    assert.deepEqual([...psd.keys()].sort(), ["mat.psd-glass", "mat.sign-panel", "mat.stainless"]);
+    assertDoorFeet(await readGlb(join(a, "psd-panel.glb")), 1e-4);
+    assert.deepEqual([...psd.keys()].sort(), ["mat.psd-glass", "mat.psd-sill", "mat.sign-panel", "mat.stainless"]);
     const glass = psd.get("mat.psd-glass");
     assert.equal(glass?.getAlphaMode(), "BLEND");
     assert.ok(Math.abs((glass?.getBaseColorFactor()[3] ?? 0) - 0.25) < 1e-6);
     assert.equal(glass?.getMetallicFactor(), 0);
     assert.ok(Math.abs((glass?.getRoughnessFactor() ?? 0) - 0.05) < 1e-6);
-    assert.equal(psd.get("mat.stainless")?.getMetallicFactor(), 1);
+    const [steel, sill] = [psd.get("mat.stainless")!, psd.get("mat.psd-sill")!];
+    assert.deepEqual([steel.getMetallicFactor(), sill.getMetallicFactor()], [1, 1]);
+    assert.ok(sill.getRoughnessFactor() > 0.9, "a lying sill as smooth as the posts mirrors the light panels of the viewer's surroundings");
+    assert.ok(sill.getBaseColorFactor()[1]! < 0.6 * steel.getBaseColorFactor()[1]!, "matt steel lying flat is lighter than the posts beside it unless its colour is darker");
 
     const gate = materials(await readGlb(join(a, "ticket-gate.glb")));
     assert.deepEqual([...gate.keys()].sort(), ["mat.psd-glass", "mat.queue-line", "mat.sign-panel", "mat.stainless"]);
@@ -718,6 +749,10 @@ test("scripted props: exact budget size, placement convention, within face budge
   } finally {
     for (const d of dirs) rmSync(d, { recursive: true, force: true });
   }
+});
+
+test("no white strip and no dark band at the foot of the finished screen doors, in every LOD", async () => {
+  for (const lod of [0, 1, 2]) assertDoorFeet(await readGlb(join(root, `dist/props/psd-panel.lod${lod}.glb`)), 1.5e-3);
 });
 
 test("the finished platform bench has the shape of the real one in every LOD", async () => {

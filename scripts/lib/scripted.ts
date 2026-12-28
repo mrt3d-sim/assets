@@ -90,11 +90,12 @@ function signFrame(p: Params, [sx, sy, sz]: Size): string[] {
 
 // One PSD door bay: width = shell psd.door_pitch, height = shell psd.height (the shell's header beam sits above).
 function psdPanel(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
-  const keys = ["post_width", "sill_height", "header_height", "header_strip_height", "header_strip_depth", "door_opening", "jamb_width", "leaf_stile", "leaf_depth", "leaf_offset", "glass_thickness"];
+  const keys = ["post_width", "sill_height", "sill_roughness", "sill_tone", "header_height", "header_strip_height", "header_strip_depth", "door_opening", "jamb_width", "leaf_stile", "leaf_depth", "leaf_offset", "glass_thickness"];
   const e = common(p, keys, [], ["material_frame", "material_glass", "material_header_strip"]);
   if (!near(sx, shell.psd.door_pitch)) e.push(`budget width ${sx} must equal params/shell.yaml psd.door_pitch ${shell.psd.door_pitch}`);
   if (!near(sy, shell.psd.height)) e.push(`budget height ${sy} must equal params/shell.yaml psd.height ${shell.psd.height}`);
   if (keys.some((k) => !(num(p, k) > 0))) e.push(`${keys.join(", ")} must be > 0`);
+  if (num(p, "sill_roughness") > 1 || num(p, "sill_tone") > 1) e.push("sill_roughness and sill_tone must be at most 1");
   const leafH = sy - num(p, "sill_height") - num(p, "header_height");
   const fixedW = sx / 2 - num(p, "post_width") - num(p, "door_opening") / 2 - num(p, "jamb_width");
   if (!(fixedW > 0)) e.push(`door_opening + 2 x (jamb_width + post_width) must be < budget width ${sx} (fixed glass width ${fixedW})`);

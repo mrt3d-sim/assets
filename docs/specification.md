@@ -324,7 +324,10 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   2.1 m and the shell's 0.3 m PSD header beam stacks on top (accepted look, review M-1). The door leaves are
   separate nodes (`psd-panel-leaf-left` / `-right`) with node extras `slideAxis: "x"` and `slideDistance` (±1.0 m,
   door_opening / 2): translating a leaf by it opens it. Leaves run in front of the jambs and the fixed glass, so
-  they slide without touching any part.
+  they slide without touching any part. The jambs belong to `psd-panel-frame`. Steel that lies flat
+  mirrors the light panels of the viewer's surroundings as a white strip, so the top of the sill is matt and darker
+  (`mat.psd-sill`, a second primitive of the frame; its front keeps the steel of the posts), the rail at the foot of a
+  leaf is a channel, open at its top, and no pane has an underside.
 - Scripted props never use Permissive simplification (`config/optimize.yaml` `scriptedPermissiveLods: []`), and
   `make budget` checks their LOD1/LOD2 size too, within `scripted_lod_tolerance_m` (5 mm). What this page says of the escalators
   holds on every LOD; only points of the round bends and ends are left out on LOD1/LOD2 (`tests/scripted.test.ts`).
