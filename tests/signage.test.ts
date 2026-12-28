@@ -67,8 +67,8 @@ test("every sign lies inside the box or an entrance passage", () => {
   }
 });
 
-// Those that hang: over the platform at y 2.95, over the concourse at 10.75.
-const hung = signs.filter((s) => s.position[1] === 2.95 || s.position[1] === 10.75);
+// Those that hang: all that are not on a wall.
+const hung = signs.filter((s) => !["station-code", "toilets", "nursing", "prayer", "health", "info"].includes(s.kind));
 
 // Image right is world (cos r, 0, -sin r) (build.ts: quad local +X = texture u 1, front +Z, rotated by r about +Y).
 const pointsX = (s: Sign): number => Math.sign((s.arrow === "right" ? 1 : s.arrow === "left" ? -1 : 0) * Math.cos((s.rotation_deg * Math.PI) / 180));
@@ -154,6 +154,9 @@ test("what a back shows lies in the middle of its panel, clear of the edges, and
     const [left, right] = [bright[0]!, w - 1 - bright.at(-1)!];
     assert.ok(Math.min(left, right) > h * 0.09, `${s.id}: ${left} and ${right} px to the edges`);
     assert.ok(Math.abs(left - right) < h * 0.08, `${s.id}: not in the middle, ${left} and ${right} px to the edges`);
+    // An arrow that points outwards ends in a tip of a few pixels; a train, a number or a shaft in an upright edge.
+    const tip = (x: number) => Array.from({ length: h }, (_, y) => data[(y * w + x) * 4]!).filter((v) => v > 128).length < h * 0.03;
+    if (s.back!.kind === "platform") assert.deepEqual([tip(bright[0]!), tip(bright.at(-1)!)], [s.back!.left !== undefined, s.back!.right !== undefined], `${s.id}: arrows drawn`);
   }
 });
 
@@ -208,9 +211,9 @@ test("glb has SIGNAGE root and one textured quad node per sign; build is determi
     if (s.both_sides || s.back) {
       const image = s.back ? renderBack(s, s.back).png : renderSign(s).png;
       assert.ok(image.equals(back?.getMaterial()?.getBaseColorTexture()?.getImage() ?? Buffer.alloc(0)), `${s.id}: the picture on its back`);
-      // Seen from behind, +X is on the left: there the image starts.
-      const at = (i: number) => [Math.sign(back!.getAttribute("POSITION")!.getElement(i, [])[0]!), back!.getAttribute("TEXCOORD_0")!.getElement(i, [])[0]];
-      assert.deepEqual([0, 1, 2, 3].map(at), [[-1, 1], [1, 0], [1, 0], [-1, 1]], `${s.id}: readable from behind`);
+      // x and y of a corner, u and v there. Seen from behind, +X is on the left: there the image starts, with its first row on top.
+      const at = (i: number) => [...back!.getAttribute("POSITION")!.getElement(i, []).slice(0, 2).map(Math.sign), ...back!.getAttribute("TEXCOORD_0")!.getElement(i, [])];
+      assert.deepEqual([0, 1, 2, 3].map(at), [[-1, -1, 1, 1], [1, -1, 0, 1], [1, 1, 0, 0], [-1, 1, 1, 0]], `${s.id}: readable from behind`);
     } else {
       assert.equal(back?.getMaterial()?.getName(), "mat.sign-panel", `${s.id}: back is the plain sign-panel backing`);
       assert.deepEqual(back?.getMaterial()?.getBaseColorFactor(), [...srgbToLinear("#111721"), 1]);
