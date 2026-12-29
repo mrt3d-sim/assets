@@ -146,6 +146,15 @@ test("vehicles: normals lie on the outer side of their triangles", () => {
   }
 });
 
+test("vehicles: the two halves of a car meet without a spike", () => {
+  for (const [lod, { kinds }] of levels.entries()) {
+    for (const kind of KINDS.slice(0, 5)) {
+      const aside = kinds.get(kind)!.points.filter((q) => q.part === 0 && q.p[0]! > 0 && Math.abs(q.p[2]!) < 1e-3 && Math.abs(q.n[2]!) > 0.3);
+      assert.deepEqual(aside.map((q) => q.p), [], `${kind}, level ${lod}: points of the middle line that look to the side`);
+    }
+  }
+});
+
 test("vehicles: a wheel seen from its side shows the front of every face", () => {
   for (const [lod, { kinds }] of levels.entries()) {
     for (const [kind, { node, points, extras }] of kinds) {

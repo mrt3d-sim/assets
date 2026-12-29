@@ -19,6 +19,7 @@
 #   section      [y, half the width]; `belt` [x, how much higher the section sits there]
 #   front, back  how the side draws in: [from x, over this length, power, by so much low down, by so much high up]
 #   creases      [x, y, x, y, how far it stands out, how soft below, how soft above, how soon it fades]; `folds` of the bonnet [x, z, x, z, height, width]
+#   chin         lip under the grille [y of its slope, height of the slope, how far it stands out, z where it ends]
 #   axle, track  x of the front axle, z of the front wheels (`rear_track` where it differs)
 #   rim          steel, hub, dish or [spokes, spread of a pair at the hub, at the rim, [half the width of a spoke at the hub, at the rim]]
 #   arch         radius of the wheel arches, `arch_up` their centre over the axle, `flare` how far they stand out, `flare_wide` how softly, `well` how deep
@@ -28,8 +29,8 @@
 #   doors        gaps of the doors in pieces: corners [x, y, radius] of `round`, points of a smooth curve `through`
 #   lamps        `loop` the housing, `strips` and `bars` lit, `bowls` [view, z, y, radius, depth], `clear` and `amber` the reversing lamp and the indicator,
 #                `cover` where clear glass lies over a whole tail lamp
-#   grilles      upper corners first; `slats` [y, half the width, height, bright], `frame` where a bright one lies round it. `fogs` are pods at the sides of
-#                the bumper, with a `lamp` [view, z, y, radius] or without
+#   grilles      upper corners first; `slats` [y, half the width, height, bright], `frame` where a bright one lies round it, `bevel` [width, depth] of a slope
+#                of the body round it. `fogs` are pods at the sides of the bumper, with a `lamp` [view, z, y, radius] or without
 #   front_end    `lip` the front edge of the bonnet from the middle outwards, over the grille and the lamps
 #   rear_end     `recess` round the plate, the `handle` of the boot lid and a rubber `pad`, each by two corners; `ledge` how far a dark bumper stands out
 #   top          `bonnet` [x of its rear edge, margin to the side], `windscreen`, `back` [x, x, margin to the side], `ditches` of the roof [x, x, margin]
@@ -72,15 +73,15 @@ van: # family van, three rows of seats
       https://commons.wikimedia.org/wiki/File:2022_Mitsubishi_Xpander_1.5_GLS_in_Blade_Silver_Metallic,_06-23-2024.jpg
     value:
       outline:
-        [[2.03, -0.02, 0.20, 0.24], [2.09, 0.07, 0.20, 0.24], [2.145, 0.17, 0.20, 0.24], [2.182, 0.27, 0.20, 0.24], [2.199, 0.38, 0.20, 0.24],
-         [2.203, 0.50, 0.20, 0.24], [2.198, 0.64, 0.21, 0.24], [2.185, 0.76, 0.22, 0.22], [2.165, 0.865, 0.21, 0.17], [2.085, 0.930, 0.15, 0.12],
+        [[2.02, -0.02, 0.18, 0.24], [2.08, 0.07, 0.18, 0.24], [2.13, 0.17, 0.18, 0.24], [2.166, 0.27, 0.18, 0.24], [2.182, 0.38, 0.18, 0.24],
+         [2.185, 0.50, 0.18, 0.24], [2.183, 0.64, 0.19, 0.24], [2.176, 0.76, 0.21, 0.22], [2.160, 0.865, 0.21, 0.17], [2.085, 0.930, 0.15, 0.12],
          [1.90, 0.972, 0.07, 0.10], [1.65, 1.017, 0.055, 0.09], [1.40, 1.058, 0.065, 0.085], [1.21, 1.085, 0.11, 0.08], [1.10, 1.110, 0.15, 0.075],
          [0.95, 1.205, 0.16, 0.07], [0.75, 1.340, 0.16, 0.07], [0.55, 1.472, 0.15, 0.07], [0.38, 1.575, 0.14, 0.075], [0.20, 1.644, 0.12, 0.085],
          [-0.07, 1.682, 0.11, 0.09], [-0.47, 1.702, 0.10, 0.095], [-0.97, 1.703, 0.10, 0.10], [-1.45, 1.686, 0.10, 0.10], [-1.80, 1.662, 0.10, 0.10],
          [-1.98, 1.640, 0.10, 0.10], [-2.035, 1.59, 0.11, 0.11], [-2.055, 1.48, 0.11, 0.12], [-2.09, 1.29, 0.11, 0.13], [-2.12, 1.10, 0.11, 0.15],
          [-2.138, 0.93, 0.12, 0.17], [-2.148, 0.77, 0.13, 0.19], [-2.18, 0.66, 0.15, 0.22], [-2.203, 0.55, 0.16, 0.24], [-2.200, 0.42, 0.16, 0.24],
          [-2.178, 0.31, 0.16, 0.24], [-2.135, 0.20, 0.16, 0.24], [-2.07, 0.08, 0.16, 0.24], [-2.02, 0.0, 0.16, 0.24]]
-      level: [{}, {tol: 0.0085}, {}]
+      level: [{tol: 0.0019, mend: 0.000036}, {tol: 0.0085}, {}]
       nose: 68
       tail: 50
       corner: 0.46
@@ -92,6 +93,7 @@ van: # family van, three rows of seats
       back: [-1.0, 1.2, 2.2, 0.055, 0.13]
       creases: [[1.85, 0.868, -2.05, 0.955, 0.013, 0.10, 0.030, 0.25], [0.98, 0.42, -1.00, 0.45, 0.010, 0.030, 0.10, 0.12]]
       folds: [[2.10, 0.50, 1.20, 0.62, 0.010, 0.10]]
+      chin: [0.340, 0.036, 0.022, 0.80]
       axle: 1.365
       rim: [10, 0.20, 0.27, [0.012, 0.024]]
       track: 0.745
@@ -124,12 +126,13 @@ van: # family van, three rows of seats
           - {loop: [[0.45, 0.842], [0.47, 0.800]], depth: 0.018, round: 0.012, slats: [[0.821, 0.46, 0.010, true]]}
           - loop: [[0.42, 0.735], [0.53, 0.63], [0.47, 0.40]]
             depth: 0.045
+            bevel: [0.028, 0.018]
             slats:
               [[0.690, 0.445, 0.014, false], [0.640, 0.495, 0.014, false], [0.590, 0.500, 0.014, false], [0.540, 0.490, 0.014, false],
                [0.490, 0.478, 0.014, false], [0.440, 0.465, 0.014, false]]
         lip: [[f, -0.02, 0.855], [f, 0.45, 0.857], [f, 0.60, 0.862], [f, 0.69, 0.866]]
         seams: [[[s, 1.675, 0.43], [s, 1.72, 0.50], [s, 1.79, 0.68], [s, 1.86, 0.80]]]
-        fogs: [{loop: [[f, 0.60, 0.615], [f, 0.70, 0.655], [f, 0.735, 0.50], [f, 0.66, 0.43], [f, 0.575, 0.47]], lamp: [f, 0.665, 0.535, 0.040]}]
+        fogs: [{loop: [[f, 0.640, 0.640], [f, 0.745, 0.690], [f, 0.760, 0.560], [f, 0.700, 0.400], [f, 0.585, 0.400], [f, 0.655, 0.520]], lamp: [f, 0.705, 0.600, 0.032]}]
         lamp:
           loop:
             [[f, 0.490, 0.762], [f, 0.465, 0.845], [f, 0.60, 0.850], [f, 0.70, 0.852], [s, 1.88, 0.868], [s, 1.70, 0.895], [s, 1.84, 0.785], [f, 0.70, 0.720],
@@ -245,7 +248,10 @@ hatch: # small hatchback
             depth: 0.030
             round: 0.015
             slats: [[0.722, 0.415, 0.022, true], [0.686, 0.420, 0.011, false], [0.656, 0.400, 0.011, false], [0.626, 0.380, 0.011, false], [0.598, 0.360, 0.011, false]]
-          - {loop: [[0.46, 0.455], [0.54, 0.390], [0.49, 0.295]], depth: 0.045, slats: [[0.420, 0.510, 0.013, false], [0.375, 0.530, 0.013, false], [0.330, 0.510, 0.013, false]]}
+          - loop: [[0.46, 0.455], [0.54, 0.390], [0.49, 0.295]]
+            depth: 0.045
+            bevel: [0.022, 0.014]
+            slats: [[0.420, 0.510, 0.013, false], [0.375, 0.530, 0.013, false], [0.330, 0.510, 0.013, false]]
         lip: [[f, -0.02, 0.755], [f, 0.40, 0.757], [f, 0.55, 0.780], [f, 0.68, 0.788]]
         seams: [[[s, 1.41, 0.39], [s, 1.455, 0.46], [s, 1.52, 0.60], [s, 1.60, 0.70]]]
         fogs: [{loop: [[f, 0.610, 0.470], [f, 0.735, 0.525], [f, 0.745, 0.420], [f, 0.620, 0.345]], lamp: [f, 0.680, 0.440, 0.032]}]
@@ -263,8 +269,9 @@ hatch: # small hatchback
         seams:
           - [[r, 0.525, 1.345], [r, 0.565, 1.20], [r, 0.590, 1.03], [r, 0.560, 0.86], [r, 0.545, 0.70], [r, 0.525, 0.655], [r, 0.46, 0.645], [r, -0.02, 0.640]]
           - [[s, -1.615, 0.39], [s, -1.66, 0.46], [s, -1.70, 0.58], [r, 0.68, 0.68], [r, 0.555, 0.735]]
-        recess: [[0.262, 0.585], [0.280, 0.42]]
-        handle: [[0.21, 0.905], [0.21, 0.880]]
+        recess: [[0.262, 0.862], [0.280, 0.700]]
+        handle: [[0.29, 0.902], [0.29, 0.876]]
+        reflectors: [[[r, 0.50, 0.425], [r, 0.63, 0.440], [r, 0.635, 0.482], [r, 0.485, 0.462]]]
         window: [[0.46, 1.318], [0.525, 1.075], [0.49, 1.020]]
         lamp:
           loop: [[r, 0.485, 0.790], [r, 0.555, 0.955], [r, 0.66, 0.985], [s, -1.56, 0.985], [s, -1.45, 0.945], [s, -1.63, 0.800], [r, 0.62, 0.765]]
@@ -276,7 +283,7 @@ hatch: # small hatchback
       top: {bonnet: [0.970, 0.045], windscreen: [0.905, 0.235, 0.040], ditches: [[0.14, -1.42, 0.058]]}
       wipers: [[0.10, 0.04, 0.60], [-0.46, -0.57, -0.06]]
       tail_parts: {spoiler: [0.075, -0.012, 0.47], wiper: [0.0, 1.030, 0.30, 1.075]}
-      plates: [[f, 0.425, 0.012, 0.0], [r, 0.505, 0.004, 0.0]]
+      plates: [[f, 0.425, 0.012, 0.0], [r, 0.784, 0.004, 0.0]]
       cabin:
         from: -1.50
         to: 0.80
@@ -484,6 +491,7 @@ sedan: # the taxi
           - {loop: [[0.42, 0.738], [0.45, 0.672]], depth: 0.022, round: 0.012, slats: [[0.722, 0.435, 0.010, true], [0.694, 0.440, 0.012, false]]}
           - loop: [[0.42, 0.560], [0.55, 0.44], [0.52, 0.295]]
             depth: 0.045
+            bevel: [0.024, 0.015]
             slats: [[0.522, 0.455, 0.013, false], [0.470, 0.510, 0.013, false], [0.418, 0.535, 0.013, false], [0.366, 0.530, 0.013, false]]
         lip: [[f, -0.02, 0.751], [f, 0.42, 0.753], [f, 0.56, 0.759], [f, 0.66, 0.762]]
         seams: [[[s, 1.65, 0.40], [s, 1.690, 0.46], [s, 1.75, 0.60], [s, 1.83, 0.70]]]
@@ -730,7 +738,7 @@ bus: # city bus with a high floor
           - {loop: [[0.60, 1.005], [0.52, 0.945]], depth: 0.026, round: 0.015, slats: [[0.968, 0.555, 0.022, false]]}
           - {loop: [[0.54, 0.900], [0.47, 0.840]], depth: 0.026, round: 0.015, slats: [[0.863, 0.495, 0.022, false]]}
           - {loop: [[0.52, 0.455], [0.48, 0.385]], depth: 0.035, round: 0.015, slats: []}
-        seam: [[f, 0.0, 0.660], [f, 0.60, 0.660], [f, 0.80, 0.700], [s, 5.60, 0.80], [s, 5.30, 0.80]]
+        seam: [[f, -0.02, 0.660], [f, 0.60, 0.660], [f, 0.80, 0.700], [s, 5.60, 0.80], [s, 5.30, 0.80]]
         marker: [[f, 0.93, 2.925], [f, 0.93, 2.960], [f, 1.03, 2.950], [f, 1.03, 2.915]]
         lamp:
           loop: [[f, 0.62, 0.715], [f, 0.86, 1.045], [s, 5.58, 1.150], [s, 5.62, 0.930], [f, 0.98, 0.820], [f, 0.76, 0.700]]
@@ -743,7 +751,7 @@ bus: # city bus with a high floor
           amber: [[s, 5.70, 1.040], [s, 5.62, 1.060], [s, 5.61, 1.115], [s, 5.70, 1.095]]
       rear_end:
         window: [[0.92, 2.720], [0.95, 2.020]]
-        seams: [[[r, 0.0, 1.700], [r, 0.92, 1.700], [r, 0.94, 0.665], [r, 0.0, 0.660]]]
+        seams: [[[r, -0.02, 1.700], [r, 0.92, 1.700], [r, 0.94, 0.665], [r, -0.02, 0.660]]]
         grille:
           loop: [[0.72, 1.300], [0.72, 0.880]]
           depth: 0.030
@@ -838,7 +846,7 @@ scooter: # size over the mirrors, but its width without them
         bowls: [[0.098, 0.650, 0.034], [0.180, 0.667, 0.024]]
         strip: [[0.130, 0.727], [0.262, 0.749], [0.262, 0.759], [0.130, 0.739]]
         amber: [[0.268, 0.750], [0.335, 0.766], [0.335, 0.779], [0.268, 0.761]]
-        seams: [[[0.0, 0.848], [0.130, 0.836], [0.250, 0.838], [0.395, 0.872]]]
+        seams: [[[-0.02, 0.848], [0.130, 0.836], [0.250, 0.838], [0.395, 0.872]]]
       shield_fold: [[0.285, 0.700], [0.330, 0.640], [0.410, 0.585]]
       front_plate: 0.800
       inner:
