@@ -228,7 +228,8 @@ call of Cycles (`scripts/blender/compat.py`) refuses.
   lamps, colours and samples, and light that falls through an opening from the other level.
 - **After a pull** `make optimize` can start the bake: git gives every file it writes a new date, and a source of the shell is then newer than
   `work/raw/shell.glb` (`make -n optimize` shows it and runs nothing). When the dry run says that nothing moves and that both levels have the
-  same shapes and layout as in the last bake, and no lamp or colour has changed either, run `touch work/raw/shell.glb` once. It holds for every
+  same shapes and layout as in the last bake, and no lamp or colour has changed either, run `make params && touch work/raw/shell.glb` once (without
+  `make params` a plan with a new date still bakes: make writes `work/shell.params.json` first, and that is newer again). It holds for every
   later `make optimize`, and a change of the plan still bakes. `make -o work/raw/shell.glb optimize manifest` holds for that one call only, and
   it takes the old shell also when the plan has changed. `make all` always bakes.
 - **When only glass or a rail moves:** `make shell-keep-light` makes the dry run and gives its shell the light of the last bake as the new `work/raw/shell.glb`

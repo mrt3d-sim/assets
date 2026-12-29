@@ -47,7 +47,7 @@ only the steps after `shell` (`make all` under "Commands" lists them). `make che
 committed `dist/` need no Blender at all. Full prerequisites: [`SETUP.md`](SETUP.md).
 
 `make optimize` starts that bake too when a source of the shell is newer than `work/raw/shell.glb`, for example after a pull. When the
-station itself is the same (`make dry-run` shows it, all but lamps and colours), run `touch work/raw/shell.glb` once before it
+station itself is the same (`make dry-run` shows it, all but lamps and colours), run `make params && touch work/raw/shell.glb` once before it
 ([why](docs/specification.md#dry-run-of-the-bake)). `make all` always bakes.
 
 Preview page: serve the repo root with any static file server and open the station preview, which loads
