@@ -130,8 +130,10 @@ date, config hash). Studio credits are a separate balance (`studioCapCredits`, 1
 API cap. A config's `texture_edits` (`scripts/texture-edit.ts`) are applied by `make optimize` to the raw textures:
 `fill` paints out marks from the surrounding texels, `panels` clamps metalness and raises roughness in texel
 rects; the raw model is never changed and the manifest records the edit under `provenance.modifications`.
-`mesh_edits` (`scripts/mesh-edit.ts`) change geometry the same way, after the uniform fit: `thicken_x` closes
+`mesh_edits` (`scripts/mesh-edit.ts`) change the mesh the same way, after the uniform fit: `thicken_x` closes
 single-sided sheets at |x| >= `min_abs_x` into `depth`-deep slabs towards x = 0 (crowd-wheelchair rear wheels).
+`move_uv` gives corners of the simplified mesh another place in the picture, where the simplifier let a triangle run
+over the piece of the picture beside its own (the trousers in the back of crowd-elder's shirt); no corner moves on the figure.
 `config/optimize.yaml` `propOverrides.<id>` may also set `simplify.ratios` (one per LOD) for a prop's own LOD targets:
 the seven crowd figures aim at 1,500 / 600 / 200 triangles with textures of at most 512 / 256 / 128 px; the two escalators keep
 85 and 80 % of theirs on LOD 1 and 2, because with less the handrail comes out of its side panel.
