@@ -332,6 +332,52 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   `make budget` checks their LOD1/LOD2 size too, within `scripted_lod_tolerance_m` (5 mm). What this page says of the escalators
   holds on every LOD; only points of the round bends and ends are left out on LOD1/LOD2 (`tests/scripted.test.ts`).
 
+## Vehicles
+
+`vehicles` is a set: seven models for the road before the start view, in one file for each level and with one manifest entry. All are
+made by `scripts/blender/vehicles.py` from `params/vehicles.yaml`: sizes and wheels with their sources, the lines of the bodies by eye. No
+brand, no badge and no copy of one maker's model. `tests/vehicles.test.ts` checks what this section says.
+
+- **Nodes.** Under the root `vehicles` one node for each kind: `van`, `hatch`, `suv`, `sedan`, `delivery`, `bus`, `scooter`, each with one mesh
+  of the same name and one primitive.
+- **Frame.** Not the placement convention above: each kind stands on its own origin, on the road under the middle of its length (scooter:
+  under the rider), **+x ahead, +y up, +z the right-hand side**. The driver sits on the right, the kerb is on the left (-z).
+- **Levels.** Each level is modelled anew, `make optimize` only packs it: at most 12,000, 2,500 and 399 triangles a kind
+  (`config/budget.yaml` `vehicle_triangles`, `vehicle_bytes`), the same size to 2 cm. Level 0 is meant for the nearest 25 m: only there
+  is something behind the glass (lining, seats, a driver). On level 2 a lamp is one area of its finish in the mean colour of the whole
+  lamp, and the text is one dim bar.
+- **Attributes**, the same in every file: `POSITION`, `NORMAL` (from the formula of the body, so that the paint mirrors without dents),
+  `COLOR_0` (linear) and `_PART`, two unsigned bytes `[part, finish]`. The positions are quantised: the node of a kind has a scale and a
+  translation, which a viewer that draws many of them has to apply to the points. The optimizer changes the order of the triangles.
+
+| part | what |
+|---|---|
+| 0 | body |
+| 1, 2, 3, 4 | wheel front left, front right, rear left, rear right; scooter: 1 front, 3 rear |
+| 5 | only on some of a kind: roof lamp of a taxi (`sedan`), box behind the seat (`scooter`), the text KOTA (`bus`) |
+| 6 | only on the others: the text BLOK M (`bus`) |
+| 7 | what turns with the handlebar of the `scooter`: fork, mudguard, cowl, grips, mirrors |
+
+| finish | what | colour in the file |
+|---|---|---|
+| 0 | matt: rubber, plastic, seats, people, plates | its own |
+| 1 | paint | white, darker where the shape shuts off the sky; the viewer gives the colour |
+| 2 | glass, single faces that look outwards | black a tinted pane, white the clear cover of a lamp |
+| 3 | bright metal | its own |
+| 4, 5, 6 | headlamp, tail lamp, indicator | white, red, amber |
+| 7 | the lit letters of the bus | amber |
+
+| extras | what, in metres of the frame above |
+|---|---|
+| `size` | length, width with mirrors, height; without the parts 5 and 6 |
+| `body` | length, width without mirrors and door handles |
+| `wheels` | x, y, z of the centre and the radius of each wheel, in the order of the parts |
+| `pipe` | end of the exhaust |
+| `steer` | scooter: `at`, a point on the steering axis, and `axis`, its direction |
+| `seat` | scooter: x, y of the top of the seat under the rider |
+| `bars` | scooter: middle of the right-hand grip; the left one mirrors it |
+| `feet` | scooter: middle of the right shoe on the footboard |
+
 ## Ratangga cars
 
 - **ratangga-middle** (scripted) and **ratangga-head** (composite) share one cross-section and one livery

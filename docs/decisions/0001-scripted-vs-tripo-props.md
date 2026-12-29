@@ -1,6 +1,6 @@
 # ADR 0001 (assets) — Scripted Blender props vs Tripo3D props
 
-Status: accepted (owner decision 2026-11-21); amended 2026-12-06 (Tripo Studio MCP channel) and 2026-12-27 (platform-bench is scripted)
+Status: accepted (owner decision 2026-11-21); amended 2026-12-06 (Tripo Studio MCP channel), 2026-12-27 (platform-bench is scripted) and 2026-12-29 (vehicles are scripted)
 
 Date: 2026-11-21. Builds on platform ADR 0001
 (Tripo3D for props) and platform ADR 0008
@@ -50,6 +50,7 @@ Platform ADR 0001 sends every prop to Tripo3D. The first two live props showed w
 | ratangga-head | Blender script (composite: scripted body + scripted nose) | nose confirmed scripted 2026-12-04; see "Ratangga nose: scripted (confirmed)" |
 | bench | Tripo3D | shape-heavy; proportions matter less than form |
 | platform-bench (2026-12-27) | Blender script | a slab on four legs is no shape for a generator, and its measures are read off a photo; see "Studio batch 2" |
+| vehicles (2026-12-29) | Blender script | the owner wants no generated model and no copy of one maker's car on the road; the viewer has to find wheels, glass and lamps by themselves, and each level is modelled anew instead of simplified |
 
 psd-panel, ticket-gate and escalator replaced their Tripo3D configs (never run, 0 credits). None of them has a placeholder any more.
 
