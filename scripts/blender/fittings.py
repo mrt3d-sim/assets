@@ -17,6 +17,7 @@ from detail import V2, V3, Drawing, Edge, Solid, Surface, add_solid, circle, cor
 
 Size = tuple[float, float, float]
 Params = dict[str, Any]
+LAMP = "mat.gate-lamp"  # the lit green of the gates and of the displays of the lifts
 
 
 def mirror_x(v: V3) -> V3:
@@ -27,10 +28,10 @@ def mirror_z(v: V3) -> V3:
     return (v[0], v[1], -v[2])
 
 
-def lamp_material(name: str, colour: str, strength: float) -> bpy.types.Material:
-    mat = bpy.data.materials.new(name)
-    compat.principled_bsdf(mat).inputs["Base Color"].default_value = (*hex_to_linear(colour), 1.0)
-    compat.set_emission(mat, hex_to_linear(colour), strength)
+def lamp_material(lamp: Params) -> bpy.types.Material:
+    mat, colour = bpy.data.materials.new(LAMP), hex_to_linear(lamp["colour"])
+    compat.principled_bsdf(mat).inputs["Base Color"].default_value = (*colour, 1.0)
+    compat.set_emission(mat, colour, lamp["strength"])
     return mat
 
 
@@ -68,11 +69,13 @@ def facet(a: V2, b: V2, z: float = 0.0) -> Any:
 
 # ---------- ticket gates ----------
 
+ARROW = [(-0.012, -0.055), (0.012, -0.055), (0.012, 0.005), (0.036, 0.005), (0.0, 0.055), (-0.036, 0.005), (-0.012, 0.005)]  # pointing up, round its middle
+
 
 def gate_cabinet(p: Params, size: Size, level: int, flaps: int = 2) -> Solid:
     """One flap-gate cabinet with its middle at x = z = 0, alike on both lane sides, the reader at the entry end (-X). With one flap only the
     +Z side has the cover that it comes out of."""
-    steel, dark, yellow, lamp = p["material_body"], p["material_top"], p["material_pad"], "mat.gate-lamp"
+    steel, dark, yellow, lamp = p["material_body"], p["material_top"], p["material_pad"], LAMP
     hx, height, hz = size[0] / 2, size[1], size[2] / 2
     q, b, c = p["hood"], p["body"], p["console"]
     r, fine = q["edge"], level == 0
@@ -119,17 +122,20 @@ def gate_cabinet(p: Params, size: Size, level: int, flaps: int = 2) -> Solid:
     else:
         deep = c["depth"]
         plate = Drawing(rim(face, well, 0.003, deep, steel, out), dark)
+        # On the screen, seen by one who walks in: a lit bar over an arrow and two lines.
+        head, middle = screen[0][0], (reader[0][0] + reader[1][0]) / 2
+        lit = [rect(head + 0.016, head + 0.024, -0.075, 0.075), [(head + 0.069 - 0.6 * y, 0.6 * x - 0.045) for x, y in ARROW], rect(head + 0.05, head + 0.06, 0.0, 0.072), rect(head + 0.074, head + 0.084, 0.0, 0.046)]
         field, screen = places(rounded(field, 0.014, 2)), places(rounded(screen, 0.008, 2))
         plate.hole(field)
         plate.hole(screen)
         plate.lay(face, out, deep)
-        pane(face, screen, 0.008, 0.002, steel, dark, out, sink=deep, paints=[(rect(screen[0][0] + 0.022, screen[2][0] - 0.022, 0.02 - half_field, half_field - 0.02), lamp)])
+        pane(face, screen, 0.008, 0.002, steel, dark, out, sink=deep, paints=[(area, lamp) for area in lit])
         up = 0.003
         top = Drawing(rim(face, field, 0.003, -up, yellow, out, deep), yellow)
         reader = places(rounded(reader, 0.012, 2))
         top.hole(reader)
         top.lay(face, out, deep - up)
-        pane(face, reader, 0.004, -0.004, dark, dark, out, sink=deep - up)
+        pane(face, reader, 0.004, -0.004, dark, dark, out, sink=deep - up, paints=[([(u, v) for v, u in wave(-0.03, middle, r)], yellow) for r in (0.018, 0.034, 0.05)])
 
     # The body under it, set in on every side, on a dark plinth. Under the hood a dark gap runs round it.
     bx, bz, foot, y1 = hx - b["end"], hz - b["side"], b["plinth"], q["bottom"]
@@ -139,15 +145,19 @@ def gate_cabinet(p: Params, size: Size, level: int, flaps: int = 2) -> Solid:
     for low, high, tag in ((foot, gap, steel), (gap, y1, dark)):
         out.extend(prism(ring, "xzy", low, high, tag, caps=(False, False), tags=[None if i in drawn else tag for i in range(len(ring))]))
     inset = b["plinth_in"]
-    out.extend(prism(rounded(rect(inset - bx, bx - inset, inset - bz, bz - inset), 0.0), "xzy", 0.0, foot, dark, caps=(False, False)))
+    out.extend(prism(rounded(rect(inset - bx, bx - inset, inset - bz, bz - inset), b["corner"] - inset if fine else 0.0, n), "xzy", 0.0, foot, dark, caps=(False, False)))
     wide = bx - b["corner"]
     lane = Drawing(rect(-wide, wide, foot, gap), steel)
     wall = flat((0.0, 0.0, bz), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0))
     box = p["cassette"]
     cassette = rect(-box["width"] / 2, box["width"] / 2, box["bottom"], y1)
     if fine:
-        # The cover is dark in a steel frame and ends behind the hood; the panel at each end has a sensor let into it.
-        pane(wall, places(rounded(cassette, [box["corner"], box["corner"], 0.0, 0.0], 3)), box["frame"], -box["frame"], steel, dark, cover)
+        # The cover is dark in a steel frame and ends behind the hood; the flap comes out of a slot in it. The panel at each end has a sensor let into it.
+        front = Drawing(rim(wall, places(rounded(cassette, [box["corner"], box["corner"], 0.0, 0.0], 3)), box["frame"], -box["frame"], steel, cover), dark)
+        slot = rect(-p["flap_thickness"] / 2 - 0.01, p["flap_thickness"] / 2 + 0.01, p["flap_top"] - p["flap_height"] - 0.01, p["flap_top"] + 0.01)
+        front.hole(slot)
+        front.lay(wall, cover, -box["frame"])
+        pane(wall, slot, 0.004, box["frame"] - 0.001, steel, dark, cover, sink=-box["frame"])  # its bottom just before the wall
         off, *height = b["sensors"]
         for x0, x1 in ((-wide, lines[0]), (lines[1], wide)):
             sensor = places(rounded(rect(x0 + off, x1 - off, *height), 0.012, 2))
@@ -170,8 +180,7 @@ def gate_cabinet(p: Params, size: Size, level: int, flaps: int = 2) -> Solid:
             window = places(rounded(window, 0.012, 2))
             end.hole(window)
             sy = (w[1] + w[2]) / 2
-            arrow = [(-0.012, sy - 0.055), (0.012, sy - 0.055), (0.012, sy + 0.005), (0.036, sy + 0.005), (0.0, sy + 0.055), (-0.036, sy + 0.005), (-0.012, sy + 0.005)]
-            pane(surface, window, 0.004, 0.003, steel, dark, out, paints=[(arrow, lamp)] if sign < 0 else [])
+            pane(surface, window, 0.004, 0.003, steel, dark, out, paints=[([(x, sy + y) for x, y in ARROW], lamp)] if sign < 0 else [])
         elif level == 1:
             end.paint(window, dark)
         end.lay(surface, out)
@@ -208,12 +217,12 @@ def gate_flap(name: str, p: Params, face_z: float, direction: int, level: int, m
 
 def gate_materials(p: Params) -> dict[str, bpy.types.Material]:
     mats = {token: make_material(token) for token in dict.fromkeys((p["material_body"], p["material_top"], p["material_pad"], p["material_flap"]))}
-    mats["mat.gate-lamp"] = lamp_material("mat.gate-lamp", p["lamp"]["colour"], p["lamp"]["strength"])
+    mats[LAMP] = lamp_material(p["lamp"])
     return mats
 
 
 def gate_meshes(prop_id: str, solid: Solid, p: Params, mats: dict[str, bpy.types.Material], root: bpy.types.Object) -> None:
-    add_meshes(prop_id, solid, {p["material_body"]: "body", p["material_top"]: "top", p["material_pad"]: "reader-pad", "mat.gate-lamp": "lamp"}, mats, root)
+    add_meshes(prop_id, solid, {p["material_body"]: "body", p["material_top"]: "top", p["material_pad"]: "reader-pad", LAMP: "lamp"}, mats, root)
 
 
 def ticket_gate(prop_id: str, size: Size, p: Params, level: int = 0) -> None:
@@ -460,8 +469,9 @@ def lift_doors(p: Params, depth: float, steel: str) -> tuple[Solid, Solid]:
     return steel_, glass
 
 
-def lift_portal(p: Params, half: float, steel: str) -> Solid:
-    """The steel round a pair of landing doors, on y = 0, its front `back` metres behind the posts: a display in its head, a call panel on the right."""
+def lift_portal(p: Params, half: float, steel: str, way: int) -> Solid:
+    """The steel round a pair of landing doors, on y = 0, its front `back` metres behind the posts: a display in its head with the arrow lit that
+    leads up (`way` 1) or down (-1), a call panel on the right."""
     q, w, high, r = p["portal"], p["door_width"] / 2, p["door_height"], p["edge"]
     out, x, top = Solid(), w + q["jamb"], high + q["head"]
     outline = rounded([(-x, 0.0), (-w, 0.0), (-w, high), (w, high), (w, 0.0), (x, 0.0), (x, top), (-x, top)], r)
@@ -476,11 +486,13 @@ def lift_portal(p: Params, half: float, steel: str) -> Solid:
     y, c = high + q["head"] / 2, w + q["jamb"] / 2
     display = places(rounded(rect(-dx / 2, dx / 2, y - dy / 2, y + dy / 2), 0.01, 2))
     plate.hole(display)
-    arrows = [[(s * 0.05 - 0.022, y - s * 0.018), (s * 0.05 + 0.022, y - s * 0.018), (s * 0.05, y + s * 0.02)] for s in (-1, 1)]
-    pane(face, display, 0.004, 0.004, steel, DARK, out, paints=[(left_turning(arrow), steel) for arrow in arrows])
+    arrows = [([(s * 0.05 - 0.022, y - s * 0.018), (s * 0.05 + 0.022, y - s * 0.018), (s * 0.05, y + s * 0.02)], LAMP if s == way else "rail") for s in (-1, 1)]
+    pane(face, display, 0.004, 0.004, steel, DARK, out, paints=arrows)
     plate.paint(places(rounded(rect(c - px / 2, c + px / 2, py0, py1), 0.008, 2)), DARK)
     for k in (1, 2):
-        plate.paint(places(circle(c, py0 + k * (py1 - py0) / 3, 0.015, 8)), steel)
+        at, tip = py0 + k * (py1 - py0) / 3, 0.007 * (2 * k - 3)
+        plate.paint(places(circle(c, at, 0.015, 14)), steel)
+        plate.paint([(c - 0.008, at - tip), (c + 0.008, at - tip), (c, at + tip)], DARK)
     plate.lay(face, out)
     return out
 
@@ -546,11 +558,11 @@ def shaft_side(s: Shaft, p: Params, door: bool, steel: str) -> dict[str, Solid]:
             for y, high in ((0.0, b["plinth"]), (b["low"], b["height"]), (s.high - b["height"], b["height"])):
                 bar(x0, x1, y0 + y, high)
     if door:
-        portal, (leaves, windows) = lift_portal(p, s.half, steel), lift_doors(p, p["door_depth"], steel)
+        leaves, windows = lift_doors(p, p["door_depth"], steel)
         for y0 in (0.0, s.upper):
-            frame.extend(portal, (0.0, y0, 0.0))
+            frame.extend(lift_portal(p, s.half, steel, -1 if y0 else 1), (0.0, y0, 0.0))
             # The sill of the doors, black: light steel that lies flat shows as a white strip.
-            frame.face([((x, y0 + 0.003, z), (0.0, 1.0, 0.0)) for x, z in rect(-s.door, s.door, s.inner, s.half)], DARK)
+            frame.face([((x, y0 + 0.003, z), (0.0, 1.0, 0.0)) for x, z in rect(-s.jamb, s.jamb, s.inner, s.half)], DARK)
             out["doors"].extend(leaves, (0.0, y0, s.inner + p["door_depth"] / 2))
             glass.extend(windows, (0.0, y0, s.inner + p["door_depth"] / 2))
         out["car-door"].extend(lift_doors(p, p["car_door_depth"], steel)[0], (0.0, 0.0, s.car + p["car_door_depth"] / 2))
@@ -620,13 +632,15 @@ def lift(prop_id: str, size: Size, p: Params, level: int = 0) -> None:
     parts["frame"].extend(rounded_box(-s.half, s.half, s.top, size[1], -s.half, s.half, 0.012 if fine else 0.0, steel))
     if fine:
         parts["car-body"] = lift_car(p, s.car, doors, panel)
+        parts["lamp"], mats[LAMP] = parts["frame"].only(LAMP), lamp_material(p["lamp"])
+        parts["frame"].faces = [face for face in parts["frame"].faces if face[1] != LAMP]
     else:
         parts["car-body"].extend(rounded_box(-s.car, s.car, high - 0.2 if level == 1 else 0.0, high, -s.car, s.car, 0.0, panel))
     car = link(bpy.data.objects.new(f"{prop_id}-car", None), root)
     car["travelAxis"] = "y"
     car["travelDistance"] = s.upper
     for name, part in parts.items():
-        token = "glass" if name == "glass" else panel if name == "car-body" else steel
+        token = {"glass": "glass", "car-body": panel, "lamp": LAMP}.get(name, steel)
         add_solid(f"{prop_id}-{name}", part, {token: mats[token]}, car if name.startswith("car") else root, TONES if any(tag in TONES for _, tag in part.faces) else None)
 
 

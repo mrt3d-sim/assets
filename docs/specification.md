@@ -312,21 +312,22 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   (preview: +Z end of GATE-1 and GATE-2, centre z 8.25); the flap at the array end closes nothing.
 - **Look of a gate** (`scripts/blender/fittings.py`): a folded steel hood, as wide as the budget, on a body 20 mm narrower on each side and
   30 mm shorter at each end (`-body`); a dark console let into the sloping entry end between two cheeks (`-top`, which also holds the joints, the gap
-  under the hood, sensors, the cover that a flap comes out of, plinth and rubber); the yellow field round the reader (`-reader-pad`); and what glows green, the arrow in the
-  entry end and a bar on the screen (`-lamp`, material `mat.gate-lamp`, emissive). Every mesh has one material: the viewer merges the
+  under the hood, sensors, the cover with the slot that a flap comes out of, plinth and rubber); the yellow field round the reader and the three strokes on it (`-reader-pad`);
+  and what glows green, the arrow in the entry end and on the screen a bar, an arrow and two lines, no text (`-lamp`, material `mat.gate-lamp`, emissive). Every mesh has one material: the viewer merges the
   gates by material and takes one from each mesh. `-lamp`, the rubber `-flap-a-edge` / `-flap-b-edge` and the clamps `-leaf-a-clamps` / `-leaf-b-clamps`
   are nodes that LOD0 alone has; the others are in every level. Proportions by eye from photos of several makers' gates on Wikimedia Commons:
   `File:MRT_Jakarta_ticket_gates.jpg`, `File:Gerbang_modul_kartu_kredit_dan_allride_charm.jpg`, `File:Faregates_at_BRT_Sunway_Lagoon.jpg`,
   `File:201701_Ticket_Barriers_at_Bang_Wa_Station.jpg`, `File:Newton_MRT_Station_ticket_barriers_20161203.jpg`; no maker's design, no sign or name.
 - **Levels drawn by Blender.** Gates, screen doors, lifts, ticket machine and train have all three from Blender (`scripts/blender/props.py` `OWN_LEVELS`): small parts go
   from one level to the next, outline and nodes that move stay, and `make optimize` simplifies nothing. What stands in or out at LOD0 is painted on at
-  LOD1, as reader and windows of a gate, display and call panel of a lift. Gate 1,022 / 124 / 92 triangles, wide gate 2,184 / 244 / 184,
-  screen door bay 1,184 / 226 / 130, lift 3,556 / 232 / 148, street lift 2,626 / 200 / 138, ticket machine 3,180 / 898 / 362.
+  LOD1, as reader and windows of a gate, display and call panel of a lift. Gate 1,186 / 124 / 92 triangles, wide gate 2,480 / 244 / 184,
+  screen door bay 1,184 / 226 / 130, lift 3,704 / 232 / 148, street lift 2,704 / 200 / 138, ticket machine 3,180 / 898 / 362.
 - **Look of a lift**: posts in the corners, bars across the glass (at hand height, at the head of the doors, between the floors about every 1.3 m),
-  a plinth, a band in front of the upper floor, a cap; round each pair of doors a steel portal with a display (blank but for two arrows) and a call panel;
+  a plinth, a band in front of the upper floor, a cap; round each pair of doors a steel portal with a display and a call panel;
   in each leaf a narrow window; guide rails behind the glass; and a car that one can see into, with panels, handrails, buttons, floor and ceiling.
   The glass is one sheet on each side that shows from both sides, for every further layer makes the pale panes whiter.
-  Dark parts are COLOR_0 on `mat.stainless` and `mat.wall-panel`: still five meshes with one material each. LOD1 and LOD2 are drawn in sheets
+  Dark parts are COLOR_0 on `mat.stainless` and `mat.wall-panel`: five meshes with one material each. LOD0 alone has a sixth, `<id>-lamp`: in the display
+  the arrow that leads to the other floor, lit with the green of the gates. LOD1 and LOD2 are drawn in sheets
   that show from both sides. Proportions by eye from photos on Wikimedia Commons: `File:Taipei_MRT_Elevator-2.JPG`, `File:Bahnhof_Frankenthal_Süd.jpg`,
   `File:Fukuoka_Airport_Domestic_Passenger_Terminal_Bldg_The_elevators_in_the_atrium_Hakata-ku_Fukuoka_20250304_152738.jpg`.
 - **tvm** (ticket machine, [0.798, 1.9, 0.958] m, the box of the generated model before it): two steel cheeks that swing back beside the screen,

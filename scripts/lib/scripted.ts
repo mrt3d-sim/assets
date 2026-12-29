@@ -141,6 +141,7 @@ function ticketGate(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] 
   const heights = { "body.plinth": num(body, "plinth"), "cassette.bottom": num(cassette, "bottom"), "foot of the flap": num(p, "flap_top") - num(p, "flap_height"), flap_top: num(p, "flap_top"), "hood.bottom": num(hood, "bottom"), "hood.front": num(hood, "front"), "budget height": sy };
   e.push(...ordered(heights, Object.keys(heights)));
   if (!(num(p, "flap_thickness") < num(cassette, "width") && num(cassette, "width") < sx - 2 * (num(body, "end") + num(body, "corner")))) e.push("flap_thickness < cassette.width < the flat part of the body");
+  if (!(num(cassette, "frame") + 0.01 < Math.min(heights["foot of the flap"] - num(cassette, "bottom"), num(hood, "bottom") - num(p, "flap_top"), (num(cassette, "width") - num(p, "flap_thickness")) / 2))) e.push("cassette.frame must leave room for the slot, 10 mm larger than the flap on every side");
   // What the round corners of the crest and of the nose leave of the slope (scripts/blender/fittings.py gate_cabinet).
   const tilt = Math.atan2(sy - num(hood, "front"), num(hood, "slope"));
   const [, , , crest, nose] = (hood.corners ?? []) as number[];
@@ -149,9 +150,11 @@ function ticketGate(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] 
   const rows = [num(plate, "margin"), field[0], reader[0], reader[1], field[1], screen[0], screen[1], slope - num(plate, "margin")];
   if (!rows.every((v, i) => i === 0 || v! > rows[i - 1]!)) e.push(`console: the reader on its field and the screen above it must lie on the ${slope.toFixed(3)} m of the slope`);
   if (!(reader[2]! < field[2]! && field[2]! < sz - 2 * num(plate, "cheek"))) e.push("console: reader < field < the width between the cheeks");
-  if (!(isHex(lamp.colour) && num(lamp, "strength") > 0)) e.push("lamp needs a colour #RRGGBB and a strength > 0");
+  e.push(...lampErrors(lamp));
   return e;
 }
+
+const lampErrors = (lamp: Params): string[] => (isHex(lamp.colour) && num(lamp, "strength") > 0 ? [] : ["lamp needs a colour #RRGGBB and a strength > 0"]);
 
 // Two ticket-gate cabinets across a wide lane, glass swing leaves; the cabinets share every ticket-gate value.
 function ticketGateWide(p: Params, size: Size, shell: ShellLinks, ctx: Context): string[] {
@@ -271,6 +274,7 @@ function lift(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
   e.push(...ordered(heights, Object.keys(heights)));
   if (!(num(bars, "depth") < num(p, "post_width") && num(bars, "height") < num(bars, "pitch"))) e.push("transom: depth < post_width and height < pitch");
   if (!(num(p, "car_window") < num(p, "door_height") && num(rail, "height") < num(p, "car_clearance"))) e.push("car_window must be < door_height and guide_rail.height < car_clearance");
+  e.push(...lampErrors((p.lamp ?? {}) as Params));
   return e;
 }
 

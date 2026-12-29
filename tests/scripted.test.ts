@@ -181,6 +181,7 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
     [set("ticket-gate-wide", "cabinet_depth", 0.25), /ticket-gate-wide: cabinet_depth 0\.25 must equal the ticket-gate budget depth 0\.3/],
     [setIn("console", { screen: [0.225, 0.46] }, "ticket-gate"), /ticket-gate: console: the reader on its field and the screen above it must lie on the 0\.4\d\d m of the slope/],
     [setIn("hood", { bottom: 0.69 }, "ticket-gate"), /ticket-gate: flap_top 0\.7 must be <= hood\.bottom 0\.69/],
+    [setIn("cassette", { frame: 0.025 }, "ticket-gate"), /ticket-gate: cassette\.frame must leave room for the slot/],
     [setIn("lamp", { colour: "green" }, "ticket-gate"), /ticket-gate: lamp needs a colour #RRGGBB/],
     [set("ticket-gate-wide", "leaf_top", 0.74), /ticket-gate-wide: leaf_bottom < leaf_top < hood\.bottom 0\.73, or an open leaf reaches into the hood/],
     [() => {}, /ticket-gate: budget length 1\.6 must fit GATE-1 width 1\.2/, (s) => ((s.facilities as unknown as Record<string, unknown>[]).find((f) => f.id === "GATE-1")!.width = 1.2)],
@@ -231,6 +232,7 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
     [setIn("portal", { panel: [0.13, 0.95, 1.19] }, "lift"), /lift: portal: the display must fit its head and the panel its upright/],
     [set("lift", "door_window", [0.12, 0.5, 0.4, 1.75]), /lift: door_window must lie in a door leaf/],
     [setIn("transom", { low: 0.1 }, "lift"), /lift-street: transom\.plinth 0\.2 must be <= transom\.low 0\.1/],
+    [setIn("lamp", { strength: 0 }, "lift"), /lift: lamp needs a colour #RRGGBB and a strength > 0/],
     [setIn("guide_rail", { height: 0.1 }, "lift"), /lift: car_window must be < door_height and guide_rail\.height < car_clearance/],
     [() => {}, /lift: the shaft must be square \(2 x 2\.2\)/, undefined, (b) => ((b.props as Record<string, Record<string, Record<string, unknown>>>).lift!.size!.value = [2, 11, 2.2])],
     [() => {}, /lift-street: budget length 2 must equal LFT-2 length 2\.4 \(shell void\)/, (s) => ((s.facilities as unknown as Record<string, unknown>[]).find((f) => f.id === "LFT-2")!.length = 2.4)],
@@ -570,7 +572,7 @@ async function assertLift(doc: Document, id = "lift", upper = shell.levels.conco
   const middle = nodeVerts(doc, `${id}-glass`).filter(([x, y, z]) => Math.abs(x) < 0.01 && y > 0.5 && y < 1.5 && Math.abs(z) > sz / 2 - p.post_width!);
   assert.deepEqual(middle, []);
   assert.ok(Math.abs(boxOf(nodeVerts(doc, `${id}-frame`)).max[1]! - sy) <= tol, "shaft cap at the budget height");
-  assert.deepEqual([...materials(doc).keys()].sort(), ["mat.psd-glass", "mat.stainless", "mat.wall-panel"]);
+  assert.deepEqual([...materials(doc).keys()].sort(), ["mat.gate-lamp", "mat.psd-glass", "mat.stainless", "mat.wall-panel"]);
 }
 
 // Platform bench: one flat slab with nothing over it, so no backrest and no separate seats; four steel legs under its corners, each in
@@ -812,7 +814,7 @@ test("scripted props: exact budget size, placement convention, within face budge
 
     const gate = materials(await readGlb(join(a, "ticket-gate.glb")));
     assert.deepEqual([...gate.keys()].sort(), ["mat.gate-lamp", "mat.psd-glass", "mat.queue-line", "mat.sign-panel", "mat.stainless"]);
-    assert.ok(gate.get("mat.gate-lamp")!.getEmissiveFactor()[1]! > 0.1, "the arrow and the bar on the screen are lit");
+    assert.ok(gate.get("mat.gate-lamp")!.getEmissiveFactor()[1]! > 0.1, "the arrow and what the screen shows are lit");
     assert.equal(gate.get("mat.psd-glass")?.getAlphaMode(), "BLEND");
     await assertGateMoves(await readGlb(join(a, "ticket-gate.glb")), "ticket-gate");
     await assertGateMoves(await readGlb(join(a, "ticket-gate-wide.glb")), "ticket-gate-wide");
