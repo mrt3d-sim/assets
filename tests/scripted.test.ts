@@ -271,6 +271,7 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
     [setIn("bogie", { from_middle: 7.1 }), /ratangga-head: joint_slab_ratio: the joint face must be clear of the wheels/],
     [set("ratangga-head", "front_edge", [[1.05, 0.3], [1.6, 0.8], [0, 3.2]]), /ratangga-head: front_edge must run upwards from nose_shape\.foot to eave_height, within the nose length 1\.5/],
     [setIn("lamps", { inner: 0.6 }, "ratangga-head"), /ratangga-head: lamps: the lens at 0\.655 must lie in its housing/],
+    [setIn("lamps", { core: 1 }, "ratangga-head"), /ratangga-head: lamps\.core must be a part of the radius/],
     [setIn("coupler", { face: 1.45 }, "ratangga-head"), /ratangga-head: coupler must lie in its pocket behind the tip/],
     [set("ratangga-head", "roof_probe_heights", [3.0, 3.5]), /ratangga-head: roof_probe_heights must be heights in \[eave_height 3\.2, 3\.56\)/],
     [setIn("display", { top: 3.3 }, "ratangga-head"), /ratangga-head: display\.top 3\.3 must be <= eave_height 3\.2/],

@@ -33,6 +33,9 @@ from detail import V3, Corner, Drawing, Edge, Solid, Surface, add_solid, corners
 LEAF_MATERIAL = "livery.door-leaf"
 DARK = "livery.window_band"  # rubber, the bottom of a gap, the window band
 UNDER = "livery.skirt"  # what hangs under the floor, the roof
+# How far the end wall of the body stands clear of that of the saloon. The length that 8 mm gives the shell lays the grid of its finished mesh
+# (config/optimize.yaml positionBits) within 0.4 mm of the sides; with 5 mm the head came out 1.2 mm too narrow (`make budget`).
+END_CLEAR = 0.008
 
 Params = dict[str, object]
 
@@ -283,7 +286,7 @@ def side_wall(car: Params, doors: Doors, hw: float, ends: tuple[float, float], p
 
 def body_end(car: Params, hw: float, x: float, outward: int, out: Solid, level: int) -> None:
     """The end wall of a car with its round edge."""
-    r, bottom = num(car, "edge_radius") + 0.005, num(car, "body_bottom")
+    r, bottom = num(car, "edge_radius") + END_CLEAR, num(car, "body_bottom")
     half = [((hw, bottom + r), (1.0, 0.0)), *roof_ring(car, hw, ROOF_STEPS[level])]
     ring = [*half, *(((-z, y), (-a, b)) for (z, y), (a, b) in reversed(half[:-1]))]
     low = [((-hw + r, bottom), (0.0, -1.0)), ((hw - r, bottom), (0.0, -1.0))]
@@ -456,7 +459,7 @@ def car_body(part_id: str, car: Params, car_length: float, size: V3, gangways: t
     roof(car, hw, ends, shell, level)
     for x, outward, open_end in ((s0, -1, gangways[0]), (s1, 1, gangways[1])):
         if open_end:
-            body_end(car, hw, x + 0.005 * outward, outward, shell, level)  # clear of the end wall of the saloon
+            body_end(car, hw, x + END_CLEAR * outward, outward, shell, level)
         else:  # against the nose: only a dark wall, should the two ever leave a gap
             ring = [q for q, _ in roof_ring(car, hw, ROOF_STEPS[level])]
             half = [(hw, num(car, "body_bottom")), *ring]

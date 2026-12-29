@@ -1210,7 +1210,8 @@ props:
         back: 0.8
         lens_back: 0.02
         lenses: [[0.655, 3.08, 0.066, headlight], [0.805, 3.085, 0.05, headlight], [0.925, 3.09, 0.042, taillight]]
-      assumption: "lamp housing let into the mask in each upper corner, with two white lenses and a red one: [distance from the middle, height, radius, colour]; `back` is the bottom of the housing"
+        core: 0.5
+      assumption: "lamp housing let into the mask in each upper corner, with two white lamps and a red one: [distance from the middle, height, radius, colour]; `back` is the bottom of the housing, `core` how much of the radius of a white lamp shines, a steel bowl round it"
     coupler:
       value:
         bottom: 0.44

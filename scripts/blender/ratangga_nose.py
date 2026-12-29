@@ -257,9 +257,14 @@ def lamps(skin: Skin, drawing: Drawing, q: Params, out: Solid, level: int) -> No
         out.face([((back, m[1], m[2]), (1.0, 0.0, 0.0)) for m in mouth], DARK)
         for z, y, r, tag in q["lenses"]:  # type: ignore[union-attr]
             face = min(skin(*skin.front(sign * z, y + r))[0][0], skin(*skin.front(sign * (z + r), y))[0][0]) - num(q, "lens_back")
-            m = (12, 8, 6)[level]
-            out.extend(lathe([((r + 0.012, back - face), (1.0, 0.0)), ((r + 0.012, -0.004), (1.0, 0.0)), ((r, 0.002), (0.3, 0.95))] if level < 2 else [((r, back - face), (1.0, 0.0)), ((r, 0.0), (1.0, 0.0))], (face, y, sign * z), "x", m, str(drawing.tag)))
-            out.extend(lathe([((r, 0.002), (0.5, 0.87)), ((0.0, 0.008), (0.0, 1.0))], (face, y, sign * z), "x", m, f"livery.{tag}"))
+            place, m, steel = (face, y, sign * z), (16, 8, 6)[level], str(drawing.tag)
+            out.extend(lathe([((r + 0.012, back - face), (1.0, 0.0)), ((r + 0.012, -0.004), (1.0, 0.0)), ((r, 0.002), (0.3, 0.95))] if level < 2 else [((r, back - face), (1.0, 0.0)), ((r, 0.0), (1.0, 0.0))], place, "x", m, steel))
+            core, deep = r, 0.0
+            if tag == "headlight":  # a steel bowl round the light
+                core = r * num(q, "core")
+                deep = 0.6 * (r - core)
+                out.extend(lathe([((r, 0.002), (-0.5, 0.87)), ((core, -deep), (-0.5, 0.87))], place, "x", m, steel))
+            out.extend(lathe([((core, 0.002 - deep), (0.5, 0.87)), ((0.0, 0.008 - deep), (0.0, 1.0))], place, "x", m, f"livery.{tag}"))
 
 
 def coupler(skin: Skin, drawing: Drawing, q: Params, out: Solid, below: Solid, level: int) -> None:

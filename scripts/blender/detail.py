@@ -329,22 +329,20 @@ def lathe(profile: Sequence[Edge], centre: V3, axis: str, n: int, tag: str, arc:
 
 
 def tube(path: Sequence[V3], r: float, n: int, tag: str, caps: bool = True) -> Solid:
-    """Round bar along `path`; at a bend the ring stands half way."""
+    """Round bar along `path`, mitred where it bends."""
     ways = [unit(add(b, a, -1)) for a, b in zip(path, path[1:])]
     out = Solid()
-    up: V3 = (0.0, 1.0, 0.0) if abs(ways[0][1]) < 0.9 else (1.0, 0.0, 0.0)
-    rows = []
-    for i, p in enumerate(path):
-        t = unit(add(ways[max(i - 1, 0)], ways[min(i, len(ways) - 1)]))  # type: ignore[arg-type]
-        side = unit(cross(up, t))  # type: ignore[arg-type]
-        up = unit(cross(t, side))  # type: ignore[arg-type,assignment]
-        spread = 1.0 / max(sum(x * y for x, y in zip(t, ways[min(i, len(ways) - 1)])), 0.5)
-        row = []
-        for k in range(n):
-            a = 2 * math.pi * k / n
-            normal = add((side[0] * math.cos(a), side[1] * math.cos(a), side[2] * math.cos(a)), up, math.sin(a))  # type: ignore[misc]
-            row.append((add(p, normal, r * (spread if 0 < i < len(path) - 1 else 1.0)), normal))
-        rows.append(row)
+    side = unit(cross((0.0, 1.0, 0.0) if abs(ways[0][1]) < 0.9 else (1.0, 0.0, 0.0), ways[0]))  # type: ignore[arg-type]
+    up = cross(ways[0], side)  # type: ignore[arg-type]
+    angles = [2 * math.pi * k / n for k in range(n)]
+    ring = [add((side[0] * math.cos(a), side[1] * math.cos(a), side[2] * math.cos(a)), up, math.sin(a)) for a in angles]
+    rows = [[(add(path[0], m, r), m) for m in ring]]
+    # `ring` holds the normals of the piece before a point. Behind it each is turned the shortest way into the next piece, so the bar never twists.
+    for p, a, b in zip(path[1:], ways, [*ways[1:], ways[-1]]):
+        lean = [math.sumprod(m, b) / (1 + math.sumprod(a, b)) for m in ring]
+        turned = [add(add(m, a, -k), b, -k) for m, k in zip(ring, lean)]  # type: ignore[arg-type]
+        rows.append([(add(p, add(m, a, -k), r), unit(add(m, q))) for m, k, q in zip(ring, lean, turned)])  # type: ignore[arg-type,misc]
+        ring = turned
     for one, two in zip(rows, rows[1:]):
         out.strip(one, two, tag, closed=True)
     if caps:
