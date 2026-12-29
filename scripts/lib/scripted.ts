@@ -237,8 +237,8 @@ function escalator(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
 // lift facility (LFT-2 / LFT-3, concourse floor to the street datum). Upper landing = size y - shaft_head.
 function lift(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
   if (p.level !== "platform" && p.level !== "concourse") return [`level must be platform or concourse, got ${JSON.stringify(p.level)}`];
-  const keys = ["shaft_head", "post_width", "roof_thickness", "glass_thickness", "door_width", "door_height", "door_depth", "car_clearance", "car_height", "car_door_depth"];
-  const e = common(p, keys, [], ["material_frame", "material_glass", "material_car"]);
+  const keys = ["shaft_head", "post_width", "roof_thickness", "glass_thickness", "door_width", "door_height", "door_depth", "car_clearance", "car_height", "car_door_depth", "edge", "car_window"];
+  const e = basics(p, keys, [], ["material_frame", "material_glass", "material_car"]);
   if (keys.some((k) => !(num(p, k) > 0))) e.push(`${keys.join(", ")} must be > 0`);
   const platform = p.level === "platform";
   const shafts = shell.facilities.filter((x) => x.kind === "lift" && x.level === p.level);
@@ -258,7 +258,18 @@ function lift(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
   if (!(num(p, "car_height") < num(p, "shaft_head"))) e.push(`car_height ${num(p, "car_height")} must be < shaft_head ${num(p, "shaft_head")}`);
   if (!(num(p, "door_height") < num(p, "car_height"))) e.push("door_height must be < car_height");
   if (!(num(p, "door_depth") < num(p, "post_width") && num(p, "glass_thickness") < num(p, "door_depth"))) e.push("glass_thickness < door_depth < post_width (door leaves sit in the front post band)");
-  if (!(num(p, "roof_thickness") < num(p, "shaft_head") - num(p, "door_height"))) e.push("roof_thickness must leave glass above the upper landing door");
+  const [bars, portal, rail] = [p.transom, p.portal, p.guide_rail].map((v) => (v ?? {}) as Params) as [Params, Params, Params];
+  if (!(num(p, "roof_thickness") < num(p, "shaft_head") - num(p, "door_height") - num(portal, "head"))) e.push("roof_thickness must leave glass above the portal of the upper landing doors");
+  if (!near(sx, sz)) e.push(`the shaft must be square (${sx} x ${sz}): its sides are one drawing turned round`);
+  if (!(num(p, "door_width") / 2 + num(portal, "jamb") < sx / 2 - num(p, "post_width"))) e.push(`portal.jamb ${num(portal, "jamb")}: the portal must fit between the posts`);
+  if (!(num(portal, "back") >= 0 && num(p, "door_depth") + num(portal, "back") < num(p, "post_width"))) e.push("portal.back: the doors must stand behind the front of their portal");
+  const [display, panel, window] = [portal.display, portal.panel, p.door_window].map((v) => (v ?? []) as number[]) as [number[], number[], number[]];
+  if (!(display[0]! < num(p, "door_width") && display[1]! < num(portal, "head") && panel[0]! < num(portal, "jamb") && 0 < panel[1]! && panel[1]! < panel[2]! && panel[2]! < num(p, "door_height"))) e.push("portal: the display must fit its head and the panel its upright");
+  if (!(0 < window[0]! && window[0]! < window[1]! && window[1]! < num(p, "door_width") / 2 && 0 < window[2]! && window[2]! < window[3]! && window[3]! < num(p, "door_height"))) e.push("door_window must lie in a door leaf (door_width / 2 x door_height)");
+  const heights = { "transom.plinth": num(bars, "plinth"), "transom.low": num(bars, "low"), "portal head": num(p, "door_height") + num(portal, "head"), "transom.band": upper - num(bars, "band") };
+  e.push(...ordered(heights, Object.keys(heights)));
+  if (!(num(bars, "depth") < num(p, "post_width") && num(bars, "height") < num(bars, "pitch"))) e.push("transom: depth < post_width and height < pitch");
+  if (!(num(p, "car_window") < num(p, "door_height") && num(rail, "height") < num(p, "car_clearance"))) e.push("car_window must be < door_height and guide_rail.height < car_clearance");
   return e;
 }
 

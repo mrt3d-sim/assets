@@ -318,9 +318,15 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   are nodes that LOD0 alone has; the others are in every level. Proportions by eye from photos of several makers' gates on Wikimedia Commons:
   `File:MRT_Jakarta_ticket_gates.jpg`, `File:Gerbang_modul_kartu_kredit_dan_allride_charm.jpg`, `File:Faregates_at_BRT_Sunway_Lagoon.jpg`,
   `File:201701_Ticket_Barriers_at_Bang_Wa_Station.jpg`, `File:Newton_MRT_Station_ticket_barriers_20161203.jpg`; no maker's design, no sign or name.
-- **Levels drawn by Blender.** Gates, screen doors and train have all three from Blender (`scripts/blender/props.py` `OWN_LEVELS`): small parts go
+- **Levels drawn by Blender.** Gates, screen doors, lifts and train have all three from Blender (`scripts/blender/props.py` `OWN_LEVELS`): small parts go
   from one level to the next, outline and nodes that move stay, and `make optimize` simplifies nothing. Gate 1,118 / 112 / 92 triangles, wide gate 2,464 / 224 / 184,
-  screen door bay 878 / 226 / 130.
+  screen door bay 878 / 226 / 130, lift 3,676 / 224 / 156, street lift 2,702 / 200 / 146.
+- **Look of a lift**: posts in the corners, bars across the glass (at hand height, at the head of the doors, between the floors about every 1.3 m),
+  a plinth, a band in front of the upper floor, a cap; round each pair of doors a steel portal with a display (blank but for two arrows) and a call panel;
+  in each leaf a narrow window; guide rails behind the glass; and a car that one can see into, with panels, handrails, buttons, floor and ceiling.
+  Dark parts are COLOR_0 on `mat.stainless` and `mat.wall-panel`: still five meshes with one material each. LOD1 and LOD2 are drawn in sheets
+  that show from both sides. Proportions by eye from photos on Wikimedia Commons: `File:Taipei_MRT_Elevator-2.JPG`, `File:Bahnhof_Frankenthal_Süd.jpg`,
+  `File:Fukuoka_Airport_Domestic_Passenger_Terminal_Bldg_The_elevators_in_the_atrium_Hakata-ku_Fukuoka_20250304_152738.jpg`.
 - **lift** (LFT-1, [2.0, 11.0, 2.0] m): glazed shaft = the LFT-1 void footprint, from the platform floor to
   `shaft_head` 3.0 m above the concourse floor (0.1 m below the hall's ceiling). Closed landing doors on the front
   (+Z) at y 0 and 8.0 (`lift-doors`), and with `doors: both` at the facility on the back too, as LFT-1 has them. The car is node `lift-car` with extras `travelAxis: "y"` and

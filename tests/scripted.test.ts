@@ -25,7 +25,7 @@ const shell = loadSourced(join(root, "params/shell.yaml")).plain as {
 };
 
 // Blender draws all three levels of these (scripts/blender/props.py OWN_LEVELS).
-const OWN_LEVELS = ["psd-panel", "ticket-gate", "ticket-gate-wide", "ratangga-middle", "ratangga-head"];
+const OWN_LEVELS = ["psd-panel", "ticket-gate", "ticket-gate-wide", "lift", "lift-street", "ratangga-middle", "ratangga-head"];
 const IDS = ["sign-frame", "psd-panel", "ticket-gate", "ticket-gate-wide", "escalator", "escalator-concourse", "lift", "lift-street", "platform-bench", "ratangga-middle", "ratangga-head"];
 
 type Doc = { ratangga?: Record<string, unknown>; props: Record<string, Record<string, unknown>> };
@@ -226,6 +226,12 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
     [() => {}, /lift: LFT-1 doors must be front or both, got "back"/, (s) => ((s.facilities as unknown as Record<string, unknown>[]).find((f) => f.id === "LFT-1")!.doors = "back")],
     [set("lift", "car_height", 3.0), /lift: car_height 3 must be < shaft_head 3/],
     [set("lift", "door_width", 1.85), /lift: door_width 1\.85 must fit the car front/],
+    [set("lift", "door_width", 1.6), /lift: portal\.jamb 0\.12: the portal must fit between the posts/],
+    [setIn("portal", { panel: [0.13, 0.95, 1.19] }, "lift"), /lift: portal: the display must fit its head and the panel its upright/],
+    [set("lift", "door_window", [0.12, 0.5, 0.4, 1.75]), /lift: door_window must lie in a door leaf/],
+    [setIn("transom", { low: 0.1 }, "lift"), /lift-street: transom\.plinth 0\.2 must be <= transom\.low 0\.1/],
+    [setIn("guide_rail", { height: 0.1 }, "lift"), /lift: car_window must be < door_height and guide_rail\.height < car_clearance/],
+    [() => {}, /lift: the shaft must be square \(2 x 2\.2\)/, undefined, (b) => ((b.props as Record<string, Record<string, Record<string, unknown>>>).lift!.size!.value = [2, 11, 2.2])],
     [() => {}, /lift-street: budget length 2 must equal LFT-2 length 2\.4 \(shell void\)/, (s) => ((s.facilities as unknown as Record<string, unknown>[]).find((f) => f.id === "LFT-2")!.length = 2.4)],
     [set("lift", "shaft_head", 2.5), /lift-street: upper landing 10\.5 \(budget height 13 - shaft_head 2\.5\) must equal params\/shell\.yaml street_datum - concourse_ffl 10/],
     [(d) => ((d.props["lift-street"] as Record<string, unknown>).level = "street"), /lift-street: level must be platform or concourse/],

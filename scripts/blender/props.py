@@ -27,7 +27,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import compat  # noqa: E402
 import ratangga  # noqa: E402
-from fittings import psd_panel, ticket_gate, ticket_gate_wide  # noqa: E402
+from fittings import lift, psd_panel, ticket_gate, ticket_gate_wide  # noqa: E402
 from ratangga_nose import ratangga_nose  # noqa: E402
 from common import MATERIALS, MeshData, add_mesh_object, box, hex_to_linear, link, make_material, run_main, to_blender  # noqa: E402
 
@@ -438,62 +438,6 @@ def escalator(prop_id: str, size: Size, p: Params) -> None:
     rail_obj["uPerMetre"] = round(1 / p["handrail_texture_repeat"], 6)
 
 
-def lift(prop_id: str, size: Size, p: Params) -> None:
-    """LFT-1 glazed shaft, front (+Z) = landing doors, at the back too when params/shell.yaml says `doors: both`.
-    Upper landing = size y - shaft_head (the concourse floor). Corner posts and cap, glass on every side between
-    the posts (it leaves the two door openings on a side with doors), closed landing doors in the post band at
-    both floors, and the car at the platform landing as node `<id>-car` (extras travelAxis / travelDistance:
-    translate it by that to reach the concourse landing)."""
-    sx, sy, sz = size
-    hx, hz = sx / 2, sz / 2
-    angle = p["smooth_angle_deg"]
-    pw, g = p["post_width"], p["glass_thickness"] / 2
-    upper = sy - p["shaft_head"]
-    top = sy - p["roof_thickness"]
-    dw, dh = p["door_width"] / 2, p["door_height"]
-    sides = (1, -1) if p["doors"] == "both" else (1,)
-    mats: dict[str, bpy.types.Material] = {}
-    root = link(bpy.data.objects.new(prop_id, None))
-
-    frame = MeshData()
-    for cx in (-hx + pw / 2, hx - pw / 2):
-        for cz in (-hz + pw / 2, hz - pw / 2):
-            frame.extend(box(cx - pw / 2, cx + pw / 2, 0.0, top, cz - pw / 2, cz + pw / 2))
-    frame.extend(box(-hx, hx, top, sy, -hz, hz))
-    mesh_part(f"{prop_id}-frame", frame, p["material_frame"], mats, root, angle)
-
-    ix, iz = hx - pw, hz - pw
-    fx, fz = hx - pw / 2, hz - pw / 2
-    glass = MeshData()
-    glass.extend(box(-fx - g, -fx + g, 0.0, top, -iz, iz))
-    glass.extend(box(fx - g, fx + g, 0.0, top, -iz, iz))
-    if -1 not in sides:
-        glass.extend(box(-ix, ix, 0.0, top, -fz - g, -fz + g))
-    for s in sides:
-        for x0, x1 in ((-ix, -dw), (dw, ix)):
-            glass.extend(box(x0, x1, 0.0, top, s * fz - g, s * fz + g))
-        for y0, y1 in ((dh, upper), (upper + dh, top)):
-            glass.extend(box(-dw, dw, y0, y1, s * fz - g, s * fz + g))
-    mesh_part(f"{prop_id}-glass", glass, p["material_glass"], mats, root, angle)
-
-    dd = p["door_depth"] / 2
-    doors = MeshData()
-    for s in sides:
-        for y0 in (0.0, upper):
-            doors.extend(box(-dw, dw, y0, y0 + dh, s * fz - dd, s * fz + dd))
-    mesh_part(f"{prop_id}-doors", doors, p["material_frame"], mats, root, angle)
-
-    car = link(bpy.data.objects.new(f"{prop_id}-car", None), root)
-    car["travelAxis"] = "y"
-    car["travelDistance"] = upper
-    cx, cz = ix - p["car_clearance"], iz - p["car_clearance"]
-    mesh_part(f"{prop_id}-car-body", box(-cx, cx, 0.0, p["car_height"], -cz, cz), p["material_car"], mats, car, angle)
-    car_doors = box(-dw, dw, 0.0, dh, cz, cz + p["car_door_depth"])
-    if -1 in sides:
-        car_doors.extend(box(-dw, dw, 0.0, dh, -cz - p["car_door_depth"], -cz))
-    mesh_part(f"{prop_id}-car-door", car_doors, p["material_frame"], mats, car, angle)
-
-
 def platform_bench(prop_id: str, size: Size, p: Params) -> None:
     """One flat slab on four square legs, each on a dark foot plate; no backrest, no separate seats. The budget size is
     the box over the plates, which stand out round the slab. One mesh with one material, as the viewer draws every small
@@ -530,7 +474,7 @@ def ratangga_head(prop_id: str, size: Size, p: Params, parts: dict[str, Any]) ->
 
 
 # These draw each of their three levels themselves (their last argument); scripts/optimize.ts simplifies the others.
-OWN_LEVELS = ("psd-panel", "ticket-gate", "ticket-gate-wide", "ratangga-middle", "ratangga-head")
+OWN_LEVELS = ("psd-panel", "ticket-gate", "ticket-gate-wide", "lift", "lift-street", "ratangga-middle", "ratangga-head")
 
 BUILDERS: dict[str, Callable[..., None]] = {
     "sign-frame": sign_frame,

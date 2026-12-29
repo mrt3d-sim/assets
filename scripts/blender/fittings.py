@@ -1,4 +1,4 @@
-"""Ticket gates and screen doors (params/props.yaml), drawn with detail.py for props.py, each of the three levels for itself.
+"""Ticket gates, screen doors and lifts (params/props.yaml), drawn with detail.py for props.py, each of the three levels for itself.
 
 Frame of a prop as everywhere: metres, +X long side, +Y up, +Z front, base on y = 0, centred on X and Z. What is alike on both
 sides is drawn once for z > 0 and mirrored. The viewer merges the gates by material and takes one material from each mesh:
@@ -6,14 +6,14 @@ so every mesh here has one.
 """
 
 import math
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any
 
 import bpy
 
 import compat
 from common import hex_to_linear, link, make_material, to_blender
-from detail import V2, V3, Drawing, Edge, Solid, add_solid, circle, flat, pane, places, prism, rect, rim, rounded, rounded_box
+from detail import V2, V3, Drawing, Edge, Solid, add_solid, circle, corners, flat, left_turning, pane, places, prism, rect, rim, rounded, rounded_box, tube
 
 Size = tuple[float, float, float]
 Params = dict[str, Any]
@@ -392,3 +392,218 @@ def psd_panel(prop_id: str, size: Size, p: Params, level: int = 0) -> None:
             placed = Solid()
             placed.extend(part, (x, 0.0, p["leaf_offset"]), turn)
             add_solid(f"{prop_id}-leaf-{side}-{name}", placed, mats, leaf, colours)
+
+
+# ---------- lifts ----------
+
+TONES = {DARK: (0.03, 0.03, 0.03), "rail": (0.2, 0.2, 0.2), "floor": (0.12, 0.12, 0.12)}
+
+
+def quarter(n: int) -> Callable[[V3], V3]:
+    """Turns the front (+Z) to +X (n = 1), to the back (2) or to -X (3). The shaft is square: its sides are one drawing."""
+    return lambda v: ((v[0], v[1], v[2]), (v[2], v[1], -v[0]), (-v[0], v[1], -v[2]), (-v[2], v[1], v[0]))[n]
+
+
+def sheet(out: Solid, x0: float, x1: float, y0: float, y1: float, z: float, tag: str, facing: float = 1.0) -> None:
+    out.face([((x, y, z), (0.0, 0.0, facing)) for x, y in rect(x0, x1, y0, y1)], tag)
+
+
+class Shaft:
+    """Measures of a lift: half its width, the inner face of its posts, the middle of the band that posts, bars and glass share, its
+    floors, the heights of the bars between them, half the width of the doors, of their portal and of the car."""
+
+    def __init__(self, size: Size, p: Params) -> None:
+        self.half, self.inner, self.mid = size[0] / 2, size[0] / 2 - p["post_width"], (size[0] - p["post_width"]) / 2
+        self.upper, self.top = size[1] - p["shaft_head"], size[1] - p["roof_thickness"]
+        self.door, self.high = p["door_width"] / 2, p["door_height"] + p["portal"]["head"]
+        self.jamb, self.car = self.door + p["portal"]["jamb"], self.inner - p["car_clearance"]
+        free = self.upper - p["transom"]["band"] - self.high
+        n = round(free / p["transom"]["pitch"])
+        self.between = [self.high + free * k / n for k in range(1, n)]
+
+
+def lift_doors(p: Params, depth: float, steel: str) -> tuple[Solid, Solid]:
+    """Two closed leaves with a narrow window each, alike on both faces, round z = 0 on y = 0. Returns the steel and the panes."""
+    w, high, (x0, x1, y0, y1) = p["door_width"] / 2, p["door_height"], p["door_window"]
+    half, pane_ = Solid(), Solid()
+    face = flat((0.0, 0.0, depth / 2), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0))
+    leaves = Drawing(rect(-w, w, 0.0, high), steel)
+    leaves.seam([(0.0, 0.0), (0.0, high)], 0.008, DARK)
+    for sign in (-1, 1):
+        window = places(rounded(rect(*sorted((sign * x0, sign * x1)), y0, y1), 0.02, 2))
+        leaves.hole(window)
+        lower = rim(face, window, 0.01, depth / 2 - 0.004, DARK, half)
+        Drawing(lower, "glass").lay(face, pane_, depth / 2 - 0.004)
+    leaves.lay(face, half)
+    steel_, glass = Solid(), Solid()
+    for turn in (None, mirror_z):
+        steel_.extend(half, turn=turn)
+        glass.extend(pane_, turn=turn)
+    return steel_, glass
+
+
+def lift_portal(p: Params, half: float, steel: str) -> Solid:
+    """The steel round a pair of landing doors, on y = 0, its front `back` metres behind the posts: a display in its head, a call panel on the right."""
+    q, w, high, r = p["portal"], p["door_width"] / 2, p["door_height"], p["edge"]
+    out, x, top = Solid(), w + q["jamb"], high + q["head"]
+    outline = rounded([(-x, 0.0), (-w, 0.0), (-w, high), (w, high), (w, 0.0), (x, 0.0), (x, top), (-x, top)], r)
+    front, back = half - q["back"], half - p["post_width"]
+    feet = [abs(a[0][1]) < 1e-9 and abs(b[0][1]) < 1e-9 for a, b in zip(outline, [*outline[1:], outline[0]])]
+    out.extend(prism(outline, "xyz", back, front, steel, r, (True, None), tags=[None if foot else steel for foot in feet]))
+    face = flat((0.0, 0.0, front), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0))
+    plate = Drawing(places([((a[0] - r * n[0], a[1] - r * n[1]), n) for a, n in outline]), steel)
+    for sign in (-1, 1):
+        plate.seam([(sign * (w + r), high + r), (sign * (x - r), high + r)], 0.004, DARK)
+    (dx, dy), (px, py0, py1) = q["display"], q["panel"]
+    y, c = high + q["head"] / 2, w + q["jamb"] / 2
+    display = places(rounded(rect(-dx / 2, dx / 2, y - dy / 2, y + dy / 2), 0.01, 2))
+    plate.hole(display)
+    arrows = [[(s * 0.05 - 0.022, y - s * 0.018), (s * 0.05 + 0.022, y - s * 0.018), (s * 0.05, y + s * 0.02)] for s in (-1, 1)]
+    pane(face, display, 0.004, 0.004, steel, DARK, out, paints=[(left_turning(arrow), steel) for arrow in arrows])
+    plate.paint(places(rounded(rect(c - px / 2, c + px / 2, py0, py1), 0.008, 2)), DARK)
+    for k in (1, 2):
+        plate.paint(places(circle(c, py0 + k * (py1 - py0) / 3, 0.015, 8)), steel)
+    plate.lay(face, out)
+    return out
+
+
+def lift_car(p: Params, half: float, sides: Sequence[int], panel: str) -> Solid:
+    """The car on y = 0, `half` metres to each side: a floor, a ceiling with a beam over it, uprights in the corners, walls that are open to the
+    glass of the shaft over a panel with a handrail, and beside the doors plates over the whole height."""
+    out, w, high, r = Solid(), p["door_width"] / 2, p["car_height"], 0.005
+    up, sill, roof = 0.05, p["car_window"], high - 0.2
+    for n in range(4):
+        side, x, z = Solid(), half - up, half - 0.02
+        side.extend(prism(rounded(rect(x, half, x, half), r), "xzy", 0.0, roof, panel, caps=(False, False)))
+        if n in sides:
+            plate = Solid()
+            for a, b in ((w, x), (-x, -w)):
+                plate.extend(rounded_box(a, b, 0.0, roof, z, half, 0.0, panel, "y0 y1"))
+            plate.extend(rounded_box(-w, w, p["door_height"], roof, z, half, 0.0, panel, "x0 x1 y1"))
+            # The panel with the buttons, inside and on the right of the one who goes in.
+            inside_ = flat((0.0, 0.0, z - 0.004), (-1.0, 0.0, 0.0), (0.0, 1.0, 0.0))
+            board = Drawing(places(rounded(rect(-w - 0.21, -w - 0.09, 0.85, 1.55), 0.01, 2)), DARK)
+            for k in range(6):
+                board.paint(places(circle(-w - 0.15 + (0.025 if k % 2 else -0.025), 1.0 + 0.09 * (k // 2), 0.014, 6)), panel)
+            board.lay(inside_, plate)
+            side.extend(plate)
+        else:
+            for y0, y1, edge in ((0.02, sill, "x0 x1 y0"), (p["door_height"], roof, "x0 x1 y1")):
+                side.extend(rounded_box(-x, x, y0, y1, z, half, r, panel, edge))
+            side.extend(rounded_box(-x, x, sill / 2 - 0.003, sill / 2 + 0.003, z - 0.001, half + 0.001, 0.0, DARK, "x0 x1 y0 y1"))
+            side.extend(tube([(-x + 0.08, sill - 0.08, z - 0.05), (x - 0.08, sill - 0.08, z - 0.05)], 0.017, 6, panel))
+        out.extend(side, turn=quarter(n))
+    floor = Drawing(rect(-half, half, -half, half), "floor")
+    floor.lay(lambda x, z: ((x, 0.02, z), (0.0, 1.0, 0.0)), out)
+    ceiling = Drawing(rect(-half, half, -half, half), panel)
+    for x in (-0.3, 0.3):
+        ceiling.seam([(x, -half), (x, half)], 0.008, DARK)
+    ceiling.lay(lambda x, z: ((x, roof, z), (0.0, -1.0, 0.0)), out)
+    out.extend(rounded_box(-half, half, roof, high - 0.1, -half, half, 0.012, panel, "y0"))
+    out.extend(rounded_box(-half + 0.02, half - 0.02, high - 0.1, high, -0.07, 0.07, 0.006, "rail", "y0"))
+    return out
+
+
+def shaft_side(s: Shaft, p: Params, door: bool, steel: str) -> dict[str, Solid]:
+    """One side of the finest level, as the front (+Z): a post, bars across the glass, then the landing doors or a guide rail."""
+    out = {name: Solid() for name in ("frame", "glass", "doors", "car-door")}
+    frame, glass, b, r = out["frame"], out["glass"], p["transom"], p["edge"]
+
+    def bar(x0: float, x1: float, y0: float, high: float) -> None:
+        frame.extend(rounded_box(x0, x1, y0, y0 + high, s.mid - b["depth"] / 2, s.mid + b["depth"] / 2, r, steel, "x0 x1"))
+
+    def glazing(x0: float, x1: float, y0: float, y1: float) -> None:
+        for sign in (1.0, -1.0):
+            sheet(glass, x0, x1, y0, y1, s.mid + sign * p["glass_thickness"] / 2, "glass", sign)
+
+    frame.extend(prism(rounded(rect(s.inner, s.half, s.inner, s.half), r), "xzy", 0.0, s.top, steel, caps=(False, False)))
+    for y in s.between:
+        bar(-s.inner, s.inner, y - b["height"] / 2, b["height"])
+    bar(-s.inner, s.inner, s.upper - b["band"], b["band"])
+    for y0, y1 in ((s.high, s.upper), (s.upper + s.high, s.top)):
+        glazing(-s.inner, s.inner, y0, y1)
+    for y0 in (0.0, s.upper):
+        for x0, x1 in ((-s.inner, -s.jamb), (s.jamb, s.inner)) if door else ((-s.inner, s.inner),):
+            glazing(x0, x1, y0, y0 + s.high)
+            for y, high in ((0.0, b["plinth"]), (b["low"], b["height"]), (s.high - b["height"], b["height"])):
+                bar(x0, x1, y0 + y, high)
+    if door:
+        portal, (leaves, windows) = lift_portal(p, s.half, steel), lift_doors(p, p["door_depth"], steel)
+        for y0 in (0.0, s.upper):
+            frame.extend(portal, (0.0, y0, 0.0))
+            # The sill of the doors, black: light steel that lies flat shows as a white strip.
+            frame.face([((x, y0 + 0.003, z), (0.0, 1.0, 0.0)) for x, z in rect(-s.door, s.door, s.inner, s.half)], DARK)
+            out["doors"].extend(leaves, (0.0, y0, s.inner + p["door_depth"] / 2))
+            glass.extend(windows, (0.0, y0, s.inner + p["door_depth"] / 2))
+        out["car-door"].extend(lift_doors(p, p["car_door_depth"], steel)[0], (0.0, 0.0, s.car + p["car_door_depth"] / 2))
+        return out
+    g = p["guide_rail"]
+    z0, z1, x, wide = s.inner - g["height"], s.inner - 0.01, g["web"] / 2, g["flange"] / 2
+    tee = [(-x, z0), (x, z0), (x, z1 - 0.01), (wide, z1 - 0.01), (wide, z1), (-wide, z1), (-wide, z1 - 0.01), (-x, z1 - 0.01)]
+    frame.extend(prism(corners(tee), "xzy", 0.0, s.top, "rail", caps=(False, False)))
+    for y in (b["low"], *s.between, s.upper - b["band"] / 2, s.upper + b["low"]):
+        frame.extend(rounded_box(-0.07, 0.07, y - 0.025, y + 0.025, z1, s.mid - b["depth"] / 2, 0.0, "rail", "z0 z1"))
+    return out
+
+
+def plain_side(s: Shaft, p: Params, door: bool, level: int, steel: str, panel: str) -> dict[str, Solid]:
+    """The same for the coarser levels, in sheets: the materials show from both sides. On a side with doors the glass and its bars go on
+    behind the leaves, which are drawn shut."""
+    out = {name: Solid() for name in ("frame", "glass", "doors", "car-door", "car-body")}
+    frame, shut, b = out["frame"], out["doors"], p["transom"]
+    z = s.mid - (0.035 if door else 0.0)
+    rows = [(y - b["height"] / 2, b["height"]) for y in s.between] + [(s.upper - b["band"], b["band"])]
+    for y0 in (0.0, s.upper):
+        rows += [(y0, b["plinth"]), (y0 + b["low"], b["height"])] if level == 1 else []
+        rows.append((y0 + s.high - b["height"], b["height"]))
+    for y0, high in rows:
+        sheet(frame, -s.inner, s.inner, y0, y0 + high, z + b["depth"] / 2, steel)
+    for sign in (-1, 1):
+        sheet(frame, *sorted((sign * s.inner, sign * s.half)), 0.0, s.top, s.half, steel)
+        sheet(out["glass"], -s.inner, s.inner, 0.0, s.top, z + sign * p["glass_thickness"] / 2, "glass", float(sign))
+    if level == 1:
+        for x0, x1, y1 in ((-s.car, -s.door, p["car_height"]), (s.door, s.car, p["car_height"])) if door else ((-s.car, s.car, p["car_window"]),):
+            sheet(out["car-body"], x0, x1, 0.0, y1, s.car, panel)
+    if not door:
+        return out
+    z, front, (x0, x1, low, high) = s.inner + p["door_depth"], s.half - p["portal"]["back"], p["door_window"]
+    for y0 in (0.0, s.upper):
+        for a, c, foot in ((-s.jamb, -s.door, 0.0), (s.door, s.jamb, 0.0), (-s.door, s.door, p["door_height"])):
+            sheet(frame, a, c, y0 + foot, y0 + s.high, front, steel)
+        # A little higher than the opening: nobody looks through over them.
+        sheet(shut, -s.door, s.door, y0, y0 + p["door_height"] + 0.05, z, steel)
+        for sign in (-1, 1):
+            sheet(shut, *sorted((sign * x0, sign * x1)), y0 + low, y0 + high, z + 0.004, DARK)
+        if level == 1:
+            sheet(shut, -0.005, 0.005, y0, y0 + p["door_height"], z + 0.004, DARK)
+            for x in (-s.door, s.door):
+                frame.face([((x, y, w), (-x / s.door, 0.0, 0.0)) for y, w in rect(y0, y0 + p["door_height"], z, front)], steel)
+    sheet(out["car-door"], -s.door, s.door, 0.0, p["door_height"], s.car + p["car_door_depth"], steel)
+    return out
+
+
+def lift(prop_id: str, size: Size, p: Params, level: int = 0) -> None:
+    """Glazed shaft, front (+Z) = landing doors, at the back too when params/shell.yaml says `doors: both`. Upper landing = size y -
+    shaft_head. Posts in the corners, a cap, glass with bars across it, a steel portal with two closed leaves at both floors, guide rails
+    behind the glass, and the car at the lower landing as node `<id>-car` (extras travelAxis / travelDistance: translate it by that to reach
+    the upper landing)."""
+    steel, panel, fine, s = p["material_frame"], p["material_car"], level == 0, Shaft(size, p)
+    mats = {steel: two_tone(steel), "glass": make_material(p["material_glass"]), panel: two_tone(panel) if fine else make_material(panel)}
+    root = link(bpy.data.objects.new(prop_id, None))
+    doors, high = (0, 2) if p["doors"] == "both" else (0,), p["car_height"]
+    parts = {name: Solid() for name in ("frame", "glass", "doors", "car-body", "car-door")}
+    for side in range(4):
+        one = shaft_side(s, p, side in doors, steel) if fine else plain_side(s, p, side in doors, level, steel, panel)
+        for name, part in one.items():
+            parts[name].extend(part, turn=quarter(side))
+    parts["frame"].extend(rounded_box(-s.half, s.half, s.top, size[1], -s.half, s.half, 0.012 if fine else 0.0, steel))
+    if fine:
+        parts["car-body"] = lift_car(p, s.car, doors, panel)
+    else:
+        parts["car-body"].extend(rounded_box(-s.car, s.car, high - 0.2 if level == 1 else 0.0, high, -s.car, s.car, 0.0, panel))
+    car = link(bpy.data.objects.new(f"{prop_id}-car", None), root)
+    car["travelAxis"] = "y"
+    car["travelDistance"] = s.upper
+    for name, part in parts.items():
+        token = "glass" if name == "glass" else panel if name == "car-body" else steel
+        add_solid(f"{prop_id}-{name}", part, {token: mats[token]}, car if name.startswith("car") else root, TONES if any(tag in TONES for _, tag in part.faces) else None)
