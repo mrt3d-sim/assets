@@ -23,6 +23,7 @@ BLACK = (0.012, 0.012, 0.013)
 RUBBER = (0.018, 0.018, 0.019)
 PLASTIC = (0.028, 0.029, 0.031)
 TRIM = (0.05, 0.052, 0.055)
+SEAM = (0.5, 0.5, 0.5)
 
 
 @dataclass(frozen=True)
@@ -37,7 +38,7 @@ class Level:
     shine: float = 0.0  # metres of deviation that a turn of the normal by one radian counts for
 
 
-LEVELS = (Level(0, 0.0014, 0.24, 0.145, 22, 0.045), Level(1, 0.005, 0.45, 0.34, 14), Level(2, 0.02, 1.4, 0.9, 8))
+LEVELS = (Level(0, 0.0014, 0.24, 0.145, 22, 0.045), Level(1, 0.006, 0.6, 0.4, 13, 0.03), Level(2, 0.036, 2.0, 1.2, 8))
 
 
 def smooth(t):
@@ -291,17 +292,9 @@ def strip(rings, closed=True, caps=(False, False)):
         for j in range(n if closed else n - 1):
             a, b = i * n + j, i * n + (j + 1) % n
             tri += [(a, b, b + n), (a, b + n, a + n)]
-    extra = []
     for end, wanted in zip((0, m - 1), caps):
-        if not wanted:
-            continue
-        c = len(pos) + len(extra)
-        extra.append(r[end].mean(0))
-        for j in range(n):
-            a, b = end * n + j, end * n + (j + 1) % n
-            tri.append((a, c, b) if end == 0 else (b, c, a))
-    if extra:
-        pos = np.vstack([pos, extra])
+        for j in range(end * n + 1, end * n + n - 1) if wanted else ():
+            tri.append((j, end * n, j + 1) if end == 0 else (j + 1, end * n, j))
     return pos, np.array(tri)
 
 
@@ -439,7 +432,7 @@ class Body:
             out = out + h * here * smooth((z0 + (z1 - z0) * f + wide / 2 - z) / wide)
         return out
 
-    def normal(self, p):
+    def normal(self, p, _q=None):
         h = 4e-4
         g = np.empty_like(p)
         t = self.foot(p[:, 0], p[:, 1])[3]
@@ -576,13 +569,14 @@ class Sheet:
 
     def __init__(self, surface, normal, outline, level: Level, finish=PAINT, rgb=WHITE, depth=0.0):
         self.surface, self.normal, self.level = surface, normal, level
-        self.areas = [Area(ccw(outline), finish, rgb, depth)]
+        self.areas = [Area(ccw(outline), finish, rgb, depth)] if len(outline) > 2 else []
         self.lines: list[np.ndarray] = []
+        self.part = BODY
 
     def keep(self, q, closed=False, tol=1.0):
         """The dense line `q` with only the points that this level needs, for its place and for the shine beside it."""
         p = self.surface(q)
-        return q[thin(np.c_[p, self.normal(p) * self.level.shine], self.level.tol * tol, self.level.longest, closed)]
+        return q[thin(np.c_[p, self.normal(p, q) * self.level.shine], self.level.tol * tol, self.level.longest, closed)]
 
     def loop(self, q, tol=1.0):
         return ccw(self.keep(dense(q, closed=True), True, tol))
@@ -641,7 +635,7 @@ class Sheet:
         used = np.unique(tri)
         p, n = np.zeros((len(q), 3)), np.zeros((len(q), 3))
         p[used] = self.surface(q[used])
-        n[used] = self.normal(p[used])
+        n[used] = self.normal(p[used], q[used])
         flat = np.cross(p[tri[:, 1]] - p[tri[:, 0]], p[tri[:, 2]] - p[tri[:, 0]])
         turn = (flat * n[tri].mean(1)).sum(1) < 0
         tri[turn] = tri[turn][:, ::-1]
@@ -659,11 +653,11 @@ class Sheet:
             t = put[tri[area == i]]
             pos = p[v] - n[v] * d[v, None]
             if a.low:
-                mesh.solid(pos, t, a.rgb, a.finish, side=side, crease=30)
+                mesh.solid(pos, t, a.rgb, a.finish, self.part, side, 30)
             elif inwards:
-                mesh.add(pos, -n[v], t[:, ::-1], a.rgb, a.finish, side=side)
+                mesh.add(pos, -n[v], t[:, ::-1], a.rgb, a.finish, self.part, side)
             else:
-                mesh.add(pos, n[v], t, a.rgb, a.finish, side=side)
+                mesh.add(pos, n[v], t, a.rgb, a.finish, self.part, side)
         self.rims: dict[str, list] = {}
         self.foot: list[tuple[float, np.ndarray]] = []
         seen: dict[tuple[int, int], tuple[int, int, int]] = {}
@@ -697,7 +691,7 @@ class Sheet:
         if di + dj < 0:
             a, b, B, i, j = b, a, A, j, i
         quad = np.array([p[i] - n[i] * depth[a][i], p[i] - n[i] * depth[b][i], p[j] - n[j] * depth[b][j], p[j] - n[j] * depth[a][j]])
-        mesh.solid(quad, [(0, 1, 2), (0, 2, 3)], B.wall[1], B.wall[0], side=side)
+        mesh.solid(quad, [(0, 1, 2), (0, 2, 3)], B.wall[1], B.wall[0], self.part, side)
 
 
 # --- cars --------------------------------------------------------------------
@@ -770,8 +764,9 @@ class Car:
         if not self.far:
             for line in k["doors"]:
                 self.seam(w, S(line))
-        if self.fine:
+        if not self.far:
             self.folds(w)
+        if self.fine:
             if side < 0 and k.get("flap"):
                 x, y = k["flap"]
                 q = rounded([(x - 0.085, y - 0.08), (x + 0.085, y - 0.08), (x + 0.08, y + 0.08), (x - 0.08, y + 0.08)], 0.035)
@@ -781,7 +776,7 @@ class Car:
                 floor = inset(cup, 0.016)
                 w.area(cup, PAINT, WHITE, low=[np.vstack([floor, floor[:1]])], deep=0.015, grid=False)
                 w.area(floor, PAINT, WHITE, depth=0.015)
-        if k.get("sill"):
+        if k.get("sill") and (not self.far or k.get("cladding")):
             (f, b), r = k["axles"], k["arch"]
             w.area(w.loop(S([(f - r, k["sill"]), (b + r, k["sill"]), (b + r, 0.1), (f - r, 0.1)])), MATT, TRIM, depth=-0.006 if self.fine else 0, wall=(MATT, TRIM), grid=False)
         if not self.far:
@@ -794,7 +789,7 @@ class Car:
                 x0, x1, y = k["rail"]
                 w.area(w.loop(S([(x0, y - 0.011), (x1, y - 0.011), (x1, y + 0.011), (x0, y + 0.011)])), MATT, BLACK, depth=0.012 if self.fine else 0, grid=False)
         if self.far:
-            w.area(w.loop(S(self.band)), GLASS, BLACK)
+            w.area(w.loop(S(self.band), 0.6), GLASS, BLACK)
         elif k["windows"]["panes"]:
             w.area(w.loop(S(self.band)), MATT, BLACK)
             if self.fine and k["windows"].get("bright"):
@@ -819,7 +814,7 @@ class Car:
             c = sheet.keep(dense(q))
             d = unit(np.gradient(c, axis=0))
             n = np.c_[-d[:, 1], d[:, 0]] * wide / 2
-            sheet.area(np.vstack([c + n, (c - n)[::-1]]), MATT, BLACK, grid=False)
+            sheet.area(np.vstack([c + n * 2.2, (c - n * 2.2)[::-1]]), PAINT, SEAM, grid=False)  # wider and lighter, or it breaks into dots
 
     def pane(self, sheet: Sheet, q, seal=0.012, depth=0.014, border=0.0):
         """A pane in its seal; `border` is the black print behind the edge of a glued pane."""
@@ -832,14 +827,15 @@ class Car:
 
     def front(self, w: Sheet) -> None:
         k = self.k["front_end"]
-        if k.get("valance"):
+        if k.get("valance") and (not self.far or k.get("bumper")):
             w.area(w.loop(self.both("f", k["valance"])), MATT, PLASTIC, grid=False)
-        for g in k["grilles"]:
+        high = lambda g: np.ptp([p[-1] for p in g["loop"]])
+        for g in [max(k["grilles"], key=high)] if self.far else k["grilles"]:
             self.grille(w, "f", g)
         if self.fine:
             for line in k["seams"]:
                 w.gap(self.mixed(line))
-        for f in k.get("fogs", []):
+        for f in k.get("fogs", []) if not self.far else []:
             loop = soften(self.mixed(f["loop"]), 0.018)
             w.area(w.loop(loop), MATT, PLASTIC, depth=0.028 if self.fine else 0, wall=(MATT, PLASTIC))
             if not self.far:
@@ -859,11 +855,11 @@ class Car:
 
     def lamp(self, w: Sheet, l: dict) -> None:
         """Headlamp: a dark housing under a clear cover with bright bowls, a light strip and an indicator."""
-        loop = w.loop(soften(self.mixed(l["loop"]), l.get("round", 0.02)))
+        loop = w.loop(soften(self.mixed(l["loop"]), l.get("round", 0.02)), 1.6 if self.far else 1)
         if not self.fine:
-            w.area(loop, METAL, (0.30, 0.31, 0.33))
-            for x in l["bowls"]:
-                self.units.append((*x, HEAD))
+            w.area(loop, *((HEAD, (0.08, 0.082, 0.087)) if self.far else (METAL, (0.30, 0.31, 0.33))), grid=False)
+            if not self.far:
+                self.units += [(*x, HEAD) for x in l["bowls"]]
             return
         w.area(loop, METAL, (0.42, 0.43, 0.45), depth=l["depth"], wall=(MATT, BLACK), grid=False)
         for strip in l["strips"]:
@@ -876,14 +872,13 @@ class Car:
 
     def rear(self, w: Sheet) -> None:
         k = self.k["rear_end"]
-        if k.get("valance"):
+        if k.get("valance") and (not self.far or k.get("bumper")):
             w.area(w.loop(self.both("r", k["valance"])), MATT, PLASTIC, grid=False)
-        if not self.far:
-            for line in k["seams"]:
-                self.seam(w, self.mixed(line))
-        if k.get("recess"):
+        for line in k["seams"][: 9 if self.fine else 0 if self.far else 1]:
+            self.seam(w, self.mixed(line))
+        if k.get("recess") and self.fine:
             w.area(w.loop(soften(self.both("r", k["recess"]), 0.02)), PAINT, WHITE, depth=0.018 if self.fine else 0, wall=(PAINT, WHITE))
-        for loop in k.get("reflectors", []):
+        for loop in k.get("reflectors", []) if self.fine else []:
             q = w.loop(soften(self.mixed(loop), 0.01))
             w.area(q, MATT, PLASTIC, grid=False)
             if not self.far:
@@ -931,7 +926,7 @@ class Car:
         k, body, mesh, level = self.k, self.body, self.mesh, self.level
         wall, lid, top, arc = outlines(body, level)
         for side in (1, -1):
-            self.after, self.covers, self.units = [], [], []
+            self.after, self.covers, self.units, self.flats = [], [], [], []
             w = Sheet(body.wall, body.normal, wall, level)
             l = Sheet(body.lid, body.normal, lid, level)
             self.side(w, side)
@@ -941,19 +936,24 @@ class Car:
             self.arch_holes(w)
             w.draw(mesh, wall_points(body, level), side)
             l.draw(mesh, lid_points(body, level), side)
-            arches(mesh, body, w, level, side)
+            for q, finish, rgb in self.flats:
+                p = body.wall(q)
+                n = body.normal(p)
+                p = p + n * 0.012
+                mesh.solid(p, facing(p, np.array([(0, i, i + 1) for i in range(1, len(q) - 1)]), n.mean(0)), rgb, finish, side=side)
+            if not self.far:
+                arches(mesh, body, w, level, side)
             for sheet, loop, border, depth in self.after:
                 half = self.half(sheet, loop)
                 s = Sheet(sheet.surface, sheet.normal, half, level, MATT, BLACK, depth)
-                s.area(inset(loop, border), MATT, BLACK, hole="print")
+                s.area(s.loop(inset(dense(loop, closed=True), border)), MATT, BLACK, hole="print")
                 s.draw(mesh, side=side)
             for sheet, loop in self.covers:
                 Sheet(sheet.surface, sheet.normal, loop[thin(sheet.surface(loop), 0.003, 0.4, True)], level, GLASS, WHITE, 0.0015).draw(mesh, side=side)
             for v, a, y, r, deep, finish in self.units:
                 self.bowl(v, a, y, r, deep, finish, side)
             mesh.casts = False
-            if not self.far:
-                self.mirror(side)
+            self.mirror(side)
             if self.fine:
                 for x, y in k["handles"]:
                     self.handle(x, y, side)
@@ -962,7 +962,7 @@ class Car:
             self.cabin()
             mesh.casts = False
             self.wipers()
-            self.tail()
+        self.tail()
         self.plates()
         if k.get("roof_lamp"):
             self.roof_lamp()
@@ -973,7 +973,8 @@ class Car:
         for x, w in zip(k["axles"], (k, rear)):
             for side in (-1, 1):
                 wheels.append((x, r, side * w["track"]))
-                wheel(mesh, wheels[-1], len(wheels), w["tyre"], w["rim"], level, side)
+                proud = float(body.half(np.array([x]), np.array([r + 0.1]))[0]) + 0.012 - w["track"]
+                wheel(mesh, wheels[-1], len(wheels), w["tyre"], w["rim"], level, side, proud)
         return {"wheels": [[*map(float, at), r] for at in wheels], "pipe": k["pipe"]}
 
     def half(self, sheet, loop):
@@ -991,6 +992,11 @@ class Car:
         r, y = k["arch"], k["tyre"][0] + k["arch_up"]
         a = np.linspace(-0.5, math.pi + 0.5, 90)
         for name, ax in zip(("front", "rear"), k["axles"]):
+            if self.far:
+                wide, c = r * 1.03 + k.get("cladding", 0), np.linspace(0, math.pi, 5)
+                q = np.vstack([[(ax + wide, 0.1)], np.c_[ax + wide * np.cos(c), y + wide * np.sin(c)], [(ax - wide, 0.1)]])
+                w.area(self.view("s", q), MATT, PLASTIC if k.get("cladding") else BLACK)
+                continue
             if k.get("cladding"):
                 wide = r + k["cladding"]
                 q = self.view("s", np.c_[ax + wide * np.cos(a), y + wide * np.sin(a)])
@@ -1037,17 +1043,21 @@ class Car:
         p, _ = self.place("s", x, y - 0.07)
         z0 = p[2] + 0.05
         y += 0.035
+        if self.far:
+            pos, tri = loft([(x, y, z0), (x - 0.03, y + 0.01, z0 + 0.188)], (0.070, 0.056), 4, 40, up=(0, 1, 0), turn=math.pi / 4, caps=(False, True))
+            self.mesh.solid(pos, tri, PLASTIC if self.k.get("dark_mirror") else SEAM, MATT if self.k.get("dark_mirror") else PAINT, side=side)
+            return
         n = 8 if self.fine else 6
         rows = [(0.0, 0.42, 0.50), (0.022, 0.76, 0.80), (0.085, 1.0, 1.0), (0.155, 0.90, 0.92), (0.190, 0.62, 0.66), (0.203, 0.30, 0.34)]
         if not self.fine:
-            rows = [rows[0], rows[2], rows[4]]
+            rows = [rows[0], rows[2], (0.203, 0.62, 0.66)]
         rings = []
         for dz, deep, high in rows:
             q = ring(n, 0.092 * deep, 0.076 * high, 2.3, math.pi / n)
             rings.append(np.c_[x + np.maximum(q[:, 0], -0.024) - 0.16 * dz, y + q[:, 1] + 0.06 * dz, np.full(n, z0 + dz)])
         pos, tri = strip(rings, True, (True, True))
         tri = outward(pos, tri)
-        under = np.isin(tri % n, [i for i in range(n) if q[i, 1] < -0.5 * abs(q[:, 1]).max()] + [len(pos) % n - 2, len(pos) % n - 1]).all(1)
+        under = np.isin(tri % n, [i for i in range(n) if q[i, 1] < -0.5 * abs(q[:, 1]).max()]).all(1)
         if self.k.get("dark_mirror"):
             under[:] = True
         self.mesh.solid(pos, tri[~under], WHITE, PAINT, side=side, crease=70)
@@ -1083,7 +1093,7 @@ class Car:
         k = self.k.get("tail_parts", {})
         body, mesh = self.body, self.mesh
         end = self.edge_arc[-1]
-        if k.get("spoiler"):
+        if k.get("spoiler") and self.fine:
             deep, drop, half = k["spoiler"]
             f = np.array([-1, -0.96, -0.80, -0.4, 0, 0.4, 0.80, 0.96, 1])
             z = f * half
@@ -1099,14 +1109,14 @@ class Car:
             mesh.solid(pos, tri[under], PLASTIC, MATT)
             q = np.array([far[3], far[5], far[5], far[3]]) - np.array([(-0.0015, 0.005, 0), (-0.0015, 0.005, 0), (-0.0045, 0.018, 0), (-0.0045, 0.018, 0)]) - [0.003, 0, 0]
             mesh.solid(q, facing(q, np.array([(0, 1, 2), (0, 2, 3)]), np.array([-1.0, 0, 0])), (0.40, 0.01, 0.012), TAIL)
-        if self.k.get("rails"):
+        if self.k.get("rails") and not self.far:
             x = np.linspace(*self.k["rails"], 7)
             a = body.along(x)
             z = self.lid_edge(a) - 0.055
             p = body.lid(np.c_[a, z]) + np.array([0.0, 1, 0]) * (np.array([0.0, 0.034, 0.040, 0.041, 0.040, 0.034, 0.0]) - 0.002)[:, None]
             for side in (1, -1):
-                self.rod(p, (0.017, 0.014), (0.36, 0.365, 0.375), side=side, caps=(False, False))
-        if k.get("wiper"):
+                self.rod(p if self.fine else p[[0, 1, 5, 6]], (0.017, 0.014), (0.36, 0.365, 0.375), side=side, caps=(False, False))
+        if k.get("wiper") and self.fine:
             z0, y0, z1, y1 = k["wiper"]
             p = body.wall(self.view("r", [(z0, y0), (z1, y1)]))
             q = np.array([p[0] + [-0.018, 0, 0], p[1] * 0.7 + p[0] * 0.3 + [-0.034, 0, 0], p[1] + [-0.012, 0, 0]])
@@ -1114,6 +1124,11 @@ class Car:
         if k.get("aerial"):
             p = body.lid(np.array([[body.along(k["aerial"]), 0.0]]))[0]
             fin = [p + [0.07 - 0.13 * f, 0.058 * f**1.4 - 0.004, 0] for f in (0, 0.4, 0.8, 1)]
+            if not self.fine:
+                q = np.array([fin[0], fin[3], fin[3] * [1, 0, 1] + [0, p[1] - 0.004, 0]])
+                for way in (1.0, -1.0):
+                    mesh.solid(q, facing(q, np.array([(0, 1, 2)]), np.array([0, 0, way])), WHITE, PAINT)
+                return
             pos = np.vstack([[q + [0, 0, 0] for q in fin], [[q[0], p[1] - 0.004, w] for q, w in zip(fin, (0.004, 0.018, 0.020, 0.014))]])
             t = [(i, i + 1, 4 + i + 1) for i in range(3)] + [(i, 4 + i + 1, 4 + i) for i in range(3)]
             for side in (1, -1):
@@ -1128,8 +1143,8 @@ class Car:
         n = 12 if self.fine else 8 if not self.far else 4
         rows = [(-0.01, 1.0, 1.0), (0.018, 1.0, 1.0), (0.022, 0.96, 0.92), (high * 0.72, 0.90, 0.72), (high * 0.93, 0.80, 0.50), (high, 0.60, 0.22)]
         if not self.fine:
-            rows = [rows[0], rows[3], rows[5]]
-        rings = [np.c_[(q := ring(n, half * a, deep * b, 3.2, math.pi / n))[:, 1] + x, np.full(n, y + h), q[:, 0]] for h, a, b in rows]
+            rows = [(-0.03, 1.0, 1.0), (high * 0.95, 0.80, 0.60)] if self.far else [rows[0], rows[3], rows[5]]
+        rings = [np.c_[(q := ring(n, half * a, deep * b, 40 if self.far else 3.2, math.pi / n))[:, 1] + x, np.full(n, y + h), q[:, 0]] for h, a, b in rows]
         pos, tri = strip(rings, True, (False, True))
         foot = tri.max(1) < 2 * n if self.fine else np.zeros(len(tri), bool)
         tri = facing(pos, tri, None, c=np.array([x, y + high * 0.3, 1e-6]), away=True)
@@ -1142,6 +1157,10 @@ class Car:
         for v, y, out, lean in self.k["plates"]:
             p, _ = self.place(v, 0.0, y)
             d = 1 if v == "f" else -1
+            if not self.fine:  # the coarse body lies up to `tol` beside the formula
+                tree = BVHTree.FromPolygons(np.vstack(self.mesh.rows)[:, :3].tolist(), np.vstack(self.mesh.tris).tolist())
+                hits = [tree.ray_cast(Vector((p[0] + d, y + b, a)), Vector((-d, 0, 0)), 2)[0] for a in (0, 0.11, 0.215) for b in (-0.0675, 0, 0.0675)]
+                out = max(out, *(d * (c.x - p[0]) + lean * (c.y - y) + 0.002 for c in hits if c))
             for half, high, off, rgb in ((0.225, 0.0775, 0.0, BLACK), (0.215, 0.0675, 0.003, (0.78, 0.78, 0.77))):
                 if self.far and not off:
                     continue
@@ -1224,7 +1243,7 @@ def outlines(body: Body, level: Level):
 
     def middle(s, y0, y1):
         q = np.c_[np.full(200, s), np.linspace(y0, y1, 200)]
-        return q[thin(body.wall(q), level.tol, level.longest)][1:-1]
+        return q[thin(body.wall(q), level.tol / 2, level.longest)][1:-1]
 
     wall = np.vstack([low, middle(body.s5, low[-1, 1], top[-1, 1]), top[::-1], middle(0.0, top[0, 1], low[0, 1])])
     return wall, lid, top, arc
@@ -1244,6 +1263,8 @@ def wall_points(body: Body, level: Level) -> np.ndarray:
     y = np.linspace(0.16, body.p[:, 1].max(), 500)
     rows = y[thin(np.c_[y, body.half(np.full(500, mid), y), np.zeros(500)], level.tol, level.grid * 1.1)]
     lines = sorted(body.k["creases"], key=lambda r: crease_line(r, mid))
+    if level.rank == 2:
+        rows = np.array([0.74])  # one row at the widest place of a car
     if level.rank == 0:
         near = np.concatenate([crease_line(r, mid) + np.array([-0.055, 0.045]) for r in lines]) if lines else rows[:0]
         rows = np.sort(np.r_[rows[np.abs(rows[:, None] - near[None]).min(1) > 0.03] if lines else rows, near])
@@ -1273,10 +1294,12 @@ def arches(mesh: Mesh, body: Body, w: Sheet, level: Level, side: int) -> None:
         ang = np.arctan2(pts[:, 1] - y0, pts[:, 0] - ax)
         a = pts[np.argsort(np.where(ang < -math.pi / 2, ang + 2 * math.pi, ang))]
         axis = np.array([ax, y0, 0])
-        lip = a - [0, 0, k["lip_deep"]]
-        pos, tri = strip([a, lip], closed=False)
-        mesh.solid(pos, facing(pos, tri, None, c=axis), TRIM if k.get("cladding") else WHITE, MATT if k.get("cladding") else PAINT, side=side, crease=50)
-        out = lip + unit((lip - axis) * [1, 1, 0]) * 0.010
+        out = a
+        if level.rank == 0:
+            lip = a - [0, 0, k["lip_deep"]]
+            pos, tri = strip([a, lip], closed=False)
+            mesh.solid(pos, facing(pos, tri, None, c=axis), TRIM if k.get("cladding") else WHITE, MATT if k.get("cladding") else PAINT, side=side, crease=50)
+            out = lip + unit((lip - axis) * [1, 1, 0]) * 0.010
         well = np.c_[out[:, :2], np.full(len(out), k["well"])]
         pos, tri = strip([out, well], closed=False)
         mesh.solid(pos, facing(pos, tri, None, c=axis), BLACK, MATT, side=side, crease=50)
@@ -1310,8 +1333,8 @@ def facing(pos, tri, way=None, c=None, away=False):
 # --- wheels, seats, people ----------------------------------------------------
 
 
-def wheel(mesh: Mesh, at, part: int, tyre, style, level: Level, side: int) -> None:
-    """Tyre, rim with spokes, disc; built with its outer face to +z."""
+def wheel(mesh: Mesh, at, part: int, tyre, style, level: Level, side: int, proud: float) -> None:
+    """Tyre, rim with spokes, disc; built with its outer face to +z. The coarsest one stands `proud` of its middle, in front of the dark arch."""
     r, w, rim = tyre
     h = w / 2
     n = level.round
@@ -1320,11 +1343,31 @@ def wheel(mesh: Mesh, at, part: int, tyre, style, level: Level, side: int) -> No
     def put(pos, tri, rgb, finish, crease=40.0):
         mesh.solid(np.asarray(pos) + centre, tri, rgb, finish, part, side, crease)
 
-    if level.rank:
-        pos, tri = lathe([(rim, h * 0.75), (r - 0.03, h), (r, h * 0.55), (r, -h * 0.6), (r - 0.04, -h)] if level.rank == 1 else [(rim, h * 0.9), (r, h * 0.8), (r, -h * 0.8)], n)
-        put(pos, tri, RUBBER, MATT, 60)
-        pos, tri = lathe([(0, h * 0.62), (rim, h * 0.75)], n)
-        put(pos, tri, (0.25, 0.255, 0.265), METAL)
+    mean = {"steel": 0.15, "hub": 0.25, "dish": 0.18}.get(style, 0.16) * np.array([1, 1.01, 1.05])  # colour of the whole rim from afar
+    if level.rank < 2:  # one sees the back of the wheels under the bumpers
+        pos, tri = lathe([(r, -h * 0.85), (0, -h * 0.8)], n)
+        put(pos, tri, BLACK, MATT)
+    if level.rank == 1:
+        pos, tri = lathe([(rim, h * 0.9), (r, h * 0.7), (r, -h * 0.85)], n)
+        put(pos, tri, RUBBER, MATT)
+        if isinstance(style, str):
+            pos, tri = lathe([(0, h * (0.5 if style == "dish" else 0.9)), (rim, h * 0.9)], n)
+            put(pos, tri, mean, MATT)
+            return
+        pos, tri = lathe([(0, h * 0.55), (rim, h * 0.9)], n)
+        put(pos, tri, (0.05, 0.05, 0.052), MATT)
+        for a, b in spoke_lines(style, rim):
+            s = unit(np.array([a[1] - b[1], b[0] - a[0]]))
+            thin_, wide = style[3]
+            q = np.array([(*(c + s * o), h * z) for c, z, o in ((a, 0.80, -thin_), (b, 0.93, -wide), (b, 0.93, wide), (a, 0.80, thin_))])
+            put(q, facing(q, np.array([(0, 1, 2), (0, 2, 3)]), np.array([0, 0, 1.0])), (0.44, 0.45, 0.47), MATT)
+        return
+    if level.rank == 2:
+        pos, tri = lathe([(r, proud), (r, -h)], n)
+        put(pos, tri, RUBBER, MATT)
+        for radius, m, z, rgb in ((r, n, proud, RUBBER), (rim * 1.06, 6, proud + 0.01, mean)):
+            q = np.c_[circle((0, 0), radius, m) @ np.array([[0, -1.0], [1.0, 0]]), np.full(m, z)]
+            put(q, facing(q, np.array([(0, i, i + 1) for i in range(1, m - 1)]), np.array([0, 0, 1.0])), rgb, MATT)
         return
     pos, tri = lathe([(rim + 0.004, h * 0.76), (rim + 0.022, h * 0.96), (r - 0.040, h), (r - 0.008, h * 0.88), (r, h * 0.62), (r, -h * 0.85)], n)
     put(pos, tri, RUBBER, MATT, 60)
@@ -1342,6 +1385,16 @@ def wheel(mesh: Mesh, at, part: int, tyre, style, level: Level, side: int) -> No
     spokes(put, rim, h, style)
 
 
+def spoke_lines(style, rim):
+    """Inner and outer end of each spoke; `near` and `far` spread the two of a pair at the hub and at the rim."""
+    count, near, far, _ = style
+    for i in range(count):
+        t = 2 * math.pi * i / count if not near and not far else 2 * math.pi * (i // 2) / (count // 2)
+        turn = 1 if i % 2 else -1
+        a, b = t + turn * near, t + turn * far
+        yield np.array([math.cos(a), math.sin(a)]) * 0.050, np.array([math.cos(b), math.sin(b)]) * (rim - 0.010)
+
+
 def spokes(put, rim, h, style) -> None:
     """Hub with five nuts and either spokes with a bright face and dark flanks, or a pressed steel disc with holes."""
     silver, flank = (0.46, 0.47, 0.49), (0.045, 0.046, 0.049)
@@ -1355,12 +1408,8 @@ def spokes(put, rim, h, style) -> None:
             face = np.array([[*(c * (rim * 0.78 + u) + d * v), h * 0.485 - 0.35 * u] for u, v in q])
             put(face, facing(face, np.array([(0, k, k + 1) for k in range(1, 5)]), np.array([0, 0, 1.0])), BLACK, MATT)
     else:
-        count, near, far, (thin_, wide) = style
-        for i in range(count):
-            t = 2 * math.pi * i / count if not near and not far else 2 * math.pi * (i // 2) / (count // 2)
-            turn = 1 if i % 2 else -1
-            a, b = t + turn * near, t + turn * far
-            inner, outer = np.array([math.cos(a), math.sin(a)]) * 0.050, np.array([math.cos(b), math.sin(b)]) * (rim - 0.010)
+        thin_, wide = style[3]
+        for inner, outer in spoke_lines(style, rim):
             s = unit(np.array([inner[1] - outer[1], outer[0] - inner[0]]))
             rows = []
             for c, half, z in ((inner, thin_, 0.62), (outer, wide, 0.74)):
@@ -1466,11 +1515,17 @@ STROKES = {
 }
 
 
-def letters(text: str, dots: bool) -> tuple[list[np.ndarray], float]:
-    """Quads of a line of text in units of one dot of the display, five by seven dots a letter, and its width."""
+def letters(text: str, rank: int) -> tuple[list[np.ndarray], float]:
+    """Quads of a line of text in units of one dot of the display, five by seven dots a letter, and its width.
+
+    The finest level has every dot, the next one strokes, the coarsest one dim bar for the whole line.
+    """
+    if rank == 2:
+        wide = sum(6 if c != " " else 4 for c in text) - 2
+        return [np.array([(-0.4, -0.4), (wide + 0.4, -0.4), (wide + 0.4, 6.4), (-0.4, 6.4)])], wide
     out, x = [], 0.0
     for c in text:
-        if c != " " and dots:
+        if c != " " and rank == 0:
             for row, line in enumerate(FONT[c].split()):
                 out += [np.array([(x + i - 0.42, 5.58 - row), (x + i + 0.42, 5.58 - row), (x + i + 0.42, 6.42 - row), (x + i - 0.42, 6.42 - row)]) for i, on in enumerate(line) if on == "1"]
         elif c != " ":
@@ -1485,6 +1540,9 @@ def letters(text: str, dots: bool) -> tuple[list[np.ndarray], float]:
 
 class Bus(Car):
     """City bus with doors for the raised platform on the right and one for the kerb on the left."""
+
+    def pick(self, *by_level):
+        return by_level[self.level.rank]
 
     def _panes(self):
         return []
@@ -1502,25 +1560,32 @@ class Bus(Car):
         doors, panes = k["doors"][side], k["panes"][side]
         b = self.body
         for start in (b.s1, b.s3):
-            for f in (0.25, 0.50, 0.75) if self.fine else (0.3, 0.65):
+            for f in self.pick((0.25, 0.50, 0.75), (0.3, 0.65), (0.5,)):
                 w.line([(start + f * b.radius * math.pi / 2, 0.34), (start + f * b.radius * math.pi / 2, 2.90)])  # the corners stay round between the windows and the lamps
+        for y in k["rows"] if self.fine else []:
+            w.line([(b.s3, y), (b.s5, y)])  # the bend to the roof at the rear needs points in rows, or its edge is wavy
         x0, x1, y0, y1 = k["skirt"]
         w.area(w.loop(S([(x0, y0), (x1, y0), (x1, y1), (x0, y1)])), MATT, TRIM, grid=False)
         for a, b, low, high in k["band"]:
-            w.area(w.loop(self.rect(a, b, low, high, 0.04)), MATT, BLACK, grid=False)
-        if not self.far:
+            w.area(w.loop(self.rect(a, b, low, high, 0.04)), GLASS if self.far else MATT, BLACK, grid=False)
+        if self.fine:
             for line in k["panels"]:
                 self.seam(w, S(line))
+        if not self.far:
             for x, y in k["markers"]:
                 w.area(w.loop(self.rect(x - 0.05, x + 0.05, y - 0.024, y + 0.024, 0.01)), AMBER, (0.80, 0.24, 0.02), grid=False)
         x0, x1, y0, y1 = k["louvre"]
+        if self.far:  # on the wall instead of cut into it: half the triangles
+            self.flats.append((S([(x0, y0), (x1, y0), (x1, y1), (x0, y1)]), MATT, (0.02, 0.02, 0.021)))
+            self.flats += [(S([(a, low), (b, low), (b, 1.62), (a, 1.62)]), GLASS, BLACK) for a, b, low, _ in doors]
+            return
         w.area(w.loop(self.rect(x0, x1, y0, y1)), MATT, BLACK, depth=0.03 if self.fine else 0, grid=False)
         if self.fine:
             for y in np.arange(y0 + 0.05, y1 - 0.06, 0.110):
                 w.area(w.loop(S([(x0 - 0.015, y), (x1 + 0.015, y), (x1 + 0.015, y + 0.065), (x0 - 0.015, y + 0.065)])), MATT, TRIM, depth=0.012, wall=(MATT, BLACK), grid=False)
         for a, b, low, high in doors:
             w.area(w.loop(self.rect(a, b, low, high, 0.02)), MATT, PLASTIC, grid=False)
-            if not self.far:
+            if self.fine:
                 self.seam(w, S([(a, low), (b, low), (b, high), (a, high), (a, low)]), 0.012)
                 self.seam(w, S([((a + b) / 2, low), ((a + b) / 2, high)]), 0.012)
             for c, d in ((a, (a + b) / 2), ((a + b) / 2, b)):
@@ -1532,23 +1597,31 @@ class Bus(Car):
 
     def front(self, w: Sheet) -> None:
         k = self.k["front_end"]
-        w.area(w.loop(self.both("f", k["black"])), MATT, BLACK, grid=False)
+        w.area(w.loop(self.both("f", k["black"]), self.pick(1, 1, 2)), GLASS if self.far else MATT, BLACK, grid=False)
+        if self.far:
+            self.lamp(w, k["lamp"])
+            return
         self.pane(w, soften(self.both("f", k["windscreen"]), 0.06), 0.010, 0.006, 0.05)
-        w.area(w.loop(soften(self.both("f", k["display"]), 0.02)), MATT, BLACK, depth=0.030 if self.fine else 0, grid=False)
+        if self.fine:
+            w.area(w.loop(soften(self.both("f", k["display"]), 0.02)), MATT, BLACK, depth=0.030, grid=False)
         w.area(w.loop(soften(self.both("f", k["panel"]), 0.05)), MATT, (0.075, 0.077, 0.082), depth=0.010 if self.fine else 0, wall=(MATT, BLACK), grid=False)
         for g in k["grilles"]:
             self.grille(w, "f", g)
-        if not self.far:
-            self.seam(w, self.both("f", k["seam"])[: len(k["seam"])], 0.008)
-            w.area(w.loop(soften(self.mixed(k["marker"]), 0.012)), AMBER, (0.80, 0.24, 0.02), depth=-0.010 if self.fine else 0, wall=(MATT, BLACK), grid=False)
+        self.seam(w, self.both("f", k["seam"])[: len(k["seam"])], 0.008)
+        w.area(w.loop(soften(self.mixed(k["marker"]), 0.012)), AMBER, (0.80, 0.24, 0.02), depth=-0.010 if self.fine else 0, wall=(MATT, BLACK), grid=False)
         self.lamp(w, k["lamp"])
 
     def rear(self, w: Sheet) -> None:
         k = self.k["rear_end"]
-        self.pane(w, soften(self.both("r", k["window"]), 0.05), 0.012, 0.008, 0.05)
-        if not self.far:
-            for line in k["seams"]:
-                self.seam(w, self.mixed(line), 0.008)
+        self.pane(w, soften(self.both("r", k["window"]), 0.05), 0.012, 0.008, 0.04)
+        if self.far:
+            w.area(w.loop(self.both("r", k["bumper"]), 2), MATT, TRIM, grid=False)
+            (_, top), (half, low) = k["grille"]["loop"][0], k["grille"]["loop"][-1]
+            self.flats.append((self.view("r", [(0, top), (half, top), (half, low), (0, low)]), MATT, (0.02, 0.02, 0.021)))
+            self.flats.append((self.mixed(k["lamp"]["loop"]), TAIL, (0.10, 0.012, 0.012)))
+            return
+        for line in k["seams"]:
+            self.seam(w, self.mixed(line), 0.008)
         self.grille(w, "r", k["grille"])
         w.area(w.loop(self.both("r", k["bumper"])), MATT, TRIM, grid=False)
         w.area(w.loop(soften(self.mixed(k["lamp"]["loop"]), 0.03)), MATT, BLACK, depth=0.012 if self.fine else 0, grid=False)
@@ -1557,11 +1630,12 @@ class Bus(Car):
             w.area(ccw(q), finish, {TAIL: (0.50, 0.010, 0.012), AMBER: (0.80, 0.24, 0.02), METAL: (0.62, 0.63, 0.66)}[finish], depth=0.002 if self.fine else 0, grid=False)
 
     def top(self, l: Sheet) -> None:
-        pass
+        for a in self.body.along(self.k["cols"]) if self.fine else []:
+            l.line([(a, 0.0), (a, float(self.lid_edge(a)))])
 
     def draw(self) -> dict:
         extras = super().draw()
-        for x0, x1, half, high, power in self.k["roof"]:
+        for x0, x1, half, high, power in self.k["roof"][: 1 if self.far else 3]:
             self.hump(x0, x1, half, high, power)
         for part, text in ((EXTRA, "KOTA"), (OTHER, "BLOK M")):
             self.text(part, text)
@@ -1569,7 +1643,7 @@ class Bus(Car):
 
     def hump(self, x0, x1, half, high, power) -> None:
         """Unit on the roof: a flat box with round edges."""
-        n = 12 if self.fine and half > 0.5 else 8
+        n = self.pick(12 if half > 0.5 else 8, 8, 4)
         y = self.body.lid(np.array([[self.body.along((x0 + x1) / 2), 0.0]]))[0, 1]
         rows = [(-0.05, 1.0), (high * 0.60, 0.985), (high * 0.90, 0.95), (high, 0.89)] if self.fine else [(-0.05, 1.0), (high, 0.93)]
         rings = [np.c_[(q := ring(n, (x0 - x1) / 2, half, power, math.pi / n) - np.sign(ring(n, 1, 1, power, math.pi / n)) * (1 - f) * half)[:, 0] + (x0 + x1) / 2, np.full(n, y + h), q[:, 1]] for h, f in rows]
@@ -1579,20 +1653,22 @@ class Bus(Car):
     def text(self, part: int, line: str) -> None:
         """Lit letters in the display over the windscreen, read from the front."""
         dot, low = self.k["text"]
-        quads, wide = letters(line, self.fine)
+        quads, wide = letters(line, self.level.rank)
+        rgb = np.array([0.95, 0.62, 0.05]) * (0.27 if self.far else 1)  # a bar as bright as its letters
         for q in quads:
             p = [self.skin((wide / 2 - x) * dot, low + y * dot, -0.020 if self.fine else 0.006) for x, y in q]
-            self.mesh.solid(p, facing(p, np.array([(0, 1, 2), (0, 2, 3)]), np.array([1.0, 0, 0])), (0.95, 0.62, 0.05), DISPLAY, part)
+            self.mesh.solid(p, facing(p, np.array([(0, 1, 2), (0, 2, 3)]), np.array([1.0, 0, 0])), rgb, DISPLAY, part)
 
     def mirror(self, side) -> None:
         """Mirror that hangs from a bent arm at the upper corner."""
-        arm = through([(5.62, 2.80, 1.10), (5.92, 2.93, 1.24), (6.14, 2.86, 1.35), (6.19, 2.62, 1.38)], 0.15 if self.fine else 0.5)
-        self.rod(arm, (0.030, 0.026) if self.fine else (0.035, 0.035), PLASTIC, side=side, caps=(False, False), up=(0, 0, 1.0))
+        arm = np.array([(5.62, 2.80, 1.10), (5.92, 2.93, 1.24), (6.14, 2.86, 1.35), (6.19, 2.62, 1.38)])
+        arm = through(arm, 0.15) if self.fine else arm[self.pick([], [0, 1, 2, 3], [0, 2])]
+        self.rod(arm, self.pick((0.030, 0.026), (0.035, 0.035), (0.05, 0.05)), PLASTIC, side=side, caps=(False, False), up=(0, 0, 1.0))
         rows = [(2.66, 0.5, 0.55), (2.62, 0.92, 0.94), (2.44, 1.0, 1.0), (2.18, 0.95, 0.98), (2.13, 0.55, 0.62)]
         if not self.fine:
-            rows = rows[1::2]
+            rows = [(2.66, 0.9, 0.95), (2.13, 0.9, 0.95)]
         n = 8 if self.fine else 4
-        pos, tri = loft([(6.19, y, 1.38) for y, _, _ in rows], [(0.055 * a, 0.115 * b) for _, a, b in rows], n, 3.2, up=(0, 0, 1.0), turn=math.pi / n)
+        pos, tri = loft([(6.19, y, 1.38) for y, _, _ in rows], [(0.055 * a, 0.115 * b) for _, a, b in rows], n, 3.2 if self.fine else 40, up=(0, 0, 1.0), turn=math.pi / n, caps=(not self.far, not self.far))
         self.mesh.solid(pos, tri, PLASTIC, MATT, side=side, crease=50)
         if self.fine:
             q = np.array([(6.133, y, z) for y, z in ((2.19, 1.285), (2.19, 1.475), (2.60, 1.475), (2.60, 1.285))])
@@ -1642,6 +1718,445 @@ class Bus(Car):
         seat(mesh, x, y, z, wide, lean)
         steering_wheel(mesh, *c["wheel"], z)
         driver(mesh, x, y, z, lean, c["wheel"])
+
+
+class Patch:
+    """Right half of a shell, given by a formula `at` that takes chart points in metres to places."""
+
+    def __init__(self, at):
+        self.at = at
+        q = np.array([[0.02, 0.0]])
+        self.sign = 1.0
+        self.probe = q
+
+    def table(rows):
+        """Smooth functions of the first column of the rows, which rises or falls all the way."""
+        d = through(rows, 0.004)
+        d = d[np.argsort(d[:, 0])]
+        return lambda t: [np.interp(t, d[:, 0], d[:, i]) for i in range(1, d.shape[1])]
+
+    def normal(self, p, q):
+        h = 1e-3
+        a = self.at(q + [h, 0]) - self.at(q - [h, 0])
+        b = self.at(q + [0, h]) - self.at(q - [0, h])
+        return unit(np.cross(a, b)) * self.sign
+
+
+class Scooter:
+    """Scooter with a flat footboard. The rider sits over the origin."""
+
+    def __init__(self, mesh: Mesh, level: Level, k: dict):
+        self.mesh, self.k = mesh, k
+        self.level = replace(level, **k["level"].get(level.rank, {}))
+        self.fine, self.far = level.rank == 0, level.rank == 2
+
+    # helpers -----------------------------------------------------------
+
+    def pick(self, *by_level):
+        return by_level[self.level.rank]
+
+    def tube(self, path, r, rgb, finish=MATT, part=BODY, side=1, n=None, caps=(False, False), step=0.03):
+        """Round bar along a smooth line; at the coarser levels with fewer corners and points."""
+        line = through(path, step) if len(path) > 2 and not self.far else np.asarray(path, float)
+        if not self.fine and len(path) > 2:
+            line = line[thin(line, self.pick(0, 0.006, 0.03), 9)]
+        n = n or self.pick(6, 4, 3)
+        t = line[-1] - line[0]
+        up = (0, 0, 1.0) if abs(unit(t)[2]) < 0.8 else (0, 1.0, 0)
+        pos, tri = loft(line, (r, r), n, 2, up=up, caps=caps)
+        self.mesh.solid(pos, tri, rgb, finish, part, side, 60)
+
+    def lump(self, path, sizes, rgb, finish=MATT, part=BODY, side=1, n=None, power=2.6, crease=50, up=(0, 1, 0), caps=(True, True)):
+        """Solid through superelliptic sections of half sizes (across, along `up`)."""
+        n = n or self.pick(12, 8, 4)
+        pos, tri = loft(path, sizes, n, power, up=up, caps=caps, turn=math.pi / n)
+        self.mesh.solid(pos, tri, rgb, finish, part, side, crease)
+
+    def shell(self, at, outline, way, build, part=BODY, finish=PAINT, rgb=WHITE, thick=0.004, inner=True, points=True):
+        """Both halves of a shell of the chart polygon `outline`; `build` cuts its areas. Its edges are thick, its inside dark."""
+        patch = Patch(at)
+        q = np.asarray(outline, float)
+        mid = q.mean(0, keepdims=True)
+        patch.sign = 1.0 if float((patch.normal(None, mid)[0] * way).sum()) > 0 else -1.0
+        g = self.level.grid
+        x, y = np.meshgrid(np.arange(q[:, 0].min() + g / 2, q[:, 0].max(), g), np.arange(q[:, 1].min() + g / 2, q[:, 1].max(), g))
+        grid = np.c_[x.ravel(), y.ravel()] if points else np.zeros((0, 2))
+        for side in (1, -1):
+            s = Sheet(at, patch.normal, q[:1], self.level, finish, rgb)
+            s.areas = [Area(s.loop(q), finish, rgb)]
+            if build:
+                build(s, side)
+            s.part = part
+            s.draw(self.mesh, grid, side)
+            if self.fine and thick:
+                for (qi, pi), (qj, pj) in zip(s.foot[::2], s.foot[1::2]):
+                    if abs(pi[2]) < 1e-4 and abs(pj[2]) < 1e-4:
+                        continue
+                    n = patch.normal(None, np.array([qi, qj]))
+                    f = np.array([pi, pi - n[0] * thick, pj - n[1] * thick, pj])
+                    self.mesh.solid(f, facing(f, np.array([(0, 1, 2), (0, 2, 3)]), np.cross(pj - pi, n[0])), BLACK if inner else rgb, MATT if inner else finish, part, side)
+            if inner and not self.far:
+                b = Sheet(at, patch.normal, q[:1], replace(self.level, tol=self.level.tol * 2.5, shine=0.0), MATT, BLACK, thick)
+                b.areas = [Area(b.loop(q), MATT, BLACK, thick)]
+                b.part = part
+                b.draw(self.mesh, (), side, inwards=True)
+
+    # the whole scooter ---------------------------------------------------
+
+    def draw(self) -> dict:
+        k = self.k
+        self.wheel(k["front"], FRONT_LEFT, disc=True)
+        self.wheel(k["rear"], REAR_LEFT, disc=False)
+        self.shield()
+        self.floor()
+        self.tail()
+        self.seat()
+        self.engine()
+        self.steering()
+        self.box()
+        (fx, fr, _, _), (rx, rr, _, _) = k["front"], k["rear"]
+        turn = math.radians(k["rake"])
+        return {
+            "wheels": [[fx, fr, 0.0, fr], [rx, rr, 0.0, rr]],
+            "pipe": k["pipe"],
+            "steer": {"at": [fx - k["offset"], fr, 0.0], "axis": [round(-math.sin(turn), 4), round(math.cos(turn), 4), 0.0]},
+            "seat": k["seat"],
+            "bars": k["bars"],
+            "feet": k["feet"],
+        }
+
+    def axis(self, y):
+        """Place of the steering axis at the height y."""
+        x, r, _, _ = self.k["front"]
+        return x - self.k["offset"] - math.tan(math.radians(self.k["rake"])) * (y - r)
+
+    def wheel(self, w, part, disc) -> None:
+        """Thin cast wheel with five pairs of spokes that reach the rim like a Y."""
+        x, r, half, rim = w
+        n = self.pick(28, 14, 8)
+        put = lambda pos, tri, rgb, finish, crease=50.0, side=1: self.mesh.solid(np.asarray(pos) + [x, r, 0], tri, rgb, finish, part, side, crease)
+        if self.far:
+            pos, tri = lathe([(r, half * 0.8), (r, -half * 0.8)], n)
+            put(pos, tri, RUBBER, MATT)
+            for radius, m, z, rgb in ((r, n, half * 0.8, RUBBER), (rim * 1.06, 6, half * 0.8 + 0.004, (0.028, 0.028, 0.030))):
+                q = np.c_[circle((0, 0), radius, m) @ np.array([[0, -1.0], [1.0, 0]]), np.full(m, z)]
+                for side in (1, -1):
+                    put(q, facing(q, np.array([(0, i, i + 1) for i in range(1, m - 1)]), np.array([0, 0, 1.0])), rgb, MATT, side=side)
+            return
+        tyre = [(rim, 0.62), (rim + (r - rim) * 0.34, 0.98), (rim + (r - rim) * 0.62, 0.97), (rim + (r - rim) * 0.88, 0.62), (r, 0.0)]
+        if not self.fine:
+            tyre = [tyre[0], tyre[2], tyre[4]]
+        line = [(a, half * b) for a, b in tyre] + [(a, -half * b) for a, b in tyre[-2::-1]]
+        pos, tri = lathe(line, n)
+        put(pos, tri, RUBBER, MATT, 70)
+        dark, bright = (0.035, 0.035, 0.037), (0.33, 0.335, 0.345)
+        rims = [(rim + 0.001, 0.62), (rim - 0.008, 0.66), (rim - 0.016, 0.40), (rim - 0.016, -0.40), (rim - 0.008, -0.66), (rim + 0.001, -0.62)]
+        pos, tri = lathe([(a, half * b) for a, b in (rims if self.fine else [rims[0], rims[2], rims[3], rims[5]])], n)
+        put(pos, tri, dark, METAL, 40)
+        for i in range(5):
+            for turn in (-1, 1) if self.fine else (0,):
+                a, b = 2 * math.pi * i / 5 + 0.10 * turn, 2 * math.pi * i / 5 + 0.17 * turn
+                p0, p1 = np.array([math.cos(a), math.sin(a), 0]) * 0.026, np.array([math.cos(b), math.sin(b), 0]) * (rim - 0.012)
+                pos, tri = loft([p0, p0 * 0.45 + p1 * 0.55, p1] if self.fine else [p0, p1], [(0.007, 0.013), (0.0055, 0.010), (0.0075, 0.012)] if self.fine else (0.012, 0.012), 4, 6, up=(0, 0, 1.0), turn=math.pi / 4, caps=(False, False))
+                put(pos, tri, dark, METAL, 40)
+        hub = [(0, 1.05), (0.012, 1.0), (0.030, 0.72), (0.034, 0.5), (0.034, -0.5), (0.030, -0.72), (0.012, -1.0), (0, -1.05)]
+        pos, tri = lathe([(a, half * b) for a, b in (hub if self.fine else hub[1:-1:2] + [hub[-1]])], self.pick(12, 6, 4))
+        put(pos, tri, bright, METAL, 40)
+        z = -half - 0.004
+        if disc:
+            pos, tri = lathe([(0.050, z + 0.002), (0.095, z + 0.002), (0.095, z - 0.002), (0.050, z - 0.002)], self.pick(24, 12, 8))
+            put(pos, tri, (0.42, 0.425, 0.435), METAL, 30)
+            for i in range(20 if self.fine else 0):
+                a, d = 2 * math.pi * i / 20, 0.066 if i % 2 else 0.082
+                c = np.c_[circle((d * math.cos(a), d * math.sin(a)), 0.0042, 4), np.full(4, z - 0.0026)]
+                put(c, facing(c, np.array([(0, 1, 2), (0, 2, 3)]), np.array([0, 0, -1.0])), BLACK, MATT)
+        else:
+            pos, tri = lathe([(0.034, z), (0.068, z), (0.074, z + 0.03)][::-1], self.pick(18, 8, 6))
+            put(pos, tri, (0.09, 0.09, 0.095), METAL, 40)
+
+    def shield(self) -> None:
+        """Front shield with a pointed nose over the lamp, open below for the wheel, and the dark inner side."""
+        rows = Patch.table(self.k["shield"])
+        wide = 0.40
+
+        def at(q):
+            xf, xr, zw, rise, power = rows(q[:, 1])
+            u = q[:, 0] / wide * math.pi / 2
+            c, z = np.abs(np.cos(u)), np.abs(np.sin(u))
+            f = (c**power + z**power) ** (-1 / power)
+            return np.c_[xr + (xf - xr) * f * c, q[:, 1] + rise * (q[:, 0] / wide) ** 2, np.sign(q[:, 0]) * zw * f * z]
+
+        def cuts(s, side):
+            lamp = self.k["headlamp"]
+            loop = s.loop(soften(lamp["loop"], 0.010, 0.004))
+            loop = np.c_[np.maximum(loop[:, 0], 0.0), loop[:, 1]]
+            if self.fine:
+                s.area(loop, METAL, (0.40, 0.41, 0.43), depth=0.026, wall=(MATT, BLACK), grid=False)
+                self.cover = loop
+                for q, finish, rgb in ((lamp["strip"], HEAD, WHITE), (lamp["amber"], AMBER, (0.80, 0.26, 0.02))):
+                    s.area(s.loop(q), finish, rgb, depth=0.003, grid=False)
+                for line in lamp["seams"]:
+                    s.gap(line, 0.004, 0.006)
+            else:
+                s.area(loop, HEAD, (0.17, 0.175, 0.185), grid=False)
+            s.area(s.loop(self.k["shield_trim"]), MATT, TRIM, grid=False)
+
+        self.shell(at, self.k["shield_outline"], np.array([0.6, 0, 0.8]), cuts)
+        patch = Patch(at)
+        patch.sign = 1.0 if patch.normal(None, np.array([[0.2, 0.7]]))[0, 2] > 0 else -1.0
+        if self.fine:
+            for side in (1, -1):
+                Sheet(at, patch.normal, self.cover, replace(self.level, tol=0.003), GLASS, WHITE, 0.001).draw(self.mesh, side=side)
+                look = np.array([[0, 0, -1.0], [0, 1, 0], [1.0, 0, 0]])
+                for bowl in self.k["headlamp"]["bowls"]:
+                    p = at(np.array([bowl]))[0] - [0.032, 0, 0]
+                    pos, tri = lathe([(0.026, 0.012), (0.016, 0.0)], 12)
+                    self.mesh.solid(pos @ look + p, tri, (0.72, 0.73, 0.75), METAL, side=side, crease=50)
+                    pos, tri = lathe([(0, 0.008), (0.012, 0.005), (0.018, -0.002)], 12)
+                    self.mesh.solid(pos @ look + p, tri, (0.92, 0.93, 0.95), HEAD, side=side, crease=60)
+        y = self.k["front_plate"]
+        a, b = at(np.array([[0.0, y - 0.03], [0.0, y + 0.03]]))
+        d = unit(unit(b - a) + [0, 0.9, 0])
+        rest = [at(np.array([[0.0, y + v * 0.04 * d[1]]]))[0, 0] - v * 0.04 * d[0] for v in (-1, 0, 1)]
+        self.plate(np.array([max(rest) - 0.004, y, 0]), d, np.array([1.0, 0, 0]), 0.110, 0.040)
+
+        inside = Patch.table(self.k["inner"])
+
+        def behind(q):
+            x, z = inside(q[:, 1])
+            f = q[:, 0] / 0.2
+            return np.c_[x + 0.030 * np.abs(f) ** 3, q[:, 1], z * f]
+
+        def pockets(s, side):
+            if self.fine:
+                pocket = soften([(0.045, 0.735), (0.152, 0.745), (0.150, 0.835), (0.045, 0.825)], 0.015, 0.005)
+                if side < 0:  # open on the left, a lid and the lock on the right
+                    s.area(s.loop(pocket), MATT, BLACK, depth=0.035, wall=(MATT, BLACK), grid=False)
+                else:
+                    s.gap(np.vstack([pocket, pocket[:1]]), 0.004, 0.006)
+                s.gap([(0.0, 0.700), (0.185, 0.712)], 0.004, 0.006)
+
+        y0, y1 = self.k["inner"][-1][0], self.k["inner"][0][0]
+        self.shell(behind, [(0, y0), (0.2, y0), (0.2, y1), (0, y1)], np.array([-1.0, 0, 0]), pockets, finish=MATT, rgb=TRIM, inner=False)
+        if self.fine:
+            pos, tri = lathe([(0, -0.012), (0.014, -0.012), (0.017, 0.0), (0.017, 0.02)][::-1], 10)
+            pos = pos @ np.array([[0, 0, -1.0], [0, 1.0, 0], [1.0, 0, 0]]) + behind(np.array([[0.060, 0.872]]))[0]
+            self.mesh.solid(pos, tri, (0.20, 0.20, 0.205), METAL, crease=35)
+
+    def floor(self) -> None:
+        """Flat footboard with ribs between raised sills, and the closed belly under it."""
+        k = self.k["floor"]
+        x0, x1, y, z = k["plate"]
+        q = np.array([(x0, y, -z), (x1, y, -z), (x1, y, z), (x0, y, z)])
+        up = np.array([0, 1.0, 0])
+        two = np.array([(0, 1, 2), (0, 2, 3)])
+        self.mesh.solid(q, facing(q, two, up), TRIM, MATT)
+        if self.fine:
+            for i in range(7):
+                c = -0.114 + 0.038 * i
+                pos, tri = loft([(x0 - 0.03, y + 0.001, c), (x1 + 0.05, y + 0.001, c)], (0.006, 0.0035), 4, 2, caps=(True, True))
+                self.mesh.solid(pos, tri, RUBBER, MATT)
+        rows = [k["sill"][i] for i in self.pick(range(6), (1, 3, 5), (1, 5))]
+        for side in (1, -1):
+            self.lump([p[:3] for p in rows], [p[3:] for p in rows], PLASTIC, side=side, n=self.pick(10, 6, 4), power=self.pick(3.2, 3.2, 40), caps=(not self.far, not self.far))
+        rows = [k["belly"][i] for i in self.pick(range(4), (0, 1, 2, 3), (0, 3))]
+        self.lump([p[:3] for p in rows], [p[3:] for p in rows], BLACK, n=self.pick(10, 6, 4), power=self.pick(4, 4, 40), caps=(not self.far, not self.far))
+
+    def tail(self) -> None:
+        """Body under the seat that rises to the tail, with its lamp, mudguard, plate and grab rail."""
+        k = self.k["tail"]
+        top, low = Patch.table([(f, x, y) for f, x, y, *_ in k["rows"]]), Patch.table([(r[0], r[3], r[4]) for r in k["rows"]])
+        wide = Patch.table([(r[0], r[5]) for r in k["rows"]])
+        long, high = k["chart"]
+        bulge = Patch.table(k["bulge"])
+
+        def at(q):
+            f, v = q[:, 0] / long, q[:, 1] / high
+            ux, uy = top(np.abs(f))
+            lx, ly = low(np.abs(f))
+            (w,), (b,) = wide(np.abs(f)), bulge(np.clip(v, 0, 1))
+            front = np.sqrt(np.clip(1 - np.clip(1 - np.abs(f) / 0.09, 0, 1) ** 2, 0, 1))
+            return np.c_[ux + (lx - ux) * v, uy + (ly - uy) * v, np.sign(f) * w * b * front]
+
+        def cuts(s, side):
+            s.area(s.loop(k["dark"]), MATT, PLASTIC, grid=True)
+            if self.fine:
+                for line in k["seams"]:
+                    s.gap(line, 0.004, 0.006)
+
+        self.shell(at, [(0, 0), (long, 0), (long, high), (0, high)], np.array([0, 0, 1.0]), cuts)
+        rows = []
+        for f in self.pick((0.36, 0.50, 0.64, 0.76, 0.88, 1.0), (0.36, 0.64, 1.0), (0.36, 1.0)):  # cover behind the seat
+            (x, y), (w,) = top(f), wide(f)
+            rows.append([(x, y - 0.002, -0.84 * w), (x, y + 0.010, 0.0), (x, y - 0.002, 0.84 * w)])
+        pos, tri = strip(rows, closed=False)
+        self.mesh.solid(pos, facing(pos, tri, np.array([0, 1.0, 0])), PLASTIC, MATT, crease=80)
+        end = at(np.array([(long, 0.0), (long, high * 0.33), (long, high * 0.66), (long, high)]))[:: 1 if not self.far else 3]
+        for side in (1, -1):
+            rows = [np.vstack([e * [1, 1, 0] - [0.026, 0, 0], e * [1, 1, 0.55] - [0.020, 0, 0], e][:: 1 if not self.far else 2]) for e in end]
+            pos, tri = strip(rows, closed=False)
+            tri = facing(pos, tri, np.array([-1.0, 0, 0]))
+            lit = tri.max(1) < self.pick(9, 9, 4)
+            self.mesh.solid(pos, tri[lit], (0.45, 0.010, 0.012), TAIL, side=side)
+            self.mesh.solid(pos, tri[~lit], PLASTIC, MATT, side=side)
+            x, y, z = k["amber"]
+            if not self.far:
+                self.lump([(x + 0.045, y, z - 0.03), (x, y + 0.004, z)], [(0.018, 0.018), (0.016, 0.014)], (0.75, 0.22, 0.015), AMBER, side=side, n=self.pick(8, 4, 4), up=(0, 1, 0))
+            rail = np.array(k["rail"])[:: len(k["rail"]) - 1 if self.far else 1]
+            self.tube(rail, 0.0125, (0.36, 0.365, 0.375), METAL, side=side, n=self.pick(8, 5, 3))
+        line = through(k["mudguard"], 0.05) if self.fine else np.array(k["mudguard"])[:: self.pick(1, 1, 3)]
+        self.lump(line, [(0.075 - 0.012 * i / (len(line) - 1), 0.005) for i in range(len(line))], PLASTIC, n=4, power=40, up=(0.6, 0.8, 0))
+        a, b = np.array(k["mudguard"][1]), np.array(k["mudguard"][2])
+        self.plate(a * 0.35 + b * 0.65, unit(b - a), np.array([-1.0, 0, 0]), 0.1375, 0.055)
+
+    def plate(self, c, d, way, wide, high) -> None:
+        """Blank plate in a black frame at `c`; `d` runs up or down its face, which looks towards `way`."""
+        out = np.array([-d[1], d[0], 0])
+        out = out if out @ way > 0 else -out
+        two = np.array([(0, 1, 2), (0, 2, 3)])
+        for more, off, rgb in ((0.005, 0.010, BLACK), (0.0, 0.012, (0.78, 0.78, 0.77))):
+            if self.far and more:
+                continue
+            q = np.array([c + d * v * (high + more) + out * off + [0, 0, u * (wide + more)] for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+            self.mesh.solid(q, facing(q, two, out), rgb, MATT)
+            if more and self.fine:
+                self.mesh.solid(q, facing(q, two, -out), BLACK, MATT)
+
+    def seat(self) -> None:
+        rows = np.array(self.k["cushion"])
+        if self.fine:
+            rows = through(rows, 0.045)
+        elif self.far:
+            rows = rows[[1, 4, 8]]
+        n = self.pick(14, 8, 4)
+        pos, tri = loft(np.c_[rows[:, :2], np.zeros(len(rows))], rows[:, 2:], n, self.pick(3.0, 3.0, 40), turn=math.pi / n)
+        self.mesh.solid(pos, tri, (0.020, 0.020, 0.021), MATT, crease=60)
+
+    def engine(self) -> None:
+        """Belt cover and air box on the left, fan cover and exhaust on the right, spring strut and stands."""
+        k = self.k["engine"]
+        grey = (0.085, 0.086, 0.090)
+        cut = lambda rows: rows if self.fine else [rows[0], rows[-1]] if len(rows) < 5 else [rows[i] for i in self.pick((), (0, 2, 4), (1, 3))]
+        for name, rgb, finish in (("belt", grey, METAL), ("filter", PLASTIC, MATT), ("block", (0.06, 0.06, 0.063), METAL), ("muffler", (0.030, 0.030, 0.032), METAL)):
+            rows = cut(k[name])
+            if self.far and name in ("filter", "block"):
+                continue
+            self.lump([r[:3] for r in rows], [r[3:] for r in rows], rgb, finish, n=self.pick(12, 6, 4), power=3.0 if name != "muffler" else 2.5)
+        if self.far:
+            return
+        self.tube(k["header"], 0.015, (0.20, 0.19, 0.18), METAL)
+        rows = cut(k["guard"])
+        self.lump([r[:3] for r in rows], [r[3:] for r in rows], (0.33, 0.335, 0.345), METAL, n=self.pick(8, 4, 4), power=4)
+        if not self.fine:
+            return
+        x, y, z = k["pipe_end"]
+        d = unit(np.array(k["muffler"][-1][:3]) - np.array(k["muffler"][-2][:3]))
+        self.tube([np.array([x, y, z]) - d * 0.05, np.array([x, y, z])], 0.015, (0.10, 0.10, 0.10), METAL, n=8, caps=(False, True))
+        x, y, z, r = k["fan"]
+        pos, tri = lathe([(0, 0.010), (r * 0.30, 0.012), (r * 0.36, 0.004), (r * 0.92, 0.004), (r, 0.014), (r * 1.08, 0.0), (r * 1.10, -0.05)], 20)
+        self.mesh.solid(pos + [x, y, z], tri, PLASTIC, MATT, crease=35)
+        for i in range(10):
+            a = 2 * math.pi * i / 10
+            pos, tri = loft([(x + r * 0.34 * math.cos(a), y + r * 0.34 * math.sin(a), z + 0.008), (x + r * 0.95 * math.cos(a), y + r * 0.95 * math.sin(a), z + 0.010)], (0.004, 0.006), 4, 2, up=(0, 0, 1), caps=(False, False))
+            self.mesh.solid(pos, tri, TRIM, MATT)
+        for x, y, z, r in k["bolts"]:
+            pos, tri = lathe([(0, -0.012), (r * 0.8, -0.012), (r, -0.004), (r, 0.02)][::-1], 10)
+            self.mesh.solid(pos + [x, y, z], tri, (0.16, 0.16, 0.165), METAL, crease=35)
+        a, b = np.array(k["strut"][0]), np.array(k["strut"][1])
+        self.tube([a, b], 0.012, (0.30, 0.30, 0.31), METAL, n=8)
+        t = np.linspace(0.06, 0.94, 8 * 8 + 1)
+        d = unit(b - a)
+        u = unit(np.cross(d, [0, 0, 1.0]))
+        w = np.cross(d, u)
+        turn = t * 2 * math.pi * 8
+        coil = a + (b - a) * t[:, None] + 0.024 * (np.cos(turn)[:, None] * u + np.sin(turn)[:, None] * w)
+        pos, tri = loft(coil, (0.0048, 0.0048), 3, 2, up=d, caps=(True, True))
+        self.mesh.solid(pos, tri, (0.05, 0.05, 0.052), METAL, crease=80)
+        for path, r in k["stands"]:
+            self.tube(path, r, (0.045, 0.045, 0.048), METAL, n=5, caps=(True, True))
+
+    def steering(self) -> None:
+        """All that turns with the handlebar: fork, mudguard, cowl, grips, levers and mirrors."""
+        k, mesh = self.k["steering"], self.mesh
+        x, r, half, _ = self.k["front"]
+        turn = math.radians(self.k["rake"])
+        up = np.array([-math.sin(turn), math.cos(turn), 0])
+        foot = np.array([x, r, 0])
+        for side in (1, -1):
+            z = np.array([0, 0, k["fork"]])
+            self.tube([foot + z - up * 0.03, foot + z + up * (0.44 if self.far else 0.27)], 0.019, (0.035, 0.035, 0.037), METAL, STEER, side, n=self.pick(10, 5, 3), caps=(self.fine, self.fine))
+            if not self.far:
+                self.tube([foot + z + up * 0.26, foot + z + up * 0.46], 0.0135, (0.55, 0.555, 0.565), METAL, STEER, side, n=self.pick(8, 5, 3))
+        if self.fine:
+            self.lump([foot + [-0.066, 0.030, -k["fork"] + 0.004], foot + [-0.078, 0.098, -k["fork"] + 0.004]], [(0.018, 0.022), (0.016, 0.018)], (0.05, 0.05, 0.052), METAL, STEER, n=8, up=(1, 0, 0))
+            pos, tri = lathe([(0, 0.012), (0.011, 0.010), (0.012, 0.0)], 6)
+            mesh.solid(pos + foot + [0, 0, k["fork"] + 0.016], tri, (0.42, 0.425, 0.435), METAL, STEER, crease=30)
+
+        self.tube([(self.axis(0.86), 0.86, 0), (self.axis(0.975), 0.975, 0)], 0.046, BLACK, MATT, STEER, n=self.pick(10, 6, 4))
+        big, inner, wide, chart = k["guard"]
+
+        def at(q):
+            a, t = q[:, 0] / chart * math.pi / 2, q[:, 1]
+            c, z = np.abs(np.cos(a)), np.abs(np.sin(a))
+            f = (c**2.6 + z**2.6) ** (-1 / 2.6)
+            rr = inner + (big - inner) * f * c
+            phi = t / big
+            return np.c_[x + rr * np.cos(phi), r + rr * np.sin(phi), np.sign(q[:, 0]) * wide * f * z]
+
+        self.shell(at, k["guard_outline"], np.array([0, 0.8, 0.6]), None, STEER, thick=0.003)
+
+        c = np.array(k["cowl"])
+        n = self.pick(14, 8, 4)
+        rows = through(c, 0.03) if self.fine else c[:: self.pick(1, 1, 3)]
+        pts = []
+        for z, xx, yy, hx, hy in np.vstack([rows[::-1] * [-1, 1, 1, 1, 1], rows[1:]]) if rows[0, 0] == 0 else rows:
+            q = ring(n, hx, hy, 2.3, math.pi / n)
+            pts.append(np.c_[xx + q[:, 0] - 0.35 * q[:, 1], yy + q[:, 1], np.full(n, z)])
+        pos, tri = strip(pts, True, (True, True))
+        tri = outward(pos, tri)
+        i = tri % n
+        angle = (i + 0.5) * 360 / n
+        back = ((angle > 95) & (angle < 215)).all(1) & (tri.max(1) < n * len(pts)) if not self.far else np.zeros(len(tri), bool)
+        mesh.solid(pos, tri[~back], WHITE, PAINT, STEER, crease=60)
+        mesh.solid(pos, tri[back], PLASTIC, MATT, STEER, crease=60)
+        gx, gy, gz = self.k["bars"]
+        for side in (1, -1):
+            if not self.far:
+                self.tube([(gx + 0.026, gy + 0.004, 0.12), (gx + 0.012, gy + 0.002, gz - 0.06)], 0.012, (0.05, 0.05, 0.052), METAL, STEER, side)
+            self.lump([(gx + 0.011, gy + 0.002, gz - 0.062), (gx + 0.009, gy + 0.001, gz - 0.056), (gx - 0.009, gy - 0.001, gz + 0.056), (gx - 0.011, gy - 0.001, gz + 0.064)] if self.fine else [(gx + 0.011, gy, gz - 0.06), (gx - 0.011, gy, gz + 0.064)], [(0.021, 0.021), (0.0165, 0.0165), (0.0165, 0.0165), (0.019, 0.019)] if self.fine else (0.018, 0.018), RUBBER, MATT, STEER, side, n=self.pick(10, 5, 3), power=2)
+            m = np.array(k["mirror"])
+            stalk = [np.array(p) for p in k["stalk"]]
+            self.tube(stalk[:: 3 if self.far else 1], 0.006 if self.fine else 0.008, BLACK, MATT, STEER, side, n=self.pick(6, 3, 3))
+            rows = [(0.020, 0.30, 0.30), (0.017, 0.62, 0.62), (0.004, 0.96, 0.96), (-0.008, 1.0, 1.0), (-0.012, 0.95, 0.94)] if self.fine else [(0.018, 0.45, 0.45), (-0.012, 1.04, 1.04)]
+            if self.far:
+                a, b = 0.063, 0.040
+                q = np.array([m + [0, v * b + 0.14 * u * a, u * a] for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+                for way, rgb, finish in ((1.0, PLASTIC, MATT), (-1.0, (0.55, 0.57, 0.60), METAL)):
+                    mesh.solid(q, facing(q, np.array([(0, 1, 2), (0, 2, 3)]), np.array([way, 0, 0])), rgb, finish, STEER, side)
+                continue
+            nn = 12 if self.fine else 6
+            pos, tri = strip([np.c_[np.full(nn, m[0] + dx), (q := ring(nn, 0.064 * a, 0.044 * b, 2.6, math.pi / nn))[:, 1] + m[1] + 0.14 * q[:, 0], q[:, 0] + m[2]] for dx, a, b in rows], True, (True, False))
+            mesh.solid(pos, outward(pos, tri) if self.fine else facing(pos, tri, None, c=m, away=True), PLASTIC, MATT, STEER, side, 60)
+            face = pos[(len(rows) - 1) * nn : len(rows) * nn]
+            mesh.solid(face, facing(face, np.array([(0, i, i + 1) for i in range(1, nn - 1)]), np.array([-1.0, 0, 0])), (0.55, 0.57, 0.60), METAL, STEER, side)
+            if self.fine:
+                self.tube([(gx + 0.045, gy + 0.004, gz - 0.075), (gx + 0.066, gy - 0.004, gz - 0.02), (gx + 0.052, gy - 0.012, gz + 0.055)], 0.005, (0.42, 0.425, 0.435), METAL, STEER, side, n=5, caps=(True, True))
+                self.lump([(gx + 0.018, gy + 0.004, gz - 0.105), (gx + 0.014, gy + 0.003, gz - 0.066)], (0.022, 0.024), PLASTIC, MATT, STEER, side, n=8)
+
+    def box(self) -> None:
+        """Plain box behind the seat, on its rack."""
+        x, y, z, long, wide, high = self.k["box"]
+        corner_ = rounded([(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)], self.pick(0.18, 0.14, 0))
+        plan = corner_[:: 3] if self.fine else corner_[thin(corner_, 0.03, 2.0, True)] if not self.far else corner_
+        rows = [(0.0, 0.88), (0.03, 0.97), (high * 0.62, 1.0), (high * 0.635, 0.985), (high * 0.65, 1.0), (high * 0.88, 0.97), (high * 0.98, 0.86), (high, 0.72)]
+        if not self.fine:
+            rows = [rows[0], rows[2], rows[5], rows[7]] if not self.far else [(0.0, 0.95), (high, 0.85)]
+        rings = [np.c_[plan[:, 0] * long * f + x, np.full(len(plan), y + h), plan[:, 1] * wide * f] for h, f in rows]
+        pos, tri = strip(rings, True, (True, True))
+        self.mesh.solid(pos, outward(pos, tri), (0.030, 0.031, 0.034), MATT, EXTRA, crease=45)
+        if self.fine:
+            for side in (1, -1):
+                self.tube([(x + long * 0.3, y - 0.004, 0.09), (x - long * 0.3, y - 0.004, 0.09)], 0.008, BLACK, METAL, EXTRA, side)
 
 
 SHAPES: dict[str, dict] = {}
@@ -1840,6 +2355,7 @@ SHAPES["hatch"] = {
 }
 
 SHAPES["suv"] = {
+    "level": {1: {"tol": 0.0075}, 2: {"tol": 0.05}},
     "outline": [
         (2.10, 0.02, 0.20, 0.24), (2.17, 0.12, 0.20, 0.24), (2.235, 0.225, 0.20, 0.24), (2.277, 0.33, 0.20, 0.24), (2.297, 0.45, 0.20, 0.24), (2.303, 0.58, 0.20, 0.24),
         (2.298, 0.73, 0.21, 0.24), (2.285, 0.87, 0.22, 0.22), (2.255, 0.970, 0.21, 0.16), (2.165, 1.030, 0.14, 0.11), (1.95, 1.064, 0.07, 0.10),
@@ -1891,6 +2407,7 @@ SHAPES["suv"] = {
     "flap": (-1.62, 0.96),
     "mirror": (0.80, 1.135),
     "front_end": {
+        "bumper": True,
         "valance": [("f", 0.50, 0.405), ("f", 0.70, 0.430), ("s", 1.72, 0.47), ("s", 1.72, 0.10)],
         "grilles": [
             {"loop": [(0.50, 0.905), (0.56, 0.80), (0.42, 0.63)], "depth": 0.045, "round": 0.035, "slats": [(0.862, 0.505, 0.020, True), (0.812, 0.520, 0.018, False), (0.765, 0.485, 0.018, False), (0.718, 0.450, 0.018, False), (0.672, 0.412, 0.018, False)]},
@@ -1907,6 +2424,7 @@ SHAPES["suv"] = {
         },
     },
     "rear_end": {
+        "bumper": True,
         "valance": [("r", 0.50, 0.460), ("r", 0.72, 0.475), ("s", -1.70, 0.50), ("s", -1.70, 0.10)],
         "seams": [
             [("r", 0.535, 1.605), ("r", 0.585, 1.47), ("r", 0.635, 1.24), ("r", 0.645, 1.08), ("r", 0.63, 0.90), ("r", 0.61, 0.76), ("r", 0.59, 0.715), ("r", 0.52, 0.705), ("r", -0.02, 0.700)],
@@ -2097,6 +2615,7 @@ SHAPES["delivery"] = {
     "mirror": (1.36, 1.085),
     "dark_mirror": True,
     "front_end": {
+        "bumper": True,
         "valance": [("f", 0.40, 0.505), ("f", 0.70, 0.505), ("s", 1.60, 0.505), ("s", 1.60, 0.10)],
         "grilles": [
             {"loop": [(0.40, 0.790), (0.42, 0.700)], "depth": 0.022, "round": 0.015, "slats": [(0.766, 0.41, 0.012, False), (0.735, 0.415, 0.012, False), (0.712, 0.42, 0.008, False)]},
@@ -2112,6 +2631,7 @@ SHAPES["delivery"] = {
         },
     },
     "rear_end": {
+        "bumper": True,
         "valance": [("r", 0.40, 0.545), ("r", 0.70, 0.545), ("s", -1.60, 0.545), ("s", -1.60, 0.10)],
         "seams": [
             [("r", 0.640, 1.830), ("r", 0.690, 1.60), ("r", 0.715, 1.20), ("r", 0.705, 0.80), ("r", 0.690, 0.640), ("r", 0.655, 0.610), ("r", -0.02, 0.605)],
@@ -2142,7 +2662,7 @@ SHAPES["delivery"] = {
 }
 
 SHAPES["bus"] = {
-    "level": {0: {"tol": 0.0024, "longest": 1.6, "grid": 0.72, "shine": 0.035}, 1: {"tol": 0.008, "longest": 3.0, "grid": 2.0}, 2: {"longest": 9.0, "grid": 6.0}},
+    "level": {0: {"tol": 0.0024, "longest": 1.6, "grid": 0.72, "shine": 0.035}, 1: {"tol": 0.008, "longest": 3.0, "grid": 2.0}, 2: {"tol": 0.08, "longest": 12.0, "grid": 9.0}},
     "outline": [
         (5.86, 0.06, 0.055, 0.30), (5.905, 0.17, 0.055, 0.30), (5.945, 0.29, 0.055, 0.30), (5.975, 0.43, 0.055, 0.30), (5.992, 0.62, 0.055, 0.30),
         (5.998, 0.85, 0.055, 0.30), (5.995, 1.10, 0.055, 0.30), (5.983, 1.40, 0.055, 0.30), (5.962, 1.75, 0.055, 0.30), (5.935, 2.10, 0.055, 0.29),
@@ -2156,6 +2676,8 @@ SHAPES["bus"] = {
     "tail": 50,
     "corner": 0.45,
     "round_front": 0.25,
+    "rows": (1.72, 2.70, 2.86, 2.96),
+    "cols": (-5.30, -5.52, -5.66, -5.76),
     "section": [
         (0.08, 1.215), (0.20, 1.232), (0.32, 1.242), (0.48, 1.248), (0.75, 1.250), (1.10, 1.250), (1.55, 1.250), (1.95, 1.246), (2.35, 1.236),
         (2.70, 1.220), (2.95, 1.205), (3.15, 1.19), (3.40, 1.16),
@@ -2251,7 +2773,86 @@ SHAPES["bus"] = {
     },
 }
 
-KINDS = {name: (lambda mesh, level, k=k, make=Bus if name == "bus" else Car: make(mesh, level, k).draw()) for name, k in SHAPES.items()}
+SHAPES["scooter"] = {
+    "level": {0: {"tol": 0.0009, "longest": 0.12, "grid": 0.036, "shine": 0.012}, 1: {"tol": 0.004, "longest": 0.3, "grid": 0.12}, 2: {"tol": 0.015, "longest": 0.8, "grid": 0.5}},
+    "front": (0.790, 0.250, 0.041, 0.184),
+    "rear": (-0.480, 0.260, 0.046, 0.186),
+    "rake": 26.5,
+    "offset": 0.035,
+    "seat": [0.0, 0.775],
+    "bars": [0.355, 0.992, 0.275],
+    "feet": [0.235, 0.292, 0.100],
+    "pipe": [-0.775, 0.392, 0.168],
+    "shield": [
+        (0.935, 0.512, 0.452, 0.075, 0.000, 2.0), (0.900, 0.560, 0.444, 0.112, 0.004, 1.95), (0.850, 0.625, 0.436, 0.150, 0.010, 1.88),
+        (0.790, 0.698, 0.430, 0.180, 0.018, 1.80), (0.735, 0.768, 0.425, 0.198, 0.026, 1.76), (0.700, 0.806, 0.422, 0.204, 0.030, 1.75),
+        (0.665, 0.802, 0.419, 0.207, 0.030, 1.78), (0.620, 0.768, 0.415, 0.207, 0.026, 1.85), (0.580, 0.718, 0.412, 0.204, 0.020, 1.95),
+        (0.540, 0.672, 0.407, 0.199, 0.014, 2.05), (0.460, 0.606, 0.397, 0.189, 0.006, 2.2), (0.370, 0.552, 0.388, 0.177, 0.000, 2.3),
+        (0.290, 0.514, 0.380, 0.166, 0.000, 2.3), (0.210, 0.485, 0.373, 0.152, 0.000, 2.3),
+    ],
+    "shield_outline": [(0.0, 0.930), (0.40, 0.930), (0.40, 0.215), (0.165, 0.215), (0.150, 0.330), (0.142, 0.440), (0.125, 0.520), (0.085, 0.572), (0.0, 0.590)],
+    "shield_trim": [(0.142, 0.200), (0.127, 0.440), (0.105, 0.545), (0.150, 0.560), (0.185, 0.470), (0.205, 0.330), (0.215, 0.200)],
+    "headlamp": {
+        "loop": [(-0.05, 0.698), (0.100, 0.694), (0.225, 0.706), (0.262, 0.690), (0.190, 0.630), (0.100, 0.608), (-0.05, 0.606)],
+        "bowls": [(0.060, 0.654), (0.140, 0.660)],
+        "strip": [(0.120, 0.716), (0.250, 0.742), (0.250, 0.752), (0.120, 0.728)],
+        "amber": [(0.256, 0.743), (0.325, 0.760), (0.325, 0.773), (0.256, 0.754)],
+        "seams": [[(0.0, 0.848), (0.130, 0.836), (0.250, 0.838), (0.395, 0.872)], [(0.262, 0.690), (0.310, 0.655), (0.395, 0.640)]],
+    },
+    "front_plate": 0.800,
+    "inner": [(0.930, 0.447, 0.080), (0.900, 0.438, 0.108), (0.850, 0.428, 0.146), (0.790, 0.420, 0.176), (0.720, 0.414, 0.194), (0.620, 0.406, 0.202), (0.500, 0.393, 0.190), (0.380, 0.382, 0.174), (0.290, 0.374, 0.160)],
+    "floor": {
+        "plate": (0.400, 0.030, 0.290, 0.150),
+        "sill": [(0.490, 0.232, 0.142, 0.006, 0.024), (0.470, 0.236, 0.147, 0.016, 0.046), (0.380, 0.250, 0.158, 0.020, 0.052), (0.180, 0.246, 0.160, 0.021, 0.050), (0.020, 0.262, 0.152, 0.020, 0.050), (-0.130, 0.345, 0.138, 0.010, 0.026)],
+        "belly": [(0.470, 0.255, 0.0, 0.110, 0.040), (0.380, 0.215, 0.0, 0.130, 0.055), (0.050, 0.205, 0.0, 0.125, 0.055), (-0.060, 0.240, 0.0, 0.100, 0.050)],
+    },
+    "tail": {
+        "chart": (1.16, 0.36),
+        "rows": [
+            (0.00, 0.272, 0.655, 0.085, 0.290, 0.100), (0.08, 0.236, 0.668, 0.060, 0.280, 0.112), (0.18, 0.140, 0.677, 0.005, 0.292, 0.126),
+            (0.32, -0.010, 0.688, -0.095, 0.350, 0.144), (0.47, -0.180, 0.700, -0.225, 0.462, 0.156), (0.64, -0.390, 0.726, -0.400, 0.572, 0.150),
+            (0.82, -0.610, 0.768, -0.590, 0.640, 0.118), (1.00, -0.840, 0.812, -0.785, 0.690, 0.066),
+        ],
+        "bulge": [(0.0, 0.86), (0.15, 0.94), (0.40, 1.0), (0.70, 0.98), (1.0, 0.88)],
+        "dark": [(-0.10, -0.10), (0.085, -0.10), (0.160, 0.130), (0.280, 0.225), (0.500, 0.250), (0.800, 0.245), (1.30, 0.240), (1.30, 0.50), (-0.10, 0.50)],
+        "seams": [[(0.085, 0.0), (0.160, 0.130), (0.280, 0.225), (0.500, 0.250), (0.800, 0.245), (1.155, 0.240)], [(0.0, 0.135), (0.155, 0.125)], [(0.620, 0.245), (0.690, 0.120), (0.780, 0.002)]],
+        "amber": (-0.800, 0.716, 0.108),
+        "rail": [(-0.440, 0.782, 0.122), (-0.560, 0.822, 0.128), (-0.720, 0.862, 0.108), (-0.815, 0.880, 0.070), (-0.838, 0.884, 0.0)],
+        "mudguard": [(-0.690, 0.655, 0.0), (-0.775, 0.580, 0.0), (-0.850, 0.470, 0.0), (-0.900, 0.350, 0.0)],
+    },
+    "cushion": [
+        (0.292, 0.678, 0.040, 0.012), (0.262, 0.700, 0.080, 0.034), (0.150, 0.722, 0.112, 0.046), (0.0, 0.731, 0.136, 0.046), (-0.140, 0.740, 0.145, 0.046),
+        (-0.240, 0.762, 0.142, 0.054), (-0.330, 0.784, 0.132, 0.056), (-0.470, 0.798, 0.116, 0.050), (-0.600, 0.812, 0.090, 0.038), (-0.665, 0.816, 0.048, 0.016),
+    ],
+    "engine": {
+        "belt": [(0.030, 0.265, -0.105, 0.020, 0.045), (-0.030, 0.262, -0.112, 0.040, 0.080), (-0.230, 0.262, -0.112, 0.040, 0.070), (-0.430, 0.262, -0.112, 0.040, 0.092), (-0.550, 0.262, -0.104, 0.024, 0.055)],
+        "filter": [(-0.130, 0.395, -0.105, 0.030, 0.034), (-0.190, 0.402, -0.115, 0.040, 0.055), (-0.360, 0.418, -0.115, 0.038, 0.050), (-0.420, 0.420, -0.105, 0.024, 0.030)],
+        "block": [(0.020, 0.270, 0.015, 0.070, 0.055), (-0.060, 0.280, 0.020, 0.090, 0.085), (-0.210, 0.300, 0.020, 0.085, 0.090), (-0.290, 0.290, 0.000, 0.055, 0.060)],
+        "header": [(0.010, 0.215, 0.060), (-0.060, 0.160, 0.105), (-0.170, 0.165, 0.140), (-0.290, 0.225, 0.156)],
+        "muffler": [(-0.270, 0.218, 0.156, 0.020, 0.022), (-0.330, 0.236, 0.162, 0.040, 0.050), (-0.500, 0.292, 0.168, 0.046, 0.066), (-0.660, 0.348, 0.168, 0.044, 0.062), (-0.740, 0.378, 0.168, 0.028, 0.040)],
+        "guard": [(-0.360, 0.250, 0.203, 0.006, 0.030), (-0.460, 0.284, 0.212, 0.008, 0.044), (-0.640, 0.346, 0.210, 0.007, 0.036)],
+        "pipe_end": (-0.775, 0.392, 0.168),
+        "fan": (-0.105, 0.285, 0.108, 0.078),
+        "bolts": [(-0.480, 0.260, -0.152, 0.040), (-0.030, 0.262, -0.150, 0.028), (-0.230, 0.300, -0.150, 0.012), (-0.330, 0.220, -0.150, 0.012)],
+        "strut": [(-0.470, 0.330, -0.140), (-0.415, 0.600, -0.128)],
+        "stands": [
+            ([(0.060, 0.185, -0.120), (-0.060, 0.160, -0.150), (-0.205, 0.158, -0.158)], 0.009),
+            ([(-0.130, 0.200, -0.070), (-0.300, 0.140, -0.095)], 0.010), ([(-0.130, 0.200, 0.070), (-0.300, 0.140, 0.095)], 0.010), ([(-0.300, 0.140, -0.110), (-0.300, 0.140, 0.110)], 0.010),
+            ([(-0.120, 0.300, -0.165), (-0.150, 0.262, -0.182), (-0.330, 0.275, -0.186), (-0.345, 0.285, -0.215)], 0.008),
+        ],
+    },
+    "steering": {
+        "fork": 0.066,
+        "guard": (0.290, 0.222, 0.062, 0.095),
+        "guard_outline": [(0.0, 0.080), (0.030, 0.115), (0.070, 0.230), (0.095, 0.340), (0.095, 0.560), (0.080, 0.680), (0.0, 0.720)],
+        "cowl": [(0.0, 0.412, 1.000, 0.098, 0.058), (0.060, 0.408, 1.001, 0.094, 0.056), (0.115, 0.396, 1.000, 0.076, 0.046), (0.155, 0.384, 0.998, 0.046, 0.034), (0.180, 0.376, 0.996, 0.026, 0.026)],
+        "stalk": [(0.378, 1.020, 0.165), (0.402, 1.110, 0.200), (0.392, 1.190, 0.268), (0.386, 1.225, 0.300)],
+        "mirror": (0.380, 1.240, 0.305),
+    },
+    "box": (-0.700, 0.900, 0.0, 0.40, 0.45, 0.32),
+}
+
+KINDS = {name: (lambda mesh, level, k=k, make={"bus": Bus, "scooter": Scooter}.get(name, Car): make(mesh, level, k).draw()) for name, k in SHAPES.items()}
 
 
 # --- shade and file ----------------------------------------------------------
@@ -2336,6 +2937,8 @@ def build(name: str, level: int) -> tuple[str, np.ndarray, np.ndarray, dict]:
     extras = KINDS[name](mesh, LEVELS[level])
     rows, tri, quiet = mesh.done()
     shade(rows, tri, quiet)
+    if level == 2:
+        rows[rows[:, 10] == PAINT, 6:9] *= 0.95  # the gaps, handles and shadows it leaves out
     return name, rows, tri, extras
 
 
