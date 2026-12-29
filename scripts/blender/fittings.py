@@ -362,12 +362,11 @@ def psd_panel(prop_id: str, size: Size, p: Params, level: int = 0) -> None:
     # the next bay the round edges are dark: they are the joint between two posts.
     joint = [dark if fine and i in (2, 4) else steel for i in range(8)]
     post = prism(rounded(rect(inner, hx, -hz, hz), [0.0, r, r, r]), "xzy", 0.0, sy, steel, caps=(False, False), tags=joint)
-    if level < 2:
-        # The jamb wears a brush where the leaf passes it.
-        jamb = rounded(rect(half_door, jamb_out, -hz, leaf_back), [0.0, 0.0, r, r])
-        brush = [dark if fine and min(a[0][1], b[0][1]) > leaf_back - 1e-9 else steel for a, b in zip(jamb, [*jamb[1:], jamb[0]])]
-        post.extend(prism(jamb, "xzy", sill, door_top, steel, caps=(False, False), tags=brush))
-    frame, pane_ = glazed(jamb_out if level < 2 else half_door, inner, sill, door_top, p, level, steel, DARK)
+    # The jamb wears a brush where the leaf passes it.
+    jamb = rounded(rect(half_door, jamb_out, -hz, leaf_back), [0.0, 0.0, r, r])
+    brush = [dark if fine and min(a[0][1], b[0][1]) > leaf_back - 1e-9 else steel for a, b in zip(jamb, [*jamb[1:], jamb[0]])]
+    post.extend(prism(jamb, "xzy", sill, door_top, steel, caps=(False, False), tags=brush))
+    frame, pane_ = glazed(jamb_out, inner, sill, door_top, p, level, steel, DARK)
     for turn in (None, mirror_x):
         out.extend(post, turn=turn)
         out.extend(frame, (0.0, 0.0, -p["leaf_offset"]), turn)

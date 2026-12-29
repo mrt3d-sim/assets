@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 13163505,
+  "payloadBytes": 13163677,
   "assets": [
     {
       "id": "shell",
@@ -1089,8 +1089,8 @@
         {
           "level": 2,
           "path": "props/psd-panel.lod2.glb",
-          "bytes": 10136,
-          "triangles": 130,
+          "bytes": 10308,
+          "triangles": 146,
           "simplifier": {
             "mode": "none",
             "error": null,

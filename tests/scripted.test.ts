@@ -368,7 +368,8 @@ function assertLeavesSlideClear(doc: Document, tol: number): void {
   const p = loadScriptedProps(root).props["psd-panel"] as Record<string, number>;
   const [sx, sy] = budget.props["psd-panel"]?.size ?? [0, 0, 0];
   const still = ["frame", "header-strip", "fixed-glass"].flatMap((name) => triangles(doc, `psd-panel-${name}`).map(boxOf));
-  for (const s of [-1, 1]) assert.ok(still.some((b) => [b.min, b.max].some(([x]) => Math.abs(x! - s * p.door_opening! / 2) < tol) && b.max[1]! - b.min[1]! > 2), "the frame reaches to the opening");
+  // One face over the whole depth of the jamb: along the platform one looks at it, and without it through the frame.
+  for (const s of [-1, 1]) assert.ok(still.some((b) => [b.min, b.max].every(([x]) => Math.abs(x! - s * p.door_opening! / 2) < tol) && b.max[1]! - b.min[1]! > 2 && b.max[2]! - b.min[2]! > 0.1), "a solid jamb stands at the opening");
   for (const side of ["left", "right"]) {
     const node = doc.getRoot().listNodes().find((n) => n.getName() === `psd-panel-leaf-${side}`);
     const extras = node?.getExtras() as { slideAxis?: string; slideDistance?: number };
