@@ -29,7 +29,7 @@ interface Facility {
 export interface ShellLinks {
   psd: { height: number; door_pitch: number; door_count_per_side: number };
   levels: { platform_ffl: number; concourse_ffl: number; slab: number; street_datum: number };
-  track: { train_cars: number; bed_depth: number };
+  track: { train_cars: number; gauge: number; bed_depth: number };
   concourse: { ceiling: { hall_height: number } };
   lighting: { led: { depth: number } };
   facilities: Facility[];
@@ -367,6 +367,7 @@ function car(p: Params, [sx, sy, sz]: Size, shell: ShellLinks, ctx: Context): st
   if (!across.every((z) => z < sz / 2)) e.push(`bogies, boxes, tanks and roof units must stay inside half the width ${sz / 2}`);
   if (!near(num(units, "top"), sy)) e.push(`roof_units.top must equal the budget height ${sy}`);
   if (!(2 * num(bogie, "wheel_radius") < num(p, "body_bottom") + 0.1)) e.push("bogie.wheel_radius: the wheels must fit under the floor");
+  if (!near(num(bogie, "gauge"), shell.track.gauge)) e.push(`bogie.gauge ${num(bogie, "gauge")} must equal params/shell.yaml track.gauge ${shell.track.gauge}`);
   // Vertical datum (review I-3): the shell's platform floor is floor_height above the rail top, so a car stopped
   // with its floor at platform level stands on the rails.
   if (!near(num(p, "floor_height"), shell.track.bed_depth)) e.push(`floor_height ${num(p, "floor_height")} must equal params/shell.yaml track.bed_depth ${shell.track.bed_depth} (platform floor to rail top)`);
@@ -477,7 +478,7 @@ function loadShellLinks(base: string, issues: string[]): ShellLinks {
   const path = join(base, SHELL_PARAMS);
   if (!existsSync(path)) {
     issues.push(`${SHELL_PARAMS} is missing (scripted props share its PSD and facility values)`);
-    return { psd: { height: Number.NaN, door_pitch: Number.NaN, door_count_per_side: Number.NaN }, levels: { platform_ffl: Number.NaN, concourse_ffl: Number.NaN, slab: Number.NaN, street_datum: Number.NaN }, track: { train_cars: Number.NaN, bed_depth: Number.NaN }, concourse: { ceiling: { hall_height: Number.NaN } }, lighting: { led: { depth: Number.NaN } }, facilities: [] };
+    return { psd: { height: Number.NaN, door_pitch: Number.NaN, door_count_per_side: Number.NaN }, levels: { platform_ffl: Number.NaN, concourse_ffl: Number.NaN, slab: Number.NaN, street_datum: Number.NaN }, track: { train_cars: Number.NaN, gauge: Number.NaN, bed_depth: Number.NaN }, concourse: { ceiling: { hall_height: Number.NaN } }, lighting: { led: { depth: Number.NaN } }, facilities: [] };
   }
   return loadSourced(path).plain as ShellLinks;
 }

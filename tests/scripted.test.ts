@@ -269,6 +269,7 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
     [set("ratangga-head", "nose", "ai"), /ratangga-head: nose must be tripo or scripted, got "ai"/],
     [setIn("roof_units", { top: 3.75 }), /ratangga-middle: roof_units\.top must equal the budget height 3\.7/],
     [setIn("roof_units", { width: 3.1 }), /ratangga-middle: bogies, boxes, tanks and roof units must stay inside half the width 1\.5/],
+    [setIn("bogie", { gauge: 1.435 }), /ratangga-middle: bogie\.gauge 1\.435 must equal params\/shell\.yaml track\.gauge 1\.067/],
     [setIn("bogie", { wheel_radius: 0.5 }), /ratangga-middle: bogie\.wheel_radius: the wheels must fit under the floor/],
     [setIn("bogie", { from_middle: 7.1 }), /ratangga-head: joint_slab_ratio: the joint face must be clear of the wheels/],
     [set("ratangga-head", "front_edge", [[1.05, 0.3], [1.6, 0.8], [0, 3.2]]), /ratangga-head: front_edge must run upwards from nose_shape\.foot to eave_height, within the nose length 1\.5/],

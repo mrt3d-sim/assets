@@ -276,7 +276,7 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   above the 2.4 m); ticket-gate length (along the passage) fits every `GATE-n` facility width; escalator length and
   width = the footprint shared by every ESC-P facility (17.5 x 1.6 m) and rise = `levels.concourse_ffl - platform_ffl`
   (8.0 m), so its overall height is 9.0 m (rise + 1.0 m balustrade), at 30 deg with 1.822 m
-  landings.
+  landings; Ratangga cars: gauge of the bogies = `track.gauge`, floor height = `track.bed_depth`, doors as under "Door alignment".
 - **Two escalator props.** `escalator` fits ESC-P1..P2 (platform to concourse, 8.0 m rise). `escalator-concourse`
   fits ESC-C1..C4 (concourse to street, `levels.street_datum - concourse_ffl` = 10.0 m): `variant_of: escalator` in
   `params/props.yaml`, so it has every value of the ESC-P prop (30 deg, steps, style) and only its `level`, and so its
