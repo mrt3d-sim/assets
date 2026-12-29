@@ -864,6 +864,6 @@ def ticket_machine(prop_id: str, size: Size, p: Params, level: int = 0) -> None:
         mats[name] = lamp_material(f"mat.tvm-{name}", colour, 1.0)
         surface = compat.principled_bsdf(mats[name]).inputs
         surface["Base Color"].default_value = (*hex_to_linear(p["glass_colour"]), 1.0)
-        surface["Roughness"].default_value = p["glass_roughness"]
+        surface["Metallic"].default_value, surface["Roughness"].default_value = p["glass_finish"]
     used = {tag for _, tag in solid.faces}
     add_solid(f"{prop_id}-body", solid, {tag: mat for tag, mat in mats.items() if tag in used}, link(bpy.data.objects.new(prop_id, None)))

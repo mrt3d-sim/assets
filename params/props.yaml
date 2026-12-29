@@ -1103,9 +1103,9 @@ props:
     glass_colour:
       value: "#090B0F"
       assumption: "black behind the glass of screen and sign, so that they shine by their own light alone"
-    glass_roughness:
-      value: 0.1
-      assumption: "smooth glass, a little blunt from hands"
+    glass_finish:
+      value: [1.0, 0.15]
+      assumption: "[metallic, roughness]: glass coated against glare. As a nearly black metal it mirrors a tenth of what plain glass does, with which the light of the ceiling blots out the screen for one who stands before it"
     edge:
       value: 0.005
       unit: m

@@ -300,10 +300,11 @@ const MACHINE_LIGHTS = ["lamp", "letters", "ground", "bar", "wait", "stop", "cha
 const MACHINE_MODULES = ["help", "notes", "card", "tickets"];
 
 function ticketMachine(p: Params, [sx, sy, sz]: Size): string[] {
-  const keys = ["edge", "gap", "cap", "glass_roughness"];
+  const keys = ["edge", "gap", "cap"];
   const e = basics(p, keys, [], ["material_frame", "material_side", "material_panel", "material_gap", "material_pad", "material_key"]);
   if (keys.some((k) => !(num(p, k) > 0))) e.push(`${keys.join(", ")} must be > 0`);
   const lights = (p.lights ?? {}) as Params;
+  if (!isFinish(p.glass_finish)) e.push("glass_finish must be [metallic, roughness] in 0..1");
   if (!isHex(p.glass_colour) || MACHINE_LIGHTS.some((k) => !isHex(lights[k]))) e.push(`glass_colour and lights (${MACHINE_LIGHTS.join(", ")}) must be "#RRGGBB"`);
   const [cheek, doors, tray, ledge, desk, screen, modules, head] = ["cheek", "doors", "tray", "ledge", "console", "screen", "modules", "head"].map((k) => (p[k] ?? {}) as Params) as [Params, Params, Params, Params, Params, Params, Params, Params];
   const list = (q: Params, k: string, n: number): number[] => (Array.isArray(q[k]) && q[k].length === n ? (q[k] as number[]) : new Array<number>(n).fill(Number.NaN));
