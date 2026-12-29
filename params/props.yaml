@@ -43,7 +43,7 @@ ratangga:
   edge_radius:
     value: 0.03
     unit: m
-    assumption: "round lower edge of the side wall and round edge of the end wall"
+    assumption: "round lower edge of the side wall, which fades out over the last 0.4 m before the nose, and round edge of the end wall"
   wall_light:
     value: [-0.05, 0.09]
     assumption: "the side walls are flat, their light is that of a wall that bulges a little: how far it leans up at the lower edge and at the eave; rendering choice"
