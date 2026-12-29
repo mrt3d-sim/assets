@@ -265,7 +265,7 @@ props:
       value: 84000
       assumption: "seven kinds of at most 12,000 triangles (vehicle_triangles) in one file; the viewer draws each kind by itself"
     size:
-      value: [12.252, 3.403, 2.986]
+      value: [12.252, 3.407, 2.986]
       unit: m
       assumption: "box round all seven models, which stand on their own origins: the bus with its mirrors, scripts/blender/vehicles.py; params/vehicles.yaml has the size of each kind"
 

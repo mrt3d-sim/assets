@@ -345,7 +345,7 @@ brand, no badge and no copy of one maker's model. `tests/vehicles.test.ts` check
 - **Levels.** Each level is modelled anew, `make optimize` only packs it: at most 12,000, 2,500 and 399 triangles a kind
   (`config/budget.yaml` `vehicle_triangles`, `vehicle_bytes`), the same size to 2 cm. Level 0 is meant for the nearest 25 m: only there
   is something behind the glass (lining, seats, a driver). On level 2 a lamp is one area of its finish in the mean colour of the whole
-  lamp (a large indicator in a headlamp stays apart), and the text is one dim bar.
+  lamp, and the text is one dim bar.
 - **Attributes**, the same in every file: `POSITION`, `NORMAL` (from the formula of the body, so that the paint mirrors without dents),
   `COLOR_0` (linear) and `_PART`, two unsigned bytes `[part, finish]`. The positions are quantised: the node of a kind has a scale and a
   translation, which a viewer that draws many of them has to apply to the points. The optimizer changes the order of the triangles.
@@ -362,10 +362,10 @@ brand, no badge and no copy of one maker's model. `tests/vehicles.test.ts` check
 |---|---|---|
 | 0 | matt: rubber, plastic, seats, people, plates | its own |
 | 1 | paint | white, darker where the shape shuts off the sky; the viewer gives the colour |
-| 2 | glass, single faces that look outwards | black a tinted pane, white the clear cover of a lamp |
+| 2 | glass, single faces that look outwards | how clear it is: black a tinted pane, grey a windscreen, white the cover of a lamp |
 | 3 | bright metal | its own |
-| 4, 5, 6 | headlamp, tail lamp, indicator | white, red, amber |
-| 7 | the lit letters of the bus | amber |
+| 4, 5, 6 | headlamp, tail lamp, indicator | white to grey, red, amber |
+| 7 | the lit letters of the bus: over the windscreen, on levels 0 and 1 also small in the first window on the left | amber |
 
 | extras | what, in metres of the frame above |
 |---|---|

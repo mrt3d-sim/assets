@@ -146,6 +146,36 @@ test("vehicles: normals lie on the outer side of their triangles", () => {
   }
 });
 
+test("vehicles: a wheel seen from its side shows the front of every face", () => {
+  for (const [lod, { kinds }] of levels.entries()) {
+    for (const [kind, { node, points, extras }] of kinds) {
+      const index = node.getMesh()!.listPrimitives()[0]!.getIndices()!.getArray()!;
+      for (const [i, part] of wheelParts(kind).entries()) {
+        const [x, y, z, r] = extras.wheels[i] as [number, number, number, number];
+        const side = Math.sign(z) || 1;
+        const corners = Array.from({ length: index.length / 3 }, (_, t) => [0, 1, 2].map((k) => points[index[3 * t + k]!]!));
+        const faces = corners.filter(([a]) => a!.part === part).map((f) => f.map((q) => q.p)) as [number[], number[], number[]][];
+        let backs = 0;
+        for (let n = 0; n < 500; n++) {
+          const [rho, phi] = [0.97 * r * Math.sqrt((n + 0.5) / 500), n * 2.39996];
+          const [px, py] = [x + rho * Math.cos(phi), y + rho * Math.sin(phi)];
+          let [nearest, front] = [-Infinity, true];
+          for (const [a, b, c] of faces) {
+            const [ux, uy, vx, vy, wx, wy] = [b[0]! - a[0]!, b[1]! - a[1]!, c[0]! - a[0]!, c[1]! - a[1]!, px - a[0]!, py - a[1]!];
+            const area = ux * vy - uy * vx;
+            const [s, t] = [(wx * vy - wy * vx) / area, (ux * wy - uy * wx) / area];
+            if (!(s >= 0 && t >= 0 && s + t <= 1)) continue;
+            const out = side * (a[2]! + s * (b[2]! - a[2]!) + t * (c[2]! - a[2]!));
+            if (out > nearest) [nearest, front] = [out, side * area > 0];
+          }
+          if (!front) backs++;
+        }
+        assert.ok(backs <= 5, `${kind}, level ${lod}, wheel ${part}: ${backs} of 500 rays meet the back of a face`);
+      }
+    }
+  }
+});
+
 test("optimizeAsset leaves a level of the set as it was modelled: part and finish to the byte, extras, no points of two finishes made one", async () => {
   const dir = mkdtempSync(join(tmpdir(), "vehicles-"));
   try {
