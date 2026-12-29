@@ -28,10 +28,10 @@ def mirror_z(v: V3) -> V3:
     return (v[0], v[1], -v[2])
 
 
-def lamp_material(lamp: Params) -> bpy.types.Material:
-    mat, colour = bpy.data.materials.new(LAMP), hex_to_linear(lamp["colour"])
-    compat.principled_bsdf(mat).inputs["Base Color"].default_value = (*colour, 1.0)
-    compat.set_emission(mat, colour, lamp["strength"])
+def lamp_material(name: str, colour: str, strength: float) -> bpy.types.Material:
+    mat = bpy.data.materials.new(name)
+    compat.principled_bsdf(mat).inputs["Base Color"].default_value = (*hex_to_linear(colour), 1.0)
+    compat.set_emission(mat, hex_to_linear(colour), strength)
     return mat
 
 
@@ -145,7 +145,7 @@ def gate_cabinet(p: Params, size: Size, level: int, flaps: int = 2) -> Solid:
     for low, high, tag in ((foot, gap, steel), (gap, y1, dark)):
         out.extend(prism(ring, "xzy", low, high, tag, caps=(False, False), tags=[None if i in drawn else tag for i in range(len(ring))]))
     inset = b["plinth_in"]
-    out.extend(prism(rounded(rect(inset - bx, bx - inset, inset - bz, bz - inset), b["corner"] - inset if fine else 0.0, n), "xzy", 0.0, foot, dark, caps=(False, False)))
+    out.extend(prism(rounded(rect(inset - bx, bx - inset, inset - bz, bz - inset), b["corner"] - inset, n), "xzy", 0.0, foot, dark, caps=(False, False)))
     wide = bx - b["corner"]
     lane = Drawing(rect(-wide, wide, foot, gap), steel)
     wall = flat((0.0, 0.0, bz), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0))
@@ -217,7 +217,7 @@ def gate_flap(name: str, p: Params, face_z: float, direction: int, level: int, m
 
 def gate_materials(p: Params) -> dict[str, bpy.types.Material]:
     mats = {token: make_material(token) for token in dict.fromkeys((p["material_body"], p["material_top"], p["material_pad"], p["material_flap"]))}
-    mats[LAMP] = lamp_material(p["lamp"])
+    mats[LAMP] = lamp_material(LAMP, **p["lamp"])
     return mats
 
 
@@ -632,7 +632,7 @@ def lift(prop_id: str, size: Size, p: Params, level: int = 0) -> None:
     parts["frame"].extend(rounded_box(-s.half, s.half, s.top, size[1], -s.half, s.half, 0.012 if fine else 0.0, steel))
     if fine:
         parts["car-body"] = lift_car(p, s.car, doors, panel)
-        parts["lamp"], mats[LAMP] = parts["frame"].only(LAMP), lamp_material(p["lamp"])
+        parts["lamp"], mats[LAMP] = parts["frame"].only(LAMP), lamp_material(LAMP, **p["lamp"])
         parts["frame"].faces = [face for face in parts["frame"].faces if face[1] != LAMP]
     else:
         parts["car-body"].extend(rounded_box(-s.car, s.car, high - 0.2 if level == 1 else 0.0, high, -s.car, s.car, 0.0, panel))

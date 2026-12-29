@@ -320,7 +320,7 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   `File:201701_Ticket_Barriers_at_Bang_Wa_Station.jpg`, `File:Newton_MRT_Station_ticket_barriers_20161203.jpg`; no maker's design, no sign or name.
 - **Levels drawn by Blender.** Gates, screen doors, lifts, ticket machine and train have all three from Blender (`scripts/blender/props.py` `OWN_LEVELS`): small parts go
   from one level to the next, outline and nodes that move stay, and `make optimize` simplifies nothing. What stands in or out at LOD0 is painted on at
-  LOD1, as reader and windows of a gate, display and call panel of a lift. Gate 1,186 / 124 / 92 triangles, wide gate 2,480 / 244 / 184,
+  LOD1, as reader and windows of a gate, display and call panel of a lift. Gate 1,186 / 132 / 100 triangles, wide gate 2,480 / 260 / 200,
   screen door bay 1,184 / 226 / 130, lift 3,704 / 232 / 148, street lift 2,704 / 200 / 138, ticket machine 3,180 / 898 / 362.
 - **Look of a lift**: posts in the corners, bars across the glass (at hand height, at the head of the doors, between the floors about every 1.3 m),
   a plinth, a band in front of the upper floor, a cap; round each pair of doors a steel portal with a display and a call panel;
