@@ -345,7 +345,7 @@ brand, no badge and no copy of one maker's model. `tests/vehicles.test.ts` check
 - **Levels.** Each level is modelled anew, `make optimize` only packs it: at most 12,000, 2,500 and 399 triangles a kind
   (`config/budget.yaml` `vehicle_triangles`, `vehicle_bytes`), the same size to 2 cm. Level 0 is meant for the nearest 25 m: only there
   is something behind the glass (lining, seats, a driver). On level 2 a lamp is one area of its finish in the mean colour of the whole
-  lamp, and the text is one dim bar.
+  lamp (a large indicator in a headlamp stays apart), and the text is one dim bar.
 - **Attributes**, the same in every file: `POSITION`, `NORMAL` (from the formula of the body, so that the paint mirrors without dents),
   `COLOR_0` (linear) and `_PART`, two unsigned bytes `[part, finish]`. The positions are quantised: the node of a kind has a scale and a
   translation, which a viewer that draws many of them has to apply to the points. The optimizer changes the order of the triangles.

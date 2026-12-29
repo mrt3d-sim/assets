@@ -411,7 +411,7 @@ sedan: # the taxi
       https://commons.wikimedia.org/wiki/File:ViosLimoNCP150BBG.JPG
       https://commons.wikimedia.org/wiki/File:ViosLimoNCP150PIM.jpg
     value:
-      level: [{round: 26}, {}, {tol: 0.024}]
+      level: [{round: 26}, {}, {tol: 0.025}]
       outline:
         [[2.04, -0.04, 0.20, 0.24], [2.10, 0.05, 0.20, 0.24], [2.155, 0.145, 0.20, 0.24], [2.193, 0.245, 0.20, 0.24], [2.209, 0.35, 0.20, 0.24],
          [2.213, 0.46, 0.20, 0.24], [2.206, 0.58, 0.21, 0.24], [2.188, 0.685, 0.22, 0.21], [2.150, 0.770, 0.20, 0.16], [2.055, 0.828, 0.14, 0.12],
@@ -644,7 +644,7 @@ bus: # city bus with a high floor
       https://commons.wikimedia.org/wiki/File:TJ_1626.jpg
       https://commons.wikimedia.org/wiki/File:MYS-18156_Mayasari_Bakti_Transjakarta_Cityline_2_Laksana.jpg
     value:
-      level: [{tol: 0.0024, longest: 1.6, grid: 0.72, shine: 0.035}, {tol: 0.008, longest: 3.0, grid: 2.0}, {tol: 0.08, longest: 12.0, grid: 9.0}]
+      level: [{tol: 0.0024, longest: 1.6, grid: 0.72, shine: 0.035}, {tol: 0.008, longest: 3.0, grid: 2.0}, {tol: 0.1, longest: 12.0, grid: 9.0}]
       outline:
         [[5.86, 0.06, 0.055, 0.30], [5.905, 0.17, 0.055, 0.30], [5.945, 0.29, 0.055, 0.30], [5.975, 0.43, 0.055, 0.30], [5.992, 0.62, 0.055, 0.30],
          [5.998, 0.85, 0.055, 0.30], [5.995, 1.10, 0.055, 0.30], [5.983, 1.40, 0.055, 0.30], [5.962, 1.75, 0.055, 0.30], [5.935, 2.10, 0.055, 0.29],
