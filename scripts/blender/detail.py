@@ -79,29 +79,31 @@ class Solid:
 
 
 def add_solid(name: str, solid: Solid, mats: dict[str, bpy.types.Material], parent: bpy.types.Object, colours: dict[str, V3] | None = None) -> bpy.types.Object:
-    """One mesh: a primitive for each tag, or with `colours` one primitive (the only material in `mats`) with COLOR_0 by tag."""
+    """One mesh: a primitive for each material. With `colours` it has COLOR_0 by tag, and a tag without a material of its own takes the first one."""
     points: dict[V3, int] = {}
     faces, slots, normals = [], [], []
-    tokens = list(dict.fromkeys(tag for _, tag in solid.faces))
+    first = next(iter(mats))
+    owner = {tag: tag if tag in mats or not colours else first for _, tag in solid.faces}
+    tokens = list(dict.fromkeys(owner.values()))
     for corners, tag in solid.faces:
         faces.append(tuple(points.setdefault(to_blender(p), len(points)) for p, _ in corners))
-        slots.append(0 if colours else tokens.index(tag))
+        slots.append(tokens.index(owner[tag]))
         normals.extend(to_blender(unit(n)) for _, n in corners)  # type: ignore[arg-type]
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata(list(points), [], faces)
     if len(mesh.polygons) != len(faces):
         raise RuntimeError(f"{name}: {len(faces) - len(mesh.polygons)} faces lost")
-    for token in [next(iter(mats))] if colours else tokens:
+    for token in tokens:
         mesh.materials.append(mats[token])
     mesh.polygons.foreach_set("material_index", slots)
     if colours:
         layer = mesh.color_attributes.new(name="Color", type="FLOAT_COLOR", domain="CORNER")
-        layer.data.foreach_set("color", [c for corners, tag in solid.faces for _ in corners for c in (*colours[tag], 1.0)])
+        layer.data.foreach_set("color", [c for corners, tag in solid.faces for _ in corners for c in (*colours.get(tag, (1.0, 1.0, 1.0)), 1.0)])
     mesh.shade_smooth()
     mesh.normals_split_custom_set(normals)
     mesh.update()
     obj = link(bpy.data.objects.new(name, mesh), parent)
-    obj["materialToken"] = next(iter(mats)) if colours else tokens[0]
+    obj["materialToken"] = tokens[0]
     return obj
 
 

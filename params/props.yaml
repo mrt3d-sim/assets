@@ -539,9 +539,31 @@ props:
       value: 0.02
       unit: m
       assumption: "laminated safety glass"
-    smooth_angle_deg:
-      value: 30
-      assumption: "flat-shaded boxes: every 90 deg edge stays sharp"
+    # What one sees from near, by eye from the photos that docs/specification.md names.
+    kick_plate:
+      value: 0.23
+      unit: m
+      assumption: "steel at the foot of a leaf and of the fixed glass (photos)"
+    edge:
+      value: 0.006
+      unit: m
+      assumption: "round edges of posts, jambs, leaves and header"
+    seal:
+      value: 0.012
+      unit: m
+      assumption: "rubber between a steel frame and its glass, which lies set in"
+    printed:
+      value: 0.03
+      unit: m
+      assumption: "black edge of the glass, from its steel frame on; the rubber is part of it"
+    leaf_rubber:
+      value: 0.012
+      unit: m
+      assumption: "rubber along the edge where the two leaves meet, half of it on each"
+    header_joints:
+      value: [-1.2, 1.2]
+      unit: m
+      assumption: "joints between the cover plates of the header, from the middle of the bay"
   ticket-gate:
     # One flap-gate cabinet (not a lane), alike on both lane faces: steel body and hood, dark console with the yellow
     # reader field at the entry end (-X; the passenger walks towards +X), and two bi-parting

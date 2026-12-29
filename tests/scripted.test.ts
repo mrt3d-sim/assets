@@ -25,7 +25,7 @@ const shell = loadSourced(join(root, "params/shell.yaml")).plain as {
 };
 
 // Blender draws all three levels of these (scripts/blender/props.py OWN_LEVELS).
-const OWN_LEVELS = ["ticket-gate", "ticket-gate-wide", "ratangga-middle", "ratangga-head"];
+const OWN_LEVELS = ["psd-panel", "ticket-gate", "ticket-gate-wide", "ratangga-middle", "ratangga-head"];
 const IDS = ["sign-frame", "psd-panel", "ticket-gate", "ticket-gate-wide", "escalator", "escalator-concourse", "lift", "lift-street", "platform-bench", "ratangga-middle", "ratangga-head"];
 
 type Doc = { ratangga?: Record<string, unknown>; props: Record<string, Record<string, unknown>> };
@@ -167,6 +167,10 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
     [set("psd-panel", "leaf_offset", 0.015), /psd-panel: leaf band \(leaf_offset - leaf_depth \/ 2\) must clear the fixed glass plane/],
     [set("psd-panel", "door_opening", 2.45), /psd-panel: an open leaf \(door_opening 2\.45\) must stay inside the posts/],
     [set("psd-panel", "material_glass", "glass"), /psd-panel: material_glass must be a mat\.\* token/],
+    [set("psd-panel", "kick_plate", 2), /psd-panel: leaf height 2\.07 \(budget height - sill - header\) must leave glass over the kick_plate/],
+    [set("psd-panel", "seal", 0.03), /psd-panel: seal must be < printed/],
+    [set("psd-panel", "edge", 0.02), /psd-panel: edge 0\.02 must leave flat faces on leaves and jambs/],
+    [set("psd-panel", "header_joints", [2.45]), /psd-panel: header_joints must be places between the posts/],
     [() => {}, /psd-panel: budget width 5 must equal params\/shell\.yaml psd\.door_pitch 4\.5/, (s) => ((s.psd?.door_pitch as Record<string, unknown>).value = 4.5)],
     [() => {}, /psd-panel: budget height 2\.4 must equal params\/shell\.yaml psd\.height 2\.6/, (s) => ((s.psd?.height as Record<string, unknown>).value = 2.6)],
     [(d) => delete d.props["ticket-gate"]?.front, /ticket-gate: front missing/],
@@ -314,16 +318,24 @@ function boxOf(verts: [number, number, number][]): Box {
 
 const overlaps = (a: Box, b: Box, tol = 1e-4): boolean => [0, 1, 2].every((i) => a.min[i]! < b.max[i]! - tol && b.min[i]! < a.max[i]! - tol);
 
-// I-3: each leaf, swept along its slide path (extras slideDistance), overlaps no jamb, fixed glass or frame
-// part; the frame (posts, sill, header) is checked as the opening the sweep must stay inside.
+// The box of each triangle of a mesh node, in the prop frame.
+function triangleBoxes(doc: Document, name: string): Box[] {
+  const verts = nodeVerts(doc, name);
+  let next = 0;
+  return doc.getRoot().listNodes().find((n) => n.getName() === name)!.getMesh()!.listPrimitives().flatMap((prim) => {
+    const [index, first] = [prim.getIndices()!, next];
+    next += prim.getAttribute("POSITION")!.getCount();
+    return Array.from({ length: index.getCount() / 3 }, (_, t) => boxOf([0, 1, 2].map((k) => verts[first + index.getScalar(3 * t + k)]!)));
+  });
+}
+
+// I-3: each leaf, swept along its slide path (extras slideDistance), meets no triangle of what stands still, and stays
+// between the posts, the sill and the header.
 function assertLeavesSlideClear(doc: Document): void {
   const p = loadScriptedProps(root).props["psd-panel"] as Record<string, number>;
   const [sx, sy] = budget.props["psd-panel"]?.size ?? [0, 0, 0];
-  const jambs = nodeVerts(doc, "psd-panel-frame").filter(([x]) => Math.abs(x) < sx / 2 - p.post_width! - 1e-4);
-  assert.ok(jambs.length > 0, "the frame holds the jambs");
-  const halfJambs = [jambs.filter(([x]) => x < 0), jambs.filter(([x]) => x > 0)].map(boxOf);
-  const fixed = nodeVerts(doc, "psd-panel-fixed-glass");
-  const halfFixed = [fixed.filter(([x]) => x < 0), fixed.filter(([x]) => x > 0)].map(boxOf);
+  const still = ["frame", "header-strip", "fixed-glass"].flatMap((name) => triangleBoxes(doc, `psd-panel-${name}`));
+  for (const s of [-1, 1]) assert.ok(still.some((b) => [b.min, b.max].every(([x]) => Math.abs(x! - s * p.door_opening! / 2) < 1e-4) && b.max[1]! - b.min[1]! > 2), "the frame holds the jambs");
   for (const side of ["left", "right"]) {
     const node = doc.getRoot().listNodes().find((n) => n.getName() === `psd-panel-leaf-${side}`);
     const extras = node?.getExtras() as { slideAxis?: string; slideDistance?: number };
@@ -332,14 +344,14 @@ function assertLeavesSlideClear(doc: Document): void {
     const leaf = boxOf([...nodeVerts(doc, `psd-panel-leaf-${side}-frame`), ...nodeVerts(doc, `psd-panel-leaf-${side}-glass`)]);
     const dx = extras.slideDistance ?? 0;
     const sweep: Box = { min: [Math.min(leaf.min[0]!, leaf.min[0]! + dx), leaf.min[1]!, leaf.min[2]!], max: [Math.max(leaf.max[0]!, leaf.max[0]! + dx), leaf.max[1]!, leaf.max[2]!] };
-    for (const b of [...halfJambs, ...halfFixed]) assert.ok(!overlaps(sweep, b), `${side} leaf sweep hits ${JSON.stringify(b)}`);
+    for (const b of still) assert.ok(!overlaps(sweep, b), `${side} leaf sweep hits ${JSON.stringify(b)}`);
     assert.ok(sweep.min[0]! >= -(sx / 2 - p.post_width!) - 1e-4 && sweep.max[0]! <= sx / 2 - p.post_width! + 1e-4, `${side}: inside the posts`);
     assert.ok(sweep.min[1]! >= p.sill_height! - 1e-4 && sweep.max[1]! <= sy - p.header_height! + 1e-4, `${side}: between sill and header`);
   }
 }
 
 // Steel that lies flat mirrors the light panels of the viewer's surroundings as a white strip. So the top of the sill is darker, and only its top: on its front
-// the darker steel is a black band. The leaves and the panes have nothing that lies at their foot. `tol` in metres: the finished files are quantised.
+// the darker steel is a black band. The leaves and the panes have nothing light that lies at their foot (rubber may: it is black). `tol` in metres: the finished files are quantised.
 function assertDoorFeet(doc: Document, tol: number): void {
   const p = loadScriptedProps(root).props["psd-panel"] as Record<string, number>;
   const [sx, , sz] = budget.props["psd-panel"]?.size ?? [0, 0, 0];
@@ -357,7 +369,10 @@ function assertDoorFeet(doc: Document, tol: number): void {
   for (const [is, wanted] of [[min, [-inner, p.sill_height!, -sz / 2]], [max, [inner, p.sill_height!, sz / 2]]] as const) is.forEach((v, i) => assert.ok(Math.abs(v - wanted[i]!) <= tol, `sill ${is} is not ${wanted}`));
 
   for (const name of ["fixed-glass", "leaf-left-glass", "leaf-right-glass", "leaf-left-frame", "leaf-right-frame"]) {
-    const lies = parts(`psd-panel-${name}`).map((prim) => prim.getAttribute("NORMAL")!).flatMap((normal) => Array.from({ length: normal.getCount() }, (_, i) => normal.getElement(i, [0, 0, 0])[1]!));
+    const lies = parts(`psd-panel-${name}`).flatMap((prim) => {
+      const [normal, colour] = [prim.getAttribute("NORMAL")!, prim.getAttribute("COLOR_0")];
+      return Array.from({ length: normal.getCount() }, (_, i) => (colour && colour.getElement(i, [])[0]! < 0.1 ? 0 : normal.getElement(i, [0, 0, 0])[1]!));
+    });
     const low = nodeVerts(doc, `psd-panel-${name}`).filter(([, y], i) => y < 1 && (name.endsWith("glass") ? Math.abs(lies[i]!) : lies[i]!) > 0.99);
     assert.equal(low.length, 0, `${name}: a lying face at the foot shows through the glass as a white line`);
   }

@@ -125,8 +125,8 @@ props:
       assumption: "two 0.3 m ticket-gate cabinets across a 0.9 m accessible lane (params/props.yaml ticket-gate-wide), 2.0 m long (the longer leaf housing of a wide gate; also keeps X the unambiguous longest side); not an MRT figure"
   psd-panel:
     faces:
-      value: 10000
-      assumption: "face budget from ../platform/docs/research/3d-tooling.md (scripted budget assumption)"
+      value: 1500
+      assumption: "limit of the finest level, owner order of batch A10: the viewer draws the bay 48 times"
     size:
       value: [5.0, 2.4, 0.2]
       unit: m

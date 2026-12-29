@@ -318,8 +318,9 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   are nodes that LOD0 alone has; the others are in every level. Proportions by eye from photos of several makers' gates on Wikimedia Commons:
   `File:MRT_Jakarta_ticket_gates.jpg`, `File:Gerbang_modul_kartu_kredit_dan_allride_charm.jpg`, `File:Faregates_at_BRT_Sunway_Lagoon.jpg`,
   `File:201701_Ticket_Barriers_at_Bang_Wa_Station.jpg`, `File:Newton_MRT_Station_ticket_barriers_20161203.jpg`; no maker's design, no sign or name.
-- **Levels drawn by Blender.** The gates and the train have all three from Blender (`scripts/blender/props.py` `OWN_LEVELS`): small parts go
-  from one level to the next, outline and nodes that move stay, and `make optimize` simplifies nothing. Gate 1,118 / 112 / 92 triangles, wide gate 2,464 / 224 / 184.
+- **Levels drawn by Blender.** Gates, screen doors and train have all three from Blender (`scripts/blender/props.py` `OWN_LEVELS`): small parts go
+  from one level to the next, outline and nodes that move stay, and `make optimize` simplifies nothing. Gate 1,118 / 112 / 92 triangles, wide gate 2,464 / 224 / 184,
+  screen door bay 878 / 226 / 130.
 - **lift** (LFT-1, [2.0, 11.0, 2.0] m): glazed shaft = the LFT-1 void footprint, from the platform floor to
   `shaft_head` 3.0 m above the concourse floor (0.1 m below the hall's ceiling). Closed landing doors on the front
   (+Z) at y 0 and 8.0 (`lift-doors`), and with `doors: both` at the facility on the back too, as LFT-1 has them. The car is node `lift-car` with extras `travelAxis: "y"` and
@@ -336,8 +337,13 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   door_opening / 2): translating a leaf by it opens it. Leaves run in front of the jambs and the fixed glass, so
   they slide without touching any part. The jambs belong to `psd-panel-frame`. Steel that lies flat
   mirrors the light panels of the viewer's surroundings as a white strip, so the top of the sill is matt and darker
-  (`mat.psd-sill`, a second primitive of the frame; its front keeps the steel of the posts), the rail at the foot of a
-  leaf is a channel, open at its top, and no pane has an underside.
+  (`mat.psd-sill`, a second primitive of the frame; its front keeps the steel of the posts), nothing but black rubber lies at the foot of
+  a leaf or a pane, and no pane has an underside. Leaves and fixed glass are steel frames with a kick plate, the glass set in behind black
+  rubber and printed black along its edge; the leaves have a lock, a grip and rubber where they meet, the header has joints and a slot under it. What is
+  dark and stands still is part of `psd-panel-header-strip`; on the leaves it is COLOR_0 on `mat.stainless`, so the bay keeps its 8
+  primitives (the viewer draws it 48 times). Proportions by eye from photos on Wikimedia Commons: `File:Jakarta_MRT_Setiabudi_Station_Platform.jpg`,
+  `File:Jakarta_MRT_Bendungan_Hilir_Station_Platform.jpg`, `File:KLIA_ERL_Station_PSD_(211128)_01.jpg`, `File:Platform_level_Bang_Phai_Station.jpg` and
+  `File:Mockup_of_platform_screen_doors_inside_Metro_Academy_during_Metro_Trains_Open_Day_April_2023,_Kensington.jpg`.
 - Scripted props never use Permissive simplification (`config/optimize.yaml` `scriptedPermissiveLods: []`), and
   `make budget` checks their LOD1/LOD2 size too, within `scripted_lod_tolerance_m` (5 mm). What this page says of the escalators
   holds on every LOD; only points of the round bends and ends are left out on LOD1/LOD2 (`tests/scripted.test.ts`).

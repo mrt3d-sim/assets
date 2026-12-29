@@ -27,9 +27,9 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import compat  # noqa: E402
 import ratangga  # noqa: E402
-from fittings import ticket_gate, ticket_gate_wide  # noqa: E402
+from fittings import psd_panel, ticket_gate, ticket_gate_wide  # noqa: E402
 from ratangga_nose import ratangga_nose  # noqa: E402
-from common import MATERIALS, MeshData, add_mesh_object, box, hex_to_linear, link, make_material, run_main, slab, to_blender  # noqa: E402
+from common import MATERIALS, MeshData, add_mesh_object, box, hex_to_linear, link, make_material, run_main, to_blender  # noqa: E402
 
 Size = tuple[float, float, float]
 Params = dict[str, Any]
@@ -87,70 +87,6 @@ def mesh_part(
     obj = add_mesh_object(name, data, [token], mats, parent)
     finish(obj, bevel_width, bevel_segments, smooth_angle_deg)
     return obj
-
-
-def open_at(y: float, data: MeshData) -> MeshData:
-    """`data` without the faces that lie at the height y."""
-    kept = [i for i, face in enumerate(data.faces) if any(abs(data.verts[v][1] - y) > 1e-9 for v in face)]
-    return MeshData(data.verts, [data.faces[i] for i in kept], [data.slots[i] for i in kept])
-
-
-def psd_panel(prop_id: str, size: Size, p: Params) -> None:
-    """One platform-screen-door bay, front (+Z) = platform side: end posts, matt sill, header with a dark strip
-    set into its front, fixed side glass behind the bay centre plane and two closed sliding leaves in front
-    of it. Each leaf is its own node with extras slideAxis / slideDistance (open = translate by it); the
-    jambs stop behind the leaf plane, so a leaf slides over the jamb and the fixed glass without touching.
-    The rail at the foot of a leaf is a channel, open at its top, and no pane has an underside: whatever lies there shows
-    through the glass as a white line."""
-    sx, sy, sz = size
-    hx, hz = sx / 2, sz / 2
-    angle = p["smooth_angle_deg"]
-    door_top = sy - p["header_height"]
-    half_door = p["door_opening"] / 2
-    jamb_out = half_door + p["jamb_width"]
-    inner = hx - p["post_width"]
-    mats: dict[str, bpy.types.Material] = {}
-    root = link(bpy.data.objects.new(prop_id, None))
-
-    s, d = p["leaf_stile"], p["leaf_depth"] / 2
-    z0, z1 = p["leaf_offset"] - d, p["leaf_offset"] + d
-    frame = MeshData()
-    for sign in (-1, 1):
-        frame.extend(box(*sorted((sign * hx, sign * inner)), 0.0, sy, -hz, hz))
-        frame.extend(box(*sorted((sign * half_door, sign * jamb_out)), p["sill_height"], door_top, -hz, z0))
-    frame.extend(box(-inner, inner, door_top, sy, -hz, hz - p["header_strip_depth"]))
-    # The lying face only: on one that stands, the darker steel is half as light as the posts.
-    frame.extend(slab((-inner, inner, -hz, hz), 0.0, p["sill_height"], inlays=[(-inner, inner, -hz, hz)]), None)
-    mats[p["material_frame"]] = make_material(p["material_frame"])
-    mats["mat.psd-sill"] = make_material(p["material_frame"], "mat.psd-sill")
-    steel = compat.principled_bsdf(mats["mat.psd-sill"]).inputs
-    steel["Roughness"].default_value = p["sill_roughness"]
-    steel["Base Color"].default_value = (*(p["sill_tone"] * c for c in steel["Base Color"].default_value[:3]), 1.0)
-    finish(add_mesh_object(f"{prop_id}-frame", frame, [p["material_frame"], "mat.psd-sill"], mats, root), 0.0, 0, angle)
-
-    strip_y0 = door_top + (p["header_height"] - p["header_strip_height"]) / 2
-    strip = box(-inner, inner, strip_y0, strip_y0 + p["header_strip_height"], hz - p["header_strip_depth"], hz)
-    mesh_part(f"{prop_id}-header-strip", strip, p["material_header_strip"], mats, root, angle)
-
-    g = p["glass_thickness"] / 2
-    fixed = MeshData()
-    for sign in (-1, 1):
-        fixed.extend(open_at(p["sill_height"], box(*sorted((sign * jamb_out, sign * inner)), p["sill_height"], door_top, -p["leaf_offset"] - g, -p["leaf_offset"] + g)))
-    mesh_part(f"{prop_id}-fixed-glass", fixed, p["material_glass"], mats, root, angle)
-
-    y0, y1 = p["sill_height"], door_top
-    for side, sign, (x0, x1) in (("left", -1, (-half_door, 0.0)), ("right", 1, (0.0, half_door))):
-        leaf = link(bpy.data.objects.new(f"{prop_id}-leaf-{side}", None), root)
-        leaf["slideAxis"] = "x"
-        leaf["slideDistance"] = sign * half_door
-        stiles = MeshData()
-        stiles.extend(box(x0, x0 + s, y0, y1, z0, z1))
-        stiles.extend(box(x1 - s, x1, y0, y1, z0, z1))
-        stiles.extend(open_at(y0 + s, box(x0 + s, x1 - s, y0, y0 + s, z0, z1)))
-        stiles.extend(box(x0 + s, x1 - s, y1 - s, y1, z0, z1))
-        mesh_part(f"{prop_id}-leaf-{side}-frame", stiles, p["material_frame"], mats, leaf, angle)
-        pane = open_at(y0 + s, box(x0 + s, x1 - s, y0 + s, y1 - s, p["leaf_offset"] - g, p["leaf_offset"] + g))
-        mesh_part(f"{prop_id}-leaf-{side}-glass", pane, p["material_glass"], mats, leaf, angle)
 
 
 def profile_prism(xs: list[float], bottom: Callable[[float], float], top: Callable[[float], float], z0: float, z1: float) -> MeshData:
@@ -594,7 +530,7 @@ def ratangga_head(prop_id: str, size: Size, p: Params, parts: dict[str, Any]) ->
 
 
 # These draw each of their three levels themselves (their last argument); scripts/optimize.ts simplifies the others.
-OWN_LEVELS = ("ticket-gate", "ticket-gate-wide", "ratangga-middle", "ratangga-head")
+OWN_LEVELS = ("psd-panel", "ticket-gate", "ticket-gate-wide", "ratangga-middle", "ratangga-head")
 
 BUILDERS: dict[str, Callable[..., None]] = {
     "sign-frame": sign_frame,
