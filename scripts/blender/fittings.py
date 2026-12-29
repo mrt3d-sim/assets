@@ -86,7 +86,9 @@ def gate_cabinet(p: Params, size: Size, level: int) -> Solid:
     ends = list(zip(outline, [*outline[1:], outline[0]]))
     slope = max(range(len(ends)), key=lambda i: abs(ends[i][1][0][1] - ends[i][0][0][1]) * (ends[i][1][0][0] < ends[i][0][0][0] - 0.1))
     seams = [any(abs((e[0][0][0] + e[1][0][0]) / 2 - x) < 1e-6 for x in lines) for e in ends]
-    out.extend(prism(outline, "xyz", -hz, hz, steel, r if fine else 0.0, (None, None) if fine else (True, True), tags=[None if i == slope else dark if seams[i] else steel for i in range(len(ends))]))
+    # Dark below: from above, light steel there shows as a row of white dots.
+    below = [e[0][0][1] + e[1][0][1] < 2 * q["bottom"] + 1e-6 for e in ends]
+    out.extend(prism(outline, "xyz", -hz, hz, steel, r if fine else 0.0, (None, None) if fine else (True, True), tags=[None if i == slope else dark if seams[i] or below[i] else steel for i in range(len(ends))]))
     if fine:
         side = Drawing(places([((e[0] - r * n[0], e[1] - r * n[1]), n) for e, n in outline]), steel)
         for x in lines:
@@ -105,11 +107,14 @@ def gate_cabinet(p: Params, size: Size, level: int) -> Solid:
     half_field = c["field"][2] / 2
     field = rect(long - c["field"][1], long - c["field"][0], -half_field, half_field)
     screen = rect(long - c["screen"][1], long - c["screen"][0], -half_field, half_field)
+    reader = rect(long - c["reader"][1], long - c["reader"][0], -c["reader"][2] / 2, c["reader"][2] / 2)
     if not fine:
-        plate = Drawing(well, dark)
+        plate, top = Drawing(well, dark), Drawing(field, yellow)
         plate.hole(field)
         plate.lay(face, out)
-        Drawing(field, yellow).lay(face, out)
+        if level == 1:
+            top.paint(reader, dark)
+        top.lay(face, out)
     else:
         deep = c["depth"]
         plate = Drawing(rim(face, well, 0.003, deep, steel, out), dark)
@@ -120,7 +125,7 @@ def gate_cabinet(p: Params, size: Size, level: int) -> Solid:
         pane(face, screen, 0.005, 0.002, steel, dark, out, sink=deep, paints=[(rect(screen[0][0] + 0.022, screen[2][0] - 0.022, 0.02 - half_field, half_field - 0.02), lamp)])
         up = 0.003
         top = Drawing(rim(face, field, 0.003, -up, yellow, out, deep), yellow)
-        reader = places(rounded(rect(long - c["reader"][1], long - c["reader"][0], -c["reader"][2] / 2, c["reader"][2] / 2), 0.012, 2))
+        reader = places(rounded(reader, 0.012, 2))
         top.hole(reader)
         top.lay(face, out, deep - up)
         pane(face, reader, 0.004, -0.004, dark, dark, out, sink=deep - up)
@@ -164,6 +169,8 @@ def gate_cabinet(p: Params, size: Size, level: int) -> Solid:
             sy = (w[1] + w[2]) / 2
             arrow = [(-0.012, sy - 0.055), (0.012, sy - 0.055), (0.012, sy + 0.005), (0.036, sy + 0.005), (0.0, sy + 0.055), (-0.036, sy + 0.005), (-0.012, sy + 0.005)]
             pane(surface, window, 0.004, 0.003, steel, dark, out, paints=[(arrow, lamp)] if sign < 0 else [])
+        elif level == 1:
+            end.paint(window, dark)
         end.lay(surface, out)
     out.extend(half)
     out.extend(half, turn=mirror_z)
@@ -332,7 +339,8 @@ def psd_panel(prop_id: str, size: Size, p: Params, level: int = 0) -> None:
     out, panes = Solid(), Solid()
 
     leaf_back = p["leaf_offset"] - p["leaf_depth"] / 2
-    post = prism(rounded(rect(inner, hx, -hz, hz), r), "xzy", 0.0, sy, steel, caps=(False, False))
+    # Sharp where the back of the header lies against it: a round edge there shows as a row of white dashes.
+    post = prism(rounded(rect(inner, hx, -hz, hz), [0.0, r, r, r]), "xzy", 0.0, sy, steel, caps=(False, False))
     if level < 2:
         # The jamb wears a brush where the leaf passes it.
         jamb = rounded(rect(half_door, jamb_out, -hz, leaf_back), r)
@@ -396,7 +404,7 @@ def psd_panel(prop_id: str, size: Size, p: Params, level: int = 0) -> None:
 
 # ---------- lifts ----------
 
-TONES = {DARK: (0.03, 0.03, 0.03), "rail": (0.2, 0.2, 0.2), "floor": (0.12, 0.12, 0.12)}
+TONES = {DARK: (0.03, 0.03, 0.03), "rail": (0.2, 0.2, 0.2), "floor": (0.12, 0.12, 0.12), "window": (0.1, 0.13, 0.16)}
 
 
 def quarter(n: int) -> Callable[[V3], V3]:
@@ -567,15 +575,18 @@ def plain_side(s: Shaft, p: Params, door: bool, level: int, steel: str, panel: s
     if not door:
         return out
     z, front, (x0, x1, low, high) = s.inner + p["door_depth"], s.half - p["portal"]["back"], p["door_window"]
+    (dx, dy), (px, py0, py1), middle, call = p["portal"]["display"], p["portal"]["panel"], (p["door_height"] + s.high) / 2, (s.door + s.jamb) / 2
     for y0 in (0.0, s.upper):
         for a, c, foot in ((-s.jamb, -s.door, 0.0), (s.door, s.jamb, 0.0), (-s.door, s.door, p["door_height"])):
             sheet(frame, a, c, y0 + foot, y0 + s.high, front, steel)
         # A little higher than the opening: nobody looks through over them.
         sheet(shut, -s.door, s.door, y0, y0 + p["door_height"] + 0.05, z, steel)
         for sign in (-1, 1):
-            sheet(shut, *sorted((sign * x0, sign * x1)), y0 + low, y0 + high, z + 0.004, DARK)
+            sheet(shut, *sorted((sign * x0, sign * x1)), y0 + low, y0 + high, z + 0.004, "window")
         if level == 1:
             sheet(shut, -0.005, 0.005, y0, y0 + p["door_height"], z + 0.004, DARK)
+            sheet(frame, -dx / 2, dx / 2, y0 + middle - dy / 2, y0 + middle + dy / 2, front + 0.004, DARK)
+            sheet(frame, call - px / 2, call + px / 2, y0 + py0, y0 + py1, front + 0.004, DARK)
             for x in (-s.door, s.door):
                 frame.face([((x, y, w), (-x / s.door, 0.0, 0.0)) for y, w in rect(y0, y0 + p["door_height"], z, front)], steel)
     sheet(out["car-door"], -s.door, s.door, 0.0, p["door_height"], s.car + p["car_door_depth"], steel)
