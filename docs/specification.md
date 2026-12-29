@@ -336,13 +336,21 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
 
 - **ratangga-middle** (scripted) and **ratangga-head** (composite) share one cross-section and one livery
   (`params/props.yaml` `ratangga`, `scripts/blender/ratangga.py`): 20 m long, 3.0 m wide, 3.7 m high above the
-  base y = 0 (rail top), flat sides up to the eave (3.2 m), quarter-ellipse roof curve, dark skirt block (bogies and
-  underfloor equipment, not modelled separately) below the body underside (0.8 m), car floor / door sill at 1.15 m.
-  Windows, window band and the blue stripe are flush cells of the side surface (the width stays 3.0 m
-  exactly); the doors are separate leaves (below). Livery colours are sampled from public Commons photos (unwrapped side of `File:Jakarta_MRT_train.jpg`,
+  base y = 0 (rail top), flat sides up to the eave (3.2 m), a flat arch for a roof (crown 3.56 m) with two air conditioners on it
+  that reach the 3.7 m, bogies with wheels, boxes and tanks under the floor (0.8 m, node `<car>-skirt`), car floor / door sill at 1.15 m.
+  The windows are panes 8 mm behind the skin with rubber round them, the panels are divided by 8 mm dark lines, and nothing stands out
+  farther than the 3.0 m, because the screen doors are 13 cm away; the doors are separate leaves (below). The side walls are flat, but their
+  normals lean a little (`wall_light`), so that they mirror the hall as a wall that bulges. Livery colours are sampled from public Commons photos (unwrapped side of `File:Jakarta_MRT_train.jpg`,
   cab front of `File:Jakarta_MRT_TS11_leaving_Haji_Nawi_Station.jpg`); never from an ad-wrapped side.
 - Front +Z = right-hand side in the direction of travel; the head car's cab nose points to +X; gangways at the
   coupled ends (both ends of ratangga-middle, -X of ratangga-head).
+- **The nose** (`scripts/blender/ratangga_nose.py`) is round in plan and in the side view; the driver's panes, the emergency door between them
+  and the display over it are set into a black mask, the lamps lie in two housings (white `livery.headlight`, emissive, and red `livery.taillight`,
+  not lit), the coupler in a pocket of the apron. Its proportions are the average of several makers' metro cars, by eye, from these photos on
+  Wikimedia Commons: `File:Jakarta_MRT_front_of_the_train.jpg`, `File:Ratangga_K_1_18_19.jpg`, `File:Ratangga_K_1_18_61.jpg`, `File:MRTset12.jpg`,
+  `File:MRTset6.jpg`, `File:Ratangga_MRT_Jakarta_(1).jpg`; no maker's design is copied and nothing was measured.
+- **Levels.** Blender draws all three levels of both cars itself (`scripts/blender/props.py` `OWN_LEVELS`), so `make optimize` takes no
+  triangle from them: `<id>.glb`, `<id>.lod1.glb`, `<id>.lod2.glb`. Every level has the same nodes, extras and materials.
 - **Door alignment.** Four double doors per side (1.3 m) at the pitch car length / 4 = 5.0 m, centred at
   x = -7.5, -2.5, 2.5, 7.5 m in the car frame. `scripts/lib/scripted.ts` asserts: pitch = `params/shell.yaml`
   `psd.door_pitch`; doors per side x `track.train_cars` = `psd.door_count_per_side` (4 x 6 = 24); door width <
@@ -361,8 +369,8 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   right = +Z, left = -Z, in every car's own frame (a car rotated 180° about Y swaps them in world terms). Open one
   side only, the one facing the platform: transform `sideNormal` by the car's world rotation and open the group
   whose world normal points at the platform. Both sides carry leaves; each leaf's inside face (seen from the
-  saloon) has the door window pane (`livery.glass`), the dark centre seam and stainless elsewhere, no stripe. Each leaf has one child mesh `<leaf>-panel` with ONE opaque primitive: material
-  `livery.door-leaf` (door finish, metallic 1, roughness 0.3) with the door, dark window, seam and stripe colours
+  saloon) has the door window pane (`livery.glass`), the dark centre seam and stainless elsewhere; there is no stripe on the leaves. Each leaf has one child mesh `<leaf>-panel` with ONE opaque primitive: material
+  `livery.door-leaf` (door finish, metallic 1, roughness 0.3) with the door, dark window and rubber colours
   as vertex colours (`COLOR_0`, linear); three.js `GLTFLoader` sets `vertexColors` from it. Draw calls: 16 more
   per car (one per leaf). The leading car's platform side is right or left depending on the travel direction (the
   trailing head car is rotated 180° about Y). The head car's last +X leaf slides 0.28 m past the nose joint,
@@ -387,8 +395,8 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   left edge is at +X), so a `CanvasTexture` with `flipY = false` (as for glTF textures) shows upright, unmirrored.
   Drive it with `material.map = material.emissiveMap = canvasTexture`, `material.emissive = white` (clone the
   material per side or per car to show different text). Triangles: about 5,200 per car (seats, poles, rails,
-  handles, lights, housings, end screens: 60 each); the screens are 8 triangles per side. lod0 totals: middle 8,640,
-  head 8,860.
+  handles, lights, housings, end screens: 60 each); the screens are 8 triangles per side. Totals of the three levels: middle 10,966, 6,058
+  and 4,154, head 13,618, 7,340 and 4,638.
 - **Stopping datum.** Cars are coupled end to end at their 20 m length (no coupler gap). A stopped six-car train
   has its car origins (prop root, x = 0 of each car) at PSD bay boundaries: with the 24 bays of one platform side
   centred on the PSD anchor (`PSD-1` / `PSD-2`, x = 0) and running from -60 to +60 m, car k (k = 0 the leading head
@@ -404,18 +412,18 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   `ratangga-head-nose`. The nose is the Tripo3D `raw/props/ratangga-head-nose.glb` when `nose: tripo` and the file
   exists, else the scripted nose (`nose: scripted` forces it). Either nose is rotated (Tripo3D: `rawFront` to +Z),
   scaled by ONE uniform scale (least squares of its rear-face width and height against the body's joint
-  cross-section; never per axis) and translated (rear face on the joint, lowest point on y = 0, rear face centred
-  on Z). The rear face is the slab of vertices within `joint_slab_ratio` (5%) of the nose length from its rear end.
+  cross-section; never per axis) and translated (rear face on the joint face of the body).
+  The rear face is the slab of vertices within `joint_slab_ratio` (4%) of the nose length from its rear end.
   The residuals at the joint must stay within `nose_fit_tolerance_m` (50 mm) and the composed length within
   `scale_tolerance` (0.5% of 20 m), else the build fails: width and height of the rear face, crown (step in the roof
   line) and roof (the roof curve: the worst half-width difference of both joint faces at `roof_probe_heights`,
-  eave 3.2 m, 3.45 m and 3.6 m). A Tripo3D nose's base-colour
+  eave 3.2 m, 3.35 m and 3.5 m). A Tripo3D nose's base-colour
   textures are repainted onto the livery by palette mapping (blue texels to the stripe or navy cab colour, silver
   mid tones rescaled to the body colour, dark glazing, bright lights and other hues such as the red destination
   display untouched).
 - `make budget` for the composite: body sub-node exact (±1 mm) at 18.5 x 3.7 x 3.0 m, overall length 20 m ±0.5%,
   height and width ±50 mm, X/Z centre within the same tolerances (the body stays fixed, so a slightly long nose
-  shifts the centre), nose within 20,000 triangles, whole car within 50,000; LOD1/LOD2 the overall rule. The
+  shifts the centre), a Tripo3D nose within 20,000 triangles, whole car within 14,000; LOD1/LOD2 the overall rule. The
   composite never uses Permissive simplification (like scripted props).
 
 `scripts/optimize.ts` applies this to raw Tripo3D output: it rotates about Y so `rawFront` faces +Z, applies

@@ -27,7 +27,7 @@ ratangga:
   body_bottom:
     value: 0.8
     unit: m
-    assumption: "underside of the car body above rail; below it the skirt block stands for bogies and underfloor equipment (not modelled separately)"
+    assumption: "underside of the car body above rail; below it are the bogies and what hangs under the floor"
   floor_height:
     value: 1.15
     unit: m
@@ -36,13 +36,42 @@ ratangga:
     value: 3.2
     unit: m
     assumption: "top of the flat side wall where the roof curve starts; roof rise 0.5 m to the 3.7 m apex"
-  roof_segments:
-    value: 8
-    assumption: "segments of the quarter-ellipse roof curve per side; smooth at viewing distance"
-  skirt_inset:
-    value: 0.25
+  roof_crown:
+    value: 3.56
     unit: m
-    assumption: "skirt block (bogies, underfloor equipment) set in from the body side on each side"
+    assumption: "top of the bare roof; the roof units on it reach the 3.7 m of the car (photos: the roof is a flat arch with units 0.1 to 0.2 m high on it)"
+  edge_radius:
+    value: 0.03
+    unit: m
+    assumption: "round lower edge of the side wall and round edge of the end wall"
+  wall_light:
+    value: [-0.05, 0.09]
+    assumption: "the side walls are flat, their light is that of a wall that bulges a little: how far it leans up at the lower edge and at the eave; rendering choice"
+  # Lines and set-in parts, the same on the body and on the nose.
+  seam_width:
+    value: 0.008
+    unit: m
+    assumption: "gap between two panels of the skin with a dark bottom; 5 to 10 mm on the photos of stainless cars, by eye"
+  set_in:
+    value: 0.008
+    unit: m
+    assumption: "windows and doors lie 8 mm behind the skin (owner order of batch A10)"
+  seal_width:
+    value: 0.014
+    unit: m
+    assumption: "black rubber round a window, seen from the front"
+  cantrail_seam:
+    value: 3.1
+    unit: m
+    assumption: "line between the side wall and the roof's edge over the doors, above rail"
+  gutter:
+    value: 0.014
+    unit: m
+    assumption: "dark gap under the edge of the roof"
+  sill_seam:
+    value: 0.93
+    unit: m
+    assumption: "line between the side wall and the sole bar under it, above rail (photos: a line just above the lower edge)"
   # Doors and windows (photo: four door pairs per side, dark window band across windows and door windows,
   # thin blue stripe directly below it).
   doors_per_side:
@@ -68,6 +97,21 @@ ratangga:
     value: 0.03
     unit: m
     assumption: "door leaf thickness; unpublished"
+  door_seal:
+    value: 0.02
+    unit: m
+    assumption: "rubber round the doorway, from the wall in to the leaves"
+  door_frame:
+    value: 0.06
+    unit: m
+    assumption: "bare steel beside the doorway before the window band and the stripe begin (photos)"
+  door_corner:
+    value: 0.05
+    unit: m
+    assumption: "round upper corners of the doorway (photos)"
+  leaf:
+    value: { lip: 0.022, stile_closing: 0.075, stile: 0.13, corner: 0.06, set_in: 0.004, window_over: 0.06 }
+    assumption: "door leaf: rubber on the closing edge, steel beside the window on that edge and on the other one, round corners of the window, how far it lies in, how far it reaches over the windows of the wall; photo proportions"
   vestibule_inset:
     value: 0.08
     unit: m
@@ -96,6 +140,33 @@ ratangga:
     value: 0.35
     unit: m
     assumption: "window pane set in from each door edge and car end; piers shorter than twice this get no pane"
+  window_post:
+    value: 0.1
+    unit: m
+    assumption: "post between the two panes of a long window"
+  window_longest:
+    value: 2.0
+    unit: m
+    assumption: "a longer window is two panes"
+  window_corner:
+    value: 0.07
+    unit: m
+    assumption: "round corners of the windows (photos)"
+  side_plates:
+    value: [[0.0, 2.94, 0.7, 0.14], [6.55, 2.94, 0.1, 0.16], [-3.45, 2.94, 0.1, 0.16], [3.45, 1.55, 0.09, 0.13], [-6.55, 1.55, 0.09, 0.13]]
+    assumption: "small parts let into the side: a destination display, lamps, covers of the outer door handles: [middle along the car, height, width, height of the part]; photo proportions, blank"
+  roof_units:
+    value: { at: [-4.6, 4.2], length: 3.6, width: 1.9, bottom: 3.48, top: 3.7, end_slope: 0.45, side_slope: 0.07, corner: 0.12, fan_radius: 0.4, duct: [0.1, 0.03], duct_from_middle: 1.12 }
+    assumption: "two air conditioners on the roof with sloping ends, louvres and fans, and a cable duct along each side; photo proportions, no maker's design"
+  bogie:
+    value: { from_middle: 6.9, wheelbase: 2.2, wheel_radius: 0.43, gauge: 1.067, tread: 0.125, tyre: 0.07, hub: 0.12, frame_in: 0.78, frame_out: 0.94, spring: 0.92 }
+    assumption: "bogies of a 20 m metro car on 1067 mm track: wheels of 860 mm, 2.2 m between the axles; frame, axle boxes and air springs by eye"
+  under_boxes:
+    value: [[-4.9, -3.2, 0.36, 0.3, 1.27], [-2.9, -2.1, 0.5, 0.55, 1.2], [-1.8, 0.5, 0.32, 0.25, 1.3], [0.8, 1.5, 0.46, 0.5, 1.22], [3.4, 5.0, 0.4, 0.3, 1.28], [-5.0, -3.9, 0.42, -1.25, -0.3], [-3.6, -1.4, 0.34, -1.3, -0.25], [1.1, 2.0, 0.5, -1.2, -0.5], [2.3, 4.9, 0.36, -1.28, -0.3]]
+    assumption: "equipment under the floor: [from, to along the car, lower edge above the rail, from, to across]; by eye"
+  under_tanks:
+    value: [[1.8, 3.1, 0.56, 0.95, 0.17], [-1.1, 0.8, 0.54, -0.98, 0.18]]
+    assumption: "air tanks: [from, to along the car, height of the axis, across, radius]; by eye"
   gangway_depth:
     value: 0.2
     unit: m
@@ -108,9 +179,14 @@ ratangga:
     value: 2.0
     unit: m
     assumption: "gangway bellows height from the floor"
-  smooth_angle_deg:
-    value: 20
-    assumption: "smooth across the roof curve segments (11.25 deg apart), sharp at the 90 deg body edges"
+  gangway_fold:
+    value: 0.035
+    unit: m
+    assumption: "depth of the folds of the bellows"
+  gangway_corner:
+    value: 0.08
+    unit: m
+    assumption: "round corners of the bellows"
   material_body:
     value: mat.train-body
     source: https://commons.wikimedia.org/wiki/File:Jakarta_MRT_train.jpg
@@ -146,6 +222,9 @@ ratangga:
     headlight:
       value: "#F4F6F8"
       assumption: "white LED headlight lens"
+    taillight:
+      value: "#7A0F14"
+      assumption: "red lens of a tail lamp that is out; beside the white one in the same housing"
   # Finish per livery colour: [metallic, roughness] (glTF PBR).
   finish:
     stripe:
@@ -170,6 +249,9 @@ ratangga:
       value: [0.0, 0.3]
       assumption: "painted cab front"
     headlight:
+      value: [0.0, 0.2]
+      assumption: "lens"
+    taillight:
       value: [0.0, 0.2]
       assumption: "lens"
   headlight_emission:
@@ -954,58 +1036,83 @@ props:
     nose:
       value: scripted
       assumption: "owner rejected the Tripo3D nose (task 47052ad2: fit residuals width +750, height -1069, crown +1356, roof +874 mm; retry e095638d 2026-12-04 under platform decision 54: crown +354, roof +636 mm, length 23.16 m); the scripted nose below is final. `tripo` selects raw/props/ratangga-head-nose.glb when present"
-    # Scripted nose, in its module frame: joint at -X, tip at +X.
-    windscreen_bottom:
-      value: 1.95
-      unit: m
-      source: https://commons.wikimedia.org/wiki/File:Jakarta_MRT_TS11_leaving_Haji_Nawi_Station.jpg
-    windscreen_top:
-      value: 2.95
-      unit: m
-      source: https://commons.wikimedia.org/wiki/File:Jakarta_MRT_TS11_leaving_Haji_Nawi_Station.jpg
-    windscreen_half_width:
-      value: 1.05
-      unit: m
-      assumption: "windscreen spans the front between the silver flanks (photo proportions, not measured)"
-    headlight_bottom:
-      value: 3.02
-      unit: m
-      assumption: "headlights above the windscreen beside the destination display (photo); below the eave"
-    headlight_top:
-      value: 3.15
-      unit: m
-      assumption: "headlight lens height 0.13 m (photo proportions)"
-    headlight_z0:
-      value: 0.55
-      unit: m
-      assumption: "inner edge of each headlight from the centreline (photo proportions)"
-    headlight_z1:
-      value: 0.95
-      unit: m
-      assumption: "outer edge of each headlight from the centreline (photo proportions)"
-    rake_deg:
-      value: 12
-      assumption: "windscreen rake back from the vertical above windscreen_bottom (photo side view in the reference crop)"
-    plan_setback:
-      value: 0.45
-      unit: m
-      assumption: "the front curves back by this much at the car sides (parabolic plan; photo)"
-    flank_width:
-      value: 0.3
-      unit: m
-      assumption: "silver flank wrapping the front corners on each side (photo)"
-    front_columns:
-      value: 8
-      assumption: "uniform columns across the front for the plan curve, plus the windscreen, headlight and flank edges"
+    # Scripted nose (scripts/blender/ratangga_nose.py). Lengths along the car are measured from the joint, heights from the rail.
+    # Proportions: the average of the metro cars on the photos that docs/specification.md names, no maker's design and none measured.
+    nose_shape:
+      value:
+        foot: 0.3
+        tip: 1.35
+        power_above: 3.0
+        fall: 1.75
+        power_below: 2.4
+        plan: [2.0, 3.4]
+        foot_half_width: 1.25
+      assumption: "skin, round in both directions: the foremost point at `tip`, from there back to the roof and back to the `foot`; in plan (x / reach)^p + (z / half width)^q = 1 at every height. Photo proportions, not measured"
+    front_edge:
+      value: [[1.05, 0.3], [1.24, 0.8], [1.16, 1.35], [1.06, 1.85], [0.98, 2.3], [0.81, 2.7], [0.48, 3.02], [0.0, 3.2]]
+      assumption: "line up each side between the painted front (blue under the stripe, black over it) and the steel cheek: [from the joint, height]; over its upper end the whole roof of the nose is black. Photo proportions"
+    cheek:
+      value: { from: 0.1, to: 0.45, thickness: 0.03 }
+      assumption: "the lower edge of the skin runs from the body's lower edge at `from` down to the foot at `to`; photo proportions"
+    cab_door:
+      value: { rear: 0.07, front: 0.6, bottom: 1.15, top: 2.92, corner: 0.05, window: [0.17, 0.5], step: [0.98, 1.05], rail: [1.27, 1.74], rail_radius: 0.012, rail_off: 0.035 }
+      assumption: "driver's door behind the front, drawn with a panel line, with a window in the band, a step let in under it and a hand rail before it"
+    cab_window:
+      value: { front: 0.96, rake: 0.36, corner: 0.05, rear: 0.67 }
+      assumption: "the window band of the side goes on to a small window before the driver's door and ends in a slanting edge; photo proportions"
+    windscreen:
+      value:
+        bottom: 1.99
+        top: 2.86
+        half_width_bottom: 1.13
+        half_width_top: 1.03
+        door_half_width: 0.31
+        post: 0.13
+        door_top: 2.93
+        corner: 0.05
+      assumption: "three panes: the emergency door in the middle and one on each side; photo proportions of several makers' cars"
+    display:
+      value: { bottom: 2.985, top: 3.13, half_width: 0.4, corner: 0.03 }
+      assumption: "destination display over the door, blank"
+    lamps:
+      value:
+        bottom: 2.98
+        top: 3.175
+        inner: 0.55
+        outer: 1.02
+        rise: 0.02
+        corner: 0.075
+        frame: 0.014
+        frame_depth: 0.006
+        back: 0.8
+        lens_back: 0.02
+        lenses: [[0.655, 3.08, 0.066, headlight], [0.805, 3.085, 0.05, headlight], [0.925, 3.09, 0.042, taillight]]
+      assumption: "lamp housing let into the mask in each upper corner, with two white lenses and a red one: [distance from the middle, height, radius, colour]; `back` is the bottom of the housing"
+    coupler:
+      value:
+        bottom: 0.44
+        top: 1.02
+        half_width: 0.5
+        corner: 0.1
+        lip: 0.02
+        back: 0.8
+        face: 1.4
+        height: 0.78
+        head: 0.3
+      assumption: "pocket in the apron and the automatic coupler in it: `height` is the middle of the coupler over the rail, `head` its width; by eye"
+    wiper:
+      value:
+        arms: [[0.72, 1.97, 0.86, 2.42, 14, 0.62], [0.12, 1.97, -0.08, 2.4, -14, 0.5]]
+      assumption: "one wiper on the driver's pane and one on the door's: [foot from the middle, foot height, end of the arm, its height, lean of the blade in degrees, length of the blade]"
     # Composition (scripts/compose.ts): the nose rear face is the slab of its vertices within
     # joint_slab_ratio x nose length of its rear end; the body joint the same slab at the body's +X end.
     roof_probe_heights:
-      value: [3.2, 3.45, 3.6]
+      value: [3.2, 3.35, 3.5]
       unit: m-coord
-      assumption: "review I-1: the roof curve is compared as the half-width of both joint faces at the eave (3.2 m), mid-roof and near the 3.7 m crown; must lie in [eave_height, car height)"
+      assumption: "review I-1: the roof curve is compared as the half-width of both joint faces at the eave (3.2 m), mid-roof and near the crown (roof_crown); must lie in [eave_height, roof_crown)"
     joint_slab_ratio:
-      value: 0.05
-      assumption: "5% of the nose length (75 mm at 1.5 m): only the joint ring of the scripted parts, enough vertices of a Tripo3D mesh"
+      value: 0.04
+      assumption: "4% of the nose length (60 mm at 1.5 m): only the joint ring of the scripted parts (the last wheel ends 70 mm before it), enough vertices of a Tripo3D mesh"
     # Repaint of a Tripo3D nose base-colour texture onto the livery (scripts/compose.ts repaintTexels):
     # lightness / saturation in 0..1 (HSL), hue in degrees.
     repaint:

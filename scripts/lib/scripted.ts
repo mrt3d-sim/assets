@@ -57,18 +57,23 @@ export const COMPOSE_SCRIPT = "scripts/compose.ts";
 // Ratangga cars get params/props.yaml `ratangga` (shared cross-section, doors, livery) merged under their entry.
 export const CAR_PROPS = ["ratangga-middle", "ratangga-head"];
 const ESCALATOR_COLOURS = ["plate", "rail", "tread", "riser", "line", "brush", "inlet", "lamp", "glow"];
-const LIVERY = ["stripe", "window_band", "glass", "door", "skirt", "cab_upper", "cab_lower", "headlight"];
+const LIVERY = ["stripe", "window_band", "glass", "door", "skirt", "cab_upper", "cab_lower", "headlight", "taillight"];
 
 const num = (p: Params, k: string): number => (typeof p[k] === "number" ? (p[k] as number) : Number.NaN);
 const near = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-9;
 const isHex = (v: unknown): boolean => typeof v === "string" && /^#[0-9A-Fa-f]{6}$/.test(v);
 const isFinish = (v: unknown): boolean => Array.isArray(v) && v.length === 2 && v.every((n) => typeof n === "number" && n >= 0 && n <= 1);
 
-function common(p: Params, numbers: string[], integers: string[], materials: string[]): string[] {
+function basics(p: Params, numbers: string[], integers: string[], materials: string[]): string[] {
   const e: string[] = [];
   for (const k of numbers) if (!Number.isFinite(num(p, k))) e.push(`${k} must be a number`);
   for (const k of integers) if (!(Number.isInteger(p[k]) && (p[k] as number) >= 1)) e.push(`${k} must be an integer >= 1`);
   for (const k of materials) if (typeof p[k] !== "string" || !(p[k] as string).startsWith("mat.")) e.push(`${k} must be a mat.* token`);
+  return e;
+}
+
+function common(p: Params, numbers: string[], integers: string[], materials: string[]): string[] {
+  const e = basics(p, numbers, integers, materials);
   const angle = num(p, "smooth_angle_deg");
   if (!(angle > 0 && angle < 90)) e.push("smooth_angle_deg must be in (0, 90)");
   return e;
@@ -272,8 +277,8 @@ function platformBench(p: Params, [, sy, sz]: Size): string[] {
 // shell's PSD door pitch and the train (track.train_cars cars) must have exactly psd.door_count_per_side doors,
 // so with the cars coupled end to end every car door centre is a PSD bay centre (README "Ratangga cars").
 function car(p: Params, [sx, sy, sz]: Size, shell: ShellLinks, ctx: Context): string[] {
-  const keys = ["body_bottom", "floor_height", "eave_height", "skirt_inset", "door_width", "door_height", "door_seam", "door_leaf_inset", "door_leaf_depth", "vestibule_inset", "stripe_bottom", "stripe_top", "window_bottom", "window_top", "window_inset", "window_margin", "gangway_depth", "gangway_width", "gangway_height", "headlight_emission"];
-  const e = common(p, keys, ["roof_segments", "doors_per_side"], ["material_body", "material_gangway"]);
+  const keys = ["body_bottom", "floor_height", "eave_height", "roof_crown", "edge_radius", "seam_width", "set_in", "seal_width", "cantrail_seam", "gutter", "sill_seam", "door_width", "door_height", "door_seam", "door_leaf_inset", "door_leaf_depth", "door_seal", "door_frame", "door_corner", "vestibule_inset", "stripe_bottom", "stripe_top", "window_bottom", "window_top", "window_inset", "window_margin", "window_post", "window_longest", "window_corner", "gangway_depth", "gangway_width", "gangway_height", "gangway_fold", "gangway_corner", "headlight_emission"];
+  const e = basics(p, keys, ["doors_per_side"], ["material_body", "material_gangway"]);
   if (keys.some((k) => !(num(p, k) > 0))) e.push(`${keys.join(", ")} must be > 0`);
   const livery = (p.livery ?? {}) as Record<string, unknown>;
   const finish = (p.finish ?? {}) as Record<string, unknown>;
@@ -286,9 +291,14 @@ function car(p: Params, [sx, sy, sz]: Size, shell: ShellLinks, ctx: Context): st
   e.push(...ordered(p, ["body_bottom", "floor_height", "stripe_bottom", "stripe_top", "window_bottom", "window_top"]));
   if (!(num(p, "stripe_bottom") < num(p, "stripe_top") && num(p, "window_bottom") < num(p, "window_top"))) e.push("stripe and window band must have height");
   if (!(num(p, "window_top") <= doorTop && doorTop <= num(p, "eave_height"))) e.push(`door top ${doorTop} (floor_height + door_height) must be between window_top and eave_height`);
-  if (!(num(p, "eave_height") < sy)) e.push(`eave_height must be < budget height ${sy} (roof curve)`);
+  if (!(num(p, "eave_height") < num(p, "roof_crown") && num(p, "roof_crown") < sy)) e.push(`eave_height < roof_crown < budget height ${sy} (the roof units fill the rest)`);
   if (!(2 * num(p, "window_inset") < num(p, "window_top") - num(p, "window_bottom"))) e.push("2 x window_inset must be < the window band height");
-  if (!(num(p, "skirt_inset") < sz / 2)) e.push(`skirt_inset must be < half the width ${sz / 2}`);
+  // Nothing may stand out of the 3.0 m: the screen doors are 13 cm away. The wheels stand on the rail, the roof units reach the full height.
+  const [bogie, units] = [(p.bogie ?? {}) as Params, (p.roof_units ?? {}) as Params];
+  const across = [num(bogie, "frame_out") + 0.1, num(units, "width") / 2, ...((p.under_boxes ?? []) as number[][]).flatMap((b) => [Math.abs(b[3]!), Math.abs(b[4]!)]), ...((p.under_tanks ?? []) as number[][]).map((t) => Math.abs(t[3]!) + t[4]!)];
+  if (!across.every((z) => z < sz / 2)) e.push(`bogies, boxes, tanks and roof units must stay inside half the width ${sz / 2}`);
+  if (!near(num(units, "top"), sy)) e.push(`roof_units.top must equal the budget height ${sy}`);
+  if (!(2 * num(bogie, "wheel_radius") < num(p, "body_bottom") + 0.1)) e.push("bogie.wheel_radius: the wheels must fit under the floor");
   // Vertical datum (review I-3): the shell's platform floor is floor_height above the rail top, so a car stopped
   // with its floor at platform level stands on the rails.
   if (!near(num(p, "floor_height"), shell.track.bed_depth)) e.push(`floor_height ${num(p, "floor_height")} must equal params/shell.yaml track.bed_depth ${shell.track.bed_depth} (platform floor to rail top)`);
@@ -321,8 +331,7 @@ function ratanggaMiddle(p: Params, size: Size, shell: ShellLinks, ctx: Context):
 }
 
 // Head car: the shared car checks plus the nose. The nose module (config/budget.yaml parts.<id>-nose) shares
-// the car's cross-section and must leave the last door on the body; the scripted nose's front surface must stay
-// in front of the joint.
+// the car's cross-section and must leave the last door on the body; what is drawn on the scripted nose must lie in its place.
 function ratanggaHead(p: Params, size: Size, shell: ShellLinks, ctx: Context): string[] {
   const [sx, sy, sz] = size;
   const e = car(p, size, shell, ctx);
@@ -332,22 +341,24 @@ function ratanggaHead(p: Params, size: Size, shell: ShellLinks, ctx: Context): s
   const [nx, ny, nz] = part.size;
   if (!(near(ny, sy) && near(nz, sz))) e.push(`nose module size y/z ${ny} x ${nz} must equal the car cross-section ${sy} x ${sz}`);
   if (!(nx > 0 && nx < sx)) e.push(`nose module length ${nx} must be in (0, ${sx})`);
-  const keys = ["windscreen_bottom", "windscreen_top", "windscreen_half_width", "headlight_bottom", "headlight_top", "headlight_z0", "headlight_z1", "plan_setback", "flank_width", "joint_slab_ratio"];
-  for (const k of keys) if (!(num(p, k) > 0)) e.push(`${k} must be > 0`);
-  if (!(Number.isInteger(p.front_columns) && (p.front_columns as number) >= 2)) e.push("front_columns must be an integer >= 2");
   const pitch = sx / num(p, "doors_per_side");
   const lastDoorEdge = sx / 2 - pitch / 2 + num(p, "door_width") / 2;
   if (!(lastDoorEdge <= sx / 2 - nx)) e.push(`the last door (outer edge ${lastDoorEdge}) must be on the body, before the joint at ${sx / 2 - nx} (nose length ${nx})`);
-  e.push(...ordered(p, ["stripe_top", "windscreen_bottom", "windscreen_top", "headlight_bottom", "headlight_top", "eave_height"]));
-  const flankEdge = sz / 2 - num(p, "flank_width");
-  if (!(num(p, "windscreen_half_width") <= flankEdge && num(p, "headlight_z0") < num(p, "headlight_z1") && num(p, "headlight_z1") <= flankEdge)) e.push(`windscreen and headlights must stay inside the flanks (|z| <= ${flankEdge}), headlight_z0 < headlight_z1`);
-  const rake = num(p, "rake_deg");
-  if (!(rake >= 0 && rake < 45)) e.push("rake_deg must be in [0, 45)");
-  const setback = (sy - num(p, "windscreen_bottom")) * Math.tan((rake * Math.PI) / 180) + num(p, "plan_setback");
-  if (!(setback < nx)) e.push(`front setback ${+setback.toFixed(4)} (rake over the windscreen + plan_setback) must be < nose length ${nx}`);
+  const [shape, screen, display, lamps, coupler] = ["nose_shape", "windscreen", "display", "lamps", "coupler"].map((k) => (p[k] ?? {}) as Params) as [Params, Params, Params, Params, Params];
+  const heights = { stripe_top: num(p, "stripe_top"), "windscreen.bottom": num(screen, "bottom"), "windscreen.top": num(screen, "top"), "windscreen.door_top": num(screen, "door_top"), "display.bottom": num(display, "bottom"), "display.top": num(display, "top"), eave_height: num(p, "eave_height") };
+  e.push(...ordered(heights, Object.keys(heights)));
+  if (!(num(shape, "foot") > 0 && num(shape, "foot") < num(p, "body_bottom") && num(p, "body_bottom") < num(shape, "tip") && num(shape, "tip") < num(p, "eave_height"))) e.push("nose_shape: 0 < foot < body_bottom < tip < eave_height");
+  const edge = (p.front_edge ?? []) as number[][];
+  if (!(edge.length > 2 && edge.every(([x, y], i) => x! >= 0 && x! <= nx && (i === 0 || y! > edge[i - 1]![1]!)) && near(edge[0]![1]!, num(shape, "foot")) && near(edge.at(-1)![1]!, num(p, "eave_height")))) e.push(`front_edge must run upwards from nose_shape.foot to eave_height, within the nose length ${nx}`);
+  for (const [z, y, r, colour] of (lamps.lenses ?? []) as [number, number, number, string][]) {
+    if (!(z - r > num(lamps, "inner") && z + r < num(lamps, "outer") && y - r > num(lamps, "bottom") && y + r < num(lamps, "top") && LIVERY.includes(colour))) e.push(`lamps: the lens at ${z} must lie in its housing and have a livery colour`);
+  }
+  if (!(num(coupler, "face") + 0.065 < nx && num(coupler, "back") < num(coupler, "face") && num(coupler, "bottom") > num(shape, "foot") && num(coupler, "top") < num(p, "stripe_bottom"))) e.push(`coupler must lie in its pocket behind the tip (nose length ${nx}), between the foot and the stripe`);
+  const slab = num(p, "joint_slab_ratio") * nx;
+  if (!(num(p, "joint_slab_ratio") > 0 && num((p.bogie ?? {}) as Params, "from_middle") + num((p.bogie ?? {}) as Params, "wheelbase") / 2 + num((p.bogie ?? {}) as Params, "wheel_radius") < sx / 2 - nx - slab)) e.push("joint_slab_ratio: the joint face must be clear of the wheels");
   if (!(num(p, "joint_slab_ratio") < 0.5)) e.push("joint_slab_ratio must be < 0.5");
   const probes = p.roof_probe_heights;
-  if (!(Array.isArray(probes) && probes.length > 0 && probes.every((y) => typeof y === "number" && y >= num(p, "eave_height") && y < sy))) e.push(`roof_probe_heights must be heights in [eave_height ${num(p, "eave_height")}, ${sy}) (the roof curve)`);
+  if (!(Array.isArray(probes) && probes.length > 0 && probes.every((y) => typeof y === "number" && y >= num(p, "eave_height") && y < num(p, "roof_crown")))) e.push(`roof_probe_heights must be heights in [eave_height ${num(p, "eave_height")}, ${num(p, "roof_crown")}) (the roof curve)`);
   const r = (p.repaint ?? {}) as Params;
   const unit = (k: string) => num(r, k) >= 0 && num(r, k) <= 1;
   if (!(["dark_max", "bright_min", "neutral_saturation_max", "navy_lightness_max"].every(unit) && num(r, "dark_max") < num(r, "navy_lightness_max") && num(r, "navy_lightness_max") < num(r, "bright_min"))) e.push("repaint: dark_max < navy_lightness_max < bright_min, all in 0..1; neutral_saturation_max in 0..1");

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -24,6 +24,8 @@ const shell = loadSourced(join(root, "params/shell.yaml")).plain as {
   facilities: { id: string; kind: string; level: string; x: number; z: number; length: number; width: number; rotation_deg: number; doors?: string }[];
 };
 
+// Blender draws all three levels of these (scripts/blender/props.py OWN_LEVELS).
+const OWN_LEVELS = ["ratangga-middle", "ratangga-head"];
 const IDS = ["sign-frame", "psd-panel", "ticket-gate", "ticket-gate-wide", "escalator", "escalator-concourse", "lift", "lift-street", "platform-bench", "ratangga-middle", "ratangga-head"];
 
 type Doc = { ratangga?: Record<string, unknown>; props: Record<string, Record<string, unknown>> };
@@ -54,6 +56,10 @@ const setCar = (path: string, value: unknown) => (d: Doc) => {
   let node = d.ratangga as Record<string, unknown>;
   for (const k of keys) node = node[k] as Record<string, unknown>;
   node.value = value;
+};
+// Some values of a group that stands in one `value`, of the shared car or of one prop.
+const setIn = (key: string, values: Record<string, unknown>, id?: string) => (d: Doc) => {
+  Object.assign(((id ? d.props[id] : d.ratangga)?.[key] as { value: Record<string, unknown> }).value, values);
 };
 
 test("params/props.yaml: scripted props, sourced, valid, each declares its front, no Tripo3D config", () => {
@@ -237,10 +243,15 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
     [setCar("interior.screen_depth", 0.2), /screen_depth must be < seat_door_gap - pole_from_door - pole_radius/],
     [(d) => delete d.ratangga, /ratangga-middle: the shared ratangga block is missing/],
     [set("ratangga-head", "nose", "ai"), /ratangga-head: nose must be tripo or scripted, got "ai"/],
-    [set("ratangga-head", "rake_deg", 40), /ratangga-head: rake_deg must be in \[0, 45\)|front setback .* must be < nose length 1\.5/],
-    [set("ratangga-head", "windscreen_half_width", 1.3), /windscreen and headlights must stay inside the flanks/],
-    [set("ratangga-head", "roof_probe_heights", [3.0, 3.5]), /ratangga-head: roof_probe_heights must be heights in \[eave_height 3\.2, 3\.7\)/],
-    [set("ratangga-head", "headlight_top", 3.3), /headlight_top 3\.3 must be <= eave_height 3\.2/],
+    [setIn("roof_units", { top: 3.75 }), /ratangga-middle: roof_units\.top must equal the budget height 3\.7/],
+    [setIn("roof_units", { width: 3.1 }), /ratangga-middle: bogies, boxes, tanks and roof units must stay inside half the width 1\.5/],
+    [setIn("bogie", { wheel_radius: 0.5 }), /ratangga-middle: bogie\.wheel_radius: the wheels must fit under the floor/],
+    [setIn("bogie", { from_middle: 7.1 }), /ratangga-head: joint_slab_ratio: the joint face must be clear of the wheels/],
+    [set("ratangga-head", "front_edge", [[1.05, 0.3], [1.6, 0.8], [0, 3.2]]), /ratangga-head: front_edge must run upwards from nose_shape\.foot to eave_height, within the nose length 1\.5/],
+    [setIn("lamps", { inner: 0.6 }, "ratangga-head"), /ratangga-head: lamps: the lens at 0\.655 must lie in its housing/],
+    [setIn("coupler", { face: 1.45 }, "ratangga-head"), /ratangga-head: coupler must lie in its pocket behind the tip/],
+    [set("ratangga-head", "roof_probe_heights", [3.0, 3.5]), /ratangga-head: roof_probe_heights must be heights in \[eave_height 3\.2, 3\.56\)/],
+    [setIn("display", { top: 3.3 }, "ratangga-head"), /ratangga-head: display\.top 3\.3 must be <= eave_height 3\.2/],
     [(d) => (d.props.travelator = { front: "x" }), /travelator: no size in config\/budget\.yaml/],
     [(d) => (d.props.chair = { front: "x" }), /chair: no size in config\/budget\.yaml/],
   ];
@@ -679,6 +690,23 @@ function assertInterior(doc: Document, car: string): void {
   }
 }
 
+// A level that Blender draws itself has the box, the nodes, the extras and the materials of the finest one, and fewer triangles than the one before it.
+async function assertLevels(dir: string, id: string, files: string[]): Promise<void> {
+  const facts = async (file: string) => {
+    const doc = await readGlb(join(dir, file));
+    const box = getBounds(doc.getRoot().listScenes()[0]!);
+    const nodes = Object.fromEntries(doc.getRoot().listNodes().map((n) => [n.getName(), { extras: n.getExtras(), at: n.getTranslation(), parent: n.getParentNode()?.getName(), mats: n.getMesh()?.listPrimitives().map((x) => x.getMaterial()!.getName()).sort() }]));
+    return { box: [...box.min, ...box.max].map((v) => +v.toFixed(3) + 0), nodes, tris: countTriangles(doc) };
+  };
+  let finer = await facts(`${id}.glb`);
+  for (const file of files) {
+    const level = await facts(file);
+    assert.deepEqual([level.box, level.nodes], [finer.box, finer.nodes], `${file}: box, nodes, extras and materials of the finest level`);
+    assert.ok(level.tris < 0.75 * finer.tris, `${file}: ${level.tris} triangles after ${finer.tris}`);
+    finer = level;
+  }
+}
+
 test("scripted props: exact budget size, placement convention, within face budget, deterministic", { skip: !hasBlender, timeout: 600_000 }, async () => {
   const dirs = [mkdtempSync(join(tmpdir(), "sp-a-")), mkdtempSync(join(tmpdir(), "sp-b-"))];
   try {
@@ -697,9 +725,12 @@ test("scripted props: exact budget size, placement convention, within face budge
       assert.ok(Math.abs(min[1]) <= tol, `${id}: base on y = 0`);
       assert.ok(Math.abs(min[0] + max[0]) <= tol && Math.abs(min[2] + max[2]) <= tol, `${id}: centred on X/Z`);
       const tris = countTriangles(doc);
-      // The escalators may use all of theirs: four round ends of a handrail.
-      assert.ok(tris > 0 && tris <= (budget.props[id]?.faces ?? 0) / (id.startsWith("escalator") ? 1 : 4), `${id}: ${tris} triangles, want well under the face budget`);
-      assert.ok(readFileSync(join(a, `${id}.glb`)).equals(readFileSync(join(b, `${id}.glb`))), `${id}: rebuild is byte-identical`);
+      // The escalators may use all of theirs: four round ends of a handrail. So may those whose levels Blender draws.
+      const levels = [1, 2].map((lod) => `${id}.lod${lod}.glb`).filter((file) => existsSync(join(a, file)));
+      assert.equal(levels.length, OWN_LEVELS.includes(id) ? 2 : 0, `${id}: levels of its own`);
+      assert.ok(tris > 0 && tris <= (budget.props[id]?.faces ?? 0) / (id.startsWith("escalator") || levels.length > 0 ? 1 : 4), `${id}: ${tris} triangles, want well under the face budget`);
+      for (const file of [`${id}.glb`, ...levels]) assert.ok(readFileSync(join(a, file)).equals(readFileSync(join(b, file))), `${file}: rebuild is byte-identical`);
+      await assertLevels(a, id, levels);
     }
     const sign = materials(await readGlb(join(a, "sign-frame.glb")));
     assert.deepEqual([...sign.keys()], ["mat.sign-panel"]);
@@ -736,7 +767,7 @@ test("scripted props: exact budget size, placement convention, within face budge
     const bodyBox = getBounds(head.getRoot().listNodes().find((n) => n.getName() === "ratangga-head-body")!);
     assert.deepEqual([...bodyBox.min, ...bodyBox.max].map((v) => +v.toFixed(4)), [-10, 0, -1.5, 8.5, 3.7, 1.5], "head body: 20 m - 1.5 m nose");
     const car = materials(head);
-    for (const m of ["mat.train-body", "mat.sign-panel", "livery.stripe", "livery.window_band", "livery.glass", "livery.door-leaf", "livery.skirt", "livery.cab_upper", "livery.cab_lower", "livery.headlight"]) assert.ok(car.has(m), m);
+    for (const m of ["mat.train-body", "mat.sign-panel", "livery.stripe", "livery.window_band", "livery.glass", "livery.door-leaf", "livery.skirt", "livery.cab_upper", "livery.cab_lower", "livery.headlight", "livery.taillight"]) assert.ok(car.has(m), m);
     const leafMat = car.get("livery.door-leaf")!;
     assert.deepEqual([leafMat.getMetallicFactor(), +leafMat.getRoughnessFactor().toFixed(4), leafMat.getAlphaMode()], [1, 0.3, "OPAQUE"], "door leaf: door finish, opaque");
     const hex = (m: string) => car.get(m)!.getBaseColorFactor().slice(0, 3).map((c) => Math.round(255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055)));

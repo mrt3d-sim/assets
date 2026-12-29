@@ -27,6 +27,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import compat  # noqa: E402
 import ratangga  # noqa: E402
+from ratangga_nose import ratangga_nose  # noqa: E402
 from common import MATERIALS, MeshData, add_mesh_object, box, hex_to_linear, link, make_material, run_main, slab, to_blender  # noqa: E402
 
 Size = tuple[float, float, float]
@@ -667,17 +668,20 @@ def platform_bench(prop_id: str, size: Size, p: Params) -> None:
     compat.set_face_colours(body.data, [hex_to_linear(dark if face.center.z < foot + 1e-6 else steel) for face in body.data.polygons])
 
 
-def ratangga_head(prop_id: str, size: Size, p: Params, parts: dict[str, Any]) -> dict[str, Callable[[], None]]:
+def ratangga_head(prop_id: str, size: Size, p: Params, parts: dict[str, Any]) -> dict[str, Callable[[int], None]]:
     """Head car parts: body (car length - nose length) and the scripted nose (budget.json parts.<id>-nose)."""
     body_id, nose_id = f"{prop_id}-body", f"{prop_id}-nose"
     nose_size: Size = tuple(float(v) for v in parts[nose_id]["size"])  # type: ignore[assignment]
     return {
-        body_id: lambda: ratangga.ratangga_head_body(body_id, size, nose_size[0], p),
-        nose_id: lambda: ratangga.ratangga_nose(nose_id, nose_size, p),
+        body_id: lambda level: ratangga.ratangga_head_body(body_id, size, nose_size[0], p, level),
+        nose_id: lambda level: ratangga_nose(nose_id, nose_size, p, level),
     }
 
 
-BUILDERS: dict[str, Callable[[str, Size, Params], None]] = {
+# These draw each of their three levels themselves (their last argument); scripts/optimize.ts simplifies the others.
+OWN_LEVELS = ("ratangga-middle", "ratangga-head")
+
+BUILDERS: dict[str, Callable[..., None]] = {
     "sign-frame": sign_frame,
     "psd-panel": psd_panel,
     "ticket-gate": ticket_gate,
@@ -690,7 +694,7 @@ BUILDERS: dict[str, Callable[[str, Size, Params], None]] = {
     "ratangga-middle": ratangga.ratangga_middle,
 }
 
-COMPOSITES: dict[str, Callable[[str, Size, Params, dict[str, Any]], dict[str, Callable[[], None]]]] = {
+COMPOSITES: dict[str, Callable[[str, Size, Params, dict[str, Any]], dict[str, Callable[[int], None]]]] = {
     "ratangga-head": ratangga_head,
 }
 
@@ -723,21 +727,26 @@ def main() -> None:
             return {**params[params[prop_id]["variant_of"]], **own}
         return {**doc["ratangga"], **own} if prop_id in CAR_PROPS else own
 
-    out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "parts").mkdir(exist_ok=True)
+    def write(name: str, level: int, build: Callable[[], None]) -> None:
+        file = f"{name}.lod{level}.glb" if level else f"{name}.glb"
+        compat.reset_scene()
+        build()
+        compat.export_glb(str((out_dir / file).resolve()))
+        print(f"props: wrote {file}")
+
+    (out_dir / "parts").mkdir(parents=True, exist_ok=True)
     for prop_id, builder in BUILDERS.items():
         size: Size = tuple(float(v) for v in budget[prop_id]["size"])  # type: ignore[assignment]
-        compat.reset_scene()
-        builder(prop_id, size, prop_params(prop_id))
-        compat.export_glb(str((out_dir / f"{prop_id}.glb").resolve()))
-        print(f"props: wrote {prop_id}.glb")
+        if prop_id in OWN_LEVELS:
+            for level in range(3):
+                write(prop_id, level, lambda: builder(prop_id, size, prop_params(prop_id), level))
+        else:
+            write(prop_id, 0, lambda: builder(prop_id, size, prop_params(prop_id)))
     for prop_id, composite in COMPOSITES.items():
         size = tuple(float(v) for v in budget[prop_id]["size"])  # type: ignore[assignment]
         for part_id, build in composite(prop_id, size, prop_params(prop_id), budget_doc.get("parts", {})).items():
-            compat.reset_scene()
-            build()
-            compat.export_glb(str((out_dir / "parts" / f"{part_id}.glb").resolve()))
-            print(f"props: wrote parts/{part_id}.glb")
+            for level in range(3):
+                write(f"parts/{part_id}", level, lambda: build(level))
     print(f"props: done (Blender {compat.blender_version()})")
 
 
