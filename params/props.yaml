@@ -545,9 +545,9 @@ props:
       unit: m
       assumption: "steel at the foot of a leaf and of the fixed glass (photos)"
     edge:
-      value: 0.006
+      value: 0.003
       unit: m
-      assumption: "round edges of posts, jambs, leaves and header"
+      assumption: "round edges of posts, jambs and leaves"
     seal:
       value: 0.012
       unit: m

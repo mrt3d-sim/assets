@@ -292,7 +292,7 @@ def glazed(x0: float, x1: float, y0: float, y1: float, p: Params, level: int, st
     opening = rect(x0 + s, x1 - s, y0 + foot, y1 - s)
     Drawing(opening, "glass").lay(flat((0.0, 0.0, g), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)), pane_)
     if level == 0:
-        opening, black = places(rounded(opening, 0.012, 1)), p["printed"] + s
+        opening, black = places(rounded(opening, 0.012, 2)), p["printed"] + s
         plate.seam([(x0 + r, y0 + foot - 0.012), (x1 - r, y0 + foot - 0.012)], 0.003, dark)
         printed = Drawing(rim(face, opening, p["seal"], d - g, dark, half), dark)
         printed.hole(rect(x0 + black, x1 - black, y0 + foot + p["printed"], y1 - black))
@@ -339,12 +339,14 @@ def psd_panel(prop_id: str, size: Size, p: Params, level: int = 0) -> None:
     out, panes = Solid(), Solid()
 
     leaf_back = p["leaf_offset"] - p["leaf_depth"] / 2
-    # Sharp where the back of the header lies against it: a round edge there shows as a row of white dashes.
-    post = prism(rounded(rect(inner, hx, -hz, hz), [0.0, r, r, r]), "xzy", 0.0, sy, steel, caps=(False, False))
+    # Sharp where the back of the header lies against it: a round edge there shows as a row of white dashes. Towards the next bay the
+    # round edges are dark: they are the joint between two posts.
+    joint = [dark if fine and i in (2, 4) else steel for i in range(8)]
+    post = prism(rounded(rect(inner, hx, -hz, hz), [0.0, r, r, r]), "xzy", 0.0, sy, steel, caps=(False, False), tags=joint)
     if level < 2:
         # The jamb wears a brush where the leaf passes it.
         jamb = rounded(rect(half_door, jamb_out, -hz, leaf_back), r)
-        brush = [dark if fine and a[0][1] == b[0][1] == leaf_back else steel for a, b in zip(jamb, [*jamb[1:], jamb[0]])]
+        brush = [dark if fine and min(a[0][1], b[0][1]) > leaf_back - 1e-9 else steel for a, b in zip(jamb, [*jamb[1:], jamb[0]])]
         post.extend(prism(jamb, "xzy", sill, door_top, steel, caps=(False, False), tags=brush))
     frame, pane_ = glazed(jamb_out if level < 2 else half_door, inner, sill, door_top, p, level, steel, dark)
     for turn in (None, mirror_x):
@@ -352,17 +354,16 @@ def psd_panel(prop_id: str, size: Size, p: Params, level: int = 0) -> None:
         out.extend(frame, (0.0, 0.0, -p["leaf_offset"]), turn)
         panes.extend(pane_, (0.0, 0.0, -p["leaf_offset"]), turn)
 
-    # Header: front with joints, under it the slot that the leaves hang in, the back.
+    # Header: front with joints, under it the slot that the leaves hang in, the back. Its lower edge is sharp, as at the posts.
     front = hz - p["header_strip_depth"]
-    cover = Drawing(rect(-inner, inner, door_top + r, sy), steel)
-    under = Drawing(rect(-inner, inner, -hz, front - r), steel)
+    cover = Drawing(rect(-inner, inner, door_top, sy), steel)
+    under = Drawing(rect(-inner, inner, -hz, front), steel)
     if fine:
         for x in p["header_joints"]:
-            cover.seam([(x, door_top + r), (x, sy)], 0.004, dark)
+            cover.seam([(x, door_top), (x, sy)], 0.004, dark)
         cover.seam([(-inner, door_top + 0.045), (inner, door_top + 0.045)], 0.004, dark)
         cover.paint(places(rounded(rect(-0.07, 0.07, door_top + 0.013, door_top + 0.036), 0.01, 2)), dark)
         under.paint(rect(-inner + 1e-3, inner - 1e-3, leaf_back - 0.004, leaf_back + p["leaf_depth"] + 0.004), dark)
-        out.strip([((x, door_top + r, front), (0.0, 0.0, 1.0)) for x in (-inner, inner)], [((x, door_top, front - r), (0.0, -1.0, 0.0)) for x in (-inner, inner)], steel)
     cover.lay(flat((0.0, 0.0, front), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)), out)
     under.lay(flat((0.0, door_top, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0)), out)
     Drawing(rect(-inner, inner, door_top, sy), steel).lay(flat((0.0, 0.0, -hz), (-1.0, 0.0, 0.0), (0.0, 1.0, 0.0)), out)
@@ -386,7 +387,9 @@ def psd_panel(prop_id: str, size: Size, p: Params, level: int = 0) -> None:
     # One leaf, from x = 0 outwards. The coarser levels have the same one twice, moved and not mirrored, so that the file holds it once.
     lip, d = p["leaf_rubber"] if fine else 0.0, p["leaf_depth"] / 2
     frame, pane_ = glazed(lip, half_door, sill, door_top, p, level, steel, DARK, True)
-    frame.extend(prism(rounded(rect(lip, half_door, sill, door_top), r), "xyz", -d, d, steel, r, (None, None) if fine else (False, False)))
+    edge = rounded(rect(lip, half_door, sill, door_top), r)
+    foot = [DARK if fine and max(a[0][1], b[0][1]) < sill + 1e-9 else steel for a, b in zip(edge, [*edge[1:], edge[0]])]
+    frame.extend(prism(edge, "xyz", -d, d, steel, r, (None, None) if fine else (False, False), tags=foot))
     if fine:
         nose = rounded(rect(0.0, lip + 0.004, 0.007 - d, d - 0.007), 0.007, 2)
         frame.extend(prism(nose, "xzy", sill, door_top, DARK, caps=(False, False)))
