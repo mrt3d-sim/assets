@@ -273,6 +273,7 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
     [setIn("lamps", { inner: 0.6 }, "ratangga-head"), /ratangga-head: lamps: the lens at 0\.655 must lie in its housing/],
     [setIn("lamps", { core: 1 }, "ratangga-head"), /ratangga-head: lamps\.core must be a part of the radius/],
     [setIn("coupler", { face: 1.45 }, "ratangga-head"), /ratangga-head: coupler must lie in its pocket behind the tip/],
+    [setIn("rail_guard", { bottom: 0.3 }, "ratangga-head"), /ratangga-head: rail_guard must hang under the apron/],
     [set("ratangga-head", "roof_probe_heights", [3.0, 3.5]), /ratangga-head: roof_probe_heights must be heights in \[eave_height 3\.2, 3\.56\)/],
     [setIn("display", { top: 3.3 }, "ratangga-head"), /ratangga-head: display\.top 3\.3 must be <= eave_height 3\.2/],
     [(d) => (d.props.travelator = { front: "x" }), /travelator: no size in config\/budget\.yaml/],

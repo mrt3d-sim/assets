@@ -418,7 +418,9 @@ function ratanggaHead(p: Params, size: Size, shell: ShellLinks, ctx: Context): s
     if (!(z - r > num(lamps, "inner") && z + r < num(lamps, "outer") && y - r > num(lamps, "bottom") && y + r < num(lamps, "top") && LIVERY.includes(colour))) e.push(`lamps: the lens at ${z} must lie in its housing and have a livery colour`);
   }
   if (!(num(lamps, "core") > 0 && num(lamps, "core") < 1)) e.push("lamps.core must be a part of the radius, more than 0 and less than 1");
-  if (!(num(coupler, "face") + 0.065 < nx && num(coupler, "back") < num(coupler, "face") && num(coupler, "bottom") > num(shape, "foot") && num(coupler, "top") < num(p, "stripe_bottom"))) e.push(`coupler must lie in its pocket behind the tip (nose length ${nx}), between the foot and the stripe`);
+  if (!(num(coupler, "face") + 0.08 < nx && num(coupler, "back") < num(coupler, "face") && num(coupler, "bottom") > num(shape, "foot") && num(coupler, "top") < num(p, "stripe_bottom"))) e.push(`coupler must lie in its pocket behind the tip (nose length ${nx}), between the foot and the stripe`);
+  const guard = (p.rail_guard ?? {}) as Params;
+  if (!(num(guard, "bottom") > 0 && num(guard, "bottom") < num(shape, "foot") && num(guard, "back") < num(guard, "front") && num(guard, "half_width") < num(shape, "foot_half_width"))) e.push("rail_guard must hang under the apron, over the rails");
   const slab = num(p, "joint_slab_ratio") * nx;
   if (!(num(p, "joint_slab_ratio") > 0 && num((p.bogie ?? {}) as Params, "from_middle") + num((p.bogie ?? {}) as Params, "wheelbase") / 2 + num((p.bogie ?? {}) as Params, "wheel_radius") < sx / 2 - nx - slab)) e.push("joint_slab_ratio: the joint face must be clear of the wheels");
   if (!(num(p, "joint_slab_ratio") < 0.5)) e.push("joint_slab_ratio must be < 0.5");

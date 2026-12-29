@@ -1177,6 +1177,9 @@ props:
     cheek:
       value: { from: 0.1, to: 0.45, thickness: 0.03 }
       assumption: "the lower edge of the skin runs from the body's lower edge at `from` down to the foot at `to`; photo proportions"
+    rail_guard:
+      value: { half_width: 0.95, bottom: 0.12, corner: 0.08, back: 0.9, front: 0.95 }
+      assumption: "dark plate under the apron, over both rails and before the wheels; by eye"
     cab_door:
       value: { rear: 0.07, front: 0.6, bottom: 1.15, top: 2.92, corner: 0.05, window: [0.17, 0.5], step: [0.98, 1.05], rail: [1.27, 1.74], rail_radius: 0.012, rail_off: 0.035 }
       assumption: "driver's door behind the front, drawn with a panel line, with a window in the band, a step let in under it and a hand rail before it"

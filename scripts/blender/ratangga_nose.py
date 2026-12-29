@@ -11,7 +11,7 @@ import bpy
 import numpy as np
 
 from common import link
-from detail import V2, V3, Corner, Drawing, Solid, add_solid, lathe, left_turning, pane, places, rect, rim, rounded, rounded_box, smooth, tube, unit
+from detail import V2, V3, Corner, Drawing, Solid, add_solid, lathe, left_turning, pane, places, prism, rect, rim, rounded, rounded_box, smooth, tube, unit
 from ratangga import DARK, ROOF_STEPS, Params, group, half_width, lean, livery_materials, num, roof_ring
 
 
@@ -207,7 +207,7 @@ def ratangga_nose(part_id: str, size: V3, p: Params, level: int = 0) -> None:
             x, (r0, r1), off = skin.x0 + num(c, "front") + 0.03, c["rail"], num(c, "rail_off")  # type: ignore[misc]
             ends = [skin(*skin.side(x, y, sign)) for y in (r0, r1)]
             bar = [ends[0][0], *(tuple(a + off * e for a, e in zip(*q)) for q in ends), ends[1][0]]
-            shell.extend(tube(bar, num(c, "rail_radius"), 6, drawing.tag, caps=False))  # type: ignore[arg-type]
+            shell.extend(tube(bar, num(c, "rail_radius"), 6, DARK, caps=False))  # type: ignore[arg-type]
 
     lamps(skin, drawing, group(p, "lamps"), shell, level)
     coupler(skin, drawing, group(p, "coupler"), shell, below, level)
@@ -231,6 +231,9 @@ def ratangga_nose(part_id: str, size: V3, p: Params, level: int = 0) -> None:
     shell.strip([(q, (0.0, -1.0, 0.0)) for q, _ in outer], [((q[0] - thick * m[0], q[1] + 0.2 * thick, q[2] - thick * m[2]), (0.0, -1.0, 0.0)) for q, m in outer], DARK)
     back = skin.x0 + num(cheek, "from") + 0.02
     below.extend(rounded_box(back, back + 0.03, skin.foot + 0.05, skin.bottom + 0.02, -skin.foot_hw + 0.05, skin.foot_hw - 0.05, 0.0, "livery.skirt"))
+    guard = group(p, "rail_guard")
+    board = rect(-num(guard, "half_width"), num(guard, "half_width"), num(guard, "bottom"), skin.foot + 0.05)
+    below.extend(prism(rounded(board, [num(guard, "corner"), num(guard, "corner"), 0.0, 0.0], k), "zyx", skin.x0 + num(guard, "back"), skin.x0 + num(guard, "front"), "livery.skirt", caps=(False, True)))
     if level < 2:
         wipers(skin, group(p, "wiper"), shell, level)
 
@@ -258,13 +261,14 @@ def lamps(skin: Skin, drawing: Drawing, q: Params, out: Solid, level: int) -> No
         out.face([((back, m[1], m[2]), (1.0, 0.0, 0.0)) for m in mouth], DARK)
         for z, y, r, tag in q["lenses"]:  # type: ignore[union-attr]
             face = min(skin(*skin.front(sign * z, y + r))[0][0], skin(*skin.front(sign * (z + r), y))[0][0]) - num(q, "lens_back")
-            place, m, steel = (face, y, sign * z), (16, 8, 6)[level], str(drawing.tag)
-            out.extend(lathe([((r + 0.012, back - face), (1.0, 0.0)), ((r + 0.012, -0.004), (1.0, 0.0)), ((r, 0.002), (0.3, 0.95))] if level < 2 else [((r, back - face), (1.0, 0.0)), ((r, 0.0), (1.0, 0.0))], place, "x", m, steel))
+            # Dark round the light: bright metal there mirrors the ceiling, and the lamps look like white beads.
+            place, m, black = (face, y, sign * z), (16, 8, 6)[level], "livery.cab_upper"
+            out.extend(lathe([((r + 0.012, back - face), (1.0, 0.0)), ((r + 0.012, -0.004), (1.0, 0.0)), ((r, 0.002), (0.3, 0.95))] if level < 2 else [((r, back - face), (1.0, 0.0)), ((r, 0.0), (1.0, 0.0))], place, "x", m, black))
             core, deep = r, 0.0
-            if tag == "headlight":  # a steel bowl round the light
+            if tag == "headlight":  # a bowl round the light
                 core = r * num(q, "core")
                 deep = 0.6 * (r - core)
-                out.extend(lathe([((r, 0.002), (-0.5, 0.87)), ((core, -deep), (-0.5, 0.87))], place, "x", m, steel))
+                out.extend(lathe([((r, 0.002), (-0.5, 0.87)), ((core, -deep), (-0.5, 0.87))], place, "x", m, black))
             out.extend(lathe([((core, 0.002 - deep), (0.5, 0.87)), ((0.0, 0.008 - deep), (0.0, 1.0))], place, "x", m, f"livery.{tag}"))
 
 
@@ -280,27 +284,23 @@ def coupler(skin: Skin, drawing: Drawing, q: Params, out: Solid, below: Solid, l
     cy = (lo + hi) / 2
     inner = [((m[0] - 0.012, m[1], m[2]), unit((0.0, cy - m[1], -m[2]))) for m in mouth]
     below.strip(inner, [((back, m[1], m[2]), nn) for (m, nn) in inner], "livery.skirt", closed=True)  # type: ignore[arg-type]
-    below.face([((back, m[1], m[2]), (1.0, 0.0, 0.0)) for m in mouth], "livery.skirt")
+    out.face([((back, m[1], m[2]), (1.0, 0.0, 0.0)) for m in mouth], DARK)
     if level == 2:
         return
-    y, face = num(q, "height"), skin.x0 + num(q, "face")
-    steel = drawing.tag
-    head = num(q, "head")
+    y, face, head = num(q, "height"), skin.x0 + num(q, "face"), num(q, "head")
     below.extend(rounded_box(face - 0.24, face - 0.02, y - head / 2, y + head / 2, -head / 2 - 0.02, head / 2 + 0.02, 0.03, "livery.skirt"))
-    plate = rounded_box(face - 0.03, face, y - head / 2 + 0.02, y + head / 2 - 0.02, -head / 2, head / 2, 0.012, steel)
-    out.extend(plate)
+    below.extend(rounded_box(face - 0.03, face, y - head / 2 + 0.02, y + head / 2 - 0.02, -head / 2, head / 2, 0.012, "livery.skirt"))
     m = (12, 8)[level]
     below.extend(lathe([((0.085, back - face), (1.0, 0.0)), ((0.085, -0.2), (1.0, 0.0))], (face, y, 0.0), "x", m, "livery.skirt"))
     # The cone goes into the funnel of the other coupler; its own funnel lies beside it.
-    out.extend(lathe([((0.05, 0.0), (0.9, 0.44)), ((0.03, 0.055), (0.9, 0.44)), ((0.03, 0.055), (0.3, 0.95)), ((0.0, 0.065), (0.0, 1.0))], (face, y, head / 4), "x", m, steel))
-    out.extend(lathe([((0.062, 0.002), (0.0, 1.0)), ((0.0, 0.002), (0.0, 1.0))], (face, y, -head / 4), "x", m, DARK))
+    below.extend(lathe([((0.068, 0.0), (0.95, 0.31)), ((0.044, 0.07), (0.95, 0.31)), ((0.044, 0.07), (0.3, 0.95)), ((0.0, 0.08), (0.0, 1.0))], (face, y, head / 4), "x", m, "livery.skirt"))
+    out.extend(lathe([((0.07, 0.002), (0.0, 1.0)), ((0.0, 0.002), (0.0, 1.0))], (face, y, -head / 4), "x", m, DARK))
     # Box of the electric contacts under the head, with its lid.
     below.extend(rounded_box(face - 0.2, face - 0.03, y - head / 2 - 0.13, y - head / 2 - 0.02, -0.2, 0.2, 0.012, "livery.skirt"))
     if level:
         return
     for sign in (1, -1):
         below.extend(tube([(back, y + 0.02, sign * 0.3), (face - 0.3, y - 0.02, sign * 0.33), (face - 0.16, y - 0.12, sign * 0.3), (face - 0.1, y - 0.2, sign * 0.22)], 0.018, 6, "livery.skirt"))
-        out.extend(rounded_box(face - 0.3, face - 0.12, y + 0.02, y + 0.1, sign * 0.38 - 0.05, sign * 0.38 + 0.05, 0.01, steel))
 
 
 def wipers(skin: Skin, q: Params, out: Solid, level: int) -> None:
