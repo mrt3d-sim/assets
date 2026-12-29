@@ -117,7 +117,7 @@ $(PLACEHOLDER_DIR)/bench.glb: $(WORK)/budget.json scripts/blender/placeholders.p
 	$(MAKE) placeholders
 
 # props.py + compose.ts write every scripted prop in one run; sign-frame.glb stands in for the set.
-$(SCRIPTED_DIR)/sign-frame.glb: $(WORK)/budget.json $(WORK)/props.params.json scripts/blender/props.py scripts/blender/detail.py scripts/blender/ratangga.py scripts/blender/ratangga_nose.py scripts/blender/compat.py scripts/blender/common.py scripts/compose.ts props/ratangga-head-nose.yaml $(wildcard raw/props/ratangga-head-nose.glb)
+$(SCRIPTED_DIR)/sign-frame.glb: $(WORK)/budget.json $(WORK)/props.params.json scripts/blender/props.py scripts/blender/detail.py scripts/blender/fittings.py scripts/blender/ratangga.py scripts/blender/ratangga_nose.py scripts/blender/compat.py scripts/blender/common.py scripts/compose.ts props/ratangga-head-nose.yaml $(wildcard raw/props/ratangga-head-nose.glb)
 	$(MAKE) scripted-props
 
 .PHONY: optimize

@@ -122,22 +122,28 @@ function psdPanel(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
 // One flap-gate cabinet; long side along the passage. It must fit the shell's gate-line footprint depth
 // (GATE-n width, measured along the passage).
 function ticketGate(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
-  const keys = ["top_thickness", "top_overhang", "flap_reach", "lane_pitch", "flap_height", "flap_thickness", "pad_size", "pad_inset", "pad_thickness", "bevel_width"];
-  const e = common(p, keys, ["bevel_segments"], ["material_body", "material_top", "material_flap", "material_pad"]);
+  const keys = ["flap_reach", "lane_pitch", "flap_height", "flap_top", "flap_thickness", "flap_edge", "seam"];
+  const e = basics(p, keys, [], ["material_body", "material_top", "material_flap", "material_pad"]);
   const gates = shell.facilities.filter((f) => f.kind === "gate");
   if (gates.length === 0) e.push("params/shell.yaml has no gate facility to fit");
   for (const g of gates) if (!(sx <= g.width)) e.push(`budget length ${sx} must fit ${g.id} width ${g.width} (gate line depth along the passage)`);
   if (keys.some((k) => !(num(p, k) > 0))) e.push(`${keys.join(", ")} must be > 0`);
-  const bodyTop = sy - num(p, "pad_thickness") - num(p, "top_thickness");
-  const bodyDepth = sz - num(p, "top_overhang");
-  const bevel = num(p, "bevel_width");
+  const [hood, body, plate, cassette, lamp] = ["hood", "body", "console", "cassette", "lamp"].map((k) => (p[k] ?? {}) as Params) as [Params, Params, Params, Params, Params];
+  const bodyDepth = +(sz - 2 * num(body, "side")).toFixed(6);
   if (!(num(p, "flap_reach") <= bodyDepth)) e.push(`flap_reach must retract into the body depth ${bodyDepth}`);
   if (!(2 * num(p, "flap_reach") < num(p, "lane_pitch") - sz)) e.push(`two closed flaps (2 x flap_reach) must leave a gap in the ${+(num(p, "lane_pitch") - sz).toFixed(4)} m lane (lane_pitch - depth)`);
-  if (!(num(p, "flap_thickness") < sx - 2 * bevel)) e.push(`flap_thickness must be < budget length ${sx} minus the bevels`);
-  if (!(num(p, "flap_height") < bodyTop)) e.push(`flap_height must be < body height ${bodyTop}`);
-  if (!(2 * bevel < Math.min(bodyDepth, bodyTop))) e.push(`bevel_width ${bevel} must leave flat body faces`);
-  if (!(num(p, "pad_inset") + num(p, "pad_size") < sx / 2)) e.push("reader pad (pad_inset + pad_size) must stay in the entry half of the top");
-  if (!(num(p, "pad_size") < sz)) e.push(`pad_size must be < depth ${sz}`);
+  const heights = { "body.plinth": num(body, "plinth"), "cassette.bottom": num(cassette, "bottom"), "foot of the flap": num(p, "flap_top") - num(p, "flap_height"), flap_top: num(p, "flap_top"), "hood.bottom": num(hood, "bottom"), "hood.front": num(hood, "front"), "budget height": sy };
+  e.push(...ordered(heights, Object.keys(heights)));
+  if (!(num(p, "flap_thickness") < num(cassette, "width") && num(cassette, "width") < sx - 2 * (num(body, "end") + num(body, "corner")))) e.push("flap_thickness < cassette.width < the flat part of the body");
+  // What the round corners of the crest and of the nose leave of the slope (scripts/blender/fittings.py gate_cabinet).
+  const tilt = Math.atan2(sy - num(hood, "front"), num(hood, "slope"));
+  const [, , , crest, nose] = (hood.corners ?? []) as number[];
+  const slope = Math.hypot(num(hood, "slope"), sy - num(hood, "front")) - crest! * Math.tan(tilt / 2) - nose! * Math.tan((Math.PI / 2 - tilt) / 2);
+  const [field, reader, screen] = [plate.field, plate.reader, plate.screen].map((v) => (v ?? []) as number[]) as [number[], number[], number[]];
+  const rows = [num(plate, "margin"), field[0], reader[0], reader[1], field[1], screen[0], screen[1], slope - num(plate, "margin")];
+  if (!rows.every((v, i) => i === 0 || v! > rows[i - 1]!)) e.push(`console: the reader on its field and the screen above it must lie on the ${slope.toFixed(3)} m of the slope`);
+  if (!(reader[2]! < field[2]! && field[2]! < sz - 2 * num(plate, "cheek"))) e.push("console: reader < field < the width between the cheeks");
+  if (!(isHex(lamp.colour) && num(lamp, "strength") > 0)) e.push("lamp needs a colour #RRGGBB and a strength > 0");
   return e;
 }
 
@@ -146,16 +152,16 @@ function ticketGateWide(p: Params, size: Size, shell: ShellLinks, ctx: Context):
   const [sx, sy, sz] = size;
   const depth = num(p, "cabinet_depth");
   const e = ticketGate(p, [sx, sy, depth], shell);
-  const keys = ["cabinet_depth", "wide_lane", "leaf_gap", "leaf_thickness", "leaf_bottom", "leaf_open_angle_deg"];
+  const keys = ["cabinet_depth", "wide_lane", "leaf_gap", "leaf_thickness", "leaf_bottom", "leaf_top", "leaf_open_angle_deg"];
   for (const k of keys) if (!(num(p, k) > 0)) e.push(`${k} must be > 0`);
   if (typeof p.material_leaf !== "string" || !p.material_leaf.startsWith("mat.")) e.push("material_leaf must be a mat.* token");
   const cabinet = ctx.sizes["ticket-gate"]?.[2];
   if (cabinet !== undefined && !near(depth, cabinet)) e.push(`cabinet_depth ${depth} must equal the ticket-gate budget depth ${cabinet}`);
   if (!near(sz, 2 * depth + num(p, "wide_lane"))) e.push(`budget depth ${sz} must equal 2 x cabinet_depth + wide_lane (${2 * depth + num(p, "wide_lane")})`);
   if (!(num(p, "leaf_gap") < num(p, "wide_lane"))) e.push("leaf_gap must be < wide_lane");
-  const bodyTop = sy - num(p, "pad_thickness") - num(p, "top_thickness");
-  if (!(num(p, "leaf_bottom") < bodyTop)) e.push(`leaf_bottom must be below the body top ${bodyTop}`);
-  const reach = (sz - 2 * (depth - num(p, "top_overhang")) - num(p, "leaf_gap")) / 2;
+  const [side, hood] = [num((p.body ?? {}) as Params, "side"), num((p.hood ?? {}) as Params, "bottom")];
+  if (!(num(p, "leaf_bottom") < num(p, "leaf_top") && num(p, "leaf_top") < hood)) e.push(`leaf_bottom < leaf_top < hood.bottom ${hood}, or an open leaf reaches into the hood`);
+  const reach = (sz - 2 * (depth - side) - num(p, "leaf_gap")) / 2;
   if (!(reach < sx / 2)) e.push(`an open leaf (reach ${+reach.toFixed(4)}) must lie along the cabinet half length ${sx / 2}`);
   return e;
 }

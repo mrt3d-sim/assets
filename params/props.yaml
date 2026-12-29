@@ -543,71 +543,70 @@ props:
       value: 30
       assumption: "flat-shaded boxes: every 90 deg edge stays sharp"
   ticket-gate:
-    # One flap-gate cabinet (not a lane): bevelled stainless body, dark top panel overhanging the lane
-    # side, yellow reader pad at the entry end (-X; the passenger walks towards +X), and two bi-parting
+    # One flap-gate cabinet (not a lane), alike on both lane faces: steel body and hood, dark console with the yellow
+    # reader field at the entry end (-X; the passenger walks towards +X), and two bi-parting
     # flaps (decision 86): node ticket-gate-flap-a closes into the +Z lane, ticket-gate-flap-b into the -Z
     # lane. Rest = open (retracted in the body, so the prop keeps its budget size); extras slideAxis "z" /
     # slideDistance / restState "open": close = translate by slideDistance. Length must fit the shell's
     # GATE-1/GATE-2 footprint width (asserted).
-    front: passage side (the lane face with the flap and the reader pad overhang; the back faces the next cabinet)
+    front: a lane face (both are alike; -X is the entry end)
     material_body:
       value: mat.stainless
       source: https://commons.wikimedia.org/wiki/File:Ticket_barriers_at_Bundaran_HI_MRT_Station.jpg
     material_top:
       value: mat.sign-panel
-      assumption: "dark top panel / reader housing; reuses the DESIGN dark sign token"
+      assumption: "console, reader, sensors, joints, plinth and rubber; reuses the DESIGN dark sign token"
     material_flap:
       value: mat.psd-glass
       assumption: "translucent acrylic flap; reuses the DESIGN glass token (alpha blend)"
     material_pad:
       value: mat.queue-line
-      assumption: "yellow reader pad marking; the concourse photo shows yellow/green LED indicators on the gates, the DESIGN yellow token stands in"
-    top_thickness:
-      value: 0.04
+      assumption: "yellow field round the reader (photo); the DESIGN yellow token"
+    # Proportions of flap gates on photos (https://commons.wikimedia.org/wiki/File:MRT_Jakarta_ticket_gates.jpg and those that
+    # docs/specification.md names): a folded steel hood over a narrower body, the reader on a slope between two cheeks. No maker's design.
+    hood:
+      value: { bottom: 0.73, front: 0.8, slope: 0.44, corners: [0.012, 0.012, 0.07, 0.25, 0.045], edge: 0.008, rear_line: 0.34, window: [0.12, 0.24, 0.84, 0.9] }
+      assumption: "upper part, as wide as the budget depth: its lower edge, the height of its entry end, how long the slope behind that is, radius of its corners (bottom front and rear, top rear, crest, nose), of its edges; a joint and a dark window on each side, measured from the rear end"
+    body:
+      value: { side: 0.02, end: 0.03, corner: 0.04, plinth: 0.06, plinth_in: 0.012, sensors: [0.2, 0.62, 0.62, 0.65], eyes: 0.2, window: [0.1, 0.47, 0.64] }
+      assumption: "lower part: how far it is set in at the sides and ends, its round corners, the dark plinth; the sensor strips on both lane faces [from, to from the middle, lower, upper edge], a row of round ones under them, the window in each end face [width, lower, upper edge]"
+    console:
+      value: { margin: 0.012, cheek: 0.026, depth: 0.01, field: [0.035, 0.205, 0.19], reader: [0.06, 0.18, 0.12], screen: [0.225, 0.345] }
+      assumption: "dark plate let into the slope; on it, measured up from the nose, the yellow field, the reader on it [from, to, width] and the screen, blank but for a lit bar"
+    cassette:
+      value: { width: 0.24, bottom: 0.26, corner: 0.03 }
+      assumption: "dark cover round the slot of the flap on each lane face, up to 20 mm under the hood"
+    seam:
+      value: 0.006
       unit: m
-      assumption: "top panel thickness"
-    top_overhang:
-      value: 0.04
-      unit: m
-      assumption: "top panel overhangs the body on the lane side (+Z); the flap sits under it, so the body is 0.26 m deep"
+      assumption: "dark joint between two sheets"
+    lamp:
+      value: { colour: "#2FCB6A", strength: 1.6 }
+      assumption: "lit green: the arrow in the entry end and the bar on the screen (photo); its own material `mat.gate-lamp`, no other token of the station glows green"
     flap_reach:
       value: 0.25
       unit: m
-      assumption: "closed flap reach from the cabinet face into the lane (bi-parting; two flaps leave lane_pitch - depth - 2 x reach = 0.1 m); retracted at rest in the 0.26 m body"
+      assumption: "closed flap reach from the cabinet face into the lane (bi-parting; two flaps leave lane_pitch - depth - 2 x reach = 0.1 m, and 40 mm more under the hoods); retracted at rest in the 0.26 m body"
     lane_pitch:
       value: 0.9
       unit: m
       assumption: "cabinet pitch in a gate array (tools/preview/placements.json, viewer GATE_PITCH); 0.6 m standard lane"
     flap_height:
-      value: 0.35
+      value: 0.4
       unit: m
-      assumption: "flap panel height, hanging from below the top panel"
+      assumption: "flap panel height"
+    flap_top:
+      value: 0.7
+      unit: m
+      assumption: "upper edge of the flap, under the hood"
     flap_thickness:
-      value: 0.02
+      value: 0.012
       unit: m
-      assumption: "acrylic flap thickness (along the passage)"
-    pad_size:
-      value: 0.2
+      assumption: "toughened glass or acrylic (along the passage)"
+    flap_edge:
+      value: 0.012
       unit: m
-      assumption: "square card / QR reader pad on the top panel"
-    pad_inset:
-      value: 0.1
-      unit: m
-      assumption: "reader pad distance from the entry end (-X)"
-    pad_thickness:
-      value: 0.005
-      unit: m
-      assumption: "reader pad raised above the top panel (avoids z-fighting; sets the 1.0 m overall height)"
-    bevel_width:
-      value: 0.02
-      unit: m
-      assumption: "rounded vertical and top edges of the stainless body"
-    bevel_segments:
-      value: 2
-      assumption: "segments per rounded edge; low-poly"
-    smooth_angle_deg:
-      value: 35
-      assumption: "smooth shading across the bevel segments, sharp at 90 deg corners"
+      assumption: "rubber round the free edge of the flap"
   ticket-gate-wide:
     # Wide (accessible) gate for one end of each gate array (decision 86): two ticket-gate cabinets facing each
     # other across wide_lane, two glass swing leaves `ticket-gate-wide-leaf-a|b` (node origin = hinge on the
@@ -635,7 +634,11 @@ props:
     leaf_bottom:
       value: 0.25
       unit: m
-      assumption: "leaf lower edge above the floor; the top is the cabinet body top"
+      assumption: "leaf lower edge above the floor"
+    leaf_top:
+      value: 0.71
+      unit: m
+      assumption: "leaf upper edge, under the hoods, so that a leaf at rest does not reach into one"
     leaf_open_angle_deg:
       value: 90
       assumption: "swing between open (along the cabinet, towards +X, the walking direction) and closed (across the lane): 90 deg"

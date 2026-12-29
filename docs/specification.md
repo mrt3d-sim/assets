@@ -267,8 +267,8 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
 - Overall size matches `config/budget.yaml` `props.<id>.size` [x, y, z] (overall bounding box). For sign-frame the
   0.6 m height includes the two 0.1 m hanger rods on top, so the panel is 0.5 m tall (front +Z is the blank face).
 - Scripted props declare `front` in `params/props.yaml` (required; `make all` fails naming the prop without it):
-  sign-frame the blank face; psd-panel the platform side (track behind, -Z); ticket-gate the lane face
-  (flap and top overhang, passenger walks towards +X, reader pad at the -X entry end); escalator and
+  sign-frame the blank face; psd-panel the platform side (track behind, -Z); ticket-gate a lane face
+  (both are alike; the passenger walks towards +X, the reader is at the -X entry end); escalator and
   escalator-concourse the right-hand side when riding up (lower landing at -X on y = 0, upper landing at +X); lift the
   landing doors.
 - Values shared with the shell (asserted by `scripts/lib/scripted.ts`, so prop and shell cannot drift):
@@ -305,11 +305,21 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   The glass balustrades (`<id>-balustrades`) stay still; their ends follow the newel curve inside the loop.
 - **Gates**. Moving parts rest **open** (inside the prop's budget size) with extras `restState: "open"`:
   `ticket-gate-flap-a` (+Z lane) / `-flap-b` (-Z lane), extras `slideAxis: "z"`, `slideDistance` ±0.25 m (close =
-  translate by it; two closed flaps leave 0.1 m in the 0.6 m lane at the 0.9 m cabinet pitch). `ticket-gate-wide`
+  translate by it; two closed flaps leave 0.14 m between them at the 0.9 m cabinet pitch). `ticket-gate-wide`
   ([2.0, 1.0, 1.5] m) is two 2.0 m cabinets across a 0.9 m accessible lane: leaves `-leaf-a` / `-leaf-b` (origin = hinge
   on the lane face at x 0), extras `hingeAxis: "y"`, `swingAngleDeg` -90 / 90 (close = rotate about local y; open
   they lie along their cabinet towards +X); outer faces carry `-flap-a` / `-flap-b`. Place it at one end of an array
   (preview: +Z end of GATE-1 and GATE-2, centre z 8.25); the flap at the array end closes nothing.
+- **Look of a gate** (`scripts/blender/fittings.py`): a folded steel hood, as wide as the budget, on a body 20 mm narrower on each side and
+  30 mm shorter at each end (`-body`); a dark console let into the sloping entry end between two cheeks (`-top`, which also holds the joints, sensors, the cover
+  round the slot of a flap, plinth and rubber); the yellow field round the reader (`-reader-pad`); and what glows green, the arrow in the
+  entry end and a bar on the screen (`-lamp`, material `mat.gate-lamp`, emissive). Every mesh has one material: the viewer merges the
+  gates by material and takes one from each mesh. `-lamp`, the rubber `-flap-a-edge` / `-flap-b-edge` and the clamps `-leaf-a-clamps` / `-leaf-b-clamps`
+  are nodes that LOD0 alone has; the others are in every level. Proportions by eye from photos of several makers' gates on Wikimedia Commons:
+  `File:MRT_Jakarta_ticket_gates.jpg`, `File:Gerbang_modul_kartu_kredit_dan_allride_charm.jpg`, `File:Faregates_at_BRT_Sunway_Lagoon.jpg`,
+  `File:201701_Ticket_Barriers_at_Bang_Wa_Station.jpg`, `File:Newton_MRT_Station_ticket_barriers_20161203.jpg`; no maker's design, no sign or name.
+- **Levels drawn by Blender.** The gates and the train have all three from Blender (`scripts/blender/props.py` `OWN_LEVELS`): small parts go
+  from one level to the next, outline and nodes that move stay, and `make optimize` simplifies nothing. Gate 1,118 / 112 / 92 triangles, wide gate 2,464 / 224 / 184.
 - **lift** (LFT-1, [2.0, 11.0, 2.0] m): glazed shaft = the LFT-1 void footprint, from the platform floor to
   `shaft_head` 3.0 m above the concourse floor (0.1 m below the hall's ceiling). Closed landing doors on the front
   (+Z) at y 0 and 8.0 (`lift-doors`), and with `doors: both` at the facility on the back too, as LFT-1 has them. The car is node `lift-car` with extras `travelAxis: "y"` and

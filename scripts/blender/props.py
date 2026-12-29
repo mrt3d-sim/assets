@@ -27,6 +27,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import compat  # noqa: E402
 import ratangga  # noqa: E402
+from fittings import ticket_gate, ticket_gate_wide  # noqa: E402
 from ratangga_nose import ratangga_nose  # noqa: E402
 from common import MATERIALS, MeshData, add_mesh_object, box, hex_to_linear, link, make_material, run_main, slab, to_blender  # noqa: E402
 
@@ -150,92 +151,6 @@ def psd_panel(prop_id: str, size: Size, p: Params) -> None:
         mesh_part(f"{prop_id}-leaf-{side}-frame", stiles, p["material_frame"], mats, leaf, angle)
         pane = open_at(y0 + s, box(x0 + s, x1 - s, y0 + s, y1 - s, p["leaf_offset"] - g, p["leaf_offset"] + g))
         mesh_part(f"{prop_id}-leaf-{side}-glass", pane, p["material_glass"], mats, leaf, angle)
-
-
-def gate_cabinet(p: Params, size: Size, zc: float, facing: int) -> dict[str, MeshData]:
-    """One flap-gate cabinet centred at z = zc: body, top panel overhanging the lane face (+Z when facing = 1,
-    -Z when -1) and the reader pad at the entry end (-X)."""
-    sx, sy, sz = size
-    hx, hz = sx / 2, sz / 2
-    top_y = sy - p["pad_thickness"]
-    body_top = top_y - p["top_thickness"]
-    lane = hz - p["top_overhang"]
-    z0, z1 = sorted((zc - facing * hz, zc + facing * lane))
-    pad_x0 = -hx + p["pad_inset"]
-    half_pad = p["pad_size"] / 2
-    return {
-        "body": box(-hx, hx, 0.0, body_top, z0, z1),
-        "top": box(-hx, hx, body_top, top_y, zc - hz, zc + hz),
-        "pad": box(pad_x0, pad_x0 + p["pad_size"], top_y, sy, zc - half_pad, zc + half_pad),
-    }
-
-
-def gate_flap(name: str, p: Params, size: Size, face_z: float, direction: int, mats: dict[str, bpy.types.Material], root: bpy.types.Object) -> None:
-    """Flap at rest retracted in the cabinet body behind the face at face_z (rest = open, so the prop keeps its
-    budget size). Extras: close = translate by slideDistance along z (flap_reach into the lane, direction +1 = +Z)."""
-    body_top = size[1] - p["pad_thickness"] - p["top_thickness"]
-    half = p["flap_thickness"] / 2
-    node = link(bpy.data.objects.new(name, None), root)
-    node["slideAxis"] = "z"
-    node["slideDistance"] = direction * p["flap_reach"]
-    node["restState"] = "open"
-    z0, z1 = sorted((face_z, face_z - direction * p["flap_reach"]))
-    panel = box(-half, half, body_top - p["flap_height"], body_top, z0, z1)
-    mesh_part(f"{name}-panel", panel, p["material_flap"], mats, node, p["smooth_angle_deg"])
-
-
-def ticket_gate(prop_id: str, size: Size, p: Params) -> None:
-    """One flap-gate cabinet, long side along the passage (X), front (+Z) = the lane face: bevelled body, top
-    panel overhanging the lane side, reader pad at the entry end (-X), and two bi-parting flaps (retracted at
-    rest): `<id>-flap-a` closes into the +Z lane, `<id>-flap-b` into the -Z lane; closed, each meets the next
-    cabinet's opposite flap with a gap of lane_pitch - depth - 2 * flap_reach."""
-    hz = size[2] / 2
-    mats: dict[str, bpy.types.Material] = {}
-    root = link(bpy.data.objects.new(prop_id, None))
-    parts = gate_cabinet(p, size, 0.0, 1)
-    angle = p["smooth_angle_deg"]
-    mesh_part(f"{prop_id}-body", parts["body"], p["material_body"], mats, root, angle, p["bevel_width"], p["bevel_segments"])
-    mesh_part(f"{prop_id}-top", parts["top"], p["material_top"], mats, root, angle)
-    mesh_part(f"{prop_id}-reader-pad", parts["pad"], p["material_pad"], mats, root, angle)
-    gate_flap(f"{prop_id}-flap-a", p, size, hz - p["top_overhang"], 1, mats, root)
-    gate_flap(f"{prop_id}-flap-b", p, size, -hz, -1, mats, root)
-
-
-def ticket_gate_wide(prop_id: str, size: Size, p: Params) -> None:
-    """Wide (accessible) gate: two cabinets of the ticket-gate size facing each other across a wide_lane lane,
-    closed by two glass swing leaves; each cabinet's outer face has a normal flap (`<id>-flap-a` +Z, `-flap-b`
-    -Z) for the next standard lane. Leaf nodes `<id>-leaf-a` (on the -Z cabinet) and `<id>-leaf-b` sit at the
-    hinge (x = 0 on the lane face). Rest = open: each leaf lies along its cabinet towards +X (the walking
-    direction); close = rotate by swingAngleDeg about local y, into the lane."""
-    sx, sy, sz = size
-    cab: Size = (sx, sy, p["cabinet_depth"])
-    hz, ch = sz / 2, p["cabinet_depth"] / 2
-    lane = ch - p["top_overhang"]
-    mats: dict[str, bpy.types.Material] = {}
-    root = link(bpy.data.objects.new(prop_id, None))
-    merged: dict[str, MeshData] = {"body": MeshData(), "top": MeshData(), "pad": MeshData()}
-    for zc, facing in ((-hz + ch, 1), (hz - ch, -1)):
-        for k, m in gate_cabinet(p, cab, zc, facing).items():
-            merged[k].extend(m)
-    angle = p["smooth_angle_deg"]
-    mesh_part(f"{prop_id}-body", merged["body"], p["material_body"], mats, root, angle, p["bevel_width"], p["bevel_segments"])
-    mesh_part(f"{prop_id}-top", merged["top"], p["material_top"], mats, root, angle)
-    mesh_part(f"{prop_id}-reader-pad", merged["pad"], p["material_pad"], mats, root, angle)
-    gate_flap(f"{prop_id}-flap-a", p, cab, hz, 1, mats, root)
-    gate_flap(f"{prop_id}-flap-b", p, cab, -hz, -1, mats, root)
-
-    body_top = sy - p["pad_thickness"] - p["top_thickness"]
-    reach = (sz - 2 * (p["cabinet_depth"] - p["top_overhang"]) - p["leaf_gap"]) / 2
-    g = p["leaf_thickness"] / 2
-    for name, face, direction in (("a", -hz + ch + lane, 1), ("b", hz - ch - lane, -1)):
-        leaf = link(bpy.data.objects.new(f"{prop_id}-leaf-{name}", None), root)
-        leaf.location = to_blender((0.0, 0.0, face))
-        leaf["hingeAxis"] = "y"
-        leaf["swingAngleDeg"] = -direction * p["leaf_open_angle_deg"]
-        leaf["restState"] = "open"
-        z0, z1 = sorted((0.0, direction * 2 * g))
-        pane = box(0.0, reach, p["leaf_bottom"], body_top, z0, z1)
-        mesh_part(f"{prop_id}-leaf-{name}-glass", pane, p["material_leaf"], mats, leaf, angle)
 
 
 def profile_prism(xs: list[float], bottom: Callable[[float], float], top: Callable[[float], float], z0: float, z1: float) -> MeshData:
@@ -679,7 +594,7 @@ def ratangga_head(prop_id: str, size: Size, p: Params, parts: dict[str, Any]) ->
 
 
 # These draw each of their three levels themselves (their last argument); scripts/optimize.ts simplifies the others.
-OWN_LEVELS = ("ratangga-middle", "ratangga-head")
+OWN_LEVELS = ("ticket-gate", "ticket-gate-wide", "ratangga-middle", "ratangga-head")
 
 BUILDERS: dict[str, Callable[..., None]] = {
     "sign-frame": sign_frame,

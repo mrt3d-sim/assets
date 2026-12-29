@@ -109,16 +109,16 @@ props:
       assumption: "shaft = the shell's LFT-2 / LFT-3 footprint 2.0 x 2.0 m (params/shell.yaml); 13.0 m = upper landing 10.0 m (levels.street_datum - concourse_ffl) + shaft_head 3.0 (params/props.yaml lift); asserted by scripts/lib/scripted.ts"
   ticket-gate:
     faces:
-      value: 10000
-      assumption: "face budget from ../platform/docs/research/3d-tooling.md (scripted budget assumption)"
+      value: 2500
+      assumption: "limit of the finest level, owner order of batch A10; LOD0 of Blender, which draws all three levels, may use all of it"
     size:
       value: [1.6, 1.0, 0.3]
       unit: m
       assumption: "typical flap-gate cabinet: 1.6 m along the passage, 1.0 m high, 0.3 m wide; not an MRT figure"
   ticket-gate-wide:
     faces:
-      value: 10000
-      assumption: "same face budget as the ticket-gate (two cabinets of the same boxes plus two glass leaves)"
+      value: 2500
+      assumption: "same limit as the ticket-gate (owner order of batch A10), for two cabinets, two glass leaves and their posts"
     size:
       value: [2.0, 1.0, 1.5]
       unit: m

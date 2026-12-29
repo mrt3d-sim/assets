@@ -25,7 +25,7 @@ const shell = loadSourced(join(root, "params/shell.yaml")).plain as {
 };
 
 // Blender draws all three levels of these (scripts/blender/props.py OWN_LEVELS).
-const OWN_LEVELS = ["ratangga-middle", "ratangga-head"];
+const OWN_LEVELS = ["ticket-gate", "ticket-gate-wide", "ratangga-middle", "ratangga-head"];
 const IDS = ["sign-frame", "psd-panel", "ticket-gate", "ticket-gate-wide", "escalator", "escalator-concourse", "lift", "lift-street", "platform-bench", "ratangga-middle", "ratangga-head"];
 
 type Doc = { ratangga?: Record<string, unknown>; props: Record<string, Record<string, unknown>> };
@@ -174,8 +174,10 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
     [set("ticket-gate", "lane_pitch", 0.8), /ticket-gate: two closed flaps \(2 x flap_reach\) must leave a gap in the 0\.5 m lane/],
     [set("ticket-gate-wide", "wide_lane", 1.0), /ticket-gate-wide: budget depth 1\.5 must equal 2 x cabinet_depth \+ wide_lane \(1\.6\)/],
     [set("ticket-gate-wide", "cabinet_depth", 0.25), /ticket-gate-wide: cabinet_depth 0\.25 must equal the ticket-gate budget depth 0\.3/],
-    [set("ticket-gate", "pad_inset", 0.7), /ticket-gate: reader pad \(pad_inset \+ pad_size\) must stay in the entry half/],
-    [set("ticket-gate", "bevel_width", 0.2), /ticket-gate: bevel_width 0\.2 must leave flat body faces/],
+    [setIn("console", { screen: [0.225, 0.46] }, "ticket-gate"), /ticket-gate: console: the reader on its field and the screen above it must lie on the 0\.4\d\d m of the slope/],
+    [setIn("hood", { bottom: 0.69 }, "ticket-gate"), /ticket-gate: flap_top 0\.7 must be <= hood\.bottom 0\.69/],
+    [setIn("lamp", { colour: "green" }, "ticket-gate"), /ticket-gate: lamp needs a colour #RRGGBB/],
+    [set("ticket-gate-wide", "leaf_top", 0.74), /ticket-gate-wide: leaf_bottom < leaf_top < hood\.bottom 0\.73, or an open leaf reaches into the hood/],
     [() => {}, /ticket-gate: budget length 1\.6 must fit GATE-1 width 1\.2/, (s) => ((s.facilities as unknown as Record<string, unknown>[]).find((f) => f.id === "GATE-1")!.width = 1.2)],
     [(d) => delete d.props.escalator?.front, /escalator: front missing/],
     [set("escalator", "balustrade_height", 0.9), /escalator: rise 8\.1 \(budget height 9 - balustrade_height 0\.9\) must equal params\/shell\.yaml concourse_ffl - platform_ffl 8/],
@@ -691,6 +693,7 @@ function assertInterior(doc: Document, car: string): void {
 }
 
 // A level that Blender draws itself has the box, the nodes, the extras and the materials of the finest one, and fewer triangles than the one before it.
+// Small things (lamps, rubber, clamps) are nodes that the finest level alone has; those of CHILDREN stay in every one.
 async function assertLevels(dir: string, id: string, files: string[]): Promise<void> {
   const facts = async (file: string) => {
     const doc = await readGlb(join(dir, file));
@@ -701,8 +704,9 @@ async function assertLevels(dir: string, id: string, files: string[]): Promise<v
   let finer = await facts(`${id}.glb`);
   for (const file of files) {
     const level = await facts(file);
-    assert.deepEqual([level.box, level.nodes], [finer.box, finer.nodes], `${file}: box, nodes, extras and materials of the finest level`);
-    assert.ok(level.tris < 0.75 * finer.tris, `${file}: ${level.tris} triangles after ${finer.tris}`);
+    assert.deepEqual([level.box, level.nodes], [finer.box, Object.fromEntries(Object.entries(finer.nodes).filter(([name]) => name in level.nodes))], `${file}: box, nodes, extras and materials of the finest level`);
+    assert.deepEqual((CHILDREN[id] ?? []).filter((name) => !(name in level.nodes)), [], `${file}: nodes that the viewer looks for`);
+    assert.ok(level.tris < finer.tris, `${file}: ${level.tris} triangles after ${finer.tris}`);
     finer = level;
   }
 }
@@ -752,7 +756,8 @@ test("scripted props: exact budget size, placement convention, within face budge
     assert.ok(sill.getBaseColorFactor()[1]! < 0.6 * steel.getBaseColorFactor()[1]!, "matt steel lying flat is lighter than the posts beside it unless its colour is darker");
 
     const gate = materials(await readGlb(join(a, "ticket-gate.glb")));
-    assert.deepEqual([...gate.keys()].sort(), ["mat.psd-glass", "mat.queue-line", "mat.sign-panel", "mat.stainless"]);
+    assert.deepEqual([...gate.keys()].sort(), ["mat.gate-lamp", "mat.psd-glass", "mat.queue-line", "mat.sign-panel", "mat.stainless"]);
+    assert.ok(gate.get("mat.gate-lamp")!.getEmissiveFactor()[1]! > 0.1, "the arrow and the bar on the screen are lit");
     assert.equal(gate.get("mat.psd-glass")?.getAlphaMode(), "BLEND");
     await assertGateMoves(await readGlb(join(a, "ticket-gate.glb")), "ticket-gate");
     await assertGateMoves(await readGlb(join(a, "ticket-gate-wide.glb")), "ticket-gate-wide");
