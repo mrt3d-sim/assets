@@ -1070,6 +1070,85 @@ props:
     smooth_angle_deg:
       value: 10
       assumption: "no smoothing, not even across the bevel (45 deg): it would bend the light over the whole flat slab"
+  tvm:
+    # Ticket machine of the concourse (scripts/blender/fittings.py). Its box is that of the generated model before it (ADR 0001), whose shadow
+    # is baked into the floor. Parts and proportions are the average of the machines on the photos that docs/specification.md names: none
+    # was measured and none is copied. u runs across from the middle, y up from the floor, z from the middle of the box to the front, v up
+    # the slope of the console from its foot; an `area` is [left, right, lower, upper edge].
+    front: screen side
+    shape:
+      value: "a steel frame round a dark console with a screen and grey plates with slots; over it a head with a word, under it a steel ledge, a dark door with the tray and two steel plates"
+      source: https://commons.wikimedia.org/wiki/File:Jakarta_MRT_ticket_vending_machine.jpg
+    material_frame:
+      value: mat.stainless
+      assumption: "cheeks, ledge, head, kick plates and the plates round the slots: brushed steel, as on the gates (photos)"
+    material_side:
+      value: mat.wall-panel
+      assumption: "painted side panels and back, light grey as on the machine before"
+    material_panel:
+      value: mat.sign-panel
+      assumption: "dark console and door (photos: dark blue or dark grey panels in a steel frame); reuses the DESIGN dark token"
+    material_gap:
+      value: mat.handrail-rubber
+      assumption: "all that is black and dull: joints, slots, plinth, housing of the card terminal"
+    material_pad:
+      value: mat.queue-line
+      assumption: "field for tickets and cards, in the colour it has on the gates"
+    material_key:
+      value: mat.wall-white
+      assumption: "number keys of the card terminal"
+    lights:
+      value: { lamp: "#FFFFFF", letters: "#F4F7FA", ground: "#C9D6E4", bar: "#1B4468", wait: "#8FA0B0", stop: "#C8362E", change: "#E0A030", go: "#2E9E6B", ready: "#37C871", "off": "#000000" }
+      assumption: "what the lamp under the head, the word, the fields of the screen (plain rectangles, no text), the keys red, yellow and green and the lines over the slots send out, at strength 1; off: dark glass"
+    glass_colour:
+      value: "#090B0F"
+      assumption: "black behind the glass of screen and sign, so that they shine by their own light alone"
+    glass_roughness:
+      value: 0.1
+      assumption: "smooth glass, a little blunt from hands"
+    edge:
+      value: 0.005
+      unit: m
+      assumption: "round edges of the steel sheets, plates and ledge"
+    gap:
+      value: 0.005
+      unit: m
+      assumption: "joints between the plates of the front and beside them"
+    cap:
+      value: 0.022
+      unit: m
+      assumption: "steel lid over the whole footprint"
+    cheek:
+      value: { thickness: 0.026, foot: 0.055, front: 0.432, bend: 0.98, waist: [0.312, 1.49], brow: 1.672, border: 0.04 }
+      unit: m
+      assumption: "side sheets: upright at `front` up to `bend`, back to `waist` (z, y), forward again to the full depth at `brow`; the painted panel starts `border` inside the edge. Photos: cheeks that swing back beside the screen"
+    doors:
+      value: { front: 0.417, hollow: 0.012, heights: [0.057, 0.153, 0.457, 0.873] }
+      unit: m
+      assumption: "two steel kick plates and the dark door over them, each from one height to the next less the gap; the black sheet behind them lies `hollow` deep"
+    tray:
+      value: { area: [-0.165, 0.165, 0.592, 0.752], frame: 0.022, depth: 0.1, flap: 0.112, lean_deg: 16 }
+      assumption: "opening for tickets and change in the door (m): steel frame round it, a flap of this height that hangs in it and leans in by the angle"
+    ledge:
+      value: { bottom: 0.878, nose: [0.896, 0.922], top: 0.952 }
+      unit: m
+      assumption: "steel shelf under the console, over the whole width; its round nose reaches the full depth"
+    console:
+      value: { foot: [0.352, 0.948], head: [0.228, 1.602] }
+      unit: m
+      assumption: "lower and upper edge (z, y): it leans back by 11 deg, so that one who stands before it looks down on the screen (photos: 5 to 20 deg)"
+    screen:
+      value: { area: [-0.337, 0.099, 0.232, 0.593], border: 0.03 }
+      unit: m
+      assumption: "glass in a black bezel; the picture inside the border is 0.376 x 0.301 m, as on a usual 19-inch screen of 5:4"
+    modules:
+      value: { help: [0.137, 0.337, 0.508, 0.593], notes: [0.137, 0.337, 0.372, 0.498], card: [0.137, 0.337, 0.04, 0.362], tickets: [-0.337, 0.099, 0.04, 0.2] }
+      unit: m
+      assumption: "steel plates on the console: loudspeaker with call button, slot for notes, card terminal with keys; under the screen the field for cards, the slot for new tickets and the one for coins"
+    head:
+      value: { front: [0.455, 1.668], lean: 0.011, lamp: [-0.29, 0.29, 0.055, 0.125], frame: 0.022, letter: 0.072 }
+      unit: m
+      assumption: "lower edge of its front (z, y), how far the front leans forward, the lamp on its underside, the steel round the sign and the height of the word TIKET"
   ratangga-middle:
     # Intermediate car: full 20 m body from the shared `ratangga` block, gangway at both ends.
     front: body side with doors (right-hand side in the direction of travel; the car is symmetric)

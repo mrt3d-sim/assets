@@ -10,10 +10,13 @@
 // residual steps at the joint (width, height, roof line, mm) and the composed length must stay within
 // config/budget.yaml nose_fit_tolerance_m and scale_tolerance, else the build fails. A Tripo3D nose's base-colour
 // textures are repainted onto the scripted livery (repaintTexels).
+//
+// tvm: the viewer draws a small prop from its first mesh with one material, so the plain materials of the ticket machine become one
+// (gltf-transform `palette`: small textures of colour, finish and light, and a UV that points at a field of them).
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { type Document, type Node, type vec4 } from "@gltf-transform/core";
-import { mergeDocuments, unpartition } from "@gltf-transform/functions";
+import { type Document, Logger, type Node, type vec4 } from "@gltf-transform/core";
+import { join as joinPrimitives, mergeDocuments, palette, unpartition } from "@gltf-transform/functions";
 import sharp from "sharp";
 import { countTriangles, createIO } from "./lib/gltf.ts";
 import { COMPOSITES, type NoseSource, loadScriptedProps, noseSource, propParams } from "./lib/scripted.ts";
@@ -389,6 +392,15 @@ export async function composeAll(base: string, dir: string): Promise<void> {
     console.log(`${id}: roof curve half-width residual ${fit.roofProbesMm.map((q) => `${q.mm} mm at y ${q.y}`).join(", ")}`);
     if (repaint) console.log(`${id}: repaint texels kept ${repaint.kept}, neutral ${repaint.neutral}, stripe ${repaint.stripe}, navy ${repaint.navy}`);
     console.log(`compose: wrote ${target}`);
+  }
+  for (const level of ["", ".lod1", ".lod2"]) {
+    const target = join(dir, `tvm${level}.glb`);
+    if (!existsSync(target)) continue;
+    const machine = await io.read(target);
+    machine.setLogger(new Logger(Logger.Verbosity.WARN));
+    await machine.transform(palette({ min: 2 }), joinPrimitives());
+    writeFileSync(target, await io.writeBinary(machine));
+    console.log(`compose: one material for ${target}`);
   }
 }
 

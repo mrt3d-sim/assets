@@ -1,4 +1,4 @@
-"""Ticket gates, screen doors and lifts (params/props.yaml), drawn with detail.py for props.py, each of the three levels for itself.
+"""Ticket gates, screen doors, lifts and the ticket machine (params/props.yaml), drawn with detail.py for props.py, each of the three levels for itself.
 
 Frame of a prop as everywhere: metres, +X long side, +Y up, +Z front, base on y = 0, centred on X and Z. What is alike on both
 sides is drawn once for z > 0 and mirrored. The viewer merges the gates by material and takes one material from each mesh:
@@ -13,7 +13,7 @@ import bpy
 
 import compat
 from common import hex_to_linear, link, make_material, to_blender
-from detail import V2, V3, Drawing, Edge, Solid, add_solid, circle, corners, flat, left_turning, pane, places, prism, rect, rim, rounded, rounded_box, tube
+from detail import V2, V3, Drawing, Edge, Solid, Surface, add_solid, circle, corners, flat, left_turning, pane, places, prism, rect, rim, rounded, rounded_box, shrink, tube
 
 Size = tuple[float, float, float]
 Params = dict[str, Any]
@@ -607,3 +607,263 @@ def lift(prop_id: str, size: Size, p: Params, level: int = 0) -> None:
     for name, part in parts.items():
         token = "glass" if name == "glass" else panel if name == "car-body" else steel
         add_solid(f"{prop_id}-{name}", part, {token: mats[token]}, car if name.startswith("car") else root, TONES if any(tag in TONES for _, tag in part.faces) else None)
+
+
+# ---------- ticket machine ----------
+
+# The letters of the sign, one unit high, counter-clockwise.
+LETTERS = {
+    "T": [(0.24, 0.0), (0.42, 0.0), (0.42, 0.82), (0.66, 0.82), (0.66, 1.0), (0.0, 1.0), (0.0, 0.82), (0.24, 0.82)],
+    "I": [(0.0, 0.0), (0.18, 0.0), (0.18, 1.0), (0.0, 1.0)],
+    "K": [(0.0, 0.0), (0.18, 0.0), (0.18, 0.33), (0.27, 0.44), (0.5, 0.0), (0.72, 0.0), (0.39, 0.58), (0.7, 1.0), (0.48, 1.0), (0.18, 0.6), (0.18, 1.0), (0.0, 1.0)],
+    "E": [(0.0, 0.0), (0.6, 0.0), (0.6, 0.18), (0.18, 0.18), (0.18, 0.41), (0.54, 0.41), (0.54, 0.59), (0.18, 0.59), (0.18, 0.82), (0.6, 0.82), (0.6, 1.0), (0.0, 1.0)],
+}
+
+
+class Plate:
+    """A flat side with parts. On the finest level a part is a plate of its own, set in or standing out, and may hold others; on the coarser
+    ones the same calls paint it on."""
+
+    def __init__(self, surface: Surface, border: Sequence[V2], tag: str, out: Solid, fine: bool, up: float = 0.0) -> None:
+        self.surface, self.out, self.fine, self.up = surface, out, fine, up
+        self.plan, self.parts = Drawing(border, tag), list[Plate]()
+
+    def paint(self, outline: Sequence[V2], tag: str) -> None:
+        self.plan.paint(outline, tag)
+
+    def part(self, outline: Sequence[V2], up: float, tag: str, lip: float = 0.004, seal: str | None = None) -> "Plate":
+        """`up` metres in front of this plate (behind it when less than 0), its edge `lip` wide."""
+        if not self.fine:
+            self.paint(outline, tag)
+            return self
+        self.plan.hole(outline)
+        inner = rim(self.surface, outline, lip, -up, seal or tag, self.out, -self.up)
+        self.parts.append(Plate(self.surface, inner, tag, self.out, True, self.up + up))
+        return self.parts[-1]
+
+    def lay(self) -> None:
+        self.plan.lay(self.surface, self.out, -self.up)
+        for part in self.parts:
+            part.lay()
+
+
+def slope(low: V2, high: V2) -> tuple[Surface, float]:
+    """The plane over the whole width that rises from `low` to `high` (z, y), facing the front, and how long it is."""
+    long = math.dist(low, high)
+    return flat((0.0, low[1], low[0]), (1.0, 0.0, 0.0), (0.0, (high[1] - low[1]) / long, (high[0] - low[0]) / long)), long
+
+
+def wave(u: float, v: float, radius: float) -> list[V2]:
+    """One of the three bent strokes of a contactless reader."""
+    turns = [0.3 * k - 0.9 for k in range(7)]
+    return [(u + (radius + s) * math.cos(a), v + (radius + s) * math.sin(a)) for s, row in ((0.002, turns), (-0.002, turns[::-1])) for a in row]
+
+
+class TicketMachine:
+    """Its parts, all into one mesh, from the outer sides inwards."""
+
+    def __init__(self, size: Size, p: Params, level: int) -> None:
+        self.hx, self.top, self.hz = size[0] / 2, size[1], size[2] / 2
+        self.p, self.level, self.fine, self.r = p, level, level == 0, p["edge"] if level == 0 else 0.0
+        self.steel, self.dark, self.gap = p["material_frame"], p["material_panel"], p["material_gap"]
+        self.inner, self.cap = self.hx - p["cheek"]["thickness"], self.top - p["cap"]
+        self.out = Solid()
+        self.cheeks()
+        self.lower_front()
+        self.console()
+        self.head()
+        self.back()
+
+    def block(self, area: Sequence[float], radius: float = 0.004, n: int = 2) -> list[V2]:
+        return places(rounded(rect(*area), radius, n)) if self.fine else rect(*area)
+
+    def cheeks(self) -> None:
+        """A sheet of steel on each side with a bent front edge, a painted panel set into it."""
+        c, hz, r, side = self.p["cheek"], self.hz, self.r, Solid()
+        profile = [(-hz, c["foot"]), (c["front"], c["foot"]), (c["front"], c["bend"]), tuple(c["waist"]), (hz, c["brow"]), (hz, self.cap), (-hz, self.cap)]
+        steps = ((1, 2, 4, 7, 3, 1, 1), (1, 1, 2, 3, 1, 1, 1), (1, 1, 1, 2, 1, 1, 1))[self.level]
+        outline = rounded(profile, [0.012, 0.03, 0.35, 0.15, 0.04, 0.012, 0.012], steps)
+        side.extend(prism(outline, "zyx", self.inner, self.hx, self.steel, r, (True, None)))
+        # Drawn on the outer face, where the front is at the left.
+        cheek = Plate(flat((self.hx, 0.0, 0.0), (0.0, 0.0, -1.0), (0.0, 1.0, 0.0)), left_turning([(r * n[0] - a[0], a[1] - r * n[1]) for a, n in outline]), self.steel, side, self.fine)
+        field = shrink(left_turning([(-z, y) for z, y in profile]), c["border"])
+        panel = cheek.part(places(rounded(field, [0.012, 0.012, 0.05, 0.17, 0.3, 0.012, 0.012], [1, 1, 3, 6, 3, 1, 1] if self.fine else [1, 1, 1, 3, 1, 1, 1])), -0.003, self.p["material_side"], 0.003, self.gap)
+        if self.fine:
+            y = self.p["ledge"]["bottom"]
+            panel.paint(rect(-hz, hz, y - 0.004, y), self.gap)
+            for k in range(7):
+                panel.paint(rect(0.2, 0.38, 0.17 + 0.022 * k, 0.178 + 0.022 * k), self.gap)
+        cheek.lay()
+        for turn in (None, mirror_x):
+            self.out.extend(side, turn=turn)
+
+    def lower_front(self) -> None:
+        """Kick plates and a door before a black sheet, so that the gaps between them have a bottom; the ledge over them."""
+        d, tray, (x, r, z) = self.p["doors"], self.p["tray"], (self.inner - self.p["gap"], self.r, self.p["doors"]["front"])
+        back = z - d["hollow"]
+        behind = Drawing(rect(-self.inner, self.inner, d["heights"][0], self.p["ledge"]["top"] - 0.03), self.gap)
+        if self.fine:
+            behind.hole(rect(*tray["area"]))
+        behind.lay(flat((0.0, 0.0, back), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)), self.out)
+        face = flat((0.0, 0.0, z), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0))
+        for k, (y0, y1) in enumerate(zip(d["heights"], d["heights"][1:])):
+            tag = self.dark if k == 2 else self.steel
+            edge = rounded(rect(-x, x, y0, y1 - self.p["gap"]), r)
+            self.out.extend(prism(edge, "xyz", back, z, tag, r, (False, None)))
+            plate = Plate(face, places([((a[0] - r * n[0], a[1] - r * n[1]), n) for a, n in edge]), tag, self.out, self.fine)
+            if k == 2:
+                u0, u1, v0, v1 = tray["area"]
+                f, high = tray["frame"], tray["flap"]
+                hollow = plate.part(self.block((u0 - f, u1 + f, v0 - f, v1 + f), f, 3), 0.007, self.steel).part(self.block(tray["area"], 0.012), -tray["depth"], self.gap, 0.003)
+                if self.fine:
+                    self.flap(tray, z)
+                    u, v = x - 0.073, v1 + 0.048
+                    plate.part(places(circle(u, v, 0.014, 12)), 0.004, self.steel, 0.003).paint(rect(u - 0.0015, u + 0.0015, v - 0.007, v + 0.007), self.gap)
+                else:
+                    hollow.paint(rect(u0 + 0.007, u1 - 0.007, v1 - 0.01 - high, v1 - 0.01), self.steel)
+            elif k == 0 and self.fine:
+                for u in (0.04 - x, x - 0.04):
+                    plate.part(places(circle(u, (y0 + y1) / 2, 0.008, 8)), -0.0015, self.steel, 0.002, self.gap)
+            plate.lay()
+        q = self.p["ledge"]
+        (n0, n1), front, rear = q["nose"], self.p["cheek"]["front"] + 0.008, back - 0.075
+        profile = [(rear, q["bottom"]), (front, q["bottom"]), (self.hz, n0), (self.hz, n1), (self.p["console"]["foot"][0] - 0.007, q["top"]), (rear, q["top"])]
+        # It ends inside the cheeks, whose panels are set in by 3 mm.
+        self.out.extend(prism(rounded(profile, [0.0, 0.03, 0.012, 0.012, 0.0, 0.0], [1, 2, 2, 3, 1, 1] if self.fine else 1), "zyx", 0.004 - self.hx, self.hx - 0.004, self.steel, r))
+
+    def flap(self, tray: Params, z: float) -> None:
+        """It hangs from the upper edge of the tray and leans in; under it one sees the steel floor."""
+        u0, u1, v0, v1 = tray["area"]
+        lean, high = math.radians(tray["lean_deg"]), tray["flap"]
+        hang = flat((0.0, v1 - 0.01, z - 0.002), (1.0, 0.0, 0.0), (0.0, math.cos(lean), math.sin(lean)))
+        leaf = Plate(hang, places(rounded(rect(u0 + 0.007, u1 - 0.007, -high, 0.0), 0.006, 2)), self.steel, self.out, True)
+        leaf.paint(rect(-0.05, 0.05, 0.014 - high, 0.02 - high), self.gap)
+        leaf.lay()
+        self.out.face([((u, v, w), (0.0, 1.0, 0.1)) for u, v, w in ((u0, v0 + 0.017, z - 0.09), (u1, v0 + 0.017, z - 0.09), (u1, v0 + 0.005, z), (u0, v0 + 0.005, z))], self.steel)
+
+    def console(self) -> None:
+        q = self.p["console"]
+        face, long = slope(q["foot"], q["head"])
+        console = Plate(face, rect(-self.inner, self.inner, 0.0, long), self.dark, self.out, self.fine)
+        self.screen(console)
+        plates = {name: console.part(self.block(area, 0.008), 0.003, self.steel) for name, area in self.p["modules"].items()}
+        if self.level < 2:
+            for name, plate in plates.items():
+                getattr(self, name)(plate, *self.p["modules"][name])
+        console.lay()
+
+    def screen(self, console: Plate) -> None:
+        """Behind glass in a black bezel. What it shows is light on the glass itself, which so reflects over it."""
+        u0, u1, v0, v1 = self.p["screen"]["area"]
+        m = self.p["screen"]["border"]
+        opening = self.block((u0, u1, v0, v1), 0.014)
+        glass = console.part(opening, 0.006, "off", 0.004, self.gap)
+        if self.fine:
+            glass = glass.part(shrink(opening, 0.004), -0.018, "off", 0.018)
+
+        def field(a0: float, a1: float, b0: float, b1: float, tag: str) -> None:
+            wide, high = u1 - u0 - 2 * m, v1 - v0 - 2 * m
+            glass.paint(rect(u0 + m + wide * a0, u0 + m + wide * a1, v0 + m + high * b0, v0 + m + high * b1), tag)
+
+        field(0.0, 1.0, 0.0, 1.0, "ground")
+        if self.level == 2:
+            return
+        field(0.0, 1.0, 0.87, 1.0, "bar")
+        field(0.03, 0.09, 0.9, 0.97, "letters")
+        field(0.72, 0.97, 0.915, 0.955, "letters")
+        for a, button in zip((0.04, 0.36, 0.68), ("wait", "change", "go")):
+            for b in (0.36, 0.6):
+                field(a, a + 0.28, b, b + 0.2, "letters")
+                field(a + 0.03, a + 0.18, b + 0.12, b + 0.15, "bar")
+            field(a, a + 0.28, 0.06, 0.24, button)
+
+    def slot(self, plate: Plate, u0: float, u1: float, v: float, up: float, way: int) -> None:
+        """A black mouth that stands out, over it a lit line and an arrow that says in (-1) or out (1)."""
+        plate.part(self.block((u0, u1, v - 0.018, v + 0.018), 0.006), up, self.gap).part(rect(u0 + 0.013, u1 - 0.013, v - 0.004, v + 0.004), -0.02, self.gap, 0.002)
+        y, u = v + 0.036, u0 + 0.008
+        plate.paint(rect(u0 + 0.024, u1, y - 0.003, y + 0.003), "ready")
+        plate.paint(left_turning([(u - 0.003, y - 0.009 * way), (u + 0.003, y - 0.009 * way), (u + 0.003, y), (u + 0.009, y), (u, y + 0.01 * way), (u - 0.009, y), (u - 0.003, y)]), self.gap)
+
+    def help(self, plate: Plate, u0: float, u1: float, v0: float, v1: float) -> None:
+        """Loudspeaker and call button."""
+        for k in range(5):
+            plate.paint(rect(u0 + 0.013, u0 + 0.098, v0 + 0.017 + 0.012 * k, v0 + 0.021 + 0.012 * k), self.gap)
+        ring = places(circle(u1 - 0.045, (v0 + v1) / 2, 0.018, 12 if self.fine else 8))
+        button = plate.part(ring, -0.003, "bar")
+        if self.fine:
+            button.part(shrink(ring, 0.004), 0.006, self.steel, 0.003)
+
+    def notes(self, plate: Plate, u0: float, u1: float, v0: float, v1: float) -> None:
+        self.slot(plate, u0 + 0.035, u1 - 0.035, (v0 + v1) / 2 - 0.004, 0.012, -1)
+
+    def card(self, plate: Plate, u0: float, u1: float, v0: float, v1: float) -> None:
+        """A terminal: waves for a card without contact, a small screen, twelve keys, the slot for the card at its foot."""
+        u, v = (u0 + u1) / 2, v0 + 0.02
+        body = plate.part(self.block((u - 0.05, u + 0.05, v, v1 - 0.012), 0.012), 0.018, self.gap, 0.006)
+        body.paint(rect(u - 0.036, u + 0.036, v + 0.165, v + 0.212), "ground")
+        body.paint(rect(u - 0.03, u + 0.03, v + 0.018, v + 0.024), "ready")
+        for k in range(12):
+            a, b = u + (k % 3 - 1) * 0.028, v + 0.058 + k // 3 * 0.024
+            body.part(self.block((a - 0.0105, a + 0.0105, b - 0.0085, b + 0.0085), 0.003, 1), 0.003, ("stop", "change", "go")[k] if k < 3 else self.p["material_key"], 0.0015)
+        self.waves(body, u - 0.018, v + 0.25, 0.01, "letters")
+
+    def tickets(self, plate: Plate, u0: float, u1: float, v0: float, v1: float) -> None:
+        """The field for a ticket or card, the slot that new tickets come out of, the slot for coins."""
+        v = (v0 + v1) / 2
+        reader = plate.part(self.block((u0 + 0.027, u0 + 0.147, v - 0.06, v + 0.06), 0.014, 3), 0.01, self.gap, 0.005)
+        reader.paint(self.block((u0 + 0.037, u0 + 0.137, v - 0.05, v + 0.05), 0.01), self.p["material_pad"])
+        self.waves(reader, u0 + 0.075, v, 0.012, self.gap)
+        self.slot(plate, u0 + 0.207, u1 - 0.099, v - 0.008, 0.008, 1)
+        coin = u1 - 0.044
+        plate.part(places(circle(coin, v, 0.022, 14 if self.fine else 8)), 0.005, self.steel).paint(rect(coin - 0.0015, coin + 0.0015, v - 0.014, v + 0.014), self.gap)
+
+    def waves(self, plate: Plate, u: float, v: float, step: float, tag: str) -> None:
+        for k in range(3 if self.fine else 0):
+            plate.paint(wave(u, v, 0.013 + step * k), tag)
+
+    def head(self) -> None:
+        """A lamp on its underside, the lit word on its front."""
+        q, low = self.p["head"], self.p["console"]["head"]
+        (under, deep), (brow, high) = slope(low, q["front"]), slope(q["front"], (q["front"][0] + q["lean"], self.cap))
+
+        def down(u: float, v: float) -> tuple[V3, V3]:
+            at, n = under(u, v)
+            return at, (-n[0], -n[1], -n[2])
+
+        x, r = self.inner, self.r
+        soffit = Plate(down, rect(-x, x, 0.0, deep - r), self.steel, self.out, self.fine)
+        soffit.part(self.block(q["lamp"], 0.01), -0.004, "lamp")
+        soffit.lay()
+        self.out.strip([brow(u, r) for u in (-x, x)], [down(u, deep - r) for u in (-x, x)], self.steel)
+        front = Plate(brow, rect(-x, x, r, high), self.steel, self.out, self.fine)
+        sign = front.part(self.block((q["frame"] - x, x - q["frame"], q["frame"], high - q["frame"]), 0.012), -0.006, "off", 0.006, self.gap)
+        if self.level < 2:
+            letter, v = q["letter"], (high - q["letter"]) / 2
+            wide = [max(a for a, _ in LETTERS[c]) + 0.16 for c in "TIKET"]
+            u = -letter * (sum(wide) - 0.16) / 2
+            for c, w in zip("TIKET", wide):
+                sign.paint([(u + letter * a, v + letter * b) for a, b in LETTERS[c]], "letters")
+                u += letter * w
+        front.lay()
+
+    def back(self) -> None:
+        hx, hz, foot, x = self.hx, self.hz, self.p["cheek"]["foot"], self.inner
+        self.out.extend(rounded_box(-hx, hx, self.cap, self.top, -hz, hz, 0.008 if self.fine else 0.0, self.steel, "" if self.fine else "y0"))
+        self.out.extend(rounded_box(0.03 - hx, hx - 0.03, 0.0, foot + 0.002, 0.03 - hz, self.p["doors"]["front"] - 0.025, 0.0, self.gap, "y0 y1"))
+        rear = Plate(flat((0.0, 0.0, 0.008 - hz), (-1.0, 0.0, 0.0), (0.0, 1.0, 0.0)), rect(-x, x, foot, self.cap), self.p["material_side"], self.out, self.fine)
+        rear.part(rect(0.02 - x, x - 0.02, foot + 0.05, self.cap - 0.06), 0.004, self.p["material_side"], 0.003, self.gap)
+        rear.lay()
+
+
+def ticket_machine(prop_id: str, size: Size, p: Params, level: int = 0) -> None:
+    """Steel cheeks and a head with the lit word round a dark console that leans back; under a ledge a door with the tray. One mesh, as the
+    viewer draws every small prop; scripts/compose.ts makes its materials one."""
+    solid = TicketMachine(size, p, level).out
+    mats = {p[key]: make_material(p[key]) for key in p if key.startswith("material_")}
+    for name, colour in p["lights"].items():
+        mats[name] = lamp_material(f"mat.tvm-{name}", colour, 1.0)
+        surface = compat.principled_bsdf(mats[name]).inputs
+        surface["Base Color"].default_value = (*hex_to_linear(p["glass_colour"]), 1.0)
+        surface["Roughness"].default_value = p["glass_roughness"]
+    used = {tag for _, tag in solid.faces}
+    add_solid(f"{prop_id}-body", solid, {tag: mat for tag, mat in mats.items() if tag in used}, link(bpy.data.objects.new(prop_id, None)))

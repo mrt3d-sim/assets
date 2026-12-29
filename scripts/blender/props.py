@@ -27,7 +27,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import compat  # noqa: E402
 import ratangga  # noqa: E402
-from fittings import lift, psd_panel, ticket_gate, ticket_gate_wide  # noqa: E402
+from fittings import lift, psd_panel, ticket_gate, ticket_gate_wide, ticket_machine  # noqa: E402
 from ratangga_nose import ratangga_nose  # noqa: E402
 from common import MATERIALS, MeshData, add_mesh_object, box, hex_to_linear, link, make_material, run_main, to_blender  # noqa: E402
 
@@ -474,7 +474,7 @@ def ratangga_head(prop_id: str, size: Size, p: Params, parts: dict[str, Any]) ->
 
 
 # These draw each of their three levels themselves (their last argument); scripts/optimize.ts simplifies the others.
-OWN_LEVELS = ("psd-panel", "ticket-gate", "ticket-gate-wide", "lift", "lift-street", "ratangga-middle", "ratangga-head")
+OWN_LEVELS = ("psd-panel", "ticket-gate", "ticket-gate-wide", "lift", "lift-street", "tvm", "ratangga-middle", "ratangga-head")
 
 BUILDERS: dict[str, Callable[..., None]] = {
     "sign-frame": sign_frame,
@@ -486,6 +486,7 @@ BUILDERS: dict[str, Callable[..., None]] = {
     "lift": lift,
     "lift-street": lift,
     "platform-bench": platform_bench,
+    "tvm": ticket_machine,
     "ratangga-middle": ratangga.ratangga_middle,
 }
 

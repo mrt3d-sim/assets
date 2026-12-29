@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { type Accessor, type Document, type Material, type Primitive, getBounds } from "@gltf-transform/core";
+import sharp from "sharp";
 import { parse, stringify } from "yaml";
 import { countTriangles, nodeNames, readGlb } from "../scripts/lib/gltf.ts";
 import { SCRIPTED_VALIDATORS, loadScriptedProps, propParams, scriptedPropIds } from "../scripts/lib/scripted.ts";
@@ -25,8 +26,8 @@ const shell = loadSourced(join(root, "params/shell.yaml")).plain as {
 };
 
 // Blender draws all three levels of these (scripts/blender/props.py OWN_LEVELS).
-const OWN_LEVELS = ["psd-panel", "ticket-gate", "ticket-gate-wide", "lift", "lift-street", "ratangga-middle", "ratangga-head"];
-const IDS = ["sign-frame", "psd-panel", "ticket-gate", "ticket-gate-wide", "escalator", "escalator-concourse", "lift", "lift-street", "platform-bench", "ratangga-middle", "ratangga-head"];
+const OWN_LEVELS = ["psd-panel", "ticket-gate", "ticket-gate-wide", "lift", "lift-street", "tvm", "ratangga-middle", "ratangga-head"];
+const IDS = ["sign-frame", "psd-panel", "ticket-gate", "ticket-gate-wide", "escalator", "escalator-concourse", "lift", "lift-street", "platform-bench", "tvm", "ratangga-middle", "ratangga-head"];
 
 type Doc = { ratangga?: Record<string, unknown>; props: Record<string, Record<string, unknown>> };
 type ShellDoc = Record<string, Record<string, unknown>>;
@@ -241,6 +242,15 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
     [set("platform-bench", "plate_width", 0.24), /platform-bench: two foot plates \(2 x plate_width\) must fit in the budget depth 0\.47/],
     [set("platform-bench", "slab_thickness", 0.49), /platform-bench: slab_thickness \+ plate_thickness must leave room for the legs under 0\.5/],
     [set("platform-bench", "bevel_width", 0.008), /platform-bench: bevel_width 0\.008 must leave flat faces/],
+    [setIn("ledge", { bottom: 0.86 }, "tvm"), /tvm: heights must rise from the foot of the cheeks/],
+    [setIn("cheek", { front: 0.41 }, "tvm"), /tvm: depths must fall from half the budget depth/],
+    [setIn("modules", { notes: [0.137, 0.337, 0.35, 0.498] }, "tvm"), /tvm: card and notes overlap on the console/],
+    [setIn("modules", { help: [0.137, 0.38, 0.508, 0.593] }, "tvm"), /tvm: help must lie on the console/],
+    [setIn("screen", { border: 0.02 }, "tvm"), /tvm: screen\.border must cover the 22 mm bezel/],
+    [setIn("tray", { area: [-0.165, 0.165, 0.592, 0.86] }, "tvm"), /tvm: tray\.area with its frame must lie in the door/],
+    [setIn("tray", { flap: 0.155 }, "tvm"), /tvm: tray\.flap must hang inside the tray/],
+    [setIn("head", { letter: 0.2 }, "tvm"), /tvm: head\.letter must fit into the sign/],
+    [setIn("lights", { ground: "white" }, "tvm"), /tvm: glass_colour and lights \(.*\) must be "#RRGGBB"/],
     [(d) => delete d.props["ratangga-middle"]?.front, /ratangga-middle: front missing/],
     [() => {}, /ratangga-middle: door pitch 5 \(budget length 20 \/ doors_per_side 4\) must equal params\/shell\.yaml psd\.door_pitch 4\.5/, (s) => ((s.psd?.door_pitch as Record<string, unknown>).value = 4.5)],
     [() => {}, /ratangga-head: doors_per_side 4 x track\.train_cars 6 must equal params\/shell\.yaml psd\.door_count_per_side 20/, (s) => ((s.psd?.door_count_per_side as Record<string, unknown>).value = 20)],
@@ -586,6 +596,22 @@ function assertBench(doc: Document): void {
   }
 }
 
+// Ticket machine: one draw for the viewer. Colour, finish and light of a face are a field of 4 x 4 px in small textures, and its UV is the middle of it.
+async function assertMachine(doc: Document): Promise<void> {
+  const prims = doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives());
+  assert.equal(prims.length, 1, "the viewer draws a small prop from the first primitive of its first mesh");
+  const material = prims[0]!.getMaterial()!;
+  assert.deepEqual([material.getAlphaMode(), material.getMetallicFactor(), material.getRoughnessFactor(), ...material.getEmissiveFactor()], ["OPAQUE", 1, 1, 1, 1, 1]);
+  const textures = [material.getBaseColorTexture()!, material.getMetallicRoughnessTexture()!, material.getEmissiveTexture()!];
+  const uv = prims[0]!.getAttribute("TEXCOORD_0")!;
+  for (const texture of textures) {
+    const [wide, high] = texture.getSize()!;
+    assert.equal(high, 4, texture.getName());
+    for (let i = 0; i < uv.getCount(); i++) assert.ok(Math.abs(((uv.getElement(i, [0, 0])[0]! * wide) % 4) - 2) < 0.1, `${texture.getName()}: a UV off the middle of its field`);
+  }
+  if (textures[2]!.getMimeType() === "image/png") assert.ok((await sharp(textures[2]!.getImage()!).stats()).channels[0]!.max > 240, "lamp, word and screen shine by themselves");
+}
+
 // Gate moving parts (decision 86): flaps retracted at rest inside the cabinet, closed = slid flap_reach into
 // the lane; wide-gate leaves along the cabinet at rest, closed = swung 90 deg across the lane at the hinge.
 async function assertGateMoves(doc: Document, id: string): Promise<void> {
@@ -616,6 +642,7 @@ const CHILDREN: Record<string, string[]> = {
   lift: ["lift-frame", "lift-glass", "lift-doors", "lift-car", "lift-car-body", "lift-car-door"],
   "lift-street": ["lift-street-frame", "lift-street-glass", "lift-street-doors", "lift-street-car", "lift-street-car-body", "lift-street-car-door"],
   "platform-bench": ["platform-bench-body"],
+  tvm: ["tvm-body"],
   "psd-panel": ["psd-panel-frame", "psd-panel-fixed-glass", "psd-panel-header-strip", "psd-panel-leaf-left", "psd-panel-leaf-right"],
   "ratangga-middle": ["ratangga-middle-shell", "ratangga-middle-skirt", "ratangga-middle-gangway", "ratangga-middle-vestibules", "ratangga-middle-interior", "ratangga-middle-interior-saloon", "ratangga-middle-interior-display-right", "ratangga-middle-interior-display-left"],
   "ratangga-head": ["ratangga-head-body", "ratangga-head-body-shell", "ratangga-head-body-skirt", "ratangga-head-body-gangway", "ratangga-head-body-vestibules", "ratangga-head-body-interior", "ratangga-head-body-interior-saloon", "ratangga-head-body-interior-display-right", "ratangga-head-body-interior-display-left", "ratangga-head-nose", "ratangga-head-nose-shell", "ratangga-head-nose-skirt"],
@@ -803,6 +830,7 @@ test("scripted props: exact budget size, placement convention, within face budge
     await assertLift(await readGlb(join(a, "lift.glb")));
     await assertLift(await readGlb(join(a, "lift-street.glb")), "lift-street", shell.levels.street_datum - shell.levels.concourse_ffl);
     assertBench(await readGlb(join(a, "platform-bench.glb")));
+    await assertMachine(await readGlb(join(a, "tvm.glb")));
   } finally {
     for (const d of dirs) rmSync(d, { recursive: true, force: true });
   }
@@ -814,6 +842,10 @@ test("no white strip and no dark band at the foot of the finished screen doors, 
 
 test("the finished platform bench has the shape of the real one in every LOD", async () => {
   for (const lod of [0, 1, 2]) assertBench(await readGlb(join(root, `dist/props/platform-bench.lod${lod}.glb`)));
+});
+
+test("the finished ticket machine is one draw in every LOD", async () => {
+  for (const lod of [0, 1, 2]) await assertMachine(await readGlb(join(root, `dist/props/tvm.lod${lod}.glb`)));
 });
 
 for (const id of ["escalator", "escalator-concourse"]) for (const lod of [0, 1, 2]) {

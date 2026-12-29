@@ -9,6 +9,7 @@ export const SCRIPTED_SCRIPT = "scripts/blender/props.py";
 export const SHELL_PARAMS = "params/shell.yaml";
 
 type Size = [number, number, number];
+type Size4 = [number, number, number, number];
 type Params = Record<string, unknown>;
 
 interface Facility {
@@ -294,6 +295,46 @@ function platformBench(p: Params, [, sy, sz]: Size): string[] {
   return e;
 }
 
+// Ticket machine: between two cheeks from the floor up the kick plates, the door with its tray, the ledge, the console that leans back and the head.
+const MACHINE_LIGHTS = ["lamp", "letters", "ground", "bar", "wait", "stop", "change", "go", "ready", "off"];
+const MACHINE_MODULES = ["help", "notes", "card", "tickets"];
+
+function ticketMachine(p: Params, [sx, sy, sz]: Size): string[] {
+  const keys = ["edge", "gap", "cap", "glass_roughness"];
+  const e = basics(p, keys, [], ["material_frame", "material_side", "material_panel", "material_gap", "material_pad", "material_key"]);
+  if (keys.some((k) => !(num(p, k) > 0))) e.push(`${keys.join(", ")} must be > 0`);
+  const lights = (p.lights ?? {}) as Params;
+  if (!isHex(p.glass_colour) || MACHINE_LIGHTS.some((k) => !isHex(lights[k]))) e.push(`glass_colour and lights (${MACHINE_LIGHTS.join(", ")}) must be "#RRGGBB"`);
+  const [cheek, doors, tray, ledge, desk, screen, modules, head] = ["cheek", "doors", "tray", "ledge", "console", "screen", "modules", "head"].map((k) => (p[k] ?? {}) as Params) as [Params, Params, Params, Params, Params, Params, Params, Params];
+  const list = (q: Params, k: string, n: number): number[] => (Array.isArray(q[k]) && q[k].length === n ? (q[k] as number[]) : new Array<number>(n).fill(Number.NaN));
+  const [plates, nose, waist, foot, brow, front] = [list(doors, "heights", 4), list(ledge, "nose", 2), list(cheek, "waist", 2), list(desk, "foot", 2), list(desk, "head", 2), list(head, "front", 2)] as [number[], number[], number[], number[], number[], number[]];
+  const rows = [num(cheek, "foot"), ...plates, num(ledge, "bottom"), ...nose, num(ledge, "top"), num(cheek, "bend"), waist[1]!, brow[1]!, front[1]!, num(cheek, "brow"), sy - num(p, "cap"), sy];
+  if (!(rows[0]! > 0 && rows.every((y, i) => i === 0 || rows[i - 1]! < y))) e.push(`heights must rise from the foot of the cheeks over doors, ledge, bend and waist of the cheeks, console and head to the cap: ${rows.join(" < ")}`);
+  if (!(foot[1]! > nose[1]! && foot[1]! < num(ledge, "top"))) e.push("console.foot must lie behind the ledge, between its nose and its top");
+  const inwards = [sz / 2, num(cheek, "front"), num(doors, "front"), foot[0]!, waist[0]!, brow[0]!];
+  if (!(inwards.every((z, i) => i === 0 || inwards[i - 1]! > z) && front[0]! + num(head, "lean") < sz / 2)) e.push(`depths must fall from half the budget depth over cheeks, doors, foot of the console and waist to its head: ${inwards.join(" > ")}; the head stays inside`);
+  const half = sx / 2 - num(cheek, "thickness");
+  if (!(2 * num(p, "edge") < num(cheek, "thickness"))) e.push(`edge ${num(p, "edge")} must leave a flat edge on the cheeks`);
+  // Where the parts lie on the console, [left, right, lower, upper].
+  const areas: Record<string, number[]> = { screen: list(screen, "area", 4), ...Object.fromEntries(MACHINE_MODULES.map((k) => [k, list(modules, k, 4)])) };
+  if (Object.keys(modules).sort().join() !== [...MACHINE_MODULES].sort().join()) e.push(`modules must be ${MACHINE_MODULES.join(", ")}`);
+  const long = Math.hypot(brow[0]! - foot[0]!, brow[1]! - foot[1]!);
+  for (const [name, [u0, u1, v0, v1]] of Object.entries(areas) as [string, Size4][]) {
+    if (!(-half < u0 && u0 < u1 && u1 < half && 0 < v0 && v0 < v1 && v1 < long)) e.push(`${name} must lie on the console (${half.toFixed(3)} m to each side, ${long.toFixed(3)} m up)`);
+    for (const [other, [a0, a1, b0, b1]] of Object.entries(areas) as [string, Size4][]) if (name < other && u0 < a1 && a0 < u1 && v0 < b1 && b0 < v1) e.push(`${name} and ${other} overlap on the console`);
+  }
+  const [u0, u1, v0, v1] = areas.screen as Size4;
+  if (!(num(screen, "border") > 0.022 && 2 * num(screen, "border") < Math.min(u1 - u0, v1 - v0))) e.push("screen.border must cover the 22 mm bezel and leave a picture");
+  const [t0, t1, b0, b1] = list(tray, "area", 4) as Size4;
+  const frame = num(tray, "frame");
+  if (!(-half < t0 - frame && t1 + frame < half - num(p, "gap") && plates[2]! < b0 - frame && b1 + frame < plates[3]! - num(p, "gap"))) e.push("tray.area with its frame must lie in the door");
+  if (!(num(tray, "flap") > 0 && num(tray, "flap") + 0.01 < b1 - b0 && num(tray, "lean_deg") > 0 && num(tray, "flap") * Math.sin((num(tray, "lean_deg") * Math.PI) / 180) < num(tray, "depth"))) e.push("tray.flap must hang inside the tray and leave a gap under it");
+  const [l0, l1, m0, m1] = list(head, "lamp", 4) as Size4;
+  if (!(-half < l0 && l0 < l1 && l1 < half && 0 < m0 && m0 < m1 && m1 < Math.hypot(front[0]! - brow[0]!, front[1]! - brow[1]!))) e.push("head.lamp must lie on the underside of the head");
+  if (!(num(head, "letter") > 0 && num(head, "letter") + 2 * num(head, "frame") < sy - num(p, "cap") - front[1]!)) e.push("head.letter must fit into the sign");
+  return e;
+}
+
 // Shared Ratangga car (both cars): cross-section, doors aligned to the PSD bays, livery. A car of length L has
 // doors_per_side doors at pitch L / doors_per_side, centred at -L/2 + pitch (i + 0.5): the pitch must equal the
 // shell's PSD door pitch and the train (track.train_cars cars) must have exactly psd.door_count_per_side doors,
@@ -400,6 +441,7 @@ export const SCRIPTED_VALIDATORS: Record<string, (p: Params, size: Size, shell: 
   lift,
   "lift-street": lift,
   "platform-bench": platformBench,
+  tvm: ticketMachine,
   "ratangga-middle": ratanggaMiddle,
   "ratangga-head": ratanggaHead,
 };
