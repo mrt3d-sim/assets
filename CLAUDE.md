@@ -19,13 +19,13 @@ Python is allowed here only as Blender/Lottie scripting; no Go, no Rust, no web 
 ## Commands
 
 All implemented. Dimension-critical props, both train cars included, are scripted (Blender). Shape-heavy props use
-committed Tripo3D models (`raw/props/*.glb`): bench (stands nowhere, the tests use it as their sample), ticket machine,
+committed Tripo3D models (`raw/props/*.glb`): bench (stands nowhere, the tests use it as their sample),
 waste bin, planter, service booth, extinguisher cabinet and the crowd figures. The Tripo3D head-car nose was rejected; the nose is scripted.
 
 - `make shell` — run the Blender script on `params/shell.yaml`, export raw shell glTF (ASSET-01, ASSET-02). Bakes zone by zone; after a stop the same command goes on after the last finished zone
 - `make dry-run` — all of `make shell` but the light, about a minute: per zone what moves against `dist/` and how long a bake would take. It cannot bake
 - `make props` — run recorded Tripo3D generation configs (ASSET-03); not part of the rebuild
-- `make scripted-props` — Blender: dimension-critical props (sign-frame, psd-panel, ticket-gate, escalator, platform-bench, ratangga-middle, ratangga-head body + scripted nose parts) from `params/props.yaml`, then `scripts/compose.ts` joins ratangga-head = body + nose (Tripo3D nose if `raw/props/ratangga-head-nose.glb` exists)
+- `make scripted-props` — Blender: dimension-critical props (sign-frame, psd-panel, ticket-gate, lift, escalator, platform-bench, tvm, ratangga-middle, ratangga-head body + scripted nose parts) from `params/props.yaml`, then `scripts/compose.ts` joins ratangga-head = body + nose (Tripo3D nose if `raw/props/ratangga-head-nose.glb` exists)
 - `make signage` — scripted textured sign planes from text/SVG (ASSET-09)
 - `make splash` — generate `splash-light.lottie` + `splash-dark.lottie` from the original project mark (ASSET-08)
 - `make logo` — render the header project mark `dist/brand/logo-{light,dark}.png` (ink + accent per DESIGN Identity) and the organisation avatar `dist/brand/avatar-500.png`
