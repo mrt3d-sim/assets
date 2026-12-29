@@ -601,8 +601,8 @@ def plain_side(s: Shaft, p: Params, door: bool, level: int, steel: str, panel: s
     for y0 in (0.0, s.upper):
         for a, c, foot in ((-s.jamb, -s.door, 0.0), (s.door, s.jamb, 0.0), (-s.door, s.door, p["door_height"])):
             sheet(frame, a, c, y0 + foot, y0 + s.high, front, steel)
-        # A little higher than the opening: nobody looks through over them.
-        sheet(shut, -s.door, s.door, y0, y0 + p["door_height"] + 0.05, z, steel)
+        # Higher than the opening and as wide as the portal: nobody looks through over them or beside them.
+        sheet(shut, -s.jamb, s.jamb, y0, y0 + p["door_height"] + 0.05, z, steel)
         for sign in (-1, 1):
             sheet(shut, *sorted((sign * x0, sign * x1)), y0 + low, y0 + high, z + 0.004, "window")
         if level == 1:

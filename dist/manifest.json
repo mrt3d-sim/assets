@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 13163493,
+  "payloadBytes": 13163505,
   "assets": [
     {
       "id": "shell",
@@ -864,7 +864,7 @@
         {
           "level": 1,
           "path": "props/lift.lod1.glb",
-          "bytes": 10140,
+          "bytes": 10144,
           "triangles": 232,
           "simplifier": {
             "mode": "none",
@@ -876,7 +876,7 @@
         {
           "level": 2,
           "path": "props/lift.lod2.glb",
-          "bytes": 8904,
+          "bytes": 8908,
           "triangles": 148,
           "simplifier": {
             "mode": "none",
@@ -926,7 +926,7 @@
         {
           "level": 2,
           "path": "props/lift-street.lod2.glb",
-          "bytes": 8760,
+          "bytes": 8764,
           "triangles": 138,
           "simplifier": {
             "mode": "none",
