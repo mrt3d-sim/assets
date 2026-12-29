@@ -13,7 +13,7 @@ import { scriptedPropIds } from "./lib/scripted.ts";
 import { loadSourced } from "./lib/sourced.ts";
 import type { Orientation, RawFront } from "./tripo/estimate.ts";
 import { JOINTS, writeBodyParts } from "./body-parts.ts";
-import { type MeshEdits, thickenX } from "./mesh-edit.ts";
+import { type MeshEdits, moveUv, thickenX } from "./mesh-edit.ts";
 import { type TextureEdits, applyTextureEdits, lightHiddenFaces } from "./texture-edit.ts";
 import { loadPropSource } from "./tripo/studio.ts";
 
@@ -652,6 +652,9 @@ export async function optimizeAsset(
     doc = step.doc;
   }
   const record = lodRecord(lod, fit, ratioStep);
+  for (const move of opts.meshEdits?.move_uv ?? []) {
+    if (move.lods.includes(lod) && moveUv(doc, move) === 0) throw new Error(`${id} lod${lod}: mesh_edits.move_uv found no corner for ${JSON.stringify(move)}`);
+  }
 
   await doc.transform(prune({ keepLeaves: true, keepExtras: true, keepSolidTextures: true, keepAttributes: c.keepAttributes ?? false }));
   await doc.transform(ktx2(c.textures, (map) => textureMaxSize(config, cls, id, lod, map), config.normalMode, textureDataMode(config, cls, id)));

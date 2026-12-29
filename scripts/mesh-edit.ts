@@ -1,6 +1,6 @@
-// Deterministic geometry edits for generated props (props/<id>.yaml mesh_edits), applied by scripts/optimize.ts after
-// the orientation and uniform fit (metres, front +Z, base y = 0, centred on X) and before the face-budget fit.
-// The raw GLB stays as generated; the manifest records `note`.
+// Deterministic mesh edits for generated props (props/<id>.yaml mesh_edits), applied by scripts/optimize.ts after
+// the orientation and uniform fit (metres, front +Z, base y = 0, centred on X): thicken_x before the face-budget fit,
+// move_uv on what the simplifier has made of each LOD. The raw GLB stays as generated; the manifest records `note`.
 import type { Accessor, Document, Node, Primitive } from "@gltf-transform/core";
 import { clearNodeTransform, dequantizePrimitive } from "@gltf-transform/functions";
 
@@ -12,18 +12,40 @@ export interface ThickenX {
   depth: number;
 }
 
+// Another place in the picture for corners of the simplified mesh; nothing moves on the prop. The simplifier also takes
+// corners out of the edges of the pieces of the picture, and the straight line that is left may run over the piece next
+// to it: then trousers show in a shirt. Places are texels of the raw picture, u right, v down.
+export interface MoveUv {
+  lods: number[];
+  // Either the corner at this place,
+  from?: [number, number];
+  // or the triangles behind z = 0 that face -Z inside this rectangle ([x, y, x, y] in metres); they get corners of their own.
+  back?: [number, number, number, number];
+  to: [number, number];
+}
+
 export interface MeshEdits {
   note: string;
   thicken_x?: ThickenX;
+  move_uv?: MoveUv[];
 }
+
+const isNumbers = (v: unknown, n: number): boolean => Array.isArray(v) && v.length === n && v.every(Number.isFinite);
 
 export function validateMeshEdits(e: MeshEdits): string[] {
   const out: string[] = [];
   if (typeof e.note !== "string" || e.note.trim() === "") out.push("mesh_edits.note must describe the edit (recorded in the manifest)");
   const t = e.thicken_x;
-  if (t === undefined) return [...out, "mesh_edits needs an edit (thicken_x)"];
-  for (const k of ["min_abs_x", "depth"] as const) if (typeof t[k] !== "number" || !(t[k] > 0)) out.push(`mesh_edits.thicken_x.${k} must be a number > 0`);
-  if (t.depth >= t.min_abs_x) out.push("mesh_edits.thicken_x.depth must be < min_abs_x (the slab may not cross x = 0)");
+  if (t === undefined && !e.move_uv?.length) out.push("mesh_edits needs an edit (thicken_x or move_uv)");
+  if (t) {
+    for (const k of ["min_abs_x", "depth"] as const) if (typeof t[k] !== "number" || !(t[k] > 0)) out.push(`mesh_edits.thicken_x.${k} must be a number > 0`);
+    if (t.depth >= t.min_abs_x) out.push("mesh_edits.thicken_x.depth must be < min_abs_x (the slab may not cross x = 0)");
+  }
+  for (const [i, m] of (e.move_uv ?? []).entries()) {
+    if (!Array.isArray(m.lods) || m.lods.length === 0 || m.lods.some((l) => ![0, 1, 2].includes(l))) out.push(`mesh_edits.move_uv[${i}].lods must list LODs (0, 1, 2)`);
+    if (!isNumbers(m.to, 2)) out.push(`mesh_edits.move_uv[${i}].to must be [u, v]`);
+    if (m.back === undefined ? !isNumbers(m.from, 2) : m.from !== undefined || !isNumbers(m.back, 4)) out.push(`mesh_edits.move_uv[${i}] needs either from [u, v] or back [x, y, x, y]`);
+  }
   return out;
 }
 
@@ -47,8 +69,8 @@ function bakeTransforms(doc: Document): void {
   doc.getRoot().listScenes().forEach((s) => s.listChildren().forEach(clear));
 }
 
-// Appends vertices that copy `src` vertices' attributes, with POSITION and NORMAL overridden per new vertex.
-function appendVertices(prim: Primitive, src: number[], pos: V3[], nrm: V3[]): void {
+// Appends vertices that copy `src` vertices, but for the attributes in `own`, which has a value per new vertex.
+function appendVertices(prim: Primitive, src: number[], own: Record<string, number[][]>): void {
   const base = (prim.getAttribute("POSITION") as Accessor).getCount();
   for (const semantic of prim.listSemantics()) {
     const acc = prim.getAttribute(semantic) as Accessor;
@@ -57,11 +79,9 @@ function appendVertices(prim: Primitive, src: number[], pos: V3[], nrm: V3[]): v
     if (!old) throw new Error(`mesh_edits: ${semantic} has no data`);
     const next = new (old.constructor as new (n: number) => NonNullable<typeof old>)((base + src.length) * size);
     next.set(old);
-    src.forEach((s, i) => {
-      const el = semantic === "POSITION" ? pos[i] : semantic === "NORMAL" ? nrm[i] : acc.getElement(s, []);
-      next.set(el as number[], (base + i) * size);
-    });
+    src.forEach((s, i) => next.set(old.subarray(s * size, (s + 1) * size), (base + i) * size));
     acc.setArray(next);
+    own[semantic]?.forEach((value, i) => acc.setElement(base + i, value));
   }
 }
 
@@ -112,7 +132,7 @@ export function thickenX(doc: Document, t: ThickenX): number {
           out.push(...(flip ? [u0, w1, u1, u0, w0, w1] : [u0, u1, w1, u0, w1, w0]));
         }
       }
-      appendVertices(prim, src, pos, nrm);
+      appendVertices(prim, src, { POSITION: pos, NORMAL: nrm });
       const all = [...idx, ...out];
       const total = (posAcc as Accessor).getCount();
       idxAcc.setArray(total > 65535 ? Uint32Array.from(all) : Uint16Array.from(all));
@@ -120,4 +140,47 @@ export function thickenX(doc: Document, t: ThickenX): number {
     }
   }
   return added;
+}
+
+// Returns the number of corners that got another place.
+export function moveUv(doc: Document, { from, back, to }: MoveUv): number {
+  let moved = 0;
+  for (const node of doc.getRoot().listNodes()) {
+    const m = node.getWorldMatrix();
+    for (const prim of node.getMesh()?.listPrimitives() ?? []) {
+      const [posAcc, uvAcc, idxAcc] = [prim.getAttribute("POSITION")!, prim.getAttribute("TEXCOORD_0")!, prim.getIndices()!];
+      const size = prim.getMaterial()!.getBaseColorTexture()!.getSize()!;
+      const uv = to.map((c, k) => c / size[k]!);
+      if (from) {
+        for (let v = 0; v < uvAcc.getCount(); v++) {
+          if (uvAcc.getElement(v, []).some((c, k) => Math.abs(c * size[k]! - from[k]!) > 0.5)) continue;
+          uvAcc.setElement(v, uv);
+          moved++;
+        }
+      }
+      if (back) {
+        const [x0, y0, x1, y1] = back;
+        const P = (v: number): V3 => {
+          const [x, y, z] = posAcc.getElement(v, [0, 0, 0]) as V3;
+          return [0, 1, 2].map((r) => m[r]! * x + m[4 + r]! * y + m[8 + r]! * z + m[12 + r]!) as V3;
+        };
+        const idx = Array.from(idxAcc.getArray()!);
+        const own = new Map<number, number>();
+        for (let i = 0; i < idx.length; i += 3) {
+          const tri = idx.slice(i, i + 3);
+          const [a, b, c] = tri.map(P) as [V3, V3, V3];
+          const n = cross(sub(b, a), sub(c, a));
+          if (-n[2] < Math.max(Math.abs(n[0]), Math.abs(n[1])) || ![a, b, c].every(([x, y, z]) => z < 0 && x >= x0 && x <= x1 && y >= y0 && y <= y1)) continue;
+          tri.forEach((v, k) => {
+            if (!own.has(v)) own.set(v, posAcc.getCount() + own.size);
+            idx[i + k] = own.get(v)!;
+          });
+        }
+        appendVertices(prim, [...own.keys()], { TEXCOORD_0: [...own.keys()].map(() => uv) });
+        idxAcc.setArray(posAcc.getCount() > 65535 ? Uint32Array.from(idx) : Uint16Array.from(idx));
+        moved += own.size;
+      }
+    }
+  }
+  return moved;
 }
