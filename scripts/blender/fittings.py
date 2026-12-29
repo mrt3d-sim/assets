@@ -330,8 +330,8 @@ def psd_panel(prop_id: str, size: Size, p: Params, level: int = 0) -> None:
     set into its front, fixed side glass behind the bay centre plane and two closed sliding leaves in front
     of it. Each leaf is its own node with extras slideAxis / slideDistance (open = translate by it); the
     jambs stop behind the leaf plane, so a leaf slides over the jamb and the fixed glass without touching.
-    Nothing light lies at the foot of a leaf or a pane: it shows through the glass as a white line. What is dark and stands still
-    is one mesh with the header strip."""
+    Nothing light lies at the foot of a leaf or a pane: it shows through the glass as a white line. What is dark in header,
+    posts and jambs is one mesh with the header strip; round the panes and on the leaves it is a colour of the steel."""
     sx, sy, sz = size
     hx, hz = sx / 2, sz / 2
     door_top, sill = sy - p["header_height"], p["sill_height"]

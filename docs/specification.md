@@ -311,26 +311,29 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   they lie along their cabinet towards +X); outer faces carry `-flap-a` / `-flap-b`. Place it at one end of an array
   (preview: +Z end of GATE-1 and GATE-2, centre z 8.25); the flap at the array end closes nothing.
 - **Look of a gate** (`scripts/blender/fittings.py`): a folded steel hood, as wide as the budget, on a body 20 mm narrower on each side and
-  30 mm shorter at each end (`-body`); a dark console let into the sloping entry end between two cheeks (`-top`, which also holds the joints, sensors, the cover
-  round the slot of a flap, plinth and rubber); the yellow field round the reader (`-reader-pad`); and what glows green, the arrow in the
+  30 mm shorter at each end (`-body`); a dark console let into the sloping entry end between two cheeks (`-top`, which also holds the joints, the gap
+  under the hood, sensors, the cover that a flap comes out of, plinth and rubber); the yellow field round the reader (`-reader-pad`); and what glows green, the arrow in the
   entry end and a bar on the screen (`-lamp`, material `mat.gate-lamp`, emissive). Every mesh has one material: the viewer merges the
   gates by material and takes one from each mesh. `-lamp`, the rubber `-flap-a-edge` / `-flap-b-edge` and the clamps `-leaf-a-clamps` / `-leaf-b-clamps`
   are nodes that LOD0 alone has; the others are in every level. Proportions by eye from photos of several makers' gates on Wikimedia Commons:
   `File:MRT_Jakarta_ticket_gates.jpg`, `File:Gerbang_modul_kartu_kredit_dan_allride_charm.jpg`, `File:Faregates_at_BRT_Sunway_Lagoon.jpg`,
   `File:201701_Ticket_Barriers_at_Bang_Wa_Station.jpg`, `File:Newton_MRT_Station_ticket_barriers_20161203.jpg`; no maker's design, no sign or name.
 - **Levels drawn by Blender.** Gates, screen doors, lifts, ticket machine and train have all three from Blender (`scripts/blender/props.py` `OWN_LEVELS`): small parts go
-  from one level to the next, outline and nodes that move stay, and `make optimize` simplifies nothing. Gate 1,118 / 112 / 92 triangles, wide gate 2,464 / 224 / 184,
-  screen door bay 878 / 226 / 130, lift 3,676 / 224 / 156, street lift 2,702 / 200 / 146, ticket machine 2,900 / 898 / 362.
+  from one level to the next, outline and nodes that move stay, and `make optimize` simplifies nothing. What stands in or out at LOD0 is painted on at
+  LOD1, as reader and windows of a gate, display and call panel of a lift. Gate 1,022 / 124 / 92 triangles, wide gate 2,184 / 244 / 184,
+  screen door bay 1,184 / 226 / 130, lift 3,556 / 232 / 148, street lift 2,626 / 200 / 138, ticket machine 3,180 / 898 / 362.
 - **Look of a lift**: posts in the corners, bars across the glass (at hand height, at the head of the doors, between the floors about every 1.3 m),
   a plinth, a band in front of the upper floor, a cap; round each pair of doors a steel portal with a display (blank but for two arrows) and a call panel;
   in each leaf a narrow window; guide rails behind the glass; and a car that one can see into, with panels, handrails, buttons, floor and ceiling.
+  The glass is one sheet on each side that shows from both sides, for every further layer makes the pale panes whiter.
   Dark parts are COLOR_0 on `mat.stainless` and `mat.wall-panel`: still five meshes with one material each. LOD1 and LOD2 are drawn in sheets
   that show from both sides. Proportions by eye from photos on Wikimedia Commons: `File:Taipei_MRT_Elevator-2.JPG`, `File:Bahnhof_Frankenthal_Süd.jpg`,
   `File:Fukuoka_Airport_Domestic_Passenger_Terminal_Bldg_The_elevators_in_the_atrium_Hakata-ku_Fukuoka_20250304_152738.jpg`.
 - **tvm** (ticket machine, [0.798, 1.9, 0.958] m, the box of the generated model before it): two steel cheeks that swing back beside the screen,
   under a steel lid the head with the lit word TIKET and a lamp on its underside, a dark console that leans back by 11 degrees, a ledge, a dark door
   with the tray, two kick plates. On the console a screen in a black bezel, under it the yellow field for cards, the slot for new tickets and
-  the one for coins, at the right loudspeaker with call button, slot for notes and card terminal. The screen shows plain fields, no text. The viewer
+  the one for coins, at the right loudspeaker with call button, slot for notes and card terminal. The screen shows plain fields, no text; its glass is a nearly black
+  metal, for plain glass mirrors the light of the ceiling over it. The viewer
   draws a small prop from its first mesh with one material, so `scripts/compose.ts` turns the plain materials into fields of three small textures
   (colour, finish, light); what shines is emissive at strength 1, also on LOD1 and LOD2. LOD1 has the same parts painted on. No maker's design and no
   mark; proportions by eye from photos on Wikimedia Commons: `File:Jakarta_MRT_ticket_vending_machine.jpg`, `File:Ticket_machine_in_Singapore.jpg`,
@@ -353,8 +356,8 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   mirrors the light panels of the viewer's surroundings as a white strip, so the top of the sill is matt and darker
   (`mat.psd-sill`, a second primitive of the frame; its front keeps the steel of the posts), nothing but black rubber lies at the foot of
   a leaf or a pane, and no pane has an underside. Leaves and fixed glass are steel frames with a kick plate, the glass set in behind black
-  rubber and printed black along its edge; the leaves have a lock, a grip and rubber where they meet, the header has joints and a slot under it. What is
-  dark and stands still is part of `psd-panel-header-strip`; on the leaves it is COLOR_0 on `mat.stainless`, so the bay keeps its 8
+  rubber and printed black along its edge; the leaves have a lock, a grip and rubber where they meet, the header has joints and a slot under it, and between the posts of two bays runs a dark
+  joint. What is dark in header, posts and jambs is part of `psd-panel-header-strip`; round the panes and on the leaves it is COLOR_0 on `mat.stainless`, so the bay keeps its 8
   primitives (the viewer draws it 48 times). Proportions by eye from photos on Wikimedia Commons: `File:Jakarta_MRT_Setiabudi_Station_Platform.jpg`,
   `File:Jakarta_MRT_Bendungan_Hilir_Station_Platform.jpg`, `File:KLIA_ERL_Station_PSD_(211128)_01.jpg`, `File:Platform_level_Bang_Phai_Station.jpg` and
   `File:Mockup_of_platform_screen_doors_inside_Metro_Academy_during_Metro_Trains_Open_Day_April_2023,_Kensington.jpg`.
@@ -375,8 +378,8 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
 - Front +Z = right-hand side in the direction of travel; the head car's cab nose points to +X; gangways at the
   coupled ends (both ends of ratangga-middle, -X of ratangga-head).
 - **The nose** (`scripts/blender/ratangga_nose.py`) is round in plan and in the side view; the driver's panes, the emergency door between them
-  and the display over it are set into a black mask, the lamps lie in two housings (white `livery.headlight`, emissive, and red `livery.taillight`,
-  not lit), the coupler in a pocket of the apron. Its proportions are the average of several makers' metro cars, by eye, from these photos on
+  and the display over it are set into a black mask, the lamps lie in two housings (white `livery.headlight`, emissive, each in a dark bowl, and red
+  `livery.taillight`, not lit), the coupler in a pocket of the apron, under which a dark plate hangs over the rails. Its proportions are the average of several makers' metro cars, by eye, from these photos on
   Wikimedia Commons: `File:Jakarta_MRT_front_of_the_train.jpg`, `File:Ratangga_K_1_18_19.jpg`, `File:Ratangga_K_1_18_61.jpg`, `File:MRTset12.jpg`,
   `File:MRTset6.jpg`, `File:Ratangga_MRT_Jakarta_(1).jpg`; no maker's design is copied and nothing was measured.
 - **Levels.** Blender draws all three levels of both cars itself (`scripts/blender/props.py` `OWN_LEVELS`), so `make optimize` takes no
@@ -425,8 +428,8 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   left edge is at +X), so a `CanvasTexture` with `flipY = false` (as for glTF textures) shows upright, unmirrored.
   Drive it with `material.map = material.emissiveMap = canvasTexture`, `material.emissive = white` (clone the
   material per side or per car to show different text). Triangles: about 5,200 per car (seats, poles, rails,
-  handles, lights, housings, end screens: 60 each); the screens are 8 triangles per side. Totals of the three levels: middle 10,966, 6,058
-  and 4,154, head 13,618, 7,340 and 4,638.
+  handles, lights, housings, end screens: 60 each); the screens are 8 triangles per side. Totals of the three levels: middle 10,982, 6,154
+  and 4,154, head 13,888, 7,532 and 4,716.
 - **Stopping datum.** Cars are coupled end to end at their 20 m length (no coupler gap). A stopped six-car train
   has its car origins (prop root, x = 0 of each car) at PSD bay boundaries: with the 24 bays of one platform side
   centred on the PSD anchor (`PSD-1` / `PSD-2`, x = 0) and running from -60 to +60 m, car k (k = 0 the leading head
