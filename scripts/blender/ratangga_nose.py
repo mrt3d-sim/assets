@@ -236,7 +236,8 @@ def ratangga_nose(part_id: str, size: V3, p: Params, level: int = 0) -> None:
 
     root = link(bpy.data.objects.new(part_id, None))
     mats = livery_materials(p)
-    add_solid(f"{part_id}-shell", shell, mats, root)
+    # Body and lower cab first: the extras name these two.
+    add_solid(f"{part_id}-shell", shell, {token: mats[token] for token in (p["material_body"], "livery.cab_lower", *mats)}, root)
     add_solid(f"{part_id}-skirt", below, mats, root)
 
 

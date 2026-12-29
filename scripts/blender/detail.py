@@ -79,12 +79,14 @@ class Solid:
 
 
 def add_solid(name: str, solid: Solid, mats: dict[str, bpy.types.Material], parent: bpy.types.Object, colours: dict[str, V3] | None = None) -> bpy.types.Object:
-    """One mesh: a primitive for each material. With `colours` it has COLOR_0 by tag, and a tag without a material of its own takes the first one."""
+    """One mesh: a primitive for each material, in the order of `mats`; the extras name the first two, as in common.add_mesh_object. With
+    `colours` it has COLOR_0 by tag, and a tag without a material of its own takes the first one."""
     points: dict[V3, int] = {}
     faces, slots, normals = [], [], []
     first = next(iter(mats))
     owner = {tag: tag if tag in mats or not colours else first for _, tag in solid.faces}
-    tokens = list(dict.fromkeys(owner.values()))
+    used = set(owner.values())
+    tokens = [token for token in mats if token in used]
     for corners, tag in solid.faces:
         faces.append(tuple(points.setdefault(to_blender(p), len(points)) for p, _ in corners))
         slots.append(tokens.index(owner[tag]))
@@ -103,7 +105,8 @@ def add_solid(name: str, solid: Solid, mats: dict[str, bpy.types.Material], pare
     mesh.normals_split_custom_set(normals)
     mesh.update()
     obj = link(bpy.data.objects.new(name, mesh), parent)
-    obj["materialToken"] = tokens[0]
+    for key, token in zip(("materialToken", "decalToken"), tokens):
+        obj[key] = mats[token].name
     return obj
 
 

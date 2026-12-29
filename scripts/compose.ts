@@ -399,6 +399,8 @@ export async function composeAll(base: string, dir: string): Promise<void> {
     const machine = await io.read(target);
     machine.setLogger(new Logger(Logger.Verbosity.WARN));
     await machine.transform(palette({ min: 2 }), joinPrimitives());
+    // The materials that the extras name are gone.
+    for (const node of machine.getRoot().listNodes()) node.setExtras({});
     writeFileSync(target, await io.writeBinary(machine));
     console.log(`compose: one material for ${target}`);
   }

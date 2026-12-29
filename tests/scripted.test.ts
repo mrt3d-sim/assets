@@ -784,6 +784,11 @@ test("scripted props: exact budget size, placement convention, within face budge
       assert.ok(tris > 0 && tris <= (budget.props[id]?.faces ?? 0) / (id.startsWith("escalator") || levels.length > 0 ? 1 : 4), `${id}: ${tris} triangles, want well under the face budget`);
       for (const file of [`${id}.glb`, ...levels]) assert.ok(readFileSync(join(a, file)).equals(readFileSync(join(b, file))), `${file}: rebuild is byte-identical`);
       await assertLevels(a, id, levels);
+      for (const node of doc.getRoot().listNodes()) {
+        const { materialToken, decalToken } = node.getExtras() as { materialToken?: string; decalToken?: string };
+        const mats = node.getMesh()?.listPrimitives().map((x) => x.getMaterial()!.getName()) ?? [];
+        if (materialToken !== undefined) assert.deepEqual([materialToken, decalToken], [mats[0], mats[1]], `${node.getName()}: the extras name the first two materials`);
+      }
     }
     const sign = materials(await readGlb(join(a, "sign-frame.glb")));
     assert.deepEqual([...sign.keys()], ["mat.sign-panel"]);
