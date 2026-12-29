@@ -39,6 +39,8 @@ function points(node: Node): Point[] {
 }
 
 const box = (list: Point[]) => [0, 1, 2].map((i) => [Math.min(...list.map((q) => q.p[i]!)), Math.max(...list.map((q) => q.p[i]!))] as [number, number]);
+const cross = (u: number[], v: number[]) => [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!];
+const dot = (u: number[], v: number[]) => u.reduce((s, x, k) => s + x * v[k]!, 0);
 const near = (a: number, b: number, tolerance: number, what: string) => assert.ok(Math.abs(a - b) <= tolerance, `${what}: ${a} against ${b}`);
 
 const levels = await Promise.all(
@@ -141,8 +143,7 @@ test("vehicles: normals lie on the outer side of their triangles", () => {
       for (let i = 0; i < index.length; i += 3) {
         const [a, b, c] = [points[index[i]!]!, points[index[i + 1]!]!, points[index[i + 2]!]!];
         const [u, v] = [b, c].map((q) => q.p.map((x, k) => x - a.p[k]!)) as [number[], number[]];
-        const flat = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!];
-        if (flat.reduce((s, x, k) => s + x * (a.n[k]! + b.n[k]! + c.n[k]!), 0) < 0) wrong++;
+        if (dot(cross(u, v), a.n.map((x, k) => x + b.n[k]! + c.n[k]!)) < 0) wrong++;
       }
       assert.ok(wrong <= index.length / 3 / 200, `${kind}, level ${lod}: ${wrong} of ${index.length / 3} triangles`);
     }
@@ -154,6 +155,22 @@ test("vehicles: the two halves of a car meet without a spike", () => {
     for (const kind of KINDS.slice(0, 5)) {
       const aside = kinds.get(kind)!.points.filter((q) => q.part === 0 && q.p[0]! > 0 && Math.abs(q.p[2]!) < 1e-3 && Math.abs(q.n[2]!) > 0.3);
       assert.deepEqual(aside.map((q) => q.p), [], `${kind}, level ${lod}: points of the middle line that look to the side`);
+    }
+  }
+});
+
+test("vehicles: the paint of a car has no step", () => {
+  const { kinds } = levels[0]!;
+  for (const kind of KINDS.slice(0, 5)) {
+    const { node, points } = kinds.get(kind)!;
+    const index = node.getMesh()!.listPrimitives()[0]!.getIndices()!.getArray()!;
+    for (let i = 0; i < index.length; i += 3) {
+      const [a, b, c] = [points[index[i]!]!, points[index[i + 1]!]!, points[index[i + 2]!]!];
+      if (a.part !== 0 || a.finish !== PAINT) continue;
+      const flat = cross(b.p.map((x, k) => x - a.p[k]!), c.p.map((x, k) => x - a.p[k]!));
+      const mean = a.n.map((x, k) => x + b.n[k]! + c.n[k]!);
+      const lean = (Math.acos(Math.min(1, dot(flat, mean) / Math.hypot(...flat) / Math.hypot(...mean))) * 180) / Math.PI;
+      assert.ok(Math.hypot(...flat) < 4e-4 || lean < 35, `${kind}: a face at ${a.p} leans ${lean} degrees from its normals`);
     }
   }
 });
@@ -225,10 +242,11 @@ test("optimizeAsset leaves a level of the set as it was modelled: part and finis
   }
 });
 
-test("vehicles: the finished files are what the script makes of params/vehicles.yaml", { skip: !hasBlender, timeout: 600_000 }, async () => {
+// Three minutes alone, eight while other sessions build on the same machine.
+test("vehicles: the finished files are what the script makes of params/vehicles.yaml", { skip: !hasBlender, timeout: 1_200_000 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), "vehicles-"));
   try {
-    await run("make", [`${dir}/vehicles.lod2.glb`, `SCRIPTED_DIR=${dir}`, `BLENDER=${blender}`], root, 600_000);
+    await run("make", [`${dir}/vehicles.lod2.glb`, `SCRIPTED_DIR=${dir}`, `BLENDER=${blender}`], root, 1_200_000);
     for (const lod of [0, 1, 2]) {
       await optimizeAsset(join(dir, `vehicles.lod${lod}.glb`), join(dir, "out.glb"), "prop", lod, { scripted: true });
       assert.ok(readFileSync(join(dir, "out.glb")).equals(readFileSync(file(lod))), `level ${lod} is old: make optimize manifest`);

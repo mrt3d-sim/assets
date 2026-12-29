@@ -398,6 +398,7 @@ class Body:
         self.t0 = float(np.interp(self.arc[np.argmax(lean > k.get("nose", 48))], self.arc, self.t))
         back = np.argmax((lean > 180 - k.get("tail", 48)) & (self.p[:, 0] < 0))
         self.t1 = float(self.t[back])
+        self._soften()
         self._tables()
 
     # side ------------------------------------------------------------
@@ -424,8 +425,29 @@ class Body:
 
     # outline ---------------------------------------------------------
 
+    def _soften(self, grid=0.01, soft=0.05):
+        """Crown and round over the side view. Inside the nose the nearest place jumps from the front to the bonnet, and without this the body has a step there."""
+        low = self.p[:, :2].min(0) - 0.1
+        size = (np.ptp(self.p[:, :2], axis=0) + 0.2) // grid + 1
+        x, y = np.meshgrid(*(a + grid * np.arange(n) for a, n in zip(low, size)), indexing="ij")
+        c = spline(self.ctrl, self.foot(x.ravel(), y.ravel())[1])[0][:, 2:].reshape(*x.shape, 2)
+        w = round(3 * soft / grid)
+        bell = np.exp(-0.5 * (np.arange(-w, w + 1) * grid / soft) ** 2)
+        for axis in (0, 1):
+            c = np.pad(c, [(w, w) if i == axis else (0, 0) for i in range(3)], "edge")
+            c = np.apply_along_axis(np.convolve, axis, c, bell / bell.sum(), "valid")
+        self.soft = low, grid, c
+
+    def crown_round(self, q):
+        """Crown and round at places (x, y) of the side view."""
+        low, grid, c = self.soft
+        at = np.clip((q - low) / grid, 0, np.array(c.shape[:2]) - 1.001)
+        i, j = at.astype(int).T
+        u, v = (at % 1).T[:, :, None]
+        return ((c[i, j] * (1 - u) + c[i + 1, j] * u) * (1 - v) + (c[i, j + 1] * (1 - u) + c[i + 1, j + 1] * u) * v).T
+
     def foot(self, x, y, t=None):
-        """Distance to the outline, crown, round and parameter of the nearest place on it; `t` is where to look."""
+        """Distance to the outline and parameter of the nearest place on it; `t` is where to look."""
         q = np.c_[x, y]
         if t is None:
             t = np.empty(len(q))
@@ -442,11 +464,12 @@ class Body:
             t = np.clip(t - np.clip(slope / np.where(np.abs(bend) < 1e-9, 1e-9, bend), -0.002, 0.002), 0.002, 0.998)
         p, v, _ = spline(self.ctrl, t)
         n = unit(np.c_[v[:, 1], -v[:, 0]])
-        return ((q - p[:, :2]) * n).sum(1), p[:, 2], p[:, 3], t
+        return ((q - p[:, :2]) * n).sum(1), t
 
     def field(self, p, t=None):
         x, y, z = p[:, 0], p[:, 1], np.abs(p[:, 2])
-        d, crown, r, t = self.foot(x, y, t)
+        d, t = self.foot(x, y, t)
+        crown, r = self.crown_round(p[:, :2])
         g = d + crown * z * z - self.dome(t, z)
         h = z - self.half(x, y)
         u, v = np.maximum(1 + h / r, 0), np.maximum(1 + g / r, 0)
@@ -468,7 +491,7 @@ class Body:
     def normal(self, p, _q=None):
         h = 4e-4
         g = np.empty_like(p)
-        t = self.foot(p[:, 0], p[:, 1])[3]
+        t = self.foot(p[:, 0], p[:, 1])[1]
         for i in range(3):
             e = np.zeros(3)
             e[i] = h
@@ -512,11 +535,11 @@ class Body:
         z = np.abs(q[:, 1])
         c, v, _ = spline(self.ctrl, t)
         n = unit(np.c_[v[:, 1], -v[:, 0]])
-        crown, r = c[:, 2], c[:, 3]
         lift = self.dome(t, z)
-        h = crown * z * z - lift
+        h = c[:, 2] * z * z - lift
         for _ in range(40):
             p = c[:, :2] - n * h[:, None]
+            crown, r = self.crown_round(p)
             u = np.clip(1 + (z - self.half(p[:, 0], p[:, 1])) / r, 0, 0.98)
             h = crown * z * z - lift + r * (1 - (1 - u**POWER) ** (1 / POWER))
         return np.c_[p, z]
@@ -525,10 +548,11 @@ class Body:
         """Where lid and wall meet at `t`: the middle of the rounded edge."""
         c, v, _ = spline(self.ctrl, t)
         n = unit(np.c_[v[:, 1], -v[:, 0]])
-        g = c[:, 3] * (2 ** (-1 / POWER) - 1)
-        z = np.full(len(t), 0.6)
+        p, z = c[:, :2], np.full(len(t), 0.6)
         for _ in range(40):
-            p = c[:, :2] + n * (g - c[:, 2] * z * z + self.dome(t, z))[:, None]
+            crown, r = self.crown_round(p)
+            g = r * (2 ** (-1 / POWER) - 1)
+            p = c[:, :2] + n * (g - crown * z * z + self.dome(t, z))[:, None]
             z = self.half(p[:, 0], p[:, 1]) + g
         return np.c_[p, z]
 
@@ -685,6 +709,7 @@ class Sheet:
         p, n = np.zeros((len(q), 3)), np.zeros((len(q), 3))
         p[used] = self.surface(q[used])
         n[used] = self.normal(p[used], q[used])
+        self._straighten(q, p)
         flat = np.cross(p[tri[:, 1]] - p[tri[:, 0]], p[tri[:, 2]] - p[tri[:, 0]])
         turn = (flat * n[tri].mean(1)).sum(1) < 0
         tri[turn] = tri[turn][:, ::-1]
@@ -731,6 +756,17 @@ class Sheet:
         for (a, i, j) in seen.values():
             if not self.areas[a].hole:
                 self.foot += [(q[i], p[i] - n[i] * depth[a][i]), (q[j], p[j] - n[j] * depth[a][j])]
+
+    def _straighten(self, q, p):
+        """Points that seams and lamps add on the outline go onto its straight edges: the sheet beside it lacks them, and a crack would open. On the middle line the other half has them too."""
+        a = self.areas[0].loop
+        d, ends = np.roll(a, -1, 0) - a, self.surface(a)
+        rel, long = q[:, None] - a, np.maximum(np.linalg.norm(d, axis=1), 1e-9)
+        u = (rel * d).sum(2) / long**2
+        off = np.abs(rel[:, :, 0] * d[:, 1] - rel[:, :, 1] * d[:, 0]) / long
+        mid = np.abs(ends[:, 2]) < 1e-6
+        i, j = np.nonzero((off < 5e-6) & (u > 1e-5) & (u < 1 - 1e-5) & ~(mid & np.roll(mid, -1)))
+        p[i] = ends[j] + (np.roll(ends, -1, 0)[j] - ends[j]) * u[i, j, None]
 
     def _step(self, mesh, p, n, depth, a, b, i, j, side):
         """Wall between two areas along the edge i-j, which runs counter-clockwise round `a`."""
@@ -918,7 +954,7 @@ class Car:
             loop = soften(self.mixed(f["loop"]), 0.018)
             w.area(w.loop(loop), MATT, PLASTIC, depth=0.028 if self.fine else 0, wall=(MATT, PLASTIC))
             if "lamp" in f and not self.far:
-                self.units.append((*f["lamp"], 0.010, HEAD, True))
+                self.units.append((*f["lamp"], 0.020, HEAD, True))
         self.lamp(w, k["lamp"])
 
     def grille(self, w: Sheet, v: str, g: dict) -> None:
@@ -948,11 +984,15 @@ class Car:
         if self.far:
             w.area(loop, HEAD, (0.070, 0.072, 0.077), grid=False)
             return
-        deep = lambda out: l["depth"] - out if self.fine else 0
-        w.area(loop, METAL, (0.50, 0.51, 0.53) if self.fine else (0.08, 0.082, 0.088), depth=deep(0), wall=(MATT, BLACK), grid=False)
+        dish = (METAL, (0.50, 0.51, 0.53) if self.fine else (0.08, 0.082, 0.088))
+        w.area(loop, *dish, depth=l["depth"] if self.fine else 0, wall=(MATT, BLACK), grid=False)
+        if self.fine:  # beyond the bowls it comes close to the cover, or the road shows through the lamp at the far corner of the car
+            v, z, y, r, _ = max(l["bowls"], key=lambda q: q[1])
+            end = self.mixed([(v, z + r + 0.008, y)])[0, 0]
+            w.area(clip(loop, (end, 1), (end, 0)), *dish, depth=0.012, wall=(MATT, BLACK))
         for strip in l["strips"]:
             w.area(w.loop(self.mixed(strip)), HEAD, WHITE if self.fine else (0.62, 0.62, 0.64), depth=0.008 if self.fine else 0, wall=(METAL, (0.5, 0.5, 0.52)), grid=False)
-        w.area(w.loop(soften(self.mixed(l["amber"]), 0.008)), AMBER, ORANGE if self.fine else np.array(ORANGE) * 0.7, depth=deep(0.010), grid=False)
+        w.area(w.loop(soften(self.mixed(l["amber"]), 0.008)), AMBER, ORANGE if self.fine else np.array(ORANGE) * 0.7, depth=0.007 if self.fine else 0, grid=False)
         self.units += [(*x, HEAD) for x in l["bowls"]]
         if self.fine:
             self.covers.append((w, loop))
@@ -1042,7 +1082,7 @@ class Car:
                 s.area(s.loop(inset(dense(loop, closed=True), border)), MATT, BLACK, hole="print")
                 s.draw(mesh, side=side)
             for sheet, loop in self.covers:
-                Sheet(sheet.surface, sheet.normal, loop[thin(sheet.surface(loop), 0.003, 0.4, True)], level, GLASS, WHITE, 0.0015).draw(mesh, side=side)
+                Sheet(sheet.surface, sheet.normal, loop[thin(sheet.surface(loop), 0.003, 0.4, True)], level, GLASS, WHITE, 0.0015).draw(mesh, side=side, mend=level.mend)
             for lens in self.units:
                 self.bowl(side, *lens)
         if self.fine:
