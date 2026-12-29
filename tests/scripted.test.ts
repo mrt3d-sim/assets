@@ -736,9 +736,10 @@ function assertLastLeafInNose(doc: Document): void {
     const leaf = boxOf(up(nodeVerts(doc, `${name}-panel`)));
     const skin = triangles(doc, "ratangga-head-nose-shell").map(up).filter((tri) => tri.some(([, out]) => out > 0));
     assert.ok(leaf.max[0]! + slideDistance > joint + 0.2, `${name}: slides into the nose`);
-    for (let x = joint + 0.005; x < leaf.max[0]! + slideDistance; x += 0.01) for (let y = leaf.min[2]! + 0.005; y < leaf.max[2]!; y += 0.02) {
+    // From its leading edge back, for there the nose is narrowest. A millimetre of room, or leaf and skin flicker from afar.
+    for (let x = leaf.max[0]! + slideDistance - 0.001; x > joint; x -= 0.01) for (let y = leaf.min[2]! + 0.005; y < leaf.max[2]!; y += 0.02) {
       const cover = highest(skin, x, y) - leaf.max[1]!;
-      assert.ok(cover > 0, `${name}: open, it stands ${(-1000 * cover).toFixed(1)} mm out of the nose at x ${x.toFixed(2)}, y ${y.toFixed(2)}`);
+      assert.ok(cover > 0.001, `${name}: open, it lies ${(1000 * cover).toFixed(1)} mm behind the skin of the nose at x ${x.toFixed(2)}, y ${y.toFixed(2)}`);
     }
   }
 }
