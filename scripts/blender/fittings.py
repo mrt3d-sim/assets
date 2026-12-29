@@ -536,7 +536,8 @@ def shaft_side(s: Shaft, p: Params, door: bool, steel: str) -> dict[str, Solid]:
     frame.extend(prism(rounded(rect(s.inner, s.half, s.inner, s.half), r), "xzy", 0.0, s.top, steel, caps=(False, False)))
     for y in s.between:
         bar(-s.inner, s.inner, y - b["height"] / 2, b["height"])
-    bar(-s.inner, s.inner, s.upper - b["band"], b["band"])
+    # 2 mm lower than the plinth that stands on it: two faces on the same points make a mesh invalid.
+    bar(-s.inner, s.inner, s.upper - b["band"], b["band"] - 0.002)
     for y0, y1 in ((s.high, s.upper), (s.upper + s.high, s.top)):
         sheet(glass, -s.inner, s.inner, y0, y1, s.mid, "glass")
     for y0 in (0.0, s.upper):
