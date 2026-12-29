@@ -135,7 +135,7 @@ def gate_cabinet(p: Params, size: Size, level: int, flaps: int = 2) -> Solid:
         reader = places(rounded(reader, 0.012, 2))
         top.hole(reader)
         top.lay(face, out, deep - up)
-        pane(face, reader, 0.004, -0.004, dark, dark, out, sink=deep - up, paints=[([(u, v) for v, u in wave(-0.03, middle, r)], yellow) for r in (0.018, 0.034, 0.05)])
+        pane(face, reader, 0.004, -0.004, dark, dark, out, sink=deep - up, paints=[([(middle + 0.03 - u, v) for u, v in wave(0.0, 0.0, r)], yellow) for r in (0.018, 0.034, 0.05)])  # upwards: a cabinet may be mirrored
 
     # The body under it, set in on every side, on a dark plinth. Under the hood a dark gap runs round it.
     bx, bz, foot, y1 = hx - b["end"], hz - b["side"], b["plinth"], q["bottom"]
