@@ -2490,7 +2490,8 @@ def build(name: str, k: dict, level: int) -> tuple[str, np.ndarray, np.ndarray, 
     k = {**k, **k["shape"]}
     k["axles"] = (k["axle"], round(k["axle"] - k["wheelbase"], 4))
     extras = {"bus": Bus, "scooter": Scooter}.get(name, Car)(mesh, LEVELS[level], k).draw()
-    extras = {"size": mesh.size(), **extras}
+    rim = min(edge / r for r, _, edge in (k["tyre"], k.get("rear_tyre", k["tyre"])))
+    extras = {"size": mesh.size(), "rim": round(rim, 4), **extras}
     rows, tri, quiet = mesh.done()
     shade(rows, tri, quiet)
     if level == 2:

@@ -372,6 +372,7 @@ brand, no badge and no copy of one maker's model. `tests/vehicles.test.ts` check
 | `size` | length, width with mirrors, height; without the parts 5 and 6 |
 | `body` | length, width without mirrors and door handles |
 | `wheels` | x, y, z of the centre and the radius of each wheel, in the order of the parts |
+| `rim` | where the tyre begins on the outer face, as a share of the wheel's radius; the smaller share where front and rear differ |
 | `pipe` | end of the exhaust |
 | `steer` | scooter: `at`, a point on the steering axis, and `axis`, its direction |
 | `seat` | scooter: x, y of the top of the seat under the rider |

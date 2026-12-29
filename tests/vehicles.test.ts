@@ -21,9 +21,9 @@ const params = plain as Record<string, { size: [number, number, number]; wheelba
 
 const PARTS: Record<string, number[]> = { sedan: [0, 1, 2, 3, 4, 5], bus: [0, 1, 2, 3, 4, 5, 6], scooter: [0, 1, 3, 5, 7] };
 const wheelParts = (kind: string) => (kind === "scooter" ? [1, 3] : [1, 2, 3, 4]);
-const [PAINT, GLASS, HEAD, TAIL, DISPLAY] = [1, 2, 4, 5, 7];
+const [PAINT, GLASS, METAL, HEAD, TAIL, DISPLAY] = [1, 2, 3, 4, 5, 7];
 
-type Extras = { size: number[]; body: number[]; wheels: number[][]; pipe: number[]; steer?: { at: number[]; axis: number[] }; seat?: number[]; bars?: number[]; feet?: number[] };
+type Extras = { size: number[]; body: number[]; wheels: number[][]; rim: number; pipe: number[]; steer?: { at: number[]; axis: number[] }; seat?: number[]; bars?: number[]; feet?: number[] };
 type Point = { p: number[]; n: number[]; rgb: number[]; part: number; finish: number };
 
 // Points in metres of the model's own frame: the optimizer keeps them as whole numbers with a scale and a place on the node.
@@ -111,7 +111,7 @@ test("vehicles: sizes as in params/vehicles.yaml, the same in every level to 2 c
       const what = `${kind}, level ${lod}`;
       const { points, extras } = kinds.get(kind)!;
       assert.deepEqual(extras, first, `${what}: the extras are those of level 0`);
-      assert.deepEqual(Object.keys(extras).sort(), ["body", "pipe", "size", "wheels", ...(kind === "scooter" ? ["bars", "feet", "seat", "steer"] : [])].sort(), what);
+      assert.deepEqual(Object.keys(extras).sort(), ["body", "pipe", "rim", "size", "wheels", ...(kind === "scooter" ? ["bars", "feet", "seat", "steer"] : [])].sort(), what);
       const own = box(points.filter((q) => q.part !== 5 && q.part !== 6)).map(([a, b]) => b - a);
       for (const [i, axis] of [0, 2, 1].entries()) near(own[axis]!, extras.size[i]!, lod === 0 ? 0.002 : 0.02, `${what}: size ${i}`);
       near(box(points)[1]![0], 0, 0.005, `${what}: lowest point`);
@@ -122,6 +122,9 @@ test("vehicles: sizes as in params/vehicles.yaml, the same in every level to 2 c
         const wheel = points.filter((q) => q.part === part);
         near(y, r, 1e-6, `${what}: wheel ${part} stands on the road`);
         near(Math.max(...wheel.map((q) => Math.hypot(q.p[0]! - x, q.p[1]! - y))), r, 0.005, `${what}: radius of wheel ${part}`);
+        const light = wheel.filter((q) => q.finish === METAL || Math.max(...q.rgb) > 0.045).map((q) => Math.hypot(q.p[0]! - x, q.p[1]! - y));
+        const over = Math.max(...light) - extras.rim * r;
+        assert.ok(over > -0.001 && over < (lod === 2 ? 0.02 : 0.007), `${what}: the tyre of wheel ${part} begins ${over} m beyond \`rim\``);
         const [inner, outer] = box(wheel)[2]!;
         assert.ok(inner < z && z < outer, `${what}: wheel ${part} round its centre`);
         if (kind !== "scooter") assert.equal(Math.sign(z), i % 2 ? 1 : -1, `${what}: left wheels at -z`);
