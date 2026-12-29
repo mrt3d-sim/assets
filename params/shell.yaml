@@ -641,7 +641,7 @@ paid_area:
   side_exit:
     value: {x0: -5.83, x1: -1.67, depth: 2.0}
     unit: m-coord
-    assumption: "the opening ends 2 cm inside the outer cabinets, so that no slit stays, and the gates reach this far into the paid area, none into the passage (tests/placements.test.ts); the owner chose its place in the middle of the fence on 26 December 2026, by eye, not from a site survey"
+    assumption: "the opening ends at the bodies of the outer cabinets, 2 cm inside their hoods, so that no slit stays, and the gates reach this far into the paid area, none into the passage (tests/placements.test.ts); the owner chose its place in the middle of the fence on 26 December 2026, by eye, not from a site survey"
 
 # Each gate line, seen across the hall: gates, the ticket office, gates. A lane is the way between two cabinets, so n lanes take n + 1 of them, a
 # lane_pitch apart; the wide gate stands at the +Z end of its group. shell.py puts both groups against the office and raises when they do not fit

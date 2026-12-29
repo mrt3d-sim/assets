@@ -35,7 +35,7 @@ ratangga:
   eave_height:
     value: 3.2
     unit: m
-    assumption: "top of the flat side wall where the roof curve starts; roof rise 0.5 m to the 3.7 m apex"
+    assumption: "top of the flat side wall where the roof curve starts, up to roof_crown"
   roof_crown:
     value: 3.56
     unit: m
