@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 13158009,
+  "payloadBytes": 13164825,
   "assets": [
     {
       "id": "shell",
@@ -852,13 +852,13 @@
         {
           "level": 0,
           "path": "props/lift.lod0.glb",
-          "bytes": 31660,
-          "triangles": 3560,
+          "bytes": 33684,
+          "triangles": 3704,
           "simplifier": {
             "mode": "none",
             "error": null,
             "target": 4000,
-            "reached": 3560
+            "reached": 3704
           }
         },
         {
@@ -902,13 +902,13 @@
         {
           "level": 0,
           "path": "props/lift-street.lod0.glb",
-          "bytes": 27208,
-          "triangles": 2632,
+          "bytes": 28944,
+          "triangles": 2704,
           "simplifier": {
             "mode": "none",
             "error": null,
             "target": 4000,
-            "reached": 2632
+            "reached": 2704
           }
         },
         {
@@ -1115,20 +1115,20 @@
         {
           "level": 0,
           "path": "props/ratangga-head.lod0.glb",
-          "bytes": 138084,
-          "triangles": 13888,
+          "bytes": 138172,
+          "triangles": 13896,
           "simplifier": {
             "mode": "none",
             "error": null,
             "target": 14000,
-            "reached": 13888
+            "reached": 13896
           }
         },
         {
           "level": 1,
           "path": "props/ratangga-head.lod1.glb",
-          "bytes": 95732,
-          "triangles": 7532,
+          "bytes": 95812,
+          "triangles": 7540,
           "simplifier": {
             "mode": "none",
             "error": null,
@@ -1139,8 +1139,8 @@
         {
           "level": 2,
           "path": "props/ratangga-head.lod2.glb",
-          "bytes": 80876,
-          "triangles": 4716,
+          "bytes": 80908,
+          "triangles": 4724,
           "simplifier": {
             "mode": "none",
             "error": null,
@@ -1362,20 +1362,20 @@
         {
           "level": 0,
           "path": "props/ticket-gate.lod0.glb",
-          "bytes": 17172,
-          "triangles": 1022,
+          "bytes": 18212,
+          "triangles": 1186,
           "simplifier": {
             "mode": "none",
             "error": null,
             "target": 2500,
-            "reached": 1022
+            "reached": 1186
           }
         },
         {
           "level": 1,
           "path": "props/ticket-gate.lod1.glb",
-          "bytes": 7724,
-          "triangles": 124,
+          "bytes": 7736,
+          "triangles": 132,
           "simplifier": {
             "mode": "none",
             "error": null,
@@ -1386,8 +1386,8 @@
         {
           "level": 2,
           "path": "props/ticket-gate.lod2.glb",
-          "bytes": 7488,
-          "triangles": 92,
+          "bytes": 7512,
+          "triangles": 100,
           "simplifier": {
             "mode": "none",
             "error": null,
@@ -1412,20 +1412,20 @@
         {
           "level": 0,
           "path": "props/ticket-gate-wide.lod0.glb",
-          "bytes": 26616,
-          "triangles": 2184,
+          "bytes": 28312,
+          "triangles": 2480,
           "simplifier": {
             "mode": "none",
             "error": null,
             "target": 2500,
-            "reached": 2184
+            "reached": 2480
           }
         },
         {
           "level": 1,
           "path": "props/ticket-gate-wide.lod1.glb",
-          "bytes": 10352,
-          "triangles": 244,
+          "bytes": 10392,
+          "triangles": 260,
           "simplifier": {
             "mode": "none",
             "error": null,
@@ -1436,8 +1436,8 @@
         {
           "level": 2,
           "path": "props/ticket-gate-wide.lod2.glb",
-          "bytes": 9948,
-          "triangles": 184,
+          "bytes": 9992,
+          "triangles": 200,
           "simplifier": {
             "mode": "none",
             "error": null,

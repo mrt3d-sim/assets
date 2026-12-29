@@ -15,7 +15,7 @@
     "mode": "none",
     "error": null,
     "target": 14000,
-    "reached": 13888
+    "reached": 13896
   },
   "props/ratangga-head.lod1.glb": {
     "mode": "none",
@@ -87,7 +87,7 @@
     "mode": "none",
     "error": null,
     "target": 4000,
-    "reached": 3560
+    "reached": 3704
   },
   "props/lift.lod1.glb": {
     "mode": "none",
@@ -105,7 +105,7 @@
     "mode": "none",
     "error": null,
     "target": 4000,
-    "reached": 2632
+    "reached": 2704
   },
   "props/lift-street.lod1.glb": {
     "mode": "none",
@@ -123,7 +123,7 @@
     "mode": "none",
     "error": null,
     "target": 2500,
-    "reached": 1022
+    "reached": 1186
   },
   "props/ticket-gate.lod1.glb": {
     "mode": "none",
@@ -141,7 +141,7 @@
     "mode": "none",
     "error": null,
     "target": 2500,
-    "reached": 2184
+    "reached": 2480
   },
   "props/ticket-gate-wide.lod1.glb": {
     "mode": "none",
