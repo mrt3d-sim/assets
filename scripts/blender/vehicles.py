@@ -907,15 +907,17 @@ class Car:
             for line in k["seams"]:
                 w.gap(self.mixed(line))
             if "chin" in self.k:
-                y, high, _, end = self.k["chin"]
+                y, slope, _, end = self.k["chin"]
                 for d in (-0.62, 0.0, 0.62):  # it climbs a little towards the corners, where the body leans in
-                    w.line(self.mixed([("f", z, y + d * high + 0.035 * z * z) for z in np.linspace(-0.02, end - 0.08, 12)]))
+                    w.line(self.mixed([("f", z, y + d * slope + 0.035 * z * z) for z in np.linspace(-0.02, end - 0.08, 12)]))
         if not self.far:
             self.seam(w, self.bonnet()[1])
-        for f in k.get("fogs", []) if not self.far else []:
+        for f in k.get("fogs", []):
+            if self.far and high(f) < 0.2:
+                continue
             loop = soften(self.mixed(f["loop"]), 0.018)
             w.area(w.loop(loop), MATT, PLASTIC, depth=0.028 if self.fine else 0, wall=(MATT, PLASTIC))
-            if "lamp" in f:
+            if "lamp" in f and not self.far:
                 self.units.append((*f["lamp"], 0.010, HEAD, True))
         self.lamp(w, k["lamp"])
 
