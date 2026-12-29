@@ -100,7 +100,7 @@ make all      # params, shell, placeholders, scripted-props, signage, splash, lo
 make dry-run  # Blender, about a minute: the station shell without its light; prints what moves against dist/ and how long a bake would take
 make shell-keep-light        # the dry run, and its shell gets the light of the last bake: for glass and rails, which have none; refuses when a lit part has changed
 make scripted-props          # Blender: scripted props and composite parts from params/props.yaml into the build folder, then scripts/compose.ts (ratangga-head = body + nose);
-                             # before them the vehicles when params/vehicles.yaml or their script has changed (two minutes)
+                             # before them the vehicles when params/vehicles.yaml or their script has changed (three minutes)
 make check    # no Blender: validate dist/manifest.json (schema, files, bytes) and the budget
 make clean    # remove the build folder (WORK, default work) and dist/
 make test     # node --test, one file at a time. Never bakes the station: the shell tests read the shell that `make shell` left in

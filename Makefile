@@ -108,7 +108,7 @@ scripted-props: $(WORK)/budget.json $(WORK)/props.params.json $(SCRIPTED_DIR)/ve
 	$(BLENDER) -b --factory-startup --python scripts/blender/props.py -- $(WORK)/budget.json $(WORK)/props.params.json $(SCRIPTED_DIR)
 	$(NODE) scripts/compose.ts $(SCRIPTED_DIR)
 
-# The vehicles take two minutes, so they have a rule of their own. The last of the three files stands in for the set.
+# The vehicles take three minutes, so they have a rule of their own. The last of the three files stands in for the set.
 $(SCRIPTED_DIR)/vehicles.lod2.glb: $(WORK)/vehicles.params.json scripts/blender/vehicles.py scripts/blender/common.py
 	mkdir -p $(SCRIPTED_DIR)
 	$(BLENDER) -b --factory-startup --python scripts/blender/vehicles.py -- $(WORK)/vehicles.params.json $(SCRIPTED_DIR)
