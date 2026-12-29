@@ -296,10 +296,10 @@ def two_tone(token: str) -> bpy.types.Material:
 
 
 def glazed(x0: float, x1: float, y0: float, y1: float, p: Params, level: int, steel: str, dark: str, leaf: bool = False) -> tuple[Solid, Solid]:
-    """A pane in a steel frame with a kick plate at its foot, alike on both faces: rubber round the glass, and the glass printed black along
+    """A pane in a steel frame with a kick plate at its foot, alike on both faces but for the lock: rubber round the glass, and the glass printed black along
     it. Returns the frame and the glass; the glass has no edges, they would show as white lines."""
     s, foot, d, g = p["leaf_stile"], p["kick_plate"], p["leaf_depth"] / 2, p["glass_thickness"] / 2
-    half, pane_ = Solid(), Solid()
+    half, pane_, frame, glass = Solid(), Solid(), Solid(), Solid()
     face = flat((0.0, 0.0, d), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0))
     r = p["edge"] if leaf and level == 0 else 0.0
     plate = Drawing(rect(x0 + r, x1 - r, y0 + r, y1 - r), steel)
@@ -313,13 +313,14 @@ def glazed(x0: float, x1: float, y0: float, y1: float, p: Params, level: int, st
         # A hair in front of the pane, which lies in the same plane.
         printed.lay(face, half, d - g - 0.0005)
         if leaf:
-            # In the stile where the two leaves meet a grip, let in, and a lock, which stands out.
+            # In the stile where the two leaves meet a grip, let in, and a lock. The lock stands out on the platform side only: on the other the leaf
+            # passes the jamb.
             u = x0 + s / 2
             grip, lock = places(rounded(rect(u - 0.012, u + 0.012, 0.98, 1.16), 0.011, 2)), places(circle(u, 0.92, 0.012, 8))
             plate.hole(grip)
-            plate.hole(lock)
+            plate.paint(lock, dark)
             pane(face, grip, 0.004, 0.008, steel, dark, half)
-            pane(face, lock, 0.002, -0.003, dark, steel, half, paints=[(rect(u - 0.0015, u + 0.0015, 0.914, 0.926), dark)])
+            pane(face, lock, 0.002, -0.003, dark, steel, frame, paints=[(rect(u - 0.0015, u + 0.0015, 0.914, 0.926), dark)])
     elif level == 1:
         rim(face, opening, p["printed"], d - g, dark, half)
         if leaf:
@@ -327,7 +328,6 @@ def glazed(x0: float, x1: float, y0: float, y1: float, p: Params, level: int, st
                 plate.paint(rect(x, x + p["leaf_rubber"], y0, y1), dark)
     plate.hole(opening)
     plate.lay(face, half)
-    frame, glass = Solid(), Solid()
     for turn in (None, mirror_z):
         frame.extend(half, turn=turn)
         glass.extend(pane_, turn=turn)
