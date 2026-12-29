@@ -1,4 +1,10 @@
-"""Cars, a bus and a scooter for the road before the start view."""
+"""Cars, a bus and a scooter for the road before the start view.
+
+Usage: blender -b --factory-startup --python scripts/blender/vehicles.py -- <vehicles.params.json> <out-dir>
+
+A body is a formula made from the curves in params/vehicles.yaml; all that lies on it is cut into it, and its normals come from the formula.
+Frame, attributes, parts, finishes and extras: docs/specification.md "Vehicles".
+"""
 
 from __future__ import annotations
 
@@ -14,8 +20,12 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.geometry import delaunay_2d_cdt, tessellate_polygon
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from common import run_main  # noqa: E402
+
 MATT, PAINT, GLASS, METAL, HEAD, TAIL, AMBER, DISPLAY = range(8)
 BODY, FRONT_LEFT, FRONT_RIGHT, REAR_LEFT, REAR_RIGHT, EXTRA, OTHER, STEER = range(8)
+SIDE = {1: "right", -1: "left"}
 POWER = 2.4  # of the rounding between side and outline: 2 is a circle, more starts softer
 
 WHITE = (1.0, 1.0, 1.0)
@@ -111,6 +121,11 @@ def rounded(corners, radius, closed=True):
         f = np.linspace(0, 1, max(2, int(turn / 0.12)))[:, None]
         out.append(centre + (np.sin((1 - f) * turn) * start + np.sin(f * turn) * end) / math.sin(turn))
     return np.vstack(out)
+
+
+def joined(pieces):
+    """One line from pieces: corners [x, y, radius] of `round`, points of the smooth curve `through`."""
+    return np.vstack([rounded(np.array(p["round"])[:, :2], np.array(p["round"])[:, 2], False) if "round" in p else through(p["through"]) for p in pieces])
 
 
 def inset(loop, by):
@@ -272,6 +287,11 @@ class Mesh:
     def solid(self, pos, tri, rgb, finish, part=BODY, side=1, crease=40.0):
         self.add(*facet(pos, tri, crease), rgb, finish, part, side)
 
+    def size(self) -> list[float]:
+        """Length, width and height without the parts that only some of a kind have."""
+        rows = np.vstack(self.rows)
+        return np.ptp(rows[~np.isin(rows[:, 9], (EXTRA, OTHER)), :3], axis=0)[[0, 2, 1]].round(3).tolist()
+
     def done(self):
         """Points that are the same become one."""
         rows, tri = np.vstack(self.rows), np.vstack(self.tris)
@@ -388,8 +408,7 @@ class Body:
         r = k["arch"]
         for ax in k["axles"]:
             rho = np.hypot(x - ax, y - k["tyre"][0] - k["arch_up"])
-            lip = np.clip(rho - r, 0, None)
-            w = w + k["flare"] * np.exp(-((lip / k["flare_wide"]) ** 2)) + k["lip"] * smooth((0.030 - lip) / 0.008)
+            w = w + k["flare"] * np.exp(-((np.clip(rho - r, 0, None) / k["flare_wide"]) ** 2))
         return w
 
     # outline ---------------------------------------------------------
@@ -702,7 +721,7 @@ class Car:
 
     def __init__(self, mesh: Mesh, level: Level, k: dict):
         self.mesh, self.k = mesh, k
-        self.level = level = replace(level, **k.get("level", {}).get(level.rank, {}))
+        self.level = level = replace(level, **k["level"][level.rank] if "level" in k else {})
         self.body = b = Body(k)
         self.fine, self.far = level.rank == 0, level.rank == 2
         t = np.linspace(b.t0, b.t1, 900)
@@ -745,13 +764,13 @@ class Car:
         n = np.where(n[:, 1:] > 0, -n, n)
         top = line + n * w["margin"]
         (x0, y0), (x1, y1) = w["belt"]
-        belt = lambda x: y0 + (x - x0) * (y1 - y0) / (x1 - x0) + w.get("sag", 0) * 4 * (x - x0) * (x - x1) / (x1 - x0) ** 2
+        belt = lambda x: y0 + (x - x0) * (y1 - y0) / (x1 - x0)
         self.belt = belt
         on = (top[:, 1] > belt(top[:, 0])) & (top[:, 0] > w["top"]) & (top[:, 0] < x1)
         top = top[on]
         x = np.linspace(x0, top[0, 0], 60)
         self.band = soften(np.vstack([np.c_[x, belt(x)], top[1:]]), w.get("round", 0.03))
-        inner = inset(self.band, w.get("border", 0.012))
+        inner = inset(self.band, 0.012)
         out = []
         for a, b in w["panes"]:
             p = clip(inner, (a[0], 1.0), (a[1], 1.5))
@@ -762,9 +781,8 @@ class Car:
     def side(self, w: Sheet, side: int) -> None:
         k, S = self.k, lambda p: self.view("s", p)
         if not self.far:
-            for line in k["doors"]:
-                self.seam(w, S(line))
-        if not self.far:
+            for pieces in k["doors"]:
+                self.seam(w, S(joined(pieces)))
             self.folds(w)
         if self.fine:
             if side < 0 and k.get("flap"):
@@ -838,8 +856,7 @@ class Car:
         for f in k.get("fogs", []) if not self.far else []:
             loop = soften(self.mixed(f["loop"]), 0.018)
             w.area(w.loop(loop), MATT, PLASTIC, depth=0.028 if self.fine else 0, wall=(MATT, PLASTIC))
-            if not self.far:
-                self.units.append((*f["lamp"], 0.012, HEAD))
+            self.units.append((*f["lamp"], 0.012, HEAD))
         self.lamp(w, k["lamp"])
 
     def grille(self, w: Sheet, v: str, g: dict) -> None:
@@ -849,7 +866,7 @@ class Car:
         if self.far:
             return
         for y, half, high, metal in g["slats"]:
-            q = self.both(v, [(half, y + high / 2), (half + g.get("slant", 0) * high, y - high / 2)])
+            q = self.both(v, [(half, y + high / 2), (half, y - high / 2)])
             q = w.loop(q)
             w.area(q, METAL if metal else MATT, (0.55, 0.56, 0.58) if metal else TRIM, depth=0.008 if self.fine else 0, wall=(MATT, PLASTIC), grid=False)
 
@@ -877,12 +894,11 @@ class Car:
         for line in k["seams"][: 9 if self.fine else 0 if self.far else 1]:
             self.seam(w, self.mixed(line))
         if k.get("recess") and self.fine:
-            w.area(w.loop(soften(self.both("r", k["recess"]), 0.02)), PAINT, WHITE, depth=0.018 if self.fine else 0, wall=(PAINT, WHITE))
+            w.area(w.loop(soften(self.both("r", k["recess"]), 0.02)), PAINT, WHITE, depth=0.018, wall=(PAINT, WHITE))
         for loop in k.get("reflectors", []) if self.fine else []:
             q = w.loop(soften(self.mixed(loop), 0.01))
             w.area(q, MATT, PLASTIC, grid=False)
-            if not self.far:
-                w.area(inset(q, 0.012), MATT, (0.30, 0.012, 0.012), depth=0.004 if self.fine else 0, grid=False)
+            w.area(inset(q, 0.012), MATT, (0.30, 0.012, 0.012), depth=0.004, grid=False)
         if k.get("window"):
             self.pane(w, soften(self.both("r", k["window"]), 0.05), 0.010, 0.006, 0.035)
         t = k["lamp"]
@@ -952,12 +968,6 @@ class Car:
                 Sheet(sheet.surface, sheet.normal, loop[thin(sheet.surface(loop), 0.003, 0.4, True)], level, GLASS, WHITE, 0.0015).draw(mesh, side=side)
             for v, a, y, r, deep, finish in self.units:
                 self.bowl(v, a, y, r, deep, finish, side)
-            mesh.casts = False
-            self.mirror(side)
-            if self.fine:
-                for x, y in k["handles"]:
-                    self.handle(x, y, side)
-            mesh.casts = True
         if self.fine:
             self.cabin()
             mesh.casts = False
@@ -968,14 +978,21 @@ class Car:
             self.roof_lamp()
         mesh.casts = True
         r = k["tyre"][0]
-        rear = {"tyre": k["tyre"], "rim": k["rim"], "track": k["track"], **k.get("rear_wheels", {})}
+        rear = {"rear_" + name: k[name] for name in ("tyre", "rim", "track")} | k
         wheels = []
-        for x, w in zip(k["axles"], (k, rear)):
+        for x, tyre, rim, track in ((k["axles"][0], k["tyre"], k["rim"], k["track"]), (k["axles"][1], rear["rear_tyre"], rear["rear_rim"], rear["rear_track"])):
             for side in (-1, 1):
-                wheels.append((x, r, side * w["track"]))
-                proud = float(body.half(np.array([x]), np.array([r + 0.1]))[0]) + 0.012 - w["track"]
-                wheel(mesh, wheels[-1], len(wheels), w["tyre"], w["rim"], level, side, proud)
-        return {"wheels": [[*map(float, at), r] for at in wheels], "pipe": k["pipe"]}
+                wheels.append([x, r, side * track, r])
+                proud = float(body.half(np.array([x]), np.array([r + 0.1]))[0]) + 0.012 - track
+                wheel(mesh, wheels[-1], len(wheels), tyre, rim, level, side, proud)
+        size = mesh.size()
+        mesh.casts = False
+        for side in (1, -1):
+            self.mirror(side)
+            for x, y in k["handles"] if self.fine else []:
+                self.handle(x, y, side)
+        mesh.casts = True
+        return {"body": size[:2], "wheels": wheels, "pipe": k["pipe"]}
 
     def half(self, sheet, loop):
         """The part of a polygon that lies on this half of the body."""
@@ -1014,7 +1031,7 @@ class Car:
     def bowl(self, v, a, y, r, deep, finish, side) -> None:
         """Round lamp that looks ahead: bright ring, bowl and a lens in it."""
         p, n = self.place(v, a, y)
-        ahead = unit(np.array([n[0], 0, n[2]]) * [1, 1, 0.45]) if v != "r" else unit(np.array([n[0], 0, n[2]]) * [1, 1, 0.45])
+        ahead = unit(n * [1, 0, 0.45])
         x = unit(np.cross([0, 1, 0], ahead))
         turn = np.stack([x, np.cross(ahead, x), ahead])
         c = p - n * deep
@@ -1129,7 +1146,7 @@ class Car:
                 for way in (1.0, -1.0):
                     mesh.solid(q, facing(q, np.array([(0, 1, 2)]), np.array([0, 0, way])), WHITE, PAINT)
                 return
-            pos = np.vstack([[q + [0, 0, 0] for q in fin], [[q[0], p[1] - 0.004, w] for q, w in zip(fin, (0.004, 0.018, 0.020, 0.014))]])
+            pos = np.vstack([fin, [[q[0], p[1] - 0.004, w] for q, w in zip(fin, (0.004, 0.018, 0.020, 0.014))]])
             t = [(i, i + 1, 4 + i + 1) for i in range(3)] + [(i, 4 + i + 1, 4 + i) for i in range(3)]
             for side in (1, -1):
                 mesh.solid(pos, facing(pos, np.array(t), np.array([0, 0.3, 1.0])), WHITE, PAINT, side=side, crease=70)
@@ -1206,8 +1223,8 @@ class Car:
         floor = np.array([(x0, 0.36, -w), (x1 + 0.2, 0.36, -w), (x1 + 0.2, 0.36, w), (x0, 0.36, w)])
         mesh.solid(floor, facing(floor, np.array([(0, 1, 2), (0, 2, 3)]), np.array([0, 1.0, 0])), dark, MATT)
         dash = np.array(c["dash"])
-        half = np.array([1, 1, 1, 1, 1, 1.0]) * (w - 0.03)
-        pos, tri = strip([np.c_[dash, -half[: len(dash)]], np.c_[dash, half[: len(dash)]]], closed=False)
+        half = np.full(len(dash), w - 0.03)
+        pos, tri = strip([np.c_[dash, -half], np.c_[dash, half]], closed=False)
         mesh.solid(pos, facing(pos, tri, None, c=np.array([dash[:, 0].max(), dash[:, 1].min(), 0]), away=True), dark, MATT, crease=60)
         for a, b, y in [c["shelf"]] if c.get("shelf") else []:
             q = np.array([(a, y, -w + 0.1), (b, y, -w + 0.1), (b, y, w - 0.1), (a, y, w - 0.1)])
@@ -1343,7 +1360,7 @@ def wheel(mesh: Mesh, at, part: int, tyre, style, level: Level, side: int, proud
     def put(pos, tri, rgb, finish, crease=40.0):
         mesh.solid(np.asarray(pos) + centre, tri, rgb, finish, part, side, crease)
 
-    mean = {"steel": 0.15, "hub": 0.25, "dish": 0.18}.get(style, 0.16) * np.array([1, 1.01, 1.05])  # colour of the whole rim from afar
+    mean = ({"steel": 0.15, "hub": 0.25, "dish": 0.18}[style] if isinstance(style, str) else 0.16) * np.array([1, 1.01, 1.05])  # colour of the whole rim from afar
     if level.rank < 2:  # one sees the back of the wheels under the bumpers
         pos, tri = lathe([(r, -h * 0.85), (0, -h * 0.8)], n)
         put(pos, tri, BLACK, MATT)
@@ -1550,14 +1567,15 @@ class Bus(Car):
     def rect(self, x0, x1, y0, y1, radius=0.03):
         return self.view("s", soften([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], radius))
 
-    def skin(self, z, y, off=0.0):
-        """Point in front of the wall at the front, `z` with its sign."""
-        p, n = self.place("f", abs(z), y)
-        return (p + n * off) * [1, 1, 1 if z >= 0 else -1]
+    def skin(self, points, off):
+        """Points `off` in front of the wall at the front from (z, y), z with its sign."""
+        z, y = np.asarray(points, float).T
+        p = self.body.wall(self.view("f", np.c_[np.abs(z), y]))
+        return (p + self.body.normal(p) * np.reshape(off, (-1, 1))) * np.c_[np.ones((len(z), 2)), np.where(z < 0, -1, 1)]
 
     def side(self, w: Sheet, side: int) -> None:
         k, S = self.k, lambda p: self.view("s", p)
-        doors, panes = k["doors"][side], k["panes"][side]
+        doors, panes = k["doors"][SIDE[side]], k["panes"][SIDE[side]]
         b = self.body
         for start in (b.s1, b.s3):
             for f in self.pick((0.25, 0.50, 0.75), (0.3, 0.65), (0.5,)):
@@ -1625,9 +1643,10 @@ class Bus(Car):
         self.grille(w, "r", k["grille"])
         w.area(w.loop(self.both("r", k["bumper"])), MATT, TRIM, grid=False)
         w.area(w.loop(soften(self.mixed(k["lamp"]["loop"]), 0.03)), MATT, BLACK, depth=0.012 if self.fine else 0, grid=False)
-        for z, y, r, finish in k["lamp"]["bowls"]:
+        kinds = {"tail": (TAIL, (0.50, 0.010, 0.012)), "amber": (AMBER, (0.80, 0.24, 0.02)), "metal": (METAL, (0.62, 0.63, 0.66))}
+        for z, y, r, kind in k["lamp"]["bowls"]:
             q = self.mixed([("r", z + r * math.cos(a), y + r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 12 if self.fine else 6, endpoint=False)])
-            w.area(ccw(q), finish, {TAIL: (0.50, 0.010, 0.012), AMBER: (0.80, 0.24, 0.02), METAL: (0.62, 0.63, 0.66)}[finish], depth=0.002 if self.fine else 0, grid=False)
+            w.area(ccw(q), *kinds[kind], depth=0.002 if self.fine else 0, grid=False)
 
     def top(self, l: Sheet) -> None:
         for a in self.body.along(self.k["cols"]) if self.fine else []:
@@ -1655,9 +1674,10 @@ class Bus(Car):
         dot, low = self.k["text"]
         quads, wide = letters(line, self.level.rank)
         rgb = np.array([0.95, 0.62, 0.05]) * (0.27 if self.far else 1)  # a bar as bright as its letters
-        for q in quads:
-            p = [self.skin((wide / 2 - x) * dot, low + y * dot, -0.020 if self.fine else 0.006) for x, y in q]
-            self.mesh.solid(p, facing(p, np.array([(0, 1, 2), (0, 2, 3)]), np.array([1.0, 0, 0])), rgb, DISPLAY, part)
+        q = np.vstack(quads)
+        p = self.skin(np.c_[(wide / 2 - q[:, 0]) * dot, low + q[:, 1] * dot], -0.020 if self.fine else 0.006)
+        t = np.array([(i + a, i + b, i + c) for i in range(0, len(q), 4) for a, b, c in ((0, 1, 2), (0, 2, 3))])
+        self.mesh.solid(p, facing(p, t, np.array([1.0, 0, 0])), rgb, DISPLAY, part)
 
     def mirror(self, side) -> None:
         """Mirror that hangs from a bent arm at the upper corner."""
@@ -1666,7 +1686,7 @@ class Bus(Car):
         self.rod(arm, self.pick((0.030, 0.026), (0.035, 0.035), (0.05, 0.05)), PLASTIC, side=side, caps=(False, False), up=(0, 0, 1.0))
         rows = [(2.66, 0.5, 0.55), (2.62, 0.92, 0.94), (2.44, 1.0, 1.0), (2.18, 0.95, 0.98), (2.13, 0.55, 0.62)]
         if not self.fine:
-            rows = [(2.66, 0.9, 0.95), (2.13, 0.9, 0.95)]
+            rows = [(2.66, 1.0, 1.0), (2.13, 1.0, 1.0)]
         n = 8 if self.fine else 4
         pos, tri = loft([(6.19, y, 1.38) for y, _, _ in rows], [(0.055 * a, 0.115 * b) for _, a, b in rows], n, 3.2 if self.fine else 40, up=(0, 0, 1.0), turn=math.pi / n, caps=(not self.far, not self.far))
         self.mesh.solid(pos, tri, PLASTIC, MATT, side=side, crease=50)
@@ -1676,9 +1696,10 @@ class Bus(Car):
 
     def wipers(self) -> None:
         for pivot, a, b in self.k["wipers"]:
-            blade = np.array([self.skin(*a, 0.022), self.skin((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0.024), self.skin(*b, 0.022)])
+            blade = self.skin([a, np.add(a, b) / 2, b], [0.022, 0.024, 0.022])
+            foot, arm = self.skin([pivot, pivot], [0.012, 0.05])
             self.rod(blade, (0.008, 0.012), BLACK, up=(1.0, 0, 0))
-            self.rod([self.skin(*pivot, 0.012), (self.skin(*pivot, 0.05) + blade[1]) / 2 + [0.02, 0, 0], blade[1] + [0.014, 0, 0]], [(0.018, 0.012), (0.012, 0.010), (0.008, 0.008)], BLACK, up=(1.0, 0, 0))
+            self.rod([foot, (arm + blade[1]) / 2 + [0.02, 0, 0], blade[1] + [0.014, 0, 0]], [(0.018, 0.012), (0.012, 0.010), (0.008, 0.008)], BLACK, up=(1.0, 0, 0))
 
     def tail(self) -> None:
         pass
@@ -1691,9 +1712,9 @@ class Bus(Car):
         wider = lambda a, b, low, high: (a + 0.02, b - 0.02, low - 0.02, high + 0.02)
         wall, cloth, steel = (0.20, 0.20, 0.195), (0.018, 0.034, 0.075), (0.42, 0.27, 0.02)
         for side in (1, -1):
-            loop = self.view("s", dense(c["lining"][side], 0.05, True))
+            loop = self.view("s", dense(c["lining"][SIDE[side]], 0.05, True))
             s = Sheet(body.wall, body.normal, loop[thin(body.wall(loop), 0.02, 3.0, True)], rough, MATT, wall, 0.045)
-            for q in [self.rect(*wider(*p)) for p in k["panes"][side]] + [self.rect(*d) for d in k["doors"][side]]:
+            for q in [self.rect(*wider(*p)) for p in k["panes"][SIDE[side]]] + [self.rect(*d) for d in k["doors"][SIDE[side]]]:
                 s.area(s.loop(q), MATT, wall, hole="pane")
             s.draw(mesh, side=side, inwards=True)
 
@@ -1707,7 +1728,7 @@ class Bus(Car):
             plane([(x, y0, z0), (x, y0, z1), (x, y1, z1), (x, y1, z0)], (ahead, 0, 0), rgb)
         for x0, x1, z, y0, y1, rgb in c["risers"]:
             plane([(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], (0, 0, -1), rgb)
-        for x, z in c["seats"]:
+        for x, z in ((x, z) for xs, zs in c["seats"] for x in xs for z in zs):
             blob([(x - 0.20, 1.52, z), (x + 0.21, 1.545, z)], (0.032, 0.205), 4, 40, cloth, mesh, turn=math.pi / 4, caps=(False, True))
             blob([(x - 0.17, 1.54, z), (x - 0.29, 2.12, z)], [(0.036, 0.205), (0.024, 0.170)], 4, 40, cloth, mesh, turn=math.pi / 4, caps=(False, True))
         for x, z in c["poles"]:
@@ -1720,22 +1741,21 @@ class Bus(Car):
         driver(mesh, x, y, z, lean, c["wheel"])
 
 
+def table(rows):
+    """Smooth functions of the first column of the rows, which rises or falls all the way."""
+    d = through(rows, 0.004)
+    d = d[np.argsort(d[:, 0])]
+    return lambda t: [np.interp(t, d[:, 0], d[:, i]) for i in range(1, d.shape[1])]
+
+
 class Patch:
-    """Right half of a shell, given by a formula `at` that takes chart points in metres to places."""
+    """Right half of a shell, given by a formula `at` that takes chart points in metres to places. At the chart point `q` it looks `way`."""
 
-    def __init__(self, at):
-        self.at = at
-        q = np.array([[0.02, 0.0]])
-        self.sign = 1.0
-        self.probe = q
+    def __init__(self, at, q, way):
+        self.at, self.sign = at, 1.0
+        self.sign = 1.0 if float((self.normal(None, q)[0] * way).sum()) > 0 else -1.0
 
-    def table(rows):
-        """Smooth functions of the first column of the rows, which rises or falls all the way."""
-        d = through(rows, 0.004)
-        d = d[np.argsort(d[:, 0])]
-        return lambda t: [np.interp(t, d[:, 0], d[:, i]) for i in range(1, d.shape[1])]
-
-    def normal(self, p, q):
+    def normal(self, _p, q):
         h = 1e-3
         a = self.at(q + [h, 0]) - self.at(q - [h, 0])
         b = self.at(q + [0, h]) - self.at(q - [0, h])
@@ -1747,8 +1767,9 @@ class Scooter:
 
     def __init__(self, mesh: Mesh, level: Level, k: dict):
         self.mesh, self.k = mesh, k
-        self.level = replace(level, **k["level"].get(level.rank, {}))
+        self.level = replace(level, **k["level"][level.rank])
         self.fine, self.far = level.rank == 0, level.rank == 2
+        self.front, self.rear = ((x, r, wide / 2, rim) for x, (r, wide, rim) in zip(k["axles"], (k["tyre"], k["rear_tyre"])))
 
     # helpers -----------------------------------------------------------
 
@@ -1774,10 +1795,8 @@ class Scooter:
 
     def shell(self, at, outline, way, build, part=BODY, finish=PAINT, rgb=WHITE, thick=0.004, inner=True, points=True):
         """Both halves of a shell of the chart polygon `outline`; `build` cuts its areas. Its edges are thick, its inside dark."""
-        patch = Patch(at)
         q = np.asarray(outline, float)
-        mid = q.mean(0, keepdims=True)
-        patch.sign = 1.0 if float((patch.normal(None, mid)[0] * way).sum()) > 0 else -1.0
+        patch = Patch(at, q.mean(0, keepdims=True), way)
         g = self.level.grid
         x, y = np.meshgrid(np.arange(q[:, 0].min() + g / 2, q[:, 0].max(), g), np.arange(q[:, 1].min() + g / 2, q[:, 1].max(), g))
         grid = np.c_[x.ravel(), y.ravel()] if points else np.zeros((0, 2))
@@ -1805,18 +1824,21 @@ class Scooter:
 
     def draw(self) -> dict:
         k = self.k
-        self.wheel(k["front"], FRONT_LEFT, disc=True)
-        self.wheel(k["rear"], REAR_LEFT, disc=False)
+        self.wheel(self.front, FRONT_LEFT, disc=True)
+        self.wheel(self.rear, REAR_LEFT, disc=False)
         self.shield()
         self.floor()
         self.tail()
         self.seat()
         self.engine()
         self.steering()
+        size = self.mesh.size()
+        self.mirrors()
         self.box()
-        (fx, fr, _, _), (rx, rr, _, _) = k["front"], k["rear"]
+        (fx, fr, _, _), (rx, rr, _, _) = self.front, self.rear
         turn = math.radians(k["rake"])
         return {
+            "body": size[:2],
             "wheels": [[fx, fr, 0.0, fr], [rx, rr, 0.0, rr]],
             "pipe": k["pipe"],
             "steer": {"at": [fx - k["offset"], fr, 0.0], "axis": [round(-math.sin(turn), 4), round(math.cos(turn), 4), 0.0]},
@@ -1827,7 +1849,7 @@ class Scooter:
 
     def axis(self, y):
         """Place of the steering axis at the height y."""
-        x, r, _, _ = self.k["front"]
+        x, r, _, _ = self.front
         return x - self.k["offset"] - math.tan(math.radians(self.k["rake"])) * (y - r)
 
     def wheel(self, w, part, disc) -> None:
@@ -1876,7 +1898,7 @@ class Scooter:
 
     def shield(self) -> None:
         """Front shield with a pointed nose over the lamp, open below for the wheel, and the dark inner side."""
-        rows = Patch.table(self.k["shield"])
+        rows = table(self.k["shield"])
         wide = 0.40
 
         def at(q):
@@ -1902,8 +1924,7 @@ class Scooter:
             s.area(s.loop(self.k["shield_trim"]), MATT, TRIM, grid=False)
 
         self.shell(at, self.k["shield_outline"], np.array([0.6, 0, 0.8]), cuts)
-        patch = Patch(at)
-        patch.sign = 1.0 if patch.normal(None, np.array([[0.2, 0.7]]))[0, 2] > 0 else -1.0
+        patch = Patch(at, np.array([[0.2, 0.7]]), np.array([0, 0, 1.0]))
         if self.fine:
             for side in (1, -1):
                 Sheet(at, patch.normal, self.cover, replace(self.level, tol=0.003), GLASS, WHITE, 0.001).draw(self.mesh, side=side)
@@ -1920,7 +1941,7 @@ class Scooter:
         rest = [at(np.array([[0.0, y + v * 0.04 * d[1]]]))[0, 0] - v * 0.04 * d[0] for v in (-1, 0, 1)]
         self.plate(np.array([max(rest) - 0.004, y, 0]), d, np.array([1.0, 0, 0]), 0.110, 0.040)
 
-        inside = Patch.table(self.k["inner"])
+        inside = table(self.k["inner"])
 
         def behind(q):
             x, z = inside(q[:, 1])
@@ -1965,10 +1986,10 @@ class Scooter:
     def tail(self) -> None:
         """Body under the seat that rises to the tail, with its lamp, mudguard, plate and grab rail."""
         k = self.k["tail"]
-        top, low = Patch.table([(f, x, y) for f, x, y, *_ in k["rows"]]), Patch.table([(r[0], r[3], r[4]) for r in k["rows"]])
-        wide = Patch.table([(r[0], r[5]) for r in k["rows"]])
+        top, low = table([(f, x, y) for f, x, y, *_ in k["rows"]]), table([(r[0], r[3], r[4]) for r in k["rows"]])
+        wide = table([(r[0], r[5]) for r in k["rows"]])
         long, high = k["chart"]
-        bulge = Patch.table(k["bulge"])
+        bulge = table(k["bulge"])
 
         def at(q):
             f, v = q[:, 0] / long, q[:, 1] / high
@@ -2049,7 +2070,7 @@ class Scooter:
         self.lump([r[:3] for r in rows], [r[3:] for r in rows], (0.33, 0.335, 0.345), METAL, n=self.pick(8, 4, 4), power=4)
         if not self.fine:
             return
-        x, y, z = k["pipe_end"]
+        x, y, z = self.k["pipe"]
         d = unit(np.array(k["muffler"][-1][:3]) - np.array(k["muffler"][-2][:3]))
         self.tube([np.array([x, y, z]) - d * 0.05, np.array([x, y, z])], 0.015, (0.10, 0.10, 0.10), METAL, n=8, caps=(False, True))
         x, y, z, r = k["fan"]
@@ -2076,9 +2097,9 @@ class Scooter:
             self.tube(path, r, (0.045, 0.045, 0.048), METAL, n=5, caps=(True, True))
 
     def steering(self) -> None:
-        """All that turns with the handlebar: fork, mudguard, cowl, grips, levers and mirrors."""
+        """All that turns with the handlebar but the mirrors: fork, mudguard, cowl, grips and levers."""
         k, mesh = self.k["steering"], self.mesh
-        x, r, half, _ = self.k["front"]
+        x, r, _, _ = self.front
         turn = math.radians(self.k["rake"])
         up = np.array([-math.sin(turn), math.cos(turn), 0])
         foot = np.array([x, r, 0])
@@ -2124,8 +2145,15 @@ class Scooter:
             if not self.far:
                 self.tube([(gx + 0.026, gy + 0.004, 0.12), (gx + 0.012, gy + 0.002, gz - 0.06)], 0.012, (0.05, 0.05, 0.052), METAL, STEER, side)
             self.lump([(gx + 0.011, gy + 0.002, gz - 0.062), (gx + 0.009, gy + 0.001, gz - 0.056), (gx - 0.009, gy - 0.001, gz + 0.056), (gx - 0.011, gy - 0.001, gz + 0.064)] if self.fine else [(gx + 0.011, gy, gz - 0.06), (gx - 0.011, gy, gz + 0.064)], [(0.021, 0.021), (0.0165, 0.0165), (0.0165, 0.0165), (0.019, 0.019)] if self.fine else (0.018, 0.018), RUBBER, MATT, STEER, side, n=self.pick(10, 5, 3), power=2)
-            m = np.array(k["mirror"])
-            stalk = [np.array(p) for p in k["stalk"]]
+            if self.fine:
+                self.tube([(gx + 0.045, gy + 0.004, gz - 0.075), (gx + 0.066, gy - 0.004, gz - 0.02), (gx + 0.052, gy - 0.012, gz + 0.055)], 0.005, (0.42, 0.425, 0.435), METAL, STEER, side, n=5, caps=(True, True))
+                self.lump([(gx + 0.018, gy + 0.004, gz - 0.105), (gx + 0.014, gy + 0.003, gz - 0.066)], (0.022, 0.024), PLASTIC, MATT, STEER, side, n=8)
+
+    def mirrors(self) -> None:
+        k, mesh = self.k["steering"], self.mesh
+        m = np.array(k["mirror"])
+        stalk = [np.array(p) for p in k["stalk"]]
+        for side in (1, -1):
             self.tube(stalk[:: 3 if self.far else 1], 0.006 if self.fine else 0.008, BLACK, MATT, STEER, side, n=self.pick(6, 3, 3))
             rows = [(0.020, 0.30, 0.30), (0.017, 0.62, 0.62), (0.004, 0.96, 0.96), (-0.008, 1.0, 1.0), (-0.012, 0.95, 0.94)] if self.fine else [(0.018, 0.45, 0.45), (-0.012, 1.04, 1.04)]
             if self.far:
@@ -2139,9 +2167,6 @@ class Scooter:
             mesh.solid(pos, outward(pos, tri) if self.fine else facing(pos, tri, None, c=m, away=True), PLASTIC, MATT, STEER, side, 60)
             face = pos[(len(rows) - 1) * nn : len(rows) * nn]
             mesh.solid(face, facing(face, np.array([(0, i, i + 1) for i in range(1, nn - 1)]), np.array([-1.0, 0, 0])), (0.55, 0.57, 0.60), METAL, STEER, side)
-            if self.fine:
-                self.tube([(gx + 0.045, gy + 0.004, gz - 0.075), (gx + 0.066, gy - 0.004, gz - 0.02), (gx + 0.052, gy - 0.012, gz + 0.055)], 0.005, (0.42, 0.425, 0.435), METAL, STEER, side, n=5, caps=(True, True))
-                self.lump([(gx + 0.018, gy + 0.004, gz - 0.105), (gx + 0.014, gy + 0.003, gz - 0.066)], (0.022, 0.024), PLASTIC, MATT, STEER, side, n=8)
 
     def box(self) -> None:
         """Plain box behind the seat, on its rack."""
@@ -2157,702 +2182,6 @@ class Scooter:
         if self.fine:
             for side in (1, -1):
                 self.tube([(x + long * 0.3, y - 0.004, 0.09), (x - long * 0.3, y - 0.004, 0.09)], 0.008, BLACK, METAL, EXTRA, side)
-
-
-SHAPES: dict[str, dict] = {}
-
-SHAPES["van"] = {
-    "outline": [
-        (2.03, -0.02, 0.20, 0.24), (2.09, 0.07, 0.20, 0.24), (2.145, 0.17, 0.20, 0.24), (2.182, 0.27, 0.20, 0.24), (2.199, 0.38, 0.20, 0.24), (2.203, 0.50, 0.20, 0.24),
-        (2.198, 0.64, 0.21, 0.24), (2.185, 0.76, 0.22, 0.22), (2.165, 0.865, 0.21, 0.17), (2.085, 0.930, 0.15, 0.12), (1.90, 0.972, 0.07, 0.10),
-        (1.65, 1.017, 0.055, 0.09), (1.40, 1.058, 0.065, 0.085), (1.21, 1.085, 0.11, 0.08), (1.10, 1.110, 0.15, 0.075), (0.95, 1.205, 0.16, 0.07),
-        (0.75, 1.340, 0.16, 0.07), (0.55, 1.472, 0.15, 0.07), (0.38, 1.575, 0.14, 0.075), (0.20, 1.644, 0.12, 0.085), (-0.07, 1.682, 0.11, 0.09),
-        (-0.47, 1.702, 0.10, 0.095), (-0.97, 1.703, 0.10, 0.10), (-1.45, 1.686, 0.10, 0.10), (-1.80, 1.662, 0.10, 0.10), (-1.98, 1.640, 0.10, 0.10),
-        (-2.035, 1.59, 0.11, 0.11), (-2.055, 1.48, 0.11, 0.12), (-2.09, 1.29, 0.11, 0.13), (-2.12, 1.10, 0.11, 0.15), (-2.138, 0.93, 0.12, 0.17),
-        (-2.148, 0.77, 0.13, 0.19), (-2.18, 0.66, 0.15, 0.22), (-2.203, 0.55, 0.16, 0.24), (-2.200, 0.42, 0.16, 0.24), (-2.178, 0.31, 0.16, 0.24), (-2.135, 0.20, 0.16, 0.24), (-2.07, 0.08, 0.16, 0.24), (-2.02, 0.0, 0.16, 0.24),
-    ],
-    "nose": 68,
-    "tail": 50,
-    "corner": 0.46,
-    "section": [
-        (0.12, 0.70), (0.17, 0.775), (0.21, 0.812), (0.27, 0.832), (0.38, 0.843), (0.52, 0.850), (0.68, 0.855), (0.82, 0.856), (0.92, 0.853), (1.00, 0.842),
-        (1.06, 0.826), (1.15, 0.798), (1.30, 0.752), (1.45, 0.700), (1.58, 0.650), (1.70, 0.595), (1.85, 0.51),
-    ],
-    "belt": [(-2.2, 0.045), (-1.0, 0.02), (0.9, 0.0), (2.2, -0.05)],
-    "front": (1.15, 1.0, 2.4, 0.13, 0.10),
-    "back": (-1.0, 1.2, 2.2, 0.055, 0.13),
-    "creases": [(1.75, 0.865, -2.05, 0.955, 0.010, 0.13, 0.045, 0.35), (0.80, 0.40, -1.05, 0.56, 0.012, 0.05, 0.13, 0.45)],
-    "folds": [(2.10, 0.50, 1.20, 0.62, 0.010, 0.10)],
-    "axles": (1.365, -1.385),
-    "tyre": (0.31, 0.19, 0.208),
-    "rim": (10, 0.20, 0.27, (0.0135, 0.0165)),
-    "track": 0.745,
-    "arch": 0.355,
-    "arch_up": 0.012,
-    "flare": 0.012,
-    "flare_wide": 0.085,
-    "lip": 0.0,
-    "lip_deep": 0.022,
-    "well": 0.60,
-    "bottom": (0.215, 0.215, 0.255),
-    "pipe": [-2.12, 0.27, -0.45],
-    "windows": {
-        "margin": 0.047,
-        "belt": [(-1.74, 1.112), (1.05, 1.030)],
-        "top": -1.50,
-        "panes": [((0.70, 0.62), (-0.135, -0.165)), ((-0.215, -0.245), (-1.115, -1.09)), ((-1.195, -1.17), (-3, -3))],
-    },
-    "doors": [
-        rounded([(0.97, 1.10), (0.90, 0.95), (0.845, 0.62), (0.815, 0.262), (-0.172, 0.262), (-0.178, 0.62), (-0.168, 1.10)], [0, 0.2, 0.5, 0.05, 0.035, 0.3, 0], False),
-        np.vstack([rounded([(-0.172, 0.262), (-0.955, 0.262), (-0.970, 0.33)], [0, 0.04, 0], False), through([(-0.970, 0.33), (-0.995, 0.464), (-1.067, 0.589), (-1.165, 0.685), (-1.215, 0.81), (-1.235, 1.0), (-1.24, 1.12)])]),
-    ],
-    "handles": [(-0.045, 0.925), (-1.10, 0.935)],
-    "flap": (-1.56, 0.86),
-    "mirror": (0.80, 1.06),
-    "front_end": {
-        "valance": [("f", 0.60, 0.262), ("s", 1.68, 0.262), ("s", 1.68, 0.10)],
-        "grilles": [
-            {"loop": [(0.45, 0.842), (0.47, 0.800)], "depth": 0.018, "round": 0.012, "slats": [(0.821, 0.46, 0.010, True)]},
-            {"loop": [(0.42, 0.735), (0.53, 0.63), (0.47, 0.40)], "depth": 0.045, "slats": [(0.690, 0.445, 0.022, False), (0.640, 0.495, 0.022, False), (0.590, 0.500, 0.022, False), (0.540, 0.490, 0.022, False), (0.490, 0.478, 0.022, False), (0.440, 0.465, 0.022, False)]},
-        ],
-        "seams": [[("s", 1.72, 0.50), ("s", 1.79, 0.68), ("s", 1.86, 0.80)]],
-        "fogs": [{"loop": [("f", 0.60, 0.615), ("f", 0.70, 0.655), ("f", 0.735, 0.50), ("f", 0.66, 0.43), ("f", 0.575, 0.47)], "lamp": ("f", 0.665, 0.535, 0.040)}],
-        "lamp": {
-            "loop": [("f", 0.485, 0.775), ("f", 0.465, 0.845), ("f", 0.60, 0.846), ("f", 0.70, 0.845), ("s", 1.88, 0.862), ("s", 1.72, 0.885), ("s", 1.86, 0.805), ("f", 0.70, 0.765), ("f", 0.60, 0.762)],
-            "depth": 0.030,
-            "strips": [[("f", 0.505, 0.779), ("f", 0.60, 0.771), ("f", 0.70, 0.774), ("s", 1.89, 0.806), ("s", 1.86, 0.822), ("f", 0.70, 0.788), ("f", 0.60, 0.785), ("f", 0.50, 0.793)]],
-            "bowls": [("f", 0.545, 0.815, 0.026, 0.016), ("f", 0.640, 0.815, 0.026, 0.016)],
-            "amber": [("s", 1.90, 0.835), ("s", 1.80, 0.855), ("s", 1.79, 0.872), ("s", 1.90, 0.856)],
-        },
-    },
-    "rear_end": {
-        "valance": [("r", 0.50, 0.350), ("r", 0.56, 0.300), ("s", -1.72, 0.300), ("s", -1.72, 0.10)],
-        "seams": [
-            [("r", 0.565, 1.585), ("r", 0.605, 1.45), ("r", 0.625, 1.20), ("r", 0.635, 1.04), ("r", 0.60, 0.88), ("r", 0.585, 0.70), ("r", 0.565, 0.652), ("r", 0.50, 0.643), ("r", -0.02, 0.638)],
-            [("s", -1.735, 0.50), ("s", -1.80, 0.62), ("s", -1.96, 0.70), ("r", 0.66, 0.735), ("r", 0.592, 0.74)],
-        ],
-        "recess": [(0.265, 0.865), (0.285, 0.70)],
-        "reflectors": [[("r", 0.52, 0.415), ("r", 0.66, 0.43), ("r", 0.665, 0.475), ("r", 0.50, 0.455)]],
-        "window": [(0.52, 1.525), (0.575, 1.18), (0.54, 1.135)],
-        "lamp": {
-            "loop": [("r", 0.44, 1.005), ("r", 0.60, 1.045), ("s", -1.92, 1.050), ("s", -1.79, 1.030), ("s", -1.93, 0.905), ("r", 0.62, 0.895), ("r", 0.50, 0.925)],
-            "bars": [[("r", 0.47, 0.990), ("r", 0.60, 1.022), ("s", -1.95, 1.030), ("s", -1.95, 1.012), ("r", 0.60, 1.002), ("r", 0.50, 0.974)], [("r", 0.60, 0.925), ("s", -1.99, 0.928), ("s", -1.97, 0.946), ("r", 0.60, 0.943)]],
-            "clear": [("r", 0.545, 0.945), ("r", 0.625, 0.955), ("r", 0.62, 0.985), ("r", 0.545, 0.972)],
-            "amber": [("s", -1.985, 0.955), ("s", -1.90, 0.960), ("s", -1.87, 0.998), ("s", -1.975, 0.995)],
-        },
-    },
-    "top": {
-        "bonnet": (1.225, 2.045, 0.045),
-        "windscreen": (1.075, 0.36, 0.042),
-        "ditches": [(0.28, -1.90, 0.060)],
-    },
-    "wipers": [(0.10, 0.04, 0.62), (-0.48, -0.60, -0.06)],
-    "tail_parts": {"spoiler": (0.085, -0.004, 0.52), "wiper": (0.0, 1.145, 0.33, 1.185), "aerial": -1.70},
-    "plates": [("f", 0.545, 0.012, 0.0), ("r", 0.785, 0.004, 0.02)],
-    "cabin": {
-        "from": -1.95,
-        "to": 0.95,
-        "half": 0.70,
-        "dash": [(1.02, 1.05), (0.84, 1.045), (0.70, 1.02), (0.655, 0.95), (0.70, 0.74), (0.80, 0.40)],
-        "wheel": (0.545, 0.955, 0.180, 0.42),
-        "seats": [(0.09, 0.66, 0.365, 0.25, 0.32), (0.09, 0.66, -0.365, 0.25, 0.32), (-0.80, 0.68, 0.0, 0.60, 0.34), (-1.50, 0.72, 0.0, 0.52, 0.30)],
-    },
-}
-
-SHAPES["hatch"] = {
-    "outline": [
-        (1.73, -0.03, 0.21, 0.24), (1.79, 0.06, 0.21, 0.24), (1.845, 0.155, 0.21, 0.24), (1.883, 0.255, 0.21, 0.24), (1.900, 0.36, 0.21, 0.24), (1.903, 0.46, 0.21, 0.24),
-        (1.898, 0.58, 0.22, 0.24), (1.882, 0.69, 0.23, 0.22), (1.850, 0.785, 0.22, 0.17), (1.770, 0.852, 0.16, 0.12), (1.60, 0.905, 0.09, 0.10),
-        (1.38, 0.955, 0.07, 0.09), (1.17, 0.998, 0.08, 0.085), (1.02, 1.030, 0.12, 0.08), (0.92, 1.060, 0.15, 0.075), (0.77, 1.145, 0.17, 0.07),
-        (0.59, 1.250, 0.17, 0.07), (0.41, 1.350, 0.16, 0.07), (0.25, 1.424, 0.14, 0.075), (0.07, 1.470, 0.12, 0.085), (-0.18, 1.492, 0.11, 0.09),
-        (-0.50, 1.490, 0.11, 0.095), (-0.85, 1.466, 0.11, 0.10), (-1.16, 1.432, 0.11, 0.10), (-1.38, 1.400, 0.11, 0.10), (-1.50, 1.375, 0.12, 0.11),
-        (-1.56, 1.325, 0.13, 0.12), (-1.61, 1.22, 0.14, 0.13), (-1.695, 1.06, 0.14, 0.15), (-1.765, 0.92, 0.14, 0.17), (-1.80, 0.80, 0.14, 0.19),
-        (-1.825, 0.69, 0.16, 0.21), (-1.870, 0.60, 0.18, 0.24), (-1.902, 0.50, 0.18, 0.25), (-1.898, 0.385, 0.18, 0.25), (-1.876, 0.28, 0.18, 0.25), (-1.835, 0.17, 0.18, 0.25), (-1.77, 0.06, 0.18, 0.25), (-1.72, -0.02, 0.18, 0.25),
-    ],
-    "nose": 66,
-    "tail": 50,
-    "corner": 0.46,
-    "section": [
-        (0.12, 0.68), (0.165, 0.752), (0.205, 0.790), (0.26, 0.812), (0.36, 0.825), (0.48, 0.833), (0.62, 0.838), (0.74, 0.838), (0.84, 0.832), (0.92, 0.818),
-        (0.98, 0.800), (1.07, 0.766), (1.18, 0.722), (1.30, 0.672), (1.40, 0.622), (1.50, 0.560), (1.65, 0.45),
-    ],
-    "belt": [(-1.9, 0.11), (-1.2, 0.065), (-0.3, 0.015), (0.9, -0.03), (1.9, -0.10)],
-    "front": (0.90, 1.0, 2.4, 0.13, 0.10),
-    "back": (-0.75, 1.15, 2.1, 0.075, 0.20),
-    "creases": [(1.45, 0.755, -1.72, 0.905, 0.010, 0.13, 0.045, 0.35), (0.72, 0.35, -0.95, 0.47, 0.011, 0.05, 0.12, 0.40)],
-    "folds": [(1.80, 0.46, 1.00, 0.58, 0.010, 0.10)],
-    "axles": (1.115, -1.325),
-    "tyre": (0.29, 0.175, 0.193),
-    "rim": (5, 0.0, 0.0, (0.020, 0.034)),
-    "track": 0.735,
-    "arch": 0.332,
-    "arch_up": 0.012,
-    "flare": 0.012,
-    "flare_wide": 0.085,
-    "lip": 0.0,
-    "lip_deep": 0.022,
-    "well": 0.58,
-    "bottom": (0.205, 0.205, 0.245),
-    "pipe": [-1.86, 0.25, -0.42],
-    "windows": {
-        "margin": 0.045,
-        "belt": [(-1.27, 1.062), (0.93, 0.948)],
-        "top": -0.98,
-        "round": 0.025,
-        "panes": [((0.575, 0.48), (-0.265, -0.30)), ((-0.345, -0.38), (-1.045, -0.93))],
-    },
-    "doors": [
-        rounded([(0.88, 1.00), (0.815, 0.86), (0.765, 0.56), (0.74, 0.250), (-0.300, 0.250), (-0.310, 0.60), (-0.300, 1.04)], [0, 0.2, 0.5, 0.05, 0.035, 0.3, 0], False),
-        np.vstack([rounded([(-0.300, 0.250), (-0.92, 0.250), (-0.935, 0.31)], [0, 0.04, 0], False), through([(-0.935, 0.31), (-0.965, 0.45), (-1.04, 0.575), (-1.14, 0.670), (-1.205, 0.79), (-1.235, 0.93), (-1.20, 1.09)])]),
-    ],
-    "handles": [(-0.165, 0.835), (-1.06, 0.865)],
-    "flap": (-1.45, 0.76),
-    "mirror": (0.67, 0.985),
-    "front_end": {
-        "valance": [("f", 0.56, 0.250), ("s", 1.42, 0.250), ("s", 1.42, 0.10)],
-        "grilles": [
-            {"loop": [(0.40, 0.735), (0.415, 0.672)], "depth": 0.022, "round": 0.012, "slats": [(0.716, 0.42, 0.010, True), (0.690, 0.42, 0.010, False)]},
-            {"loop": [(0.40, 0.545), (0.52, 0.42), (0.47, 0.305)], "depth": 0.045, "slats": [(0.505, 0.44, 0.018, False), (0.455, 0.485, 0.018, False), (0.405, 0.505, 0.018, False), (0.355, 0.490, 0.018, False)]},
-        ],
-        "seams": [[("s", 1.455, 0.46), ("s", 1.52, 0.60), ("s", 1.60, 0.70)]],
-        "fogs": [{"loop": [("f", 0.585, 0.50), ("f", 0.70, 0.555), ("f", 0.715, 0.43), ("f", 0.64, 0.34), ("f", 0.56, 0.355)], "lamp": ("f", 0.645, 0.435, 0.040)}],
-        "lamp": {
-            "loop": [("f", 0.425, 0.665), ("f", 0.405, 0.742), ("f", 0.55, 0.768), ("f", 0.68, 0.775), ("s", 1.62, 0.795), ("s", 1.40, 0.835), ("s", 1.585, 0.725), ("f", 0.70, 0.660), ("f", 0.57, 0.648)],
-            "depth": 0.032,
-            "strips": [[("f", 0.445, 0.671), ("f", 0.57, 0.658), ("f", 0.70, 0.671), ("s", 1.61, 0.726), ("s", 1.60, 0.742), ("f", 0.70, 0.685), ("f", 0.57, 0.672), ("f", 0.44, 0.685)]],
-            "bowls": [("f", 0.500, 0.718, 0.028, 0.016), ("f", 0.605, 0.722, 0.034, 0.016)],
-            "amber": [("s", 1.66, 0.755), ("s", 1.54, 0.785), ("s", 1.53, 0.805), ("s", 1.66, 0.780)],
-        },
-    },
-    "rear_end": {
-        "valance": [("r", 0.48, 0.365), ("r", 0.55, 0.292), ("s", -1.64, 0.292), ("s", -1.64, 0.10)],
-        "seams": [
-            [("r", 0.525, 1.345), ("r", 0.565, 1.20), ("r", 0.590, 1.03), ("r", 0.560, 0.86), ("r", 0.545, 0.70), ("r", 0.525, 0.655), ("r", 0.46, 0.645), ("r", -0.02, 0.640)],
-            [("s", -1.66, 0.46), ("s", -1.70, 0.58), ("r", 0.68, 0.68), ("r", 0.555, 0.735)],
-        ],
-        "recess": [(0.262, 0.585), (0.280, 0.42)],
-        "reflectors": [],
-        "window": [(0.46, 1.318), (0.525, 1.075), (0.49, 1.020)],
-        "lamp": {
-            "loop": [("r", 0.485, 0.790), ("r", 0.555, 0.955), ("r", 0.66, 0.985), ("s", -1.56, 0.985), ("s", -1.45, 0.945), ("s", -1.63, 0.800), ("r", 0.62, 0.765)],
-            "bars": [[("r", 0.575, 0.945), ("r", 0.66, 0.968), ("s", -1.57, 0.965), ("s", -1.565, 0.945), ("r", 0.66, 0.945), ("r", 0.565, 0.922)], [("r", 0.505, 0.800), ("r", 0.62, 0.780), ("s", -1.67, 0.810), ("s", -1.655, 0.830), ("r", 0.62, 0.800), ("r", 0.515, 0.820)]],
-            "clear": [("r", 0.545, 0.845), ("r", 0.645, 0.850), ("r", 0.650, 0.888), ("r", 0.560, 0.885)],
-            "amber": [("s", -1.665, 0.860), ("s", -1.57, 0.880), ("s", -1.56, 0.915), ("s", -1.655, 0.905)],
-        },
-    },
-    "top": {"bonnet": (1.045, 1.735, 0.045), "windscreen": (0.905, 0.235, 0.040), "ditches": [(0.14, -1.42, 0.058)]},
-    "wipers": [(0.10, 0.04, 0.60), (-0.46, -0.57, -0.06)],
-    "tail_parts": {"spoiler": (0.075, -0.012, 0.47), "wiper": (0.0, 1.030, 0.30, 1.075)},
-    "plates": [("f", 0.425, 0.012, 0.0), ("r", 0.505, 0.004, 0.0)],
-    "cabin": {
-        "from": -1.50,
-        "to": 0.80,
-        "half": 0.68,
-        "dash": [(0.84, 0.985), (0.68, 0.985), (0.555, 0.955), (0.51, 0.885), (0.555, 0.68), (0.65, 0.36)],
-        "wheel": (0.405, 0.885, 0.180, 0.42),
-        "seats": [(-0.045, 0.555, 0.355, 0.24, 0.36), (-0.045, 0.555, -0.355, 0.24, 0.36), (-0.86, 0.60, 0.0, 0.57, 0.36)],
-    },
-}
-
-SHAPES["suv"] = {
-    "level": {1: {"tol": 0.0075}, 2: {"tol": 0.05}},
-    "outline": [
-        (2.10, 0.02, 0.20, 0.24), (2.17, 0.12, 0.20, 0.24), (2.235, 0.225, 0.20, 0.24), (2.277, 0.33, 0.20, 0.24), (2.297, 0.45, 0.20, 0.24), (2.303, 0.58, 0.20, 0.24),
-        (2.298, 0.73, 0.21, 0.24), (2.285, 0.87, 0.22, 0.22), (2.255, 0.970, 0.21, 0.16), (2.165, 1.030, 0.14, 0.11), (1.95, 1.064, 0.07, 0.10),
-        (1.70, 1.093, 0.055, 0.09), (1.45, 1.120, 0.065, 0.085), (1.26, 1.142, 0.11, 0.08), (1.13, 1.168, 0.15, 0.075), (0.97, 1.250, 0.16, 0.07),
-        (0.76, 1.365, 0.16, 0.07), (0.55, 1.478, 0.15, 0.07), (0.37, 1.566, 0.14, 0.075), (0.18, 1.635, 0.12, 0.085), (-0.09, 1.690, 0.11, 0.09),
-        (-0.47, 1.720, 0.10, 0.095), (-0.92, 1.722, 0.10, 0.10), (-1.36, 1.698, 0.10, 0.10), (-1.72, 1.660, 0.10, 0.10), (-1.93, 1.625, 0.11, 0.11),
-        (-1.995, 1.57, 0.12, 0.12), (-2.03, 1.47, 0.12, 0.13), (-2.095, 1.31, 0.12, 0.14), (-2.155, 1.16, 0.12, 0.16), (-2.195, 1.02, 0.12, 0.18),
-        (-2.210, 0.89, 0.13, 0.20), (-2.240, 0.77, 0.15, 0.22), (-2.285, 0.67, 0.17, 0.25), (-2.303, 0.55, 0.17, 0.26), (-2.296, 0.435, 0.17, 0.26), (-2.268, 0.33, 0.17, 0.26), (-2.22, 0.22, 0.17, 0.26), (-2.15, 0.11, 0.17, 0.26), (-2.09, 0.02, 0.17, 0.26),
-    ],
-    "nose": 68,
-    "tail": 50,
-    "corner": 0.49,
-    "section": [
-        (0.17, 0.75), (0.22, 0.820), (0.26, 0.852), (0.33, 0.872), (0.45, 0.886), (0.60, 0.897), (0.76, 0.904), (0.90, 0.905), (0.99, 0.900), (1.06, 0.887),
-        (1.12, 0.866), (1.21, 0.832), (1.35, 0.778), (1.48, 0.725), (1.60, 0.670), (1.72, 0.605), (1.88, 0.51),
-    ],
-    "belt": [(-2.3, 0.07), (-1.3, 0.04), (0.9, 0.0), (2.3, -0.05)],
-    "front": (1.20, 1.0, 2.4, 0.14, 0.11),
-    "back": (-0.95, 1.3, 2.2, 0.065, 0.18),
-    "creases": [(1.85, 0.945, -2.10, 1.045, 0.012, 0.14, 0.050, 0.35), (0.80, 0.49, -0.98, 0.62, 0.013, 0.06, 0.15, 0.45)],
-    "folds": [(2.18, 0.52, 1.25, 0.66, 0.013, 0.11)],
-    "axles": (1.365, -1.325),
-    "tyre": (0.358, 0.225, 0.235),
-    "rim": (5, 0.0, 0.0, (0.024, 0.040)),
-    "track": 0.785,
-    "arch": 0.405,
-    "arch_up": 0.018,
-    "flare": 0.020,
-    "flare_wide": 0.11,
-    "lip": 0.0,
-    "lip_deep": 0.024,
-    "well": 0.62,
-    "bottom": (0.265, 0.275, 0.315),
-    "pipe": [-2.24, 0.33, -0.55],
-    "cladding": 0.062,
-    "sill": 0.385,
-    "windows": {
-        "margin": 0.050,
-        "belt": [(-1.80, 1.215), (1.05, 1.105)],
-        "top": -1.42,
-        "bright": True,
-        "panes": [((0.70, 0.61), (-0.190, -0.225)), ((-0.275, -0.31), (-1.080, -1.03)), ((-1.165, -1.115), (-3, -3))],
-    },
-    "doors": [
-        rounded([(0.99, 1.17), (0.92, 1.02), (0.865, 0.70), (0.835, 0.345), (-0.225, 0.345), (-0.235, 0.72), (-0.225, 1.20)], [0, 0.2, 0.5, 0.05, 0.035, 0.3, 0], False),
-        np.vstack([rounded([(-0.225, 0.345), (-0.845, 0.345), (-0.855, 0.40)], [0, 0.04, 0], False), through([(-0.855, 0.40), (-0.885, 0.56), (-0.965, 0.70), (-1.07, 0.80), (-1.13, 0.92), (-1.155, 1.08), (-1.14, 1.22)])]),
-    ],
-    "handles": [(-0.09, 1.000), (-1.01, 1.025)],
-    "flap": (-1.62, 0.96),
-    "mirror": (0.80, 1.135),
-    "front_end": {
-        "bumper": True,
-        "valance": [("f", 0.50, 0.405), ("f", 0.70, 0.430), ("s", 1.72, 0.47), ("s", 1.72, 0.10)],
-        "grilles": [
-            {"loop": [(0.50, 0.905), (0.56, 0.80), (0.42, 0.63)], "depth": 0.045, "round": 0.035, "slats": [(0.862, 0.505, 0.020, True), (0.812, 0.520, 0.018, False), (0.765, 0.485, 0.018, False), (0.718, 0.450, 0.018, False), (0.672, 0.412, 0.018, False)]},
-            {"loop": [(0.50, 0.520), (0.46, 0.425)], "depth": 0.040, "round": 0.02, "slats": [(0.472, 0.46, 0.018, False)]},
-        ],
-        "seams": [[("s", 1.805, 0.62), ("s", 1.85, 0.75), ("s", 1.92, 0.86)]],
-        "fogs": [{"loop": [("f", 0.60, 0.555), ("f", 0.76, 0.600), ("f", 0.79, 0.505), ("f", 0.70, 0.455), ("f", 0.585, 0.470)], "lamp": ("f", 0.690, 0.525, 0.038)}],
-        "lamp": {
-            "loop": [("f", 0.590, 0.815), ("f", 0.545, 0.895), ("f", 0.66, 0.910), ("f", 0.76, 0.918), ("s", 1.90, 0.945), ("s", 1.74, 0.965), ("s", 1.90, 0.870), ("f", 0.76, 0.818), ("f", 0.68, 0.808)],
-            "depth": 0.032,
-            "strips": [[("f", 0.565, 0.888), ("f", 0.66, 0.899), ("f", 0.76, 0.905), ("s", 1.92, 0.928), ("s", 1.92, 0.914), ("f", 0.76, 0.890), ("f", 0.66, 0.885), ("f", 0.572, 0.874)]],
-            "bowls": [("f", 0.640, 0.850, 0.027, 0.016), ("f", 0.730, 0.853, 0.027, 0.016)],
-            "amber": [("s", 1.95, 0.875), ("s", 1.87, 0.900), ("s", 1.86, 0.915), ("s", 1.95, 0.895)],
-        },
-    },
-    "rear_end": {
-        "bumper": True,
-        "valance": [("r", 0.50, 0.460), ("r", 0.72, 0.475), ("s", -1.70, 0.50), ("s", -1.70, 0.10)],
-        "seams": [
-            [("r", 0.535, 1.605), ("r", 0.585, 1.47), ("r", 0.635, 1.24), ("r", 0.645, 1.08), ("r", 0.63, 0.90), ("r", 0.61, 0.76), ("r", 0.59, 0.715), ("r", 0.52, 0.705), ("r", -0.02, 0.700)],
-            [("s", -1.81, 0.62), ("s", -1.90, 0.70), ("r", 0.74, 0.78), ("r", 0.615, 0.79)],
-        ],
-        "recess": [(0.275, 0.945), (0.30, 0.775)],
-        "reflectors": [[("r", 0.60, 0.545), ("r", 0.74, 0.555), ("r", 0.74, 0.590), ("r", 0.60, 0.580)]],
-        "window": [(0.53, 1.545), (0.600, 1.265), (0.565, 1.205)],
-        "lamp": {
-            "loop": [("r", 0.44, 1.030), ("r", 0.46, 1.075), ("r", 0.64, 1.115), ("s", -1.95, 1.120), ("s", -1.82, 1.095), ("s", -1.97, 0.985), ("r", 0.66, 0.965)],
-            "bars": [[("r", 0.47, 1.055), ("r", 0.64, 1.093), ("s", -1.98, 1.098), ("s", -1.98, 1.078), ("r", 0.64, 1.070), ("r", 0.47, 1.035)], [("r", 0.67, 0.985), ("s", -2.01, 1.000), ("s", -2.00, 1.018), ("r", 0.665, 1.005)]],
-            "clear": [("r", 0.585, 1.012), ("r", 0.665, 1.018), ("r", 0.665, 1.048), ("r", 0.585, 1.036)],
-            "amber": [("s", -2.02, 1.028), ("s", -1.93, 1.036), ("s", -1.91, 1.066), ("s", -2.01, 1.062)],
-        },
-    },
-    "top": {"bonnet": (1.275, 2.125, 0.050), "windscreen": (1.105, 0.335, 0.044), "ditches": []},
-    "rails": (0.02, -1.62),
-    "wipers": [(0.10, 0.04, 0.66), (-0.50, -0.63, -0.06)],
-    "tail_parts": {"spoiler": (0.095, -0.010, 0.54), "wiper": (0.0, 1.215, 0.34, 1.260), "aerial": -1.62},
-    "plates": [("f", 0.575, 0.012, 0.0), ("r", 0.865, 0.004, 0.02)],
-    "cabin": {
-        "from": -1.95,
-        "to": 0.95,
-        "half": 0.74,
-        "dash": [(1.05, 1.115), (0.86, 1.115), (0.72, 1.085), (0.675, 1.015), (0.72, 0.80), (0.82, 0.42)],
-        "wheel": (0.565, 1.020, 0.182, 0.42),
-        "seats": [(0.11, 0.715, 0.385, 0.255, 0.34), (0.11, 0.715, -0.385, 0.255, 0.34), (-0.80, 0.74, 0.0, 0.63, 0.36)],
-    },
-}
-
-SHAPES["sedan"] = {
-    "outline": [
-        (2.04, -0.04, 0.20, 0.24), (2.10, 0.05, 0.20, 0.24), (2.155, 0.145, 0.20, 0.24), (2.193, 0.245, 0.20, 0.24), (2.209, 0.35, 0.20, 0.24), (2.213, 0.46, 0.20, 0.24),
-        (2.206, 0.58, 0.21, 0.24), (2.188, 0.685, 0.22, 0.21), (2.150, 0.770, 0.20, 0.16), (2.055, 0.828, 0.14, 0.12), (1.86, 0.872, 0.08, 0.10),
-        (1.60, 0.918, 0.065, 0.09), (1.34, 0.958, 0.075, 0.085), (1.15, 0.988, 0.12, 0.08), (1.03, 1.016, 0.15, 0.075), (0.87, 1.092, 0.17, 0.07),
-        (0.67, 1.192, 0.17, 0.07), (0.47, 1.290, 0.16, 0.07), (0.29, 1.368, 0.14, 0.075), (0.10, 1.424, 0.12, 0.085), (-0.14, 1.460, 0.11, 0.09),
-        (-0.44, 1.476, 0.11, 0.09), (-0.74, 1.465, 0.11, 0.09), (-1.00, 1.430, 0.12, 0.085), (-1.22, 1.368, 0.13, 0.08), (-1.43, 1.275, 0.14, 0.075),
-        (-1.62, 1.172, 0.14, 0.075), (-1.76, 1.098, 0.12, 0.08), (-1.87, 1.060, 0.08, 0.085), (-2.00, 1.044, 0.08, 0.10), (-2.100, 1.030, 0.10, 0.12),
-        (-2.150, 0.985, 0.13, 0.15), (-2.165, 0.90, 0.14, 0.18), (-2.170, 0.79, 0.14, 0.20), (-2.185, 0.68, 0.16, 0.22), (-2.210, 0.58, 0.17, 0.24),
-        (-2.213, 0.46, 0.17, 0.24), (-2.206, 0.355, 0.17, 0.24), (-2.183, 0.26, 0.17, 0.24), (-2.14, 0.155, 0.17, 0.24), (-2.08, 0.05, 0.17, 0.24), (-2.03, -0.03, 0.17, 0.24),
-    ],
-    "nose": 66,
-    "tail": 48,
-    "corner": 0.47,
-    "section": [
-        (0.11, 0.68), (0.155, 0.756), (0.195, 0.795), (0.25, 0.818), (0.35, 0.832), (0.47, 0.841), (0.60, 0.847), (0.72, 0.848), (0.82, 0.843), (0.90, 0.828),
-        (0.96, 0.808), (1.04, 0.772), (1.15, 0.722), (1.26, 0.670), (1.36, 0.618), (1.46, 0.555), (1.60, 0.45),
-    ],
-    "belt": [(-2.2, 0.095), (-1.5, 0.07), (-0.6, 0.03), (0.9, -0.02), (2.2, -0.09)],
-    "front": (1.10, 1.0, 2.4, 0.13, 0.10),
-    "back": (-0.95, 1.25, 2.1, 0.070, 0.19),
-    "creases": [(1.72, 0.745, -2.05, 0.915, 0.010, 0.13, 0.045, 0.35), (0.76, 0.34, -1.00, 0.44, 0.011, 0.05, 0.12, 0.40)],
-    "folds": [(2.08, 0.50, 1.15, 0.60, 0.010, 0.10)],
-    "axles": (1.345, -1.205),
-    "tyre": (0.30, 0.185, 0.203),
-    "rim": "steel",
-    "track": 0.745,
-    "arch": 0.342,
-    "arch_up": 0.010,
-    "flare": 0.011,
-    "flare_wide": 0.085,
-    "lip": 0.0,
-    "lip_deep": 0.022,
-    "well": 0.59,
-    "bottom": (0.195, 0.195, 0.235),
-    "pipe": [-2.15, 0.25, -0.45],
-    "windows": {
-        "margin": 0.044,
-        "belt": [(-1.45, 1.045), (0.98, 0.930)],
-        "top": -1.06,
-        "round": 0.03,
-        "panes": [((0.625, 0.53), (-0.165, -0.20)), ((-0.245, -0.28), (-0.955, -0.93)), ((-0.995, -0.97), (-3, -3))],
-    },
-    "doors": [
-        rounded([(0.955, 0.99), (0.885, 0.84), (0.835, 0.54), (0.81, 0.240), (-0.200, 0.240), (-0.210, 0.58), (-0.200, 1.02)], [0, 0.2, 0.5, 0.05, 0.035, 0.3, 0], False),
-        np.vstack([rounded([(-0.200, 0.240), (-0.790, 0.240), (-0.805, 0.30)], [0, 0.04, 0], False), through([(-0.805, 0.30), (-0.835, 0.45), (-0.91, 0.58), (-1.02, 0.675), (-1.09, 0.78), (-1.13, 0.92), (-1.12, 1.07)])]),
-    ],
-    "handles": [(-0.065, 0.815), (-0.965, 0.845)],
-    "flap": (-1.62, 0.80),
-    "mirror": (0.72, 0.965),
-    "front_end": {
-        "valance": [("f", 0.58, 0.240), ("s", 1.64, 0.240), ("s", 1.64, 0.10)],
-        "grilles": [
-            {"loop": [(0.42, 0.738), (0.45, 0.672)], "depth": 0.022, "round": 0.012, "slats": [(0.722, 0.435, 0.010, True), (0.694, 0.440, 0.012, False)]},
-            {"loop": [(0.42, 0.560), (0.55, 0.44), (0.52, 0.295)], "depth": 0.045, "slats": [(0.522, 0.455, 0.018, False), (0.470, 0.510, 0.018, False), (0.418, 0.535, 0.018, False), (0.366, 0.530, 0.018, False)]},
-        ],
-        "seams": [[("s", 1.690, 0.46), ("s", 1.75, 0.60), ("s", 1.83, 0.70)]],
-        "fogs": [{"loop": [("f", 0.63, 0.455), ("f", 0.735, 0.485), ("f", 0.750, 0.375), ("f", 0.66, 0.315), ("f", 0.60, 0.335)], "lamp": ("f", 0.682, 0.402, 0.036)}],
-        "lamp": {
-            "loop": [("f", 0.460, 0.668), ("f", 0.435, 0.745), ("f", 0.57, 0.750), ("f", 0.68, 0.752), ("s", 1.90, 0.768), ("s", 1.68, 0.822), ("s", 1.84, 0.735), ("f", 0.70, 0.660), ("f", 0.58, 0.652)],
-            "depth": 0.032,
-            "strips": [[("f", 0.480, 0.675), ("f", 0.58, 0.662), ("f", 0.70, 0.671), ("s", 1.87, 0.738), ("s", 1.86, 0.754), ("f", 0.70, 0.685), ("f", 0.58, 0.676), ("f", 0.475, 0.689)]],
-            "bowls": [("f", 0.535, 0.720, 0.028, 0.016), ("f", 0.640, 0.725, 0.032, 0.016)],
-            "amber": [("s", 1.90, 0.744), ("s", 1.80, 0.773), ("s", 1.79, 0.790), ("s", 1.90, 0.761)],
-        },
-    },
-    "rear_end": {
-        "valance": [("r", 0.46, 0.335), ("r", 0.52, 0.282), ("s", -1.53, 0.282), ("s", -1.53, 0.10)],
-        "seams": [
-            [("r", 0.62, 0.975), ("r", 0.605, 0.80), ("r", 0.590, 0.70), ("r", 0.565, 0.660), ("r", 0.50, 0.650), ("r", -0.02, 0.645)],
-            [("s", -1.545, 0.46), ("s", -1.66, 0.58), ("s", -1.92, 0.70), ("r", 0.68, 0.735), ("r", 0.597, 0.74)],
-        ],
-        "recess": [(0.270, 0.880), (0.290, 0.715)],
-        "reflectors": [[("r", 0.53, 0.400), ("r", 0.66, 0.415), ("r", 0.66, 0.450), ("r", 0.52, 0.435)]],
-        "lamp": {
-            "loop": [("r", 0.455, 0.930), ("r", 0.61, 0.950), ("s", -1.98, 0.966), ("s", -1.80, 0.984), ("s", -1.92, 0.845), ("r", 0.66, 0.785), ("r", 0.52, 0.795)],
-            "bars": [[("r", 0.485, 0.918), ("r", 0.61, 0.936), ("s", -1.98, 0.954), ("s", -1.98, 0.936), ("r", 0.61, 0.918), ("r", 0.495, 0.900)], [("r", 0.54, 0.808), ("r", 0.66, 0.800), ("s", -1.99, 0.840), ("s", -1.98, 0.858), ("r", 0.66, 0.818), ("r", 0.535, 0.826)]],
-            "clear": [("r", 0.525, 0.848), ("r", 0.615, 0.848), ("r", 0.615, 0.888), ("r", 0.515, 0.880)],
-            "amber": [("s", -1.99, 0.880), ("s", -1.90, 0.900), ("s", -1.88, 0.935), ("s", -1.98, 0.925)],
-        },
-    },
-    "top": {
-        "bonnet": (1.175, 2.010, 0.045),
-        "windscreen": (1.030, 0.290, 0.040),
-        "back": (-1.665, -1.045, 0.045),
-        "ditches": [(0.20, -0.95, 0.055)],
-        "seams": [[(-1.755, -0.05), (-1.755, 0.56), (-1.80, 0.605), (-2.085, 0.620), (-2.112, 0.620)]],
-    },
-    "wipers": [(0.10, 0.04, 0.62), (-0.48, -0.60, -0.06)],
-    "tail_parts": {},
-    "roof_lamp": (-0.12, 0.165, 0.065, 0.115),
-    "plates": [("f", 0.430, 0.012, 0.0), ("r", 0.798, 0.004, 0.0)],
-    "cabin": {
-        "from": -1.66,
-        "to": 0.88,
-        "half": 0.69,
-        "dash": [(0.95, 0.965), (0.78, 0.965), (0.65, 0.935), (0.605, 0.865), (0.65, 0.66), (0.75, 0.34)],
-        "wheel": (0.495, 0.865, 0.180, 0.42),
-        "seats": [(0.03, 0.515, 0.36, 0.245, 0.40), (0.03, 0.515, -0.36, 0.245, 0.40), (-0.80, 0.55, 0.0, 0.58, 0.42)],
-        "shelf": (-1.10, -1.72, 0.985),
-    },
-}
-
-SHAPES["delivery"] = {
-    "outline": [
-        (1.87, -0.03, 0.16, 0.22), (1.925, 0.06, 0.16, 0.22), (1.972, 0.16, 0.16, 0.22), (2.003, 0.26, 0.16, 0.22), (2.020, 0.37, 0.16, 0.22), (2.026, 0.49, 0.16, 0.22),
-        (2.020, 0.63, 0.17, 0.22), (2.004, 0.76, 0.17, 0.20), (1.975, 0.865, 0.16, 0.17), (1.915, 0.945, 0.14, 0.13), (1.83, 1.005, 0.13, 0.11),
-        (1.745, 1.060, 0.13, 0.09), (1.66, 1.135, 0.13, 0.08), (1.52, 1.300, 0.13, 0.075), (1.36, 1.485, 0.12, 0.075), (1.21, 1.650, 0.11, 0.08),
-        (1.08, 1.765, 0.10, 0.09), (0.90, 1.838, 0.09, 0.10), (0.63, 1.878, 0.08, 0.11), (0.28, 1.897, 0.075, 0.11), (-0.30, 1.905, 0.075, 0.11),
-        (-1.00, 1.903, 0.075, 0.11), (-1.55, 1.893, 0.075, 0.11), (-1.87, 1.877, 0.08, 0.11), (-1.955, 1.835, 0.08, 0.11), (-1.980, 1.73, 0.08, 0.12),
-        (-1.988, 1.50, 0.08, 0.12), (-1.994, 1.25, 0.08, 0.13), (-1.999, 1.00, 0.08, 0.13), (-2.004, 0.80, 0.09, 0.14), (-2.010, 0.66, 0.10, 0.15),
-        (-2.024, 0.56, 0.11, 0.17), (-2.028, 0.45, 0.11, 0.18), (-2.018, 0.34, 0.11, 0.18), (-1.992, 0.235, 0.11, 0.18), (-1.95, 0.13, 0.11, 0.18), (-1.90, 0.03, 0.11, 0.18),
-    ],
-    "nose": 50,
-    "tail": 45,
-    "corner": 0.40,
-    "section": [
-        (0.13, 0.70), (0.175, 0.765), (0.215, 0.795), (0.27, 0.812), (0.38, 0.822), (0.52, 0.828), (0.68, 0.832), (0.84, 0.833), (0.96, 0.831), (1.06, 0.826),
-        (1.16, 0.817), (1.30, 0.798), (1.46, 0.772), (1.62, 0.742), (1.76, 0.708), (1.88, 0.665), (2.02, 0.60),
-    ],
-    "belt": [(-2.0, 0.0), (2.0, 0.0)],
-    "front": (1.25, 0.8, 2.2, 0.070, 0.055),
-    "back": (-1.45, 0.6, 2.2, 0.018, 0.022),
-    "creases": [(1.70, 0.945, -1.95, 0.945, 0.007, 0.10, 0.035, 0.25), (1.05, 0.44, -1.95, 0.44, 0.006, 0.05, 0.09, 0.25)],
-    "folds": [],
-    "axles": (1.325, -1.325),
-    "tyre": (0.293, 0.165, 0.180),
-    "rim": "steel",
-    "track": 0.725,
-    "arch": 0.338,
-    "arch_up": 0.014,
-    "flare": 0.012,
-    "flare_wide": 0.07,
-    "lip": 0.0,
-    "lip_deep": 0.020,
-    "well": 0.60,
-    "bottom": (0.215, 0.215, 0.255),
-    "pipe": [-1.96, 0.27, -0.40],
-    "windows": {
-        "margin": 0.055,
-        "belt": [(0.505, 1.030), (1.80, 1.005)],
-        "top": 0.525,
-        "round": 0.05,
-        "panes": [((1.42, 1.29), (0.42, 0.42))],
-    },
-    "panels": [
-        [(0.27, 1.045), (-0.58, 1.045), (-0.58, 1.625), (0.27, 1.625)],
-        [(-0.76, 1.045), (-1.80, 1.045), (-1.80, 1.625), (-0.76, 1.625)],
-    ],
-    "rail": (-0.70, -1.86, 0.985),
-    "doors": [
-        rounded([(1.60, 1.10), (1.555, 0.98), (1.02, 0.70), (0.965, 0.52), (0.955, 0.262), (0.425, 0.262), (0.425, 1.745), (1.10, 1.70)], [0, 0.08, 0.12, 0.1, 0.03, 0.04, 0.08, 0], False),
-        rounded([(0.355, 1.76), (0.355, 0.262), (-0.670, 0.262), (-0.670, 1.76), (0.355, 1.76)], [0, 0.04, 0.04, 0.06, 0], False),
-    ],
-    "handles": [(0.545, 0.880), (0.215, 0.880)],
-    "dark_handles": True,
-    "flap": (-1.55, 0.80),
-    "mirror": (1.36, 1.085),
-    "dark_mirror": True,
-    "front_end": {
-        "bumper": True,
-        "valance": [("f", 0.40, 0.505), ("f", 0.70, 0.505), ("s", 1.60, 0.505), ("s", 1.60, 0.10)],
-        "grilles": [
-            {"loop": [(0.40, 0.790), (0.42, 0.700)], "depth": 0.022, "round": 0.015, "slats": [(0.766, 0.41, 0.012, False), (0.735, 0.415, 0.012, False), (0.712, 0.42, 0.008, False)]},
-            {"loop": [(0.40, 0.400), (0.38, 0.300)], "depth": 0.035, "round": 0.02, "slats": [(0.350, 0.39, 0.016, False)]},
-        ],
-        "seams": [[("s", 1.665, 0.52), ("s", 1.76, 0.525), ("f", 0.70, 0.525), ("f", 0.40, 0.528), ("f", -0.02, 0.528)]],
-        "lamp": {
-            "loop": [("f", 0.475, 0.650), ("f", 0.455, 0.800), ("f", 0.60, 0.835), ("f", 0.70, 0.850), ("s", 1.72, 0.855), ("s", 1.76, 0.700), ("f", 0.68, 0.648)],
-            "depth": 0.034,
-            "strips": [],
-            "bowls": [("f", 0.560, 0.735, 0.052, 0.018)],
-            "amber": [("f", 0.700, 0.675), ("s", 1.795, 0.700), ("s", 1.750, 0.835), ("f", 0.690, 0.825)],
-        },
-    },
-    "rear_end": {
-        "bumper": True,
-        "valance": [("r", 0.40, 0.545), ("r", 0.70, 0.545), ("s", -1.60, 0.545), ("s", -1.60, 0.10)],
-        "seams": [
-            [("r", 0.640, 1.830), ("r", 0.690, 1.60), ("r", 0.715, 1.20), ("r", 0.705, 0.80), ("r", 0.690, 0.640), ("r", 0.655, 0.610), ("r", -0.02, 0.605)],
-        ],
-        "reflectors": [],
-        "window": [(0.545, 1.640), (0.575, 1.150), (0.545, 1.120)],
-        "lamp": {
-            "loop": [("r", 0.735, 0.690), ("r", 0.725, 1.115), ("s", -1.885, 1.115), ("s", -1.885, 0.690)],
-            "round": 0.012,
-            "bars": [[("r", 0.745, 0.705), ("s", -1.900, 0.705), ("s", -1.900, 0.800), ("r", 0.742, 0.800)], [("r", 0.738, 0.985), ("s", -1.900, 0.985), ("s", -1.900, 1.100), ("r", 0.735, 1.100)]],
-            "clear": [("r", 0.742, 0.815), ("s", -1.900, 0.815), ("s", -1.900, 0.885), ("r", 0.740, 0.885)],
-            "amber": [("r", 0.740, 0.897), ("s", -1.900, 0.897), ("s", -1.900, 0.972), ("r", 0.738, 0.972)],
-        },
-    },
-    "top": {"bonnet": (1.80, 1.925, 0.045), "windscreen": (1.690, 1.125, 0.045), "ditches": [(0.98, -1.88, 0.045)]},
-    "wipers": [(0.10, 0.04, 0.62), (-0.50, -0.60, -0.06)],
-    "tail_parts": {"wiper": (0.0, 1.095, 0.34, 1.140)},
-    "plates": [("f", 0.445, 0.012, 0.0), ("r", 0.700, 0.010, 0.0)],
-    "cabin": {
-        "from": 0.36,
-        "to": 1.62,
-        "half": 0.70,
-        "dash": [(1.66, 1.045), (1.50, 1.055), (1.40, 1.030), (1.35, 0.965), (1.38, 0.76), (1.45, 0.40)],
-        "wheel": (1.215, 1.000, 0.185, 0.80),
-        "seats": [(0.80, 0.780, 0.36, 0.235, 0.18), (0.80, 0.780, -0.36, 0.235, 0.18)],
-        "back": 0.40,
-    },
-}
-
-SHAPES["bus"] = {
-    "level": {0: {"tol": 0.0024, "longest": 1.6, "grid": 0.72, "shine": 0.035}, 1: {"tol": 0.008, "longest": 3.0, "grid": 2.0}, 2: {"tol": 0.08, "longest": 12.0, "grid": 9.0}},
-    "outline": [
-        (5.86, 0.06, 0.055, 0.30), (5.905, 0.17, 0.055, 0.30), (5.945, 0.29, 0.055, 0.30), (5.975, 0.43, 0.055, 0.30), (5.992, 0.62, 0.055, 0.30),
-        (5.998, 0.85, 0.055, 0.30), (5.995, 1.10, 0.055, 0.30), (5.983, 1.40, 0.055, 0.30), (5.962, 1.75, 0.055, 0.30), (5.935, 2.10, 0.055, 0.29),
-        (5.905, 2.45, 0.055, 0.27), (5.870, 2.75, 0.055, 0.25), (5.820, 2.94, 0.055, 0.22), (5.715, 3.07, 0.050, 0.20), (5.51, 3.135, 0.040, 0.19),
-        (5.15, 3.158, 0.032, 0.19), (4.4, 3.165, 0.030, 0.19), (2.5, 3.168, 0.030, 0.19), (0.0, 3.168, 0.030, 0.19), (-2.5, 3.168, 0.030, 0.19),
-        (-4.6, 3.165, 0.030, 0.19), (-5.35, 3.155, 0.030, 0.18), (-5.68, 3.11, 0.030, 0.17), (-5.83, 3.00, 0.030, 0.17), (-5.885, 2.82, 0.030, 0.17),
-        (-5.91, 2.50, 0.030, 0.17), (-5.93, 2.05, 0.030, 0.17), (-5.95, 1.60, 0.030, 0.17), (-5.97, 1.20, 0.030, 0.17), (-5.99, 0.90, 0.030, 0.17),
-        (-5.998, 0.68, 0.030, 0.17), (-5.995, 0.50, 0.030, 0.17), (-5.975, 0.36, 0.030, 0.17), (-5.94, 0.23, 0.030, 0.17), (-5.90, 0.12, 0.030, 0.17),
-    ],
-    "nose": 58,
-    "tail": 50,
-    "corner": 0.45,
-    "round_front": 0.25,
-    "rows": (1.72, 2.70, 2.86, 2.96),
-    "cols": (-5.30, -5.52, -5.66, -5.76),
-    "section": [
-        (0.08, 1.215), (0.20, 1.232), (0.32, 1.242), (0.48, 1.248), (0.75, 1.250), (1.10, 1.250), (1.55, 1.250), (1.95, 1.246), (2.35, 1.236),
-        (2.70, 1.220), (2.95, 1.205), (3.15, 1.19), (3.40, 1.16),
-    ],
-    "belt": [(-6.0, 0.0), (6.0, 0.0)],
-    "front": (4.7, 1.3, 2.4, 0.055, 0.050),
-    "back": (-5.0, 1.0, 2.4, 0.020, 0.025),
-    "creases": [],
-    "axles": (3.40, -2.55),
-    "tyre": (0.525, 0.29, 0.285),
-    "rim": "hub",
-    "track": 1.065,
-    "rear_wheels": {"tyre": (0.525, 0.58, 0.285), "rim": "dish", "track": 0.925},
-    "arch": 0.625,
-    "arch_up": 0.030,
-    "flare": 0.004,
-    "flare_wide": 0.05,
-    "lip": 0.0,
-    "lip_deep": 0.030,
-    "well": 0.60,
-    "bottom": (0.335, 0.310, 0.400),
-    "pipe": [-5.95, 0.42, -0.85],
-    "skirt": (3.80, -5.75, 0.10, 0.560),
-    "band": [(5.44, -4.98, 1.545, 2.880)],
-    "doors": {1: [(1.32, 0.02, 1.075, 2.900), (-3.32, -4.62, 1.075, 2.900)], -1: [(5.26, 4.16, 0.420, 2.760)]},
-    "panes": {
-        1: [(5.32, 4.34, 1.620, 2.780), (4.24, 2.88, 1.620, 2.780), (2.82, 1.44, 1.620, 2.780), (-0.10, -1.60, 1.620, 2.780), (-1.66, -3.20, 1.620, 2.780)],
-        -1: [(4.04, 2.66, 1.620, 2.780), (2.60, 1.20, 1.620, 2.780), (1.14, -0.26, 1.620, 2.780), (-0.32, -1.72, 1.620, 2.780), (-1.78, -3.18, 1.620, 2.780), (-3.24, -4.88, 1.620, 2.780)],
-    },
-    "panels": [
-        [(2.70, 1.02), (-1.86, 1.02)],
-        [(4.10, 0.34), (4.10, 1.54)], [(2.05, 0.34), (2.05, 1.54)], [(1.38, 0.34), (1.38, 1.02)], [(-0.60, 0.34), (-0.60, 1.54)], [(-1.45, 0.34), (-1.45, 1.02)],
-        [(-3.25, 0.34), (-3.25, 1.54)], [(-4.72, 0.36), (-4.72, 2.95)], [(-4.72, 1.52), (-5.62, 1.52)],
-    ],
-    "markers": [(4.28, 1.16), (0.90, 0.76), (-3.45, 0.76)],
-    "louvre": (-4.84, -5.56, 0.70, 1.42),
-    "handles": [],
-    "front_end": {
-        "black": [(0.70, 3.4), ("s", 5.47, 3.4), ("s", 5.47, 1.60), ("f", 1.08, 1.40), ("f", 0.98, 1.24), ("f", 0.86, 1.09), ("f", 0.40, 1.06)],
-        "windscreen": [(0.80, 2.640), ("f", 1.02, 2.620), ("s", 5.63, 2.56), ("s", 5.61, 1.74), ("f", 1.06, 1.49), ("f", 0.95, 1.400), ("f", 0.60, 1.375)],
-        "display": [(0.82, 2.985), (0.86, 2.715)],
-        "panel": [(0.40, 1.10), ("f", 0.84, 1.13), ("f", 0.62, 0.70)],
-        "grilles": [
-            {"loop": [(0.60, 1.005), (0.52, 0.945)], "depth": 0.026, "round": 0.015, "slats": [(0.968, 0.555, 0.022, False)]},
-            {"loop": [(0.54, 0.900), (0.47, 0.840)], "depth": 0.026, "round": 0.015, "slats": [(0.863, 0.495, 0.022, False)]},
-            {"loop": [(0.52, 0.455), (0.48, 0.385)], "depth": 0.035, "round": 0.015, "slats": []},
-        ],
-        "seam": [("f", 0.0, 0.660), ("f", 0.60, 0.660), ("f", 0.80, 0.700), ("s", 5.60, 0.80), ("s", 5.30, 0.80)],
-        "marker": [("f", 0.93, 2.925), ("f", 0.93, 2.960), ("f", 1.03, 2.950), ("f", 1.03, 2.915)],
-        "lamp": {
-            "loop": [("f", 0.62, 0.715), ("f", 0.86, 1.045), ("s", 5.58, 1.150), ("s", 5.62, 0.930), ("f", 0.98, 0.820), ("f", 0.76, 0.700)],
-            "round": 0.03,
-            "depth": 0.040,
-            "strips": [[("f", 0.700, 0.728), ("f", 0.770, 0.722), ("f", 0.975, 0.840), ("s", 5.65, 0.935), ("s", 5.65, 0.955), ("f", 0.970, 0.862), ("f", 0.765, 0.742), ("f", 0.710, 0.746)]],
-            "bowls": [("f", 0.780, 0.812, 0.046, 0.022), ("f", 0.890, 0.895, 0.052, 0.022), ("f", 1.000, 0.975, 0.056, 0.022)],
-            "amber": [("s", 5.70, 1.040), ("s", 5.62, 1.060), ("s", 5.61, 1.115), ("s", 5.70, 1.095)],
-        },
-    },
-    "rear_end": {
-        "window": [(0.92, 2.720), (0.95, 2.020)],
-        "seams": [[("r", 0.0, 1.700), ("r", 0.92, 1.700), ("r", 0.94, 0.665), ("r", 0.0, 0.660)]],
-        "grille": {"loop": [(0.72, 1.300), (0.72, 0.880)], "depth": 0.030, "round": 0.02, "slats": [(y, 0.71, 0.045, False) for y in (1.25, 1.17, 1.09, 1.01, 0.93)]},
-        "bumper": [("r", 0.60, 0.615), ("s", -5.30, 0.615), ("s", -5.30, 0.1)],
-        "lamp": {
-            "loop": [("r", 1.000, 1.420), ("r", 1.145, 1.420), ("r", 1.145, 0.720), ("r", 1.000, 0.720)],
-            "bowls": [(1.073, 1.335, 0.056, TAIL), (1.073, 1.200, 0.056, TAIL), (1.073, 1.065, 0.056, AMBER), (1.073, 0.930, 0.056, METAL), (1.073, 0.800, 0.050, TAIL)],
-        },
-    },
-    "text": (0.030, 2.762),
-    "roof": [(1.70, -1.60, 0.93, 0.235, 7), (3.95, 3.25, 0.36, 0.07, 6), (-3.10, -3.80, 0.36, 0.07, 6)],
-    "wipers": [((0.66, 1.235), (0.42, 1.49), (-0.36, 1.62)), ((-0.40, 1.235), (-0.48, 1.44), (-1.00, 1.60))],
-    "plates": [("f", 0.545, 0.012, 0.0), ("r", 0.520, 0.012, 0.0)],
-    "cabin": {
-        "lining": {
-            1: [(5.42, 0.84), (5.42, 2.93), (-5.55, 2.93), (-5.55, 1.21), (4.06, 1.21), (4.06, 0.84)],
-            -1: [(5.42, 0.40), (5.42, 2.93), (-5.55, 2.93), (-5.55, 1.21), (4.08, 1.21), (4.08, 0.40)],
-        },
-        "planes": [
-            (5.45, -5.55, -1.16, 1.16, 2.93, -1, (0.34, 0.34, 0.33)),
-            (4.02, -5.55, -0.60, 0.60, 1.10, 1, (0.050, 0.054, 0.060)),
-            *((x0, x1, z, z + 0.60, y, 1, (0.050, 0.054, 0.060)) for z in (-1.20, 0.60) for x0, x1, y in ((4.02, 2.74, 1.21), (2.74, -1.89, 1.10), (-1.89, -3.21, 1.21), (-3.21, -5.55, 1.10))),
-            (5.70, 4.02, -0.42, 1.18, 0.86, 1, (0.040, 0.041, 0.043)),
-            (5.40, 4.05, -1.20, -0.42, 0.44, 1, (0.050, 0.050, 0.050)),
-            (5.40, 4.05, -0.80, -0.42, 0.65, 1, (0.050, 0.050, 0.050)),
-            (5.78, 5.18, -1.02, 1.12, 1.46, 1, (0.030, 0.030, 0.032)),
-        ],
-        "cross": [(5.18, -1.02, 1.12, 0.86, 1.46, -1, (0.030, 0.030, 0.032)), (3.98, 0.14, 1.20, 0.86, 2.30, 1, (0.12, 0.12, 0.12)), (4.03, -1.20, -0.42, 0.44, 1.10, 1, (0.10, 0.10, 0.10)), (-5.55, -1.20, 1.20, 1.10, 2.93, 1, (0.16, 0.16, 0.16))],
-        "risers": [(5.40, 4.05, -0.80, 0.44, 0.65, (0.35, 0.23, 0.02)), (5.40, 4.05, -0.42, 0.65, 0.86, (0.35, 0.23, 0.02))],
-        "seats": [(x, z) for x in (3.35, 2.55, 1.75, 0.95, 0.15, -0.65, -1.45, -2.25, -3.05, -3.85, -4.65) for z in (-0.95, -0.51)] + [(x, z) for x in (3.35, 2.55, -0.65, -1.45, -2.25) for z in (0.95,)],
-        "poles": [(3.0, -0.52), (1.35, -0.52), (-0.25, -0.52), (-1.85, -0.52), (-3.45, -0.52), (1.42, 0.62), (-0.08, 0.62), (-3.20, 0.62), (-4.70, 0.62)],
-        "driver": (4.42, 1.34, 0.66, 0.26, 0.16),
-        "wheel": (4.98, 1.56, 0.225, 1.02),
-    },
-}
-
-SHAPES["scooter"] = {
-    "level": {0: {"tol": 0.0009, "longest": 0.12, "grid": 0.036, "shine": 0.012}, 1: {"tol": 0.004, "longest": 0.3, "grid": 0.12}, 2: {"tol": 0.015, "longest": 0.8, "grid": 0.5}},
-    "front": (0.790, 0.250, 0.041, 0.184),
-    "rear": (-0.480, 0.260, 0.046, 0.186),
-    "rake": 26.5,
-    "offset": 0.035,
-    "seat": [0.0, 0.775],
-    "bars": [0.355, 0.992, 0.275],
-    "feet": [0.235, 0.292, 0.100],
-    "pipe": [-0.775, 0.392, 0.168],
-    "shield": [
-        (0.935, 0.512, 0.452, 0.075, 0.000, 2.0), (0.900, 0.560, 0.444, 0.112, 0.004, 1.95), (0.850, 0.625, 0.436, 0.150, 0.010, 1.88),
-        (0.790, 0.698, 0.430, 0.180, 0.018, 1.80), (0.735, 0.768, 0.425, 0.198, 0.026, 1.76), (0.700, 0.806, 0.422, 0.204, 0.030, 1.75),
-        (0.665, 0.802, 0.419, 0.207, 0.030, 1.78), (0.620, 0.768, 0.415, 0.207, 0.026, 1.85), (0.580, 0.718, 0.412, 0.204, 0.020, 1.95),
-        (0.540, 0.672, 0.407, 0.199, 0.014, 2.05), (0.460, 0.606, 0.397, 0.189, 0.006, 2.2), (0.370, 0.552, 0.388, 0.177, 0.000, 2.3),
-        (0.290, 0.514, 0.380, 0.166, 0.000, 2.3), (0.210, 0.485, 0.373, 0.152, 0.000, 2.3),
-    ],
-    "shield_outline": [(0.0, 0.930), (0.40, 0.930), (0.40, 0.215), (0.165, 0.215), (0.150, 0.330), (0.142, 0.440), (0.125, 0.520), (0.085, 0.572), (0.0, 0.590)],
-    "shield_trim": [(0.142, 0.200), (0.127, 0.440), (0.105, 0.545), (0.150, 0.560), (0.185, 0.470), (0.205, 0.330), (0.215, 0.200)],
-    "headlamp": {
-        "loop": [(-0.05, 0.698), (0.100, 0.694), (0.225, 0.706), (0.262, 0.690), (0.190, 0.630), (0.100, 0.608), (-0.05, 0.606)],
-        "bowls": [(0.060, 0.654), (0.140, 0.660)],
-        "strip": [(0.120, 0.716), (0.250, 0.742), (0.250, 0.752), (0.120, 0.728)],
-        "amber": [(0.256, 0.743), (0.325, 0.760), (0.325, 0.773), (0.256, 0.754)],
-        "seams": [[(0.0, 0.848), (0.130, 0.836), (0.250, 0.838), (0.395, 0.872)], [(0.262, 0.690), (0.310, 0.655), (0.395, 0.640)]],
-    },
-    "front_plate": 0.800,
-    "inner": [(0.930, 0.447, 0.080), (0.900, 0.438, 0.108), (0.850, 0.428, 0.146), (0.790, 0.420, 0.176), (0.720, 0.414, 0.194), (0.620, 0.406, 0.202), (0.500, 0.393, 0.190), (0.380, 0.382, 0.174), (0.290, 0.374, 0.160)],
-    "floor": {
-        "plate": (0.400, 0.030, 0.290, 0.150),
-        "sill": [(0.490, 0.232, 0.142, 0.006, 0.024), (0.470, 0.236, 0.147, 0.016, 0.046), (0.380, 0.250, 0.158, 0.020, 0.052), (0.180, 0.246, 0.160, 0.021, 0.050), (0.020, 0.262, 0.152, 0.020, 0.050), (-0.130, 0.345, 0.138, 0.010, 0.026)],
-        "belly": [(0.470, 0.255, 0.0, 0.110, 0.040), (0.380, 0.215, 0.0, 0.130, 0.055), (0.050, 0.205, 0.0, 0.125, 0.055), (-0.060, 0.240, 0.0, 0.100, 0.050)],
-    },
-    "tail": {
-        "chart": (1.16, 0.36),
-        "rows": [
-            (0.00, 0.272, 0.655, 0.085, 0.290, 0.100), (0.08, 0.236, 0.668, 0.060, 0.280, 0.112), (0.18, 0.140, 0.677, 0.005, 0.292, 0.126),
-            (0.32, -0.010, 0.688, -0.095, 0.350, 0.144), (0.47, -0.180, 0.700, -0.225, 0.462, 0.156), (0.64, -0.390, 0.726, -0.400, 0.572, 0.150),
-            (0.82, -0.610, 0.768, -0.590, 0.640, 0.118), (1.00, -0.840, 0.812, -0.785, 0.690, 0.066),
-        ],
-        "bulge": [(0.0, 0.86), (0.15, 0.94), (0.40, 1.0), (0.70, 0.98), (1.0, 0.88)],
-        "dark": [(-0.10, -0.10), (0.085, -0.10), (0.160, 0.130), (0.280, 0.225), (0.500, 0.250), (0.800, 0.245), (1.30, 0.240), (1.30, 0.50), (-0.10, 0.50)],
-        "seams": [[(0.085, 0.0), (0.160, 0.130), (0.280, 0.225), (0.500, 0.250), (0.800, 0.245), (1.155, 0.240)], [(0.0, 0.135), (0.155, 0.125)], [(0.620, 0.245), (0.690, 0.120), (0.780, 0.002)]],
-        "amber": (-0.800, 0.716, 0.108),
-        "rail": [(-0.440, 0.782, 0.122), (-0.560, 0.822, 0.128), (-0.720, 0.862, 0.108), (-0.815, 0.880, 0.070), (-0.838, 0.884, 0.0)],
-        "mudguard": [(-0.690, 0.655, 0.0), (-0.775, 0.580, 0.0), (-0.850, 0.470, 0.0), (-0.900, 0.350, 0.0)],
-    },
-    "cushion": [
-        (0.292, 0.678, 0.040, 0.012), (0.262, 0.700, 0.080, 0.034), (0.150, 0.722, 0.112, 0.046), (0.0, 0.731, 0.136, 0.046), (-0.140, 0.740, 0.145, 0.046),
-        (-0.240, 0.762, 0.142, 0.054), (-0.330, 0.784, 0.132, 0.056), (-0.470, 0.798, 0.116, 0.050), (-0.600, 0.812, 0.090, 0.038), (-0.665, 0.816, 0.048, 0.016),
-    ],
-    "engine": {
-        "belt": [(0.030, 0.265, -0.105, 0.020, 0.045), (-0.030, 0.262, -0.112, 0.040, 0.080), (-0.230, 0.262, -0.112, 0.040, 0.070), (-0.430, 0.262, -0.112, 0.040, 0.092), (-0.550, 0.262, -0.104, 0.024, 0.055)],
-        "filter": [(-0.130, 0.395, -0.105, 0.030, 0.034), (-0.190, 0.402, -0.115, 0.040, 0.055), (-0.360, 0.418, -0.115, 0.038, 0.050), (-0.420, 0.420, -0.105, 0.024, 0.030)],
-        "block": [(0.020, 0.270, 0.015, 0.070, 0.055), (-0.060, 0.280, 0.020, 0.090, 0.085), (-0.210, 0.300, 0.020, 0.085, 0.090), (-0.290, 0.290, 0.000, 0.055, 0.060)],
-        "header": [(0.010, 0.215, 0.060), (-0.060, 0.160, 0.105), (-0.170, 0.165, 0.140), (-0.290, 0.225, 0.156)],
-        "muffler": [(-0.270, 0.218, 0.156, 0.020, 0.022), (-0.330, 0.236, 0.162, 0.040, 0.050), (-0.500, 0.292, 0.168, 0.046, 0.066), (-0.660, 0.348, 0.168, 0.044, 0.062), (-0.740, 0.378, 0.168, 0.028, 0.040)],
-        "guard": [(-0.360, 0.250, 0.203, 0.006, 0.030), (-0.460, 0.284, 0.212, 0.008, 0.044), (-0.640, 0.346, 0.210, 0.007, 0.036)],
-        "pipe_end": (-0.775, 0.392, 0.168),
-        "fan": (-0.105, 0.285, 0.108, 0.078),
-        "bolts": [(-0.480, 0.260, -0.152, 0.040), (-0.030, 0.262, -0.150, 0.028), (-0.230, 0.300, -0.150, 0.012), (-0.330, 0.220, -0.150, 0.012)],
-        "strut": [(-0.470, 0.330, -0.140), (-0.415, 0.600, -0.128)],
-        "stands": [
-            ([(0.060, 0.185, -0.120), (-0.060, 0.160, -0.150), (-0.205, 0.158, -0.158)], 0.009),
-            ([(-0.130, 0.200, -0.070), (-0.300, 0.140, -0.095)], 0.010), ([(-0.130, 0.200, 0.070), (-0.300, 0.140, 0.095)], 0.010), ([(-0.300, 0.140, -0.110), (-0.300, 0.140, 0.110)], 0.010),
-            ([(-0.120, 0.300, -0.165), (-0.150, 0.262, -0.182), (-0.330, 0.275, -0.186), (-0.345, 0.285, -0.215)], 0.008),
-        ],
-    },
-    "steering": {
-        "fork": 0.066,
-        "guard": (0.290, 0.222, 0.062, 0.095),
-        "guard_outline": [(0.0, 0.080), (0.030, 0.115), (0.070, 0.230), (0.095, 0.340), (0.095, 0.560), (0.080, 0.680), (0.0, 0.720)],
-        "cowl": [(0.0, 0.412, 1.000, 0.098, 0.058), (0.060, 0.408, 1.001, 0.094, 0.056), (0.115, 0.396, 1.000, 0.076, 0.046), (0.155, 0.384, 0.998, 0.046, 0.034), (0.180, 0.376, 0.996, 0.026, 0.026)],
-        "stalk": [(0.378, 1.020, 0.165), (0.402, 1.110, 0.200), (0.392, 1.190, 0.268), (0.386, 1.225, 0.300)],
-        "mirror": (0.380, 1.240, 0.305),
-    },
-    "box": (-0.700, 0.900, 0.0, 0.40, 0.45, 0.32),
-}
-
-KINDS = {name: (lambda mesh, level, k=k, make={"bus": Bus, "scooter": Scooter}.get(name, Car): make(mesh, level, k).draw()) for name, k in SHAPES.items()}
 
 
 # --- shade and file ----------------------------------------------------------
@@ -2932,9 +2261,13 @@ def write(path: Path, kinds: list[tuple[str, np.ndarray, np.ndarray, dict]]) -> 
     path.write_bytes(struct.pack("<4sII", b"glTF", 2, 28 + len(text) + len(blob)) + struct.pack("<I4s", len(text), b"JSON") + text + struct.pack("<I4s", len(blob), b"BIN\0") + blob)
 
 
-def build(name: str, level: int) -> tuple[str, np.ndarray, np.ndarray, dict]:
+def build(name: str, k: dict, level: int) -> tuple[str, np.ndarray, np.ndarray, dict]:
+    """One kind from its measures `k` at one level."""
     mesh = Mesh()
-    extras = KINDS[name](mesh, LEVELS[level])
+    k = {**k, **k["shape"]}
+    k["axles"] = (k["axle"], round(k["axle"] - k["wheelbase"], 4))
+    extras = {"bus": Bus, "scooter": Scooter}.get(name, Car)(mesh, LEVELS[level], k).draw()
+    extras = {"size": mesh.size(), **extras}
     rows, tri, quiet = mesh.done()
     shade(rows, tri, quiet)
     if level == 2:
@@ -2942,9 +2275,19 @@ def build(name: str, level: int) -> tuple[str, np.ndarray, np.ndarray, dict]:
     return name, rows, tri, extras
 
 
+def main() -> None:
+    args = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+    if len(args) != 2:
+        raise SystemExit("usage: blender -b --python scripts/blender/vehicles.py -- <vehicles.params.json> <out-dir>")
+    params, out_dir = json.loads(Path(args[0]).read_text(encoding="utf-8")), Path(args[1])
+    said: dict[str, dict] = {}  # what the finest level says of a kind holds for all
+    for level in LEVELS:
+        kinds = [build(name, k, level.rank) for name, k in params.items()]
+        said = said or {name: extras for name, _, _, extras in kinds}
+        path = out_dir / f"vehicles.lod{level.rank}.glb"
+        write(path, [(name, rows, tri, said[name]) for name, rows, tri, _ in kinds])
+        print(f"vehicles: wrote {path.name}")
+
+
 if __name__ == "__main__":
-    out, level, *names = sys.argv[sys.argv.index("--") + 1 :]
-    made = [build(n, int(level)) for n in names or KINDS]
-    for n, rows, tri, _ in made:
-        print(f"{n}: {len(tri)} triangles, {len(rows)} points, size {np.round(np.ptp(rows[:, :3], axis=0), 3)} from {np.round(rows[:, :3].min(0), 3)}")
-    write(Path(out), made)
+    run_main(main)
