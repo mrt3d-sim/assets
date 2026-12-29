@@ -418,6 +418,12 @@ function ratanggaHead(p: Params, size: Size, shell: ShellLinks, ctx: Context): s
   if (!(num(shape, "foot") > 0 && num(shape, "foot") < num(p, "body_bottom") && num(p, "body_bottom") < num(shape, "tip") && num(shape, "tip") < num(p, "eave_height"))) e.push("nose_shape: 0 < foot < body_bottom < tip < eave_height");
   const edge = (p.front_edge ?? []) as number[][];
   if (!(edge.length > 2 && edge.every(([x, y], i) => x! >= 0 && x! <= nx && (i === 0 || y! > edge[i - 1]![1]!)) && near(edge[0]![1]!, num(shape, "foot")) && near(edge.at(-1)![1]!, num(p, "eave_height")))) e.push(`front_edge must run upwards from nose_shape.foot to eave_height, within the nose length ${nx}`);
+  // The window band ends on the cheek in a slanting edge, with a small window behind it whose upper front corner leans back towards the rear one.
+  const [cab, inset] = [(p.cab_window ?? {}) as Params, num(p, "window_inset")];
+  const slant = (y: number): number => num(cab, "front") - num(cab, "rake") * (y - num(p, "stripe_bottom"));
+  const [corner, rear] = [slant(num(p, "window_top") - inset) - inset, num(cab, "rear") + num(cab, "corner")].map((x) => +x.toFixed(4)) as [number, number];
+  if (!(corner >= rear)) e.push(`cab_window: its upper front corner ${corner} must be >= rear + corner ${rear}, or the window crosses itself`);
+  if (!edge.every(([x, y]) => y! < num(p, "stripe_bottom") || y! > num(p, "window_top") || slant(y!) < x!)) e.push("cab_window: the slanting edge must stay behind front_edge, on the cheek");
   for (const [z, y, r, colour] of (lamps.lenses ?? []) as [number, number, number, string][]) {
     if (!(z - r > num(lamps, "inner") && z + r < num(lamps, "outer") && y - r > num(lamps, "bottom") && y + r < num(lamps, "top") && LIVERY.includes(colour))) e.push(`lamps: the lens at ${z} must lie in its housing and have a livery colour`);
   }

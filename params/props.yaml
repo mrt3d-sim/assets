@@ -1167,9 +1167,9 @@ props:
         power_above: 3.0
         fall: 1.75
         power_below: 2.4
-        plan: [2.0, 3.4]
+        plan: [2.8, 3.4]
         foot_half_width: 1.25
-      assumption: "skin, round in both directions: the foremost point at `tip`, from there back to the roof and back to the `foot`; in plan (x / reach)^p + (z / half width)^q = 1 at every height. Photo proportions, not measured"
+      assumption: "skin, round in both directions: the foremost point at `tip`, from there back to the roof and back to the `foot`; in plan (x / reach)^p + (z / half width)^q = 1 at every height, full enough at the joint for the last door leaf to slide into it (tests/scripted.test.ts). Photo proportions, not measured"
     front_edge:
       value: [[1.05, 0.3], [1.24, 0.8], [1.16, 1.35], [1.06, 1.85], [0.98, 2.3], [0.81, 2.7], [0.48, 3.02], [0.0, 3.2]]
       assumption: "line up each side between the painted front (blue under the stripe, black over it) and the steel cheek: [from the joint, height]; over its upper end the whole roof of the nose is black. Photo proportions"
@@ -1180,10 +1180,10 @@ props:
       value: { half_width: 0.95, bottom: 0.12, corner: 0.08, back: 0.9, front: 0.95 }
       assumption: "dark plate under the apron, over both rails and before the wheels; by eye"
     cab_door:
-      value: { rear: 0.07, front: 0.6, bottom: 1.15, top: 2.92, corner: 0.05, window: [0.17, 0.5], step: [0.98, 1.05], rail: [1.27, 1.74], rail_radius: 0.012, rail_off: 0.035 }
+      value: { rear: 0.07, front: 0.6, bottom: 1.15, top: 2.92, corner: 0.05, window: [0.17, 0.5], step: [0.98, 1.05], rail: [1.27, 1.74], rail_radius: 0.012, rail_off: 0.027 }
       assumption: "driver's door behind the front, drawn with a panel line, with a window in the band, a step let in under it and a hand rail before it"
     cab_window:
-      value: { front: 0.96, rake: 0.36, corner: 0.05, rear: 0.67 }
+      value: { front: 0.96, rake: 0.2, corner: 0.05, rear: 0.67 }
       assumption: "the window band of the side goes on to a small window before the driver's door and ends in a slanting edge; photo proportions"
     windscreen:
       value:

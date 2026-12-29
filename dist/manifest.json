@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 13164489,
+  "payloadBytes": 13163493,
   "assets": [
     {
       "id": "shell",
@@ -1115,20 +1115,20 @@
         {
           "level": 0,
           "path": "props/ratangga-head.lod0.glb",
-          "bytes": 138172,
-          "triangles": 13896,
+          "bytes": 137640,
+          "triangles": 13860,
           "simplifier": {
             "mode": "none",
             "error": null,
             "target": 14000,
-            "reached": 13896
+            "reached": 13860
           }
         },
         {
           "level": 1,
           "path": "props/ratangga-head.lod1.glb",
-          "bytes": 95812,
-          "triangles": 7540,
+          "bytes": 95460,
+          "triangles": 7506,
           "simplifier": {
             "mode": "none",
             "error": null,
@@ -1139,8 +1139,8 @@
         {
           "level": 2,
           "path": "props/ratangga-head.lod2.glb",
-          "bytes": 80908,
-          "triangles": 4724,
+          "bytes": 80796,
+          "triangles": 4728,
           "simplifier": {
             "mode": "none",
             "error": null,

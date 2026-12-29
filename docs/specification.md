@@ -407,8 +407,8 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   `livery.door-leaf` (door finish, metallic 1, roughness 0.3) with the door, dark window and rubber colours
   as vertex colours (`COLOR_0`, linear); three.js `GLTFLoader` sets `vertexColors` from it. Draw calls: 16 more
   per car (one per leaf). The leading car's platform side is right or left depending on the travel direction (the
-  trailing head car is rotated 180° about Y). The head car's last +X leaf slides 0.28 m past the nose joint,
-  hidden inside the nose.
+  trailing head car is rotated 180° about Y). The head car's last +X leaf slides 0.26 m past the nose joint
+  and stays behind the skin of the nose, 3 to 4 mm at the closest place, on every LOD (`tests/scripted.test.ts` opens it).
 - **Interior** (`ratangga.interior`, generic, Ratangga-plausible, no operator marks). Node
   `<car>-interior` (empty, extras `{ "showWhen": "doorsOpen or cameraNear", "hideWhileShown": "<car>-vestibules" }`)
   inside each car body, in the car frame, so it shares the car's transform and geometry clones. Show it while the
@@ -430,7 +430,7 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   Drive it with `material.map = material.emissiveMap = canvasTexture`, `material.emissive = white` (clone the
   material per side or per car to show different text). Triangles: about 5,200 per car (seats, poles, rails,
   handles, lights, housings, end screens: 60 each); the screens are 8 triangles per side. Totals of the three levels: middle 10,982, 6,154
-  and 4,154, head 13,896, 7,540 and 4,724.
+  and 4,154, head 13,860, 7,506 and 4,728.
 - **Stopping datum.** Cars are coupled end to end at their 20 m length (no coupler gap). A stopped six-car train
   has its car origins (prop root, x = 0 of each car) at PSD bay boundaries: with the 24 bays of one platform side
   centred on the PSD anchor (`PSD-1` / `PSD-2`, x = 0) and running from -60 to +60 m, car k (k = 0 the leading head
