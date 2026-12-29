@@ -203,9 +203,10 @@ test("props: three LODs, LOD1 <= LOD0, LOD2 < LOD1 above 500, LOD0 within face b
     assert.ok(l0 > 0 && l0 <= faces, `${id}: lod0 ${l0} vs budget ${faces}`);
     assert.doesNotThrow(() => assertLodsDecrease(id, tris, SCRIPTED.includes(id)), `${id}: ${tris.join(", ")}`);
   }
-  const first = PROP_IDS[0] as string;
+  // One whose LOD1 is simplified here, not drawn by Blender.
+  const first = PROP_IDS.find((id) => levelSource(propSource(root, id), 1) === propSource(root, id)) as string;
   const again = join(dir, "again.glb");
-  await optimizeAsset(propSource(root, first), again, "prop", 1);
+  await optimizeAsset(propSource(root, first), again, "prop", 1, { scripted: SCRIPTED.includes(first) });
   assert.ok(readFileSync(again).equals(readFileSync(join(dir, `${first}.lod1.glb`))), "prop output differs between runs");
 });
 
