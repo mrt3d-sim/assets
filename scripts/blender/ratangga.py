@@ -220,13 +220,15 @@ def windows(car: Params, doors: Doors, x0: float, x1: float) -> list[tuple[float
     return out
 
 
-def side_wall(car: Params, doors: Doors, hw: float, ends: tuple[float, float], panes: list[tuple[float, float]], sign: int, out: Solid, level: int) -> None:
+def side_wall(car: Params, doors: Doors, hw: float, ends: tuple[float, float], joint: bool, panes: list[tuple[float, float]], sign: int, out: Solid, level: int) -> None:
     surface = wall(car, hw, sign)
     s0, s1 = ends
     k = (3, 1, 1)[level]
     r = num(car, "edge_radius")
     bottom, eave, floor, top = num(car, "body_bottom") + r, num(car, "eave_height"), num(car, "floor_height"), num(car, "floor_height") + num(car, "door_height")
-    drawing = Drawing(rect(s0, s1, bottom, eave), str(car["material_body"]))
+    # The lower edge is round. Before the nose, whose skin ends in a sharp one, that fades out, or the outline has a step at the joint.
+    edge = [(s0, r), (s1 - 0.4, r), (s1, 0.0)] if joint else [(s0, r), (s1, r)]
+    drawing = Drawing([*((x, bottom) for x, _ in edge), (s1, eave), (s0, eave)], str(car["material_body"]))
     lip, frame = num(car, "door_seal"), num(car, "door_frame")
     half = doors.leaf + lip
     piers = [s0, *(v for c in doors.centres for v in (c - half - frame, c + half + frame)), s1]
@@ -277,10 +279,9 @@ def side_wall(car: Params, doors: Doors, hw: float, ends: tuple[float, float], p
                 drawing.hole(outline)
                 pane(surface, outline, num(car, "seal_width") / 2, num(car, "set_in"), DARK, "livery.glass", out)
     drawing.lay(surface, out)
-    # The lower edge of the wall is round, then the underside.
     y0 = bottom - r
-    out.strip([surface(x, bottom) for x in (s0, s1)], [((x, y0, sign * (hw - r)), (0.0, -1.0, 0.0)) for x in (s0, s1)], str(car["material_body"]))
-    out.face([((x, y0, z), (0.0, -1.0, 0.0)) for x, z in ((s0, 0.0), (s1, 0.0), (s1, sign * (hw - r)), (s0, sign * (hw - r)))], UNDER)
+    out.strip([surface(x, bottom) for x, _ in edge], [((x, y0, sign * (hw - by)), (0.0, -1.0, 0.0) if by else surface(x, y0)[1]) for x, by in edge], str(car["material_body"]))
+    out.face([((x, y0, sign * z), (0.0, -1.0, 0.0)) for x, z in ((s1, 0.0), (s0, 0.0), *((x, hw - by) for x, by in edge))], UNDER)
 
 
 def body_end(car: Params, hw: float, x: float, outward: int, out: Solid, level: int) -> None:
@@ -454,7 +455,7 @@ def car_body(part_id: str, car: Params, car_length: float, size: V3, gangways: t
     shell, below = Solid(), Solid()
     ends = (s0 + r if gangways[0] else s0, s1 - r if gangways[1] else s1)
     for sign in (1, -1):
-        side_wall(car, doors, hw, ends, windows(car, doors, x0, x1), sign, shell, level)
+        side_wall(car, doors, hw, ends, not gangways[1], windows(car, doors, x0, x1), sign, shell, level)
     roof(car, hw, ends, shell, level)
     for x, outward, open_end in ((s0, -1, gangways[0]), (s1, 1, gangways[1])):
         if open_end:

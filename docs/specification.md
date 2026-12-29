@@ -429,7 +429,7 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   Drive it with `material.map = material.emissiveMap = canvasTexture`, `material.emissive = white` (clone the
   material per side or per car to show different text). Triangles: about 5,200 per car (seats, poles, rails,
   handles, lights, housings, end screens: 60 each); the screens are 8 triangles per side. Totals of the three levels: middle 10,982, 6,154
-  and 4,154, head 13,888, 7,532 and 4,716.
+  and 4,154, head 13,896, 7,540 and 4,724.
 - **Stopping datum.** Cars are coupled end to end at their 20 m length (no coupler gap). A stopped six-car train
   has its car origins (prop root, x = 0 of each car) at PSD bay boundaries: with the 24 bays of one platform side
   centred on the PSD anchor (`PSD-1` / `PSD-2`, x = 0) and running from -60 to +60 m, car k (k = 0 the leading head
