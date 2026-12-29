@@ -157,8 +157,8 @@ def ratangga_nose(part_id: str, size: V3, p: Params, level: int = 0) -> None:
         return skin.follow(points, lambda x, y: skin.side(skin.x0 + x, y, sign), off)
 
     # The skin with its paint: blue and black in front, steel on the cheeks.
-    ring = [skin.t(y) for (_, y), _ in roof_ring(p, skin.hw, ROOF_STEPS[level])]
-    joint = [(skin.s_joint, t) for t in (skin.t(skin.bottom), *stripe, skin.t(num(p, "window_top")), *ring)]
+    ring = [y for (_, y), _ in roof_ring(p, skin.hw, ROOF_STEPS[level])]
+    joint = [(skin.s_joint, t) for t in (skin.t(skin.bottom), *stripe, skin.t(num(p, "window_top")), *(skin.t(y) for y in ring))]
     cheek = group(p, "cheek")
     heel = skin.follow([(num(cheek, "from"), skin.bottom), (num(cheek, "to"), skin.foot)], lambda x, y: skin.side(skin.x0 + x, y, 1), off, closed=False)
     across = lambda t, s: skin.thin([(s * (i / 20 - 1), t) for i in range(41)], off)[1:-1]  # noqa: E731
@@ -178,7 +178,7 @@ def ratangga_nose(part_id: str, size: V3, p: Params, level: int = 0) -> None:
 
     turns = ((12, 25, 38, 52, 66, 78), (15, 32, 50, 70), (24, 48, 72))[level]
     columns = [0.0, *skin.turn(turns)]
-    rows = ((0.52, 0.8, 1.08, 1.6, 2.2, 2.55, 2.94, 3.12, 3.26, 3.38, 3.47, 3.53), (0.6, 0.98, 2.3, 2.96, 3.2, 3.38, 3.5), (0.8, 2.3, 2.9, 3.3, 3.5))[level]
+    rows = (*((0.52, 0.8, 1.08, 1.6, 2.2, 2.55, 2.94, 3.12), (0.6, 0.98, 2.3, 2.96), (0.8, 2.3, 2.9))[level], *ring[1:-1])
     # A point of every level lies on the tip, so the car keeps its length.
     drawing.dots = [(sign * s, skin.t(y)) for y in (skin.tip, *rows) for i, s in enumerate(columns) for sign in (1, -1) if skin.crown - y > 0.03 or i % 2 == 0]
 

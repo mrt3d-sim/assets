@@ -90,14 +90,13 @@ def half_width(car: Params, hw: float, y: float) -> float:
     return hw * (1 - over**2) ** (1 / 3)
 
 
-# With 3 steps the lining of the saloon would come through the roof.
 ROOF_STEPS = (8, 5, 4)
 
 
 def roof_ring(car: Params, hw: float, n: int) -> list[Edge]:
-    """The right half of the roof from the eave to the crown, (z, y) with its normals."""
+    """The right half of the roof from the eave to the crown, (z, y) with its normals; the steps are short at the eave, where it bends most."""
     eave, rise = num(car, "eave_height"), num(car, "roof_crown") - num(car, "eave_height")
-    ys = [eave + rise * math.sin(k * math.pi / 2 / n) for k in range(n + 1)]
+    ys = [eave + rise * math.sin((k / n) ** 1.35 * math.pi / 2) for k in range(n + 1)]
     out: list[Edge] = []
     for y in ys:
         z = half_width(car, hw, y)
@@ -238,7 +237,7 @@ def side_wall(car: Params, doors: Doors, hw: float, ends: tuple[float, float], p
 
     z_in = hw - num(car, "door_leaf_inset") + 0.002  # the leaf slides behind the seal
     for c in doors.centres:
-        hole = places(rounded([(c - half, floor), (c + half, floor), (c + half, top + lip), (c - half, top + lip)], [0.0, 0.0, num(car, "door_corner"), num(car, "door_corner")], min(k, 2)))
+        hole = places(rounded([(c - half, floor), (c + half, floor), (c + half, top + lip), (c - half, top + lip)], [0.0, 0.0, num(car, "door_corner"), num(car, "door_corner")], k))
         drawing.hole(hole)
         # Rubber round the opening, its light turning into the gap; a steel sill under the leaves.
         mouth = [(min(max(x, c - half + lip), c + half - lip), y - lip * (y > floor + 1e-6)) for x, y in hole]
@@ -339,7 +338,7 @@ def roof_unit(q: Params, x: float, steel: str, out: Solid, level: int) -> None:
             if level == 0:
                 top.hole(outline)
                 pane(plate, outline, 0.03, 0.03, steel, DARK, out)
-                out.extend(lathe([((fr * 0.3, -0.03), (1.0, 0.0)), ((fr * 0.3, -0.01), (0.7, 0.7)), ((0.0, 0.0), (0.0, 1.0))], (fx, y1, 0.0), "y", 8, steel))
+                out.extend(lathe([((fr * 0.3, -0.012), (0.7, 0.7)), ((0.0, 0.0), (0.0, 1.0))], (fx, y1, 0.0), "y", 8, steel))
                 for a in (0.0, math.pi / 2):  # bars of the grille
                     dx, dz = math.cos(a), math.sin(a)
                     out.face([((fx + u * dx - v * dz, y1 - 0.008, u * dz + v * dx), (0.0, 1.0, 0.0)) for u, v in ((-fr, -0.012), (fr, -0.012), (fr, 0.012), (-fr, 0.012))], steel)
@@ -380,14 +379,14 @@ def underframe(car: Params, below: Solid, bright: Solid, level: int) -> None:
     if level < 2:
         for x0, x1, y, z, r in car["under_tanks"]:  # type: ignore[union-attr]
             h = (x1 - x0) / 2
-            below.extend(lathe([((0.0, -h), (0.0, -1.0)), ((r * 0.75, -h), (0.4, -0.92)), ((r, -h + 0.05), (1.0, 0.0)), ((r, h - 0.05), (1.0, 0.0)), ((r * 0.75, h), (0.4, 0.92)), ((0.0, h), (0.0, 1.0))], ((x0 + x1) / 2, y, z), "x", (10, 6)[level], UNDER))
+            below.extend(lathe([((0.0, -h), (0.0, -1.0)), ((r * 0.75, -h), (0.4, -0.92)), ((r, -h + 0.05), (1.0, 0.0)), ((r, h - 0.05), (1.0, 0.0)), ((r * 0.75, h), (0.4, 0.92)), ((0.0, h), (0.0, 1.0))], ((x0 + x1) / 2, y, z), "x", (8, 6)[level], UNDER))
 
 
 def wheel(q: Params, x: float, sign: int, below: Solid, bright: Solid, steel: str, level: int) -> None:
     """Standing on the rail; what runs on it is bright, the rest dark."""
     r, tyre = num(q, "wheel_radius"), num(q, "wheel_radius") - num(q, "tyre")
     centre = (x, r, sign * (num(q, "gauge") / 2 + num(q, "tread")))
-    n = (12, 8, 8)[level]
+    n = (16, 12, 8)[level]
     bright.extend(lathe([((r, -sign * num(q, "tread")), (1.0, 0.0)), ((r, 0.0), (0.8, 0.6 * sign))], centre, "z", n, steel))
     face = [((r, 0.0), (0.0, sign)), ((0.0, 0.0), (0.0, sign))] if level else [((r, 0.0), (0.3, 0.95 * sign)), ((tyre, 0.0), (0.0, sign)), ((tyre, 0.0), (0.8, 0.6 * sign)), ((tyre * 0.8, -0.05 * sign), (0.0, sign)), ((0.0, -0.05 * sign), (0.0, sign))]
     below.extend(lathe(face, centre, "z", n, UNDER))
@@ -407,8 +406,8 @@ def bogie_side(q: Params, x: float, sign: int, below: Solid, level: int) -> None
     for axle in (-half, half):
         below.extend(rounded_box(x + axle - 0.15, x + axle + 0.15, r - 0.15, r + 0.12, z0 - 0.03, z1 + 0.03, 0.035, UNDER, inner))
         if level == 0:
-            below.extend(lathe([((0.085, sign * 0.03), (0.8, 0.6 * sign)), ((0.075, sign * 0.055), (0.5, 0.87 * sign)), ((0.0, sign * 0.055), (0.0, float(sign)))], (x + axle, r, sign * face), "z", 8, UNDER))
-    below.extend(lathe([((0.19, 0.0), (0.9, -0.44)), ((0.26, 0.1), (1.0, 0.0)), ((0.19, 0.2), (0.9, 0.44))] if level == 0 else [((0.23, 0.0), (1.0, 0.0)), ((0.23, 0.2), (1.0, 0.0))], (x, 0.6, sign * num(q, "spring")), "y", (10, 6)[level], UNDER))
+            below.extend(lathe([((0.085, sign * 0.03), (0.7, 0.7 * sign)), ((0.0, sign * 0.055), (0.0, float(sign)))], (x + axle, r, sign * face), "z", 8, UNDER))
+    below.extend(lathe([((0.19, 0.0), (0.9, -0.44)), ((0.26, 0.1), (1.0, 0.0)), ((0.19, 0.2), (0.9, 0.44))] if level == 0 else [((0.23, 0.0), (1.0, 0.0)), ((0.23, 0.2), (1.0, 0.0))], (x, 0.6, sign * num(q, "spring")), "y", (8, 6)[level], UNDER))
     if level == 0:
         below.extend(lathe([((0.035, 0.0), (1.0, 0.0)), ((0.035, 0.36), (1.0, 0.0))], (x + 0.55, 0.45, sign * (face + 0.06)), "y", 6, UNDER))
 
