@@ -28,3 +28,16 @@ max_attempts: 2
 orientation:
   front: face side
   rawFront: "+x"
+# Post-processing only (scripts/mesh-edit.ts, applied by optimize after the simplifier; not in the config hash). Owner
+# review 2026-12-29: a dark slit in the back of the shirt. The mesh is closed there; the slit is the brown of the
+# trousers. The shirt's left and right half are two pieces of the raw picture, the trousers lie beside both, and the
+# simplifier took corners out of the edge of each, so that the straight line left between its ends ran over the trousers.
+mesh_edits:
+  note: "back of the shirt: texture coordinates moved off the trousers beside it in the picture, which showed as a dark slit"
+  move_uv:
+    # The upper end of the seam down the middle (1.25 m high), left and right half: into the column of its lower end
+    # (0.96 m), so that the line between the two stays on the cloth.
+    - {lods: [0, 1], from: [777.5, 1358.5], to: [695.5, 1358.5]}
+    - {lods: [0, 1], from: [1103, 1072.5], to: [1045, 1072.5]}
+    # The coarsest size has six triangles there, whose corners lie in pieces far apart: all to one place of plain cloth.
+    - {lods: [2], back: [-0.2, 0.79, 0.2, 1.28], to: [600, 1480]}

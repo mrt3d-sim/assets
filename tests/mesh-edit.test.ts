@@ -1,8 +1,15 @@
 import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { Document } from "@gltf-transform/core";
 import { PNG } from "pngjs";
-import { moveUv, thickenX, validateMeshEdits } from "../scripts/mesh-edit.ts";
+import sharp from "sharp";
+import { readGlb } from "../scripts/lib/gltf.ts";
+import { type MeshEdits, moveUv, thickenX, validateMeshEdits } from "../scripts/mesh-edit.ts";
+import { ktx2Info, optimizeAsset } from "../scripts/optimize.ts";
+import { loadPropSource } from "../scripts/tripo/studio.ts";
 
 // A square sheet at x = 0.4 facing +X (2 triangles) and one body triangle near x = 0.
 function doc(): Document {
@@ -109,3 +116,65 @@ test("move_uv moves the back of a shirt in the picture, not the trousers and the
   assert.deepEqual(triangles(d), own.map((tri) => tri.map((c) => (c.uv[0] === 0.5 ? { ...c, uv: [0.25, 0.75] } : c))));
   assert.equal(moveUv(d, { lods: [0], from: [64, 32], to: [32, 48] }), 0, "nothing is there any more");
 });
+
+const root = resolve(import.meta.dirname, "..");
+const ELDER = join(root, "raw/props/crowd-elder.glb");
+const { orientation, meshEdits } = loadPropSource(root, "crowd-elder");
+
+test("a corner that the simplifier no longer leaves there stops the build", async () => {
+  const edits: MeshEdits = { note: "n", move_uv: [{ lods: [1], from: [1, 1], to: [2, 2] }] };
+  await assert.rejects(optimizeAsset(ELDER, join(tmpdir(), "never.glb"), "prop", 1, { orientation, fit: true, meshEdits: edits }), /crowd-elder lod1: mesh_edits.move_uv found no corner/);
+});
+
+// Owner review 2026-12-29: a dark slit in the back of his shirt. How many triangles the edit touches in each size.
+for (const [lod, touched] of [3, 2, 6].entries()) {
+  test(`crowd-elder LOD ${lod}: the back of the shirt has no open edge and nothing darker than its cloth`, async () => {
+    const doc = await readGlb(join(root, "dist/props", `crowd-elder.lod${lod}.glb`));
+    const tris = triangles(doc);
+    const edges = new Map<string, number>();
+    for (const tri of tris) tri.forEach(({ at }, k) => {
+      const edge = [at, tri[(k + 1) % 3]!.at].map(String).sort().join(" ");
+      edges.set(edge, (edges.get(edge) ?? 0) + 1);
+    });
+    const open = [...edges].filter(([, n]) => n === 1).map(([edge]) => edge.split(" ").map((at) => Number(at.split(",")[1])));
+    assert.deepEqual(open.filter((heights) => Math.min(...heights) < 1.3), [], "open edges below the neck");
+
+    const { width } = ktx2Info(doc.getRoot().listMaterials()[0]!.getBaseColorTexture()!.getImage()!);
+    const colour = (await readGlb(ELDER)).getRoot().listMaterials()[0]!.getBaseColorTexture()!.getImage()!;
+    const picture = await sharp(colour).resize(width).greyscale().raw().toBuffer();
+    let darkest = 255;
+    for (const [a, b, c] of tris as [Corner, Corner, Corner][]) {
+      if (![a, b, c].every(({ at: [x, , z] }) => Math.abs(x) < 0.2 && z < -0.05)) continue;
+      for (let i = 0; i <= 16; i++) for (let j = 0; i + j <= 16; j++) {
+        const mix = (of: (corner: Corner) => number): number => (i * of(a) + j * of(b) + (16 - i - j) * of(c)) / 16;
+        const high = mix(({ at }) => at[1]);
+        const [u, v] = [0, 1].map((k) => Math.floor(mix(({ uv }) => uv[k]!) * width)) as [number, number];
+        if (high > 0.85 && high < 1.25) darkest = Math.min(darkest, picture[v * width + u]!);
+      }
+    }
+    // The cloth goes down to 119 of 255 in a fold; the slit was at 74, the thin line over it in LOD 1 at 110.
+    assert.ok(darkest > 115, `darkest place ${darkest} of 255`);
+  });
+
+  test(`crowd-elder LOD ${lod}: the edit changes the place in the picture of ${touched} triangles and nothing else about him`, { timeout: 120_000 }, async () => {
+    const dir = mkdtempSync(join(tmpdir(), "elder-"));
+    const build = async (edits?: MeshEdits): Promise<Document> => {
+      await optimizeAsset(ELDER, join(dir, "out.glb"), "prop", lod, { orientation, fit: true, meshEdits: edits });
+      return readGlb(join(dir, "out.glb"));
+    };
+    const [before, after] = [await build(), await build(meshEdits)];
+    for (const list of ["listNodes", "listMaterials"] as const) {
+      before.getRoot()[list]().forEach((was, i) => assert.ok(was.equals(after.getRoot()[list]()[i] as never, new Set(["mesh", "children"])), `${list} ${i}`));
+    }
+    // A triangle may start at another of its corners: the encoder of the indices turns it.
+    const keys = (doc: Document, corner: (c: Corner) => unknown): string[] => triangles(doc).map((tri) => {
+      const c = tri.map((one) => JSON.stringify(corner(one)));
+      const first = c.indexOf([...c].sort()[0]!);
+      return [...c.slice(first), ...c.slice(0, first)].join(" ");
+    }).sort();
+    const shape = ({ at, rest }: Corner): unknown => [at, rest];
+    assert.deepEqual(keys(after, shape), keys(before, shape));
+    const old = new Set(keys(before, (c) => c));
+    assert.equal(keys(after, (c) => c).filter((key) => !old.has(key)).length, touched);
+  });
+}

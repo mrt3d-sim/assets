@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 14229933,
+  "payloadBytes": 14230073,
   "assets": [
     {
       "id": "shell",
@@ -322,7 +322,7 @@
         {
           "level": 2,
           "path": "props/crowd-elder.lod2.glb",
-          "bytes": 28468,
+          "bytes": 28608,
           "triangles": 198,
           "simplifier": {
             "mode": "permissive",
@@ -351,7 +351,10 @@
           "attribution": [],
           "channel": "studio",
           "license": "CC BY 4.0"
-        }
+        },
+        "modifications": [
+          "back of the shirt: texture coordinates moved off the trousers beside it in the picture, which showed as a dark slit"
+        ]
       }
     },
     {

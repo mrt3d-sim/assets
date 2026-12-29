@@ -173,7 +173,7 @@ Remove Lighting + PBR; 9 tasks, 1,035 Studio credits recorded at 115 each (owner
 
 | Prop | Task | Result |
 |---|---|---|
-| crowd-office / -hijab / -student / -elder | `01a24c4c-1cc8`, `01a24c4c-23f6`, `01a24c4e-7bda`, `01a24c4e-873a` | shipped; 1,500 / 600 / 200 LOD targets (`propOverrides` `simplify.ratios`), 512 / 256 / 128 px |
+| crowd-office / -hijab / -student / -elder | `01a24c4c-1cc8`, `01a24c4c-23f6`, `01a24c4e-7bda`, `01a24c4e-873a` | shipped; 1,500 / 600 / 200 LOD targets (`propOverrides` `simplify.ratios`), 512 / 256 / 128 px. A dark slit in the back of crowd-elder's shirt was no hole but the trousers beside it in the picture, over which the simplifier had pulled the edge of the shirt: `mesh_edits` moves the texture coordinates back (2026-12-29) |
 | waste-bin attempt 1 | `01a24c50-0ce9` | **rejected**: lidded crate with handles, 0.78 x 0.95 x 0.52 m (1.30 x on X and Z) |
 | waste-bin attempt 2 | `01a24c52-4ce0` | shipped (prompt: slim, no lid, no handles) |
 | planter, service-booth, extinguisher-cabinet | `01a24c50-1758`, `01a24c51-0ce9`, `01a24c52-61eb` | shipped; booth "2.5 m" pseudo-text and the extinguisher label's glyph row painted out (`texture_edits`) |
