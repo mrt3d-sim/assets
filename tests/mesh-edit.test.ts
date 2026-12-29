@@ -20,6 +20,7 @@ function doc(): Document {
     .createPrimitive()
     .setAttribute("POSITION", d.createAccessor().setType("VEC3").setArray(new Float32Array(pos)))
     .setAttribute("NORMAL", d.createAccessor().setType("VEC3").setArray(new Float32Array(pos.map((_, i) => (i % 3 === 0 ? 1 : 0)))))
+    .setAttribute("TEXCOORD_0", d.createAccessor().setType("VEC2").setArray(new Float32Array([0.25, 0.25, 0.25, 0.75, 0.75, 0.75, 0.75, 0.25, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5])))
     .setIndices(d.createAccessor().setArray(new Uint16Array([0, 3, 2, 0, 2, 1, 4, 5, 6])));
   d.createMesh().addPrimitive(prim);
   return d;
@@ -35,6 +36,15 @@ test("thicken_x closes the side sheet into a slab towards x = 0 and leaves the b
   const xs = Array.from({ length: pos.getCount() }, (_, v) => P(v)[0]!);
   assert.ok(Math.abs(Math.max(...xs) - 0.4) < 1e-6, "outer extent unchanged");
   assert.ok(xs.filter((x) => x > 0.2).every((x) => Math.abs(x - 0.4) < 1e-6 || Math.abs(x - 0.35) < 1e-6));
+  // The back face looks inwards and shows what the sheet shows there.
+  const [normal, uv] = [prim.getAttribute("NORMAL")!, prim.getAttribute("TEXCOORD_0")!];
+  const back = xs.flatMap((x, v) => (Math.abs(x - 0.35) < 1e-6 ? [v] : []));
+  assert.equal(back.length, 4);
+  for (const v of back) {
+    assert.deepEqual(normal.getElement(v, []).map((c) => Math.round(c) || 0), [-1, 0, 0]);
+    const sheet = [0, 1, 2, 3].find((s) => P(s)[1] === P(v)[1] && P(s)[2] === P(v)[2])!;
+    assert.deepEqual(uv.getElement(v, []), uv.getElement(sheet, []));
+  }
   // Closed: every position edge of the slab is shared by exactly two triangles, with opposite directions.
   const key = (v: number): string => P(v).map((c) => c.toFixed(5)).join(",");
   const edges = new Map<string, number>();
@@ -176,5 +186,6 @@ for (const [lod, touched] of [3, 2, 6].entries()) {
     assert.deepEqual(keys(after, shape), keys(before, shape));
     const old = new Set(keys(before, (c) => c));
     assert.equal(keys(after, (c) => c).filter((key) => !old.has(key)).length, touched);
+    assert.deepEqual(keys(after, (c) => c), keys(await readGlb(join(root, "dist/props", `crowd-elder.lod${lod}.glb`)), (c) => c), "the published file is another one: make optimize");
   });
 }

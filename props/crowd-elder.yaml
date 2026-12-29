@@ -33,7 +33,7 @@ orientation:
 # trousers. The shirt's left and right half are two pieces of the raw picture, the trousers lie beside both, and the
 # simplifier took corners out of the edge of each, so that the straight line left between its ends ran over the trousers.
 mesh_edits:
-  note: "back of the shirt: texture coordinates moved off the trousers beside it in the picture, which showed as a dark slit"
+  note: "back of the shirt: texture coordinates moved off the trousers beside it in the picture, which showed as a dark slit; in the coarsest size, where the whole back was smeared, it has one colour of the cloth"
   move_uv:
     # The upper end of the seam down the middle (1.25 m high), left and right half: into the column of its lower end
     # (0.96 m), so that the line between the two stays on the cloth.
