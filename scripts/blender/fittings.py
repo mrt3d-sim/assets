@@ -61,10 +61,10 @@ def crossed(outline: Sequence[Edge], xs: Sequence[float], width: float) -> list[
     return out
 
 
-def facet(a: V2, b: V2, z: float = 0.0) -> Any:
+def facet(a: V2, b: V2) -> Any:
     """The flat side of a z-prism from outline point a to b: its coordinates run from a towards b and along z."""
     long = math.dist(a, b)
-    return flat((a[0], a[1], z), ((b[0] - a[0]) / long, (b[1] - a[1]) / long, 0.0), (0.0, 0.0, 1.0))
+    return flat((a[0], a[1], 0.0), ((b[0] - a[0]) / long, (b[1] - a[1]) / long, 0.0), (0.0, 0.0, 1.0))
 
 
 # ---------- ticket gates ----------

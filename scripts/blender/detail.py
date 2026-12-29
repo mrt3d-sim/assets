@@ -154,9 +154,9 @@ def rect(u0: float, u1: float, v0: float, v1: float) -> list[V2]:
     return [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
 
 
-def circle(u: float, v: float, r: float, n: int, phase: float = 0.0) -> list[Edge]:
+def circle(u: float, v: float, r: float, n: int) -> list[Edge]:
     """Round all the way: one normal at each point, no flat between."""
-    turns = [phase + 2 * math.pi * k / n for k in range(n)]
+    turns = [2 * math.pi * k / n for k in range(n)]
     return [((u + r * math.cos(a), v + r * math.sin(a)), (math.cos(a), math.sin(a))) for a in turns]
 
 
@@ -167,16 +167,6 @@ def places(edges: Sequence[Edge]) -> list[V2]:
         if not out or math.dist(p, out[-1]) > 1e-6:
             out.append(p)
     return out[:-1] if len(out) > 1 and math.dist(out[0], out[-1]) <= 1e-6 else out
-
-
-def split(points: Sequence[V2], step: float, closed: bool = False) -> list[V2]:
-    """The line with points at most `step` apart, so that it can follow a curved surface."""
-    ends = [*points, points[0]] if closed else list(points)
-    out: list[V2] = []
-    for a, b in zip(ends, ends[1:]):
-        n = max(1, math.ceil(math.dist(a, b) / step - 1e-9))
-        out.extend((a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n) for k in range(n))
-    return out if closed else [*out, ends[-1]]
 
 
 def smooth(points: Sequence[V2], n: int) -> list[V2]:
@@ -265,7 +255,7 @@ def rounded_box(x0: float, x1: float, y0: float, y1: float, z0: float, z1: float
     return out
 
 
-def prism(outline: Sequence[Edge], axes: str, a: float, b: float, tag: str, ends: float = 0.0, caps: tuple[bool | None, bool | None] = (True, True), cap_tag: str | None = None, tags: Sequence[str | None] = ()) -> Solid:
+def prism(outline: Sequence[Edge], axes: str, a: float, b: float, tag: str, ends: float = 0.0, caps: tuple[bool | None, bool | None] = (True, True), tags: Sequence[str | None] = ()) -> Solid:
     """The outline drawn out from a to b. `axes`: which axis its first and second coordinate and the way out lie on, as "zyx".
     `ends` rounds the edges of the caps; the corners of the outline must then be at least as round. A cap of None has its round edge and no
     face, for a drawing to lie there; so has a side whose tag in `tags` (one for each edge of the outline) is None."""
@@ -295,21 +285,20 @@ def prism(outline: Sequence[Edge], axes: str, a: float, b: float, tag: str, ends
             if ends:
                 around(row, cap, False)
             if closed:
-                out.face(cap, cap_tag or tag)
+                out.face(cap, tag)
     return out
 
 
-def lathe(profile: Sequence[Edge], centre: V3, axis: str, n: int, tag: str, arc: tuple[float, float] = (0.0, 2 * math.pi)) -> Solid:
+def lathe(profile: Sequence[Edge], centre: V3, axis: str, n: int, tag: str) -> Solid:
     """`profile` of (radius, distance along the axis) with its normals, turned round the axis through `centre`."""
     iw = "xyz".index(axis)
     iu, iv = (iw + 1) % 3, (iw + 2) % 3
-    full = abs(arc[1] - arc[0] - 2 * math.pi) < 1e-9
     out = Solid()
 
     def row(p: V2, normal: V2) -> list[Corner]:
         corners = []
-        for k in range(n if full else n + 1):
-            a = arc[0] + (arc[1] - arc[0]) * k / n
+        for k in range(n):
+            a = 2 * math.pi * k / n
             place, facing = list(centre), [0.0, 0.0, 0.0]
             place[iu] += p[0] * math.cos(a)
             place[iv] += p[0] * math.sin(a)
@@ -322,12 +311,12 @@ def lathe(profile: Sequence[Edge], centre: V3, axis: str, n: int, tag: str, arc:
     for (p, _), (q, _), one, two in zip(profile, profile[1:], rows, rows[1:]):
         if math.dist(p, q) < 1e-9:
             continue
-        if q[0] < 1e-9 and full:
+        if q[0] < 1e-9:
             out.face(one, tag)  # flat to the middle: one face, not a fan
-        elif p[0] < 1e-9 and full:
+        elif p[0] < 1e-9:
             out.face(two, tag)
         else:
-            out.strip(one, two, tag, closed=full)
+            out.strip(one, two, tag, closed=True)
     return out
 
 
@@ -370,7 +359,7 @@ class Drawing:
         self.border, self.tag = list(border), tag
         self.holes: list[list[V2]] = []
         self.paints: list[tuple[list[V2], str]] = []
-        self.seams: list[tuple[list[V2], float, float, str]] = []
+        self.seams: list[tuple[list[V2], float, str]] = []
         self.dots: list[V2] = []
 
     def hole(self, outline: Sequence[V2]) -> None:
@@ -380,22 +369,13 @@ class Drawing:
         """The last one that covers a place counts."""
         self.paints.append((list(outline), tag))
 
-    def seam(self, path: Sequence[V2], width: float, tag: str, depth: float = 0.0) -> None:
-        """A line of this width; with a depth it is a groove and has twice the triangles."""
-        self.seams.append((list(path), width, depth, tag))
-
-    def depth(self, p: V2) -> float:
-        """How far a point lies in a seam: all of it along the middle, nothing at the ends."""
-        deep = 0.0
-        for path, w, d, _ in self.seams:
-            if min(math.dist(p, path[0]), math.dist(p, path[-1])) > 1e-6 or math.dist(path[0], path[-1]) < 1e-9:
-                deep = max(deep, d * (1 - 2 * min(to_line(p, a, b) for a, b in zip(path, path[1:])) / w))
-        return deep
+    def seam(self, path: Sequence[V2], width: float, tag: str) -> None:
+        self.seams.append((list(path), width, tag))
 
     def tag_at(self, p: V2) -> str | None:
         if not inside(p, self.border) or any(inside(p, h) for h in self.holes):
             return None
-        for path, w, _, tag in self.seams:
+        for path, w, tag in self.seams:
             if min(to_line(p, a, b) for a, b in zip(path, path[1:])) < w / 2 + 1e-6:
                 return tag
         return next((tag for outline, tag in reversed(self.paints) if inside(p, outline)), self.tag)
@@ -413,10 +393,8 @@ class Drawing:
         line(self.border, True)
         for outline in (*self.holes, *(o for o, _ in self.paints)):
             line(outline, True)
-        for path, w, deep, _ in self.seams:
+        for path, w, _ in self.seams:
             closed = math.dist(path[0], path[-1]) < 1e-9
-            if deep:
-                line(path, False)
             left, right = offset(path, w / 2), offset(path, -w / 2)
             line(left, closed)
             line(right, closed)
@@ -430,7 +408,7 @@ class Drawing:
         corners = []
         for p in exact:
             place, normal = surface(*p)
-            corners.append((add(place, normal, -sink - self.depth(p)), normal))
+            corners.append((add(place, normal, -sink), normal))
         for f in faces:
             tag = self.tag_at((sum(exact[i][0] for i in f) / len(f), sum(exact[i][1] for i in f) / len(f)))
             if tag:

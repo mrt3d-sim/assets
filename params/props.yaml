@@ -159,7 +159,7 @@ ratangga:
     value: { at: [-4.6, 4.2], length: 3.6, width: 1.9, bottom: 3.48, top: 3.7, end_slope: 0.45, side_slope: 0.07, corner: 0.12, fan_radius: 0.4, duct: [0.1, 0.03], duct_from_middle: 1.12 }
     assumption: "two air conditioners on the roof with sloping ends, louvres and fans, and a cable duct along each side; photo proportions, no maker's design"
   bogie:
-    value: { from_middle: 6.9, wheelbase: 2.2, wheel_radius: 0.43, gauge: 1.067, tread: 0.125, tyre: 0.07, hub: 0.12, frame_in: 0.78, frame_out: 0.94, spring: 0.92 }
+    value: { from_middle: 6.9, wheelbase: 2.2, wheel_radius: 0.43, gauge: 1.067, tread: 0.125, tyre: 0.07, frame_in: 0.78, frame_out: 0.94, spring: 0.92 }
     assumption: "bogies of a 20 m metro car on 1067 mm track: wheels of 860 mm, 2.2 m between the axles; frame, axle boxes and air springs by eye"
   under_boxes:
     value: [[-4.9, -3.2, 0.36, 0.3, 1.27], [-2.9, -2.1, 0.5, 0.55, 1.2], [-1.8, 0.5, 0.32, 0.25, 1.3], [0.8, 1.5, 0.46, 0.5, 1.22], [3.4, 5.0, 0.4, 0.3, 1.28], [-5.0, -3.9, 0.42, -1.25, -0.3], [-3.6, -1.4, 0.34, -1.3, -0.25], [1.1, 2.0, 0.5, -1.2, -0.5], [2.3, 4.9, 0.36, -1.28, -0.3]]
