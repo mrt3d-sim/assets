@@ -61,6 +61,7 @@ van: # family van, three rows of seats
       https://commons.wikimedia.org/wiki/File:Suzuki_Ertiga_(Side)_(2),_Jakarta,_Indonesia.jpg
       https://commons.wikimedia.org/wiki/File:2022_Mitsubishi_Xpander_1.5_GLS_in_Blade_Silver_Metallic,_06-23-2024.jpg
     value:
+      level: [{round: 26}, {}, {}]
       outline:
         [[2.03, -0.02, 0.20, 0.24], [2.09, 0.07, 0.20, 0.24], [2.145, 0.17, 0.20, 0.24], [2.182, 0.27, 0.20, 0.24], [2.199, 0.38, 0.20, 0.24],
          [2.203, 0.50, 0.20, 0.24], [2.198, 0.64, 0.21, 0.24], [2.185, 0.76, 0.22, 0.22], [2.165, 0.865, 0.21, 0.17], [2.085, 0.930, 0.15, 0.12],
@@ -177,6 +178,7 @@ hatch: # small hatchback
       https://commons.wikimedia.org/wiki/File:2023_Honda_Brio_Satya_E_(front_right),_Citraland,_West_Surabaya.jpg
       https://commons.wikimedia.org/wiki/File:2023_Honda_Brio_Satya_E_(rear_left),_Citraland,_West_Surabaya.jpg
     value:
+      level: [{round: 28}, {}, {}]
       outline:
         [[1.73, -0.03, 0.21, 0.24], [1.79, 0.06, 0.21, 0.24], [1.845, 0.155, 0.21, 0.24], [1.883, 0.255, 0.21, 0.24], [1.900, 0.36, 0.21, 0.24],
          [1.903, 0.46, 0.21, 0.24], [1.898, 0.58, 0.22, 0.24], [1.882, 0.69, 0.23, 0.22], [1.850, 0.785, 0.22, 0.17], [1.770, 0.852, 0.16, 0.12],
@@ -288,7 +290,7 @@ suv:
       https://commons.wikimedia.org/wiki/File:2017_Mazda_CX-5_(KF)_Maxx_2WD_wagon_(2018-11-02)_02.jpg
       https://commons.wikimedia.org/wiki/File:Toyota_Rush_1.5_E_2023_(2).jpg
     value:
-      level: [{}, {tol: 0.0075}, {tol: 0.05}]
+      level: [{round: 24}, {tol: 0.0075}, {tol: 0.05}]
       outline:
         [[2.10, 0.02, 0.20, 0.24], [2.17, 0.12, 0.20, 0.24], [2.235, 0.225, 0.20, 0.24], [2.277, 0.33, 0.20, 0.24], [2.297, 0.45, 0.20, 0.24],
          [2.303, 0.58, 0.20, 0.24], [2.298, 0.73, 0.21, 0.24], [2.285, 0.87, 0.22, 0.22], [2.255, 0.970, 0.21, 0.16], [2.165, 1.030, 0.14, 0.11],
@@ -409,6 +411,7 @@ sedan: # the taxi
       https://commons.wikimedia.org/wiki/File:ViosLimoNCP150BBG.JPG
       https://commons.wikimedia.org/wiki/File:ViosLimoNCP150PIM.jpg
     value:
+      level: [{round: 26}, {}, {tol: 0.024}]
       outline:
         [[2.04, -0.04, 0.20, 0.24], [2.10, 0.05, 0.20, 0.24], [2.155, 0.145, 0.20, 0.24], [2.193, 0.245, 0.20, 0.24], [2.209, 0.35, 0.20, 0.24],
          [2.213, 0.46, 0.20, 0.24], [2.206, 0.58, 0.21, 0.24], [2.188, 0.685, 0.22, 0.21], [2.150, 0.770, 0.20, 0.16], [2.055, 0.828, 0.14, 0.12],
@@ -528,6 +531,7 @@ delivery: # small panel van, two seats
       https://commons.wikimedia.org/wiki/File:Daihatsu_Gran_Max_(Side),_Jakarta,_Indonesia.jpg
       https://commons.wikimedia.org/wiki/File:Blind_Van_JNE.jpg
     value:
+      level: [{round: 28}, {}, {}]
       outline:
         [[1.87, -0.03, 0.16, 0.22], [1.925, 0.06, 0.16, 0.22], [1.972, 0.16, 0.16, 0.22], [2.003, 0.26, 0.16, 0.22], [2.020, 0.37, 0.16, 0.22],
          [2.026, 0.49, 0.16, 0.22], [2.020, 0.63, 0.17, 0.22], [2.004, 0.76, 0.17, 0.20], [1.975, 0.865, 0.16, 0.17], [1.915, 0.945, 0.14, 0.13],

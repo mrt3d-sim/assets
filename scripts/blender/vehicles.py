@@ -1491,25 +1491,35 @@ def driver(mesh: Mesh, x, y, z, lean, wheel_) -> None:
     """Person at the wheel, hip at (x, y, z)."""
     shirt, skin, hair = (0.085, 0.092, 0.110), (0.23, 0.125, 0.075), (0.010, 0.009, 0.008)
     at = lambda h, f=0.0: np.array([x + 0.03 - lean * h * 0.8 + f, y + h, z])
-    blob([at(0.05), at(0.32), at(0.45), at(0.53)], [(0.115, 0.165), (0.125, 0.20), (0.095, 0.200), (0.050, 0.080)], 8, 2.4, shirt, mesh, 80)
-    blob([at(0.50, 0.01), at(0.60, 0.02)], [(0.052, 0.05), (0.05, 0.047)], 6, 2, skin, mesh, 80)
+    blob([at(0.05), at(0.32), at(0.45), at(0.53)], [(0.115, 0.165), (0.125, 0.20), (0.095, 0.200), (0.050, 0.080)], 8, 2.4, shirt, mesh, 80, caps=(False, True))
+    blob([at(0.50, 0.01), at(0.62, 0.02)], [(0.054, 0.052), (0.050, 0.047)], 6, 2, skin, mesh, 80, caps=(False, False))
     head = at(0.69, 0.035)
-    rows = [(-0.118, 0.050, 0.040), (-0.095, 0.074, 0.056), (-0.045, 0.092, 0.070), (0.005, 0.099, 0.076), (0.060, 0.096, 0.074), (0.105, 0.070, 0.054), (0.128, 0.030, 0.024)]
-    n = 10
-    pos, tri = loft([head + [0, h, 0] for h, _, _ in rows], [(a, b) for _, a, b in rows], n, 2.1, up=(0, 0, 1.0))
-    ahead = int(np.argmax(pos[:n, 0]))
-    pos[[2 * n + ahead, 3 * n + ahead]] += [(0.026, 0.004, 0), (0.004, 0, 0)]  # nose and brow
-    m = pos[tri].mean(1) - head
-    top = (m[:, 1] > 0.062) | (m[:, 0] < -0.022 + 0.55 * np.clip(m[:, 1], -0.03, 0.06)) & (m[:, 1] > -0.085)
+    # chin, jaw, mouth, under the nose, eyes, forehead, crown: height, how far ahead, half the length, half the width
+    rows = np.array([(-0.115, 0.036, 0.036, 0.027), (-0.085, 0.020, 0.065, 0.050), (-0.045, 0.010, 0.080, 0.064), (-0.012, 0.000, 0.092, 0.071), (0.028, -0.002, 0.094, 0.075), (0.066, -0.006, 0.094, 0.075), (0.102, -0.012, 0.078, 0.062), (0.127, -0.014, 0.036, 0.030)])
+    n = 12
+    pos, tri = strip([head + np.c_[(q := ring(n, a, b, 2.1))[:, 0] + c, np.full(n, h), q[:, 1]] for h, c, a, b in rows], caps=(False, True))
+    tri = outward(pos, tri)
+    row, column = tri.min(1) // n, np.arange(len(tri)) // 2 % n
+    low = np.array([5, 5, 4, 3, 2, 2])[np.minimum(column, n - 1 - column)]  # the hairline from the forehead round to the nape
+    top = row >= low
+    lift = np.setdiff1d(tri[top], tri[~top])
+    pos[lift] += unit(pos[lift] - head) * 0.010
     mesh.solid(pos, tri[~top], skin, MATT, crease=90)
-    mesh.solid(pos + unit(pos - head) * 0.007, tri[top], hair, MATT, crease=90)
+    mesh.solid(pos, tri[top], hair, MATT, crease=90)
+    nose = head + np.array([(0.091, 0.032, 0), (0.117, -0.012, 0), (0.088, -0.018, -0.017), (0.088, -0.018, 0.017)])
+    mesh.solid(nose, facing(nose, np.array([(0, 1, 2), (0, 1, 3), (1, 2, 3)]), None, c=head, away=True), skin, MATT, crease=90)
+    for s in (1, -1):
+        eye = head + np.array([(0.0945, 0.014, s * 0.018), (0.0785, 0.014, s * 0.045), (0.0785, 0.025, s * 0.045), (0.0945, 0.026, s * 0.018)])
+        mesh.solid(eye, facing(eye, np.array([(0, 1, 2), (0, 2, 3)]), np.array([1.0, 0, 0])), (0.030, 0.020, 0.016), MATT)
+        ear = head + np.array([(-0.014, 0.006, s * 0.090), (0.010, -0.022, s * 0.066), (0.014, 0.022, s * 0.066), (-0.002, 0.036, s * 0.068), (-0.020, 0.024, s * 0.066), (-0.012, -0.024, s * 0.064)])
+        mesh.solid(ear, facing(ear, np.array([(0, i, i % 5 + 1) for i in range(1, 6)]), None, c=head, away=True), skin, MATT, crease=90)
     wx, wy, r, tilt = wheel_
     for s in (-1, 1):
         hand = np.array([wx + math.sin(tilt) * r * 0.35, wy + math.cos(tilt) * r * 0.35, z + s * r * 0.93])
-        shoulder = at(0.45, 0.0) + [0, 0, s * 0.185]
+        shoulder = at(0.44, 0.0) + [0, 0, s * 0.185]
         elbow = (shoulder * 0.45 + hand * 0.55) + [-0.03, -0.13, s * 0.05]
-        blob([shoulder, elbow], [(0.055, 0.055), (0.040, 0.040)], 6, 2, shirt, mesh, 90, up=(0, 0.3, 1))
-        blob([elbow, hand + (hand - elbow) * 0.12], [(0.038, 0.038), (0.030, 0.026)], 6, 2, skin, mesh, 90, up=(0, 0.3, 1))
+        blob([shoulder * 1.2 - elbow * 0.2, shoulder, elbow], [(0.034, 0.034), (0.060, 0.058), (0.043, 0.043)], 6, 2, shirt, mesh, 90, up=(0, 0.3, 1), caps=(True, False))
+        blob([elbow * 1.04 - hand * 0.04, elbow * 0.18 + hand * 0.82, hand * 1.06 - elbow * 0.06, hand * 1.17 - elbow * 0.17], [(0.042, 0.042), (0.026, 0.024), (0.042, 0.032), (0.022, 0.018)], 5, 2, skin, mesh, 90, up=(0, 0.3, 1), caps=(False, True))
 
 
 FONT = {
@@ -2140,6 +2150,8 @@ class Scooter:
         back = ((angle > 95) & (angle < 215)).all(1) & (tri.max(1) < n * len(pts)) if not self.far else np.zeros(len(tri), bool)
         mesh.solid(pos, tri[~back], WHITE, PAINT, STEER, crease=60)
         mesh.solid(pos, tri[back], PLASTIC, MATT, STEER, crease=60)
+        if self.fine:
+            self.dial(rows)
         gx, gy, gz = self.k["bars"]
         for side in (1, -1):
             if not self.far:
@@ -2148,6 +2160,29 @@ class Scooter:
             if self.fine:
                 self.tube([(gx + 0.045, gy + 0.004, gz - 0.075), (gx + 0.066, gy - 0.004, gz - 0.02), (gx + 0.052, gy - 0.012, gz + 0.055)], 0.005, (0.42, 0.425, 0.435), METAL, STEER, side, n=5, caps=(True, True))
                 self.lump([(gx + 0.018, gy + 0.004, gz - 0.105), (gx + 0.014, gy + 0.003, gz - 0.066)], (0.022, 0.024), PLASTIC, MATT, STEER, side, n=8)
+
+    def dial(self, rows) -> None:
+        """Speedometer on the dark back of the cowl, which runs along `rows`."""
+
+        def at(a, size, out):
+            z, t = 0.058 * size * np.cos(a), math.radians(143) - 0.40 * size * np.sin(a)
+            x, y, hx, hy = (np.interp(np.abs(z), rows[:, 0], rows[:, i]) for i in range(1, 5))
+            f = (np.abs(np.cos(t)) ** 2.3 + np.abs(np.sin(t)) ** 2.3) ** (-1 / 2.3)
+            q = np.c_[hx * f * np.cos(t) - 0.35 * hy * f * np.sin(t), hy * f * np.sin(t), np.zeros(len(t))]
+            return q + unit(q) * out + np.c_[x, y, z]
+
+        def put(rings, rgb, finish, closed=False):
+            pos, tri = strip(rings, closed)
+            self.mesh.solid(pos, facing(pos, tri, np.array([-0.8, 0.6, 0])), rgb, finish, STEER, crease=80)
+
+        a = np.linspace(0, 2 * math.pi, 14, endpoint=False)
+        put([at(a, 1.0, 0.0), at(a, 0.93, 0.006)], (0.42, 0.425, 0.435), METAL, True)
+        face = at(a, 0.93, 0.006)
+        self.mesh.solid(face, facing(face, np.array([(0, i, i + 1) for i in range(1, 13)]), np.array([-0.8, 0.6, 0])), BLACK, MATT, STEER)
+        a = np.radians(np.linspace(-35, 215, 9))
+        put([at(a, 0.62, 0.008), at(a, 0.74, 0.008)], (0.50, 0.50, 0.49), MATT)
+        a = np.radians([128, 142])
+        put([at(a, 0.08, 0.009), at(a, 0.66, 0.009)], (0.50, 0.03, 0.02), MATT)
 
     def mirrors(self) -> None:
         k, mesh = self.k["steering"], self.mesh
