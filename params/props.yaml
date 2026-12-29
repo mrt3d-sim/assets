@@ -587,17 +587,17 @@ props:
     # Proportions of flap gates on photos (https://commons.wikimedia.org/wiki/File:MRT_Jakarta_ticket_gates.jpg and those that
     # docs/specification.md names): a folded steel hood over a narrower body, the reader on a slope between two cheeks. No maker's design.
     hood:
-      value: { bottom: 0.73, front: 0.8, slope: 0.44, corners: [0.012, 0.012, 0.07, 0.25, 0.045], edge: 0.008, rear_line: 0.34, window: [0.12, 0.24, 0.84, 0.9] }
+      value: { bottom: 0.73, front: 0.8, slope: 0.44, corners: [0.012, 0.03, 0.07, 0.25, 0.045], edge: 0.008, rear_line: 0.34, window: [0.12, 0.24, 0.84, 0.9] }
       assumption: "upper part, as wide as the budget depth: its lower edge, the height of its entry end, how long the slope behind that is, radius of its corners (bottom front and rear, top rear, crest, nose), of its edges; a joint and a dark window on each side, measured from the rear end"
     body:
-      value: { side: 0.02, end: 0.03, corner: 0.04, plinth: 0.06, plinth_in: 0.012, sensors: [0.2, 0.62, 0.62, 0.65], eyes: 0.2, window: [0.1, 0.47, 0.64] }
-      assumption: "lower part: how far it is set in at the sides and ends, its round corners, the dark plinth; the sensor strips on both lane faces [from, to from the middle, lower, upper edge], a row of round ones under them, the window in each end face [width, lower, upper edge]"
+      value: { side: 0.02, end: 0.03, corner: 0.04, plinth: 0.06, plinth_in: 0.012, gap: 0.012, sensors: [0.05, 0.62, 0.65], window: [0.1, 0.47, 0.64] }
+      assumption: "lower part: how far it is set in at the sides and ends, its round corners, the dark plinth, the dark gap under the hood; the sensor strip in the panel at each end of a lane face [how far from its joint and its end, lower, upper edge], the window in each end face [width, lower, upper edge]"
     console:
       value: { margin: 0.012, cheek: 0.026, depth: 0.01, field: [0.035, 0.205, 0.19], reader: [0.06, 0.18, 0.12], screen: [0.225, 0.345] }
       assumption: "dark plate let into the slope; on it, measured up from the nose, the yellow field, the reader on it [from, to, width] and the screen, blank but for a lit bar"
     cassette:
-      value: { width: 0.24, bottom: 0.26, corner: 0.03 }
-      assumption: "dark cover round the slot of the flap on each lane face, up to 20 mm under the hood"
+      value: { width: 0.24, bottom: 0.26, corner: 0.03, frame: 0.01 }
+      assumption: "dark cover round the slot of the flap, up to the hood; it stands out as far as its steel frame is wide, half of what the hood does"
     seam:
       value: 0.006
       unit: m
@@ -970,10 +970,6 @@ props:
       value: 0.1
       unit: m
       assumption: "shaft cap"
-    glass_thickness:
-      value: 0.012
-      unit: m
-      assumption: "tempered shaft glass, like the escalator balustrade"
     door_width:
       value: 0.9
       unit: m
