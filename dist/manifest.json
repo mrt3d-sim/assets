@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 14230073,
+  "payloadBytes": 15157889,
   "assets": [
     {
       "id": "shell",
@@ -1519,6 +1519,62 @@
         "modifications": [
           "texture edited: pseudo-text removed (screen bezel, tray, card-reader label); flat panels repainted as non-metal painted steel"
         ]
+      }
+    },
+    {
+      "id": "vehicles",
+      "kind": "prop",
+      "lods": [
+        {
+          "level": 0,
+          "path": "props/vehicles.lod0.glb",
+          "bytes": 720616,
+          "triangles": 81591,
+          "simplifier": {
+            "mode": "none",
+            "error": null,
+            "target": 84000,
+            "reached": 81591
+          }
+        },
+        {
+          "level": 1,
+          "path": "props/vehicles.lod1.glb",
+          "bytes": 160008,
+          "triangles": 16018,
+          "simplifier": {
+            "mode": "none",
+            "error": null,
+            "target": null,
+            "reached": null
+          }
+        },
+        {
+          "level": 2,
+          "path": "props/vehicles.lod2.glb",
+          "bytes": 47192,
+          "triangles": 2604,
+          "simplifier": {
+            "mode": "none",
+            "error": null,
+            "target": null,
+            "reached": null
+          }
+        }
+      ],
+      "provenance": {
+        "generator": "blender-script",
+        "script": "scripts/blender/vehicles.py",
+        "references": [
+          "https://moladin.com/news/spesifikasi-gran-max-blind-van-2026/",
+          "https://www.autofun.co.id/berita-motor/review-lengkap-honda-vario-125-2021-skutik-andalan-honda-di-kelas-125-cc-22715",
+          "https://www.carguide.ph/2022/03/here-are-complete-specs-of-2022-toyota.html",
+          "https://www.mercedes-benz-bus.com/en_ID/models/oh-1626-s.html",
+          "https://www.oto.com/en/bandingkan-mobil/honda-brio-and-toyota-agya",
+          "https://www.topgear.com.ph/features/feature-articles/spec-sheet-brawl-honda-city-vs-toyota-vios-a00013-20180723",
+          "https://www.zigwheels.ph/compare-cars/honda-cr-v-vs-mazda-cx-5"
+        ],
+        "params": "params/vehicles.yaml"
       }
     },
     {

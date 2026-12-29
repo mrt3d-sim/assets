@@ -442,5 +442,23 @@
     "error": 0.02,
     "target": 299,
     "reached": 299
+  },
+  "props/vehicles.lod0.glb": {
+    "mode": "none",
+    "error": null,
+    "target": 84000,
+    "reached": 81591
+  },
+  "props/vehicles.lod1.glb": {
+    "mode": "none",
+    "error": null,
+    "target": null,
+    "reached": null
+  },
+  "props/vehicles.lod2.glb": {
+    "mode": "none",
+    "error": null,
+    "target": null,
+    "reached": null
   }
 }

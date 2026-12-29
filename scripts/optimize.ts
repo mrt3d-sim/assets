@@ -9,7 +9,7 @@ import { MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
 import sharp from "sharp";
 import { countTriangles, createIO } from "./lib/gltf.ts";
 import { uniformFit } from "./lib/fit.ts";
-import { scriptedPropIds } from "./lib/scripted.ts";
+import { SETS, scriptedPropIds } from "./lib/scripted.ts";
 import { loadSourced } from "./lib/sourced.ts";
 import type { Orientation, RawFront } from "./tripo/estimate.ts";
 import { JOINTS, writeBodyParts } from "./body-parts.ts";
@@ -137,10 +137,10 @@ function propBudget(id: string): { faces: number; size: [number, number, number]
 
 const workDir = (): string => process.env.WORK || "work";
 
-// Scripted props come from scripts/blender/props.py; Tripo3D props from raw/props when generated, else
-// their placeholder.
-export function propSource(base: string, id: string, exists: (p: string) => boolean = existsSync, scripted: string[] = scriptedPropIds(base)): string {
-  if (scripted.includes(id)) return resolve(base, workDir(), "raw/scripted", `${id}.glb`);
+// Scripted props come from scripts/blender/props.py, a set from its own script with one file for each level; Tripo3D props from raw/props when
+// generated, else their placeholder.
+export function propSource(base: string, id: string, exists: (p: string) => boolean = existsSync, scripted: string[] = scriptedPropIds(base), lod = 0): string {
+  if (scripted.includes(id)) return resolve(base, workDir(), "raw/scripted", SETS.includes(id) ? `${id}.lod${lod}.glb` : `${id}.glb`);
   const tripo = join(base, "raw/props", `${id}.glb`);
   return exists(tripo) ? tripo : resolve(base, workDir(), "raw/placeholders", `${id}.glb`);
 }
@@ -606,7 +606,7 @@ export async function optimizeAsset(
   if (c.weld) await doc.transform(weld());
   if (c.instance && match) await doc.transform(instanceMatching(c.instance.min, match));
 
-  const id = cls === "prop" ? basename(input, ".glb") : cls;
+  const id = cls === "prop" ? basename(input, ".glb").replace(/\.lod\d$/, "") : cls;
   const ratio = simplifyRatio(config, cls, id, lod);
   let fit: Step | null = null;
   let ratioStep: Step | null = null;
@@ -712,7 +712,7 @@ export async function buildAll(base: string, dist: string): Promise<OutputRow[]>
     const orientation = raw ? sources.get(id)?.orientation : undefined;
     if (raw && !orientation) throw new Error(`props/${id}.yaml needs orientation (front, rawFront) to optimize raw/props/${id}.glb`);
     for (let lod = 0; lod < config.classes.prop.simplify.ratios.length; lod++) {
-      tris.push((await run(src, `props/${id}.lod${lod}.glb`, "prop", lod, orientation, scripted.includes(id), raw ? sources.get(id)?.textureEdits : undefined, raw ? sources.get(id)?.meshEdits : undefined)).triangles);
+      tris.push((await run(propSource(base, id, existsSync, scripted, lod), `props/${id}.lod${lod}.glb`, "prop", lod, orientation, scripted.includes(id), raw ? sources.get(id)?.textureEdits : undefined, raw ? sources.get(id)?.meshEdits : undefined)).triangles);
     }
     assertLodsDecrease(id, tris, scripted.includes(id));
   }

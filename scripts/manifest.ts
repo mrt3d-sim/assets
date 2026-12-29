@@ -4,7 +4,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import { unzipSync } from "fflate";
 import { parse } from "yaml";
 import { countTriangles, readGlb } from "./lib/gltf.ts";
-import { CAR_PROPS, COMPOSE_SCRIPT, COMPOSITES, SCRIPTED_PARAMS, SCRIPTED_SCRIPT, noseSource, scriptedPropIds } from "./lib/scripted.ts";
+import { CAR_PROPS, COMPOSE_SCRIPT, COMPOSITES, SCRIPTED_PARAMS, SCRIPTED_SCRIPT, SETS, noseSource, scriptedPropIds } from "./lib/scripted.ts";
 import { loadSourced } from "./lib/sourced.ts";
 import type { SimplifierRecord } from "./optimize.ts";
 import { splashFile, splashProvenance } from "./splash/build.ts";
@@ -196,6 +196,10 @@ function compositeProvenance(base: string, id: string, parts: { body: string; no
 export function propProvenance(base: string, id: string): Provenance {
   const parts = COMPOSITES[id];
   if (parts && scriptedPropIds(base).includes(id)) return compositeProvenance(base, id, parts);
+  if (SETS.includes(id)) {
+    const params = `params/${id}.yaml`;
+    return { generator: "blender-script", script: `scripts/blender/${id}.py`, references: [...new Set(sourcesIn(parse(readFileSync(join(base, params), "utf8"))))].sort(), params };
+  }
   if (scriptedPropIds(base).includes(id)) {
     return { generator: "blender-script", script: SCRIPTED_SCRIPT, references: scriptedSources(base, id), params: SCRIPTED_PARAMS };
   }

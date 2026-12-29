@@ -50,7 +50,7 @@ const RAW_SCRIPTED = join(root, "work/raw/scripted/sign-frame.glb");
 
 async function ensureRaw(): Promise<boolean> {
   if (hasBlender) {
-    await run("make", ["work/raw/signage.glb", "work/raw/placeholders/bench.glb", "work/raw/scripted/sign-frame.glb", `BLENDER=${blender}`], root, 600_000); // never the shell: it bakes for half an hour
+    await run("make", ["work/raw/signage.glb", "work/raw/placeholders/bench.glb", "work/raw/scripted/sign-frame.glb", "work/raw/scripted/vehicles.lod2.glb", `BLENDER=${blender}`], root, 600_000); // never the shell: it bakes for half an hour
   }
   return existsSync(RAW_SHELL) && existsSync(RAW_SIGNAGE) && existsSync(RAW_SENTINEL) && existsSync(RAW_SCRIPTED);
 }
@@ -112,6 +112,7 @@ test("prop source: scripted props from work/raw/scripted, else raw/props over pl
   assert.equal(relative(root, propSource(root, "bench", () => true)), join("raw", "props", "bench.glb"));
   assert.equal(relative(root, propSource(root, "sign-frame", () => true)), join("work", "raw", "scripted", "sign-frame.glb"), "scripted wins over a stray raw glb");
   assert.equal(relative(root, propSource(root, "ratangga-head", () => true)), join("work", "raw", "scripted", "ratangga-head.glb"), "composite: composed by scripts/compose.ts");
+  assert.equal(relative(root, propSource(root, "vehicles", () => true, SCRIPTED, 2)), join("work", "raw", "scripted", "vehicles.lod2.glb"), "a set has a file for each level");
 });
 
 test("signage: KTX2 UASTC textures, meshopt, names and pxPerMetre extras survive, deterministic", async () => {
@@ -182,11 +183,10 @@ test("shell: instanced baffles, meshopt, every triangle and node name kept", { s
 test("props: three LODs, LOD1 <= LOD0, LOD2 < LOD1 above 500, LOD0 within face budget, deterministic", { skip: !rawReady, timeout: 600_000 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), "opt-props-"));
   for (const id of PROP_IDS) {
-    const src = propSource(root, id);
     const tris: number[] = [];
     for (const lod of [0, 1, 2]) {
       const out = join(dir, `${id}.lod${lod}.glb`);
-      const r = await optimizeAsset(src, out, "prop", lod, { scripted: SCRIPTED.includes(id) });
+      const r = await optimizeAsset(propSource(root, id, existsSync, SCRIPTED, lod), out, "prop", lod, { scripted: SCRIPTED.includes(id) });
       const doc = await readGlb(out);
       assert.ok(usedExtensions(doc).includes("EXT_meshopt_compression"), `${id} lod${lod}`);
       assertKtx2(doc, `${id} lod${lod}`);

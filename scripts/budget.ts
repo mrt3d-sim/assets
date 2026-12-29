@@ -4,7 +4,7 @@ import { getBounds } from "@gltf-transform/core";
 import { AXES, uniformFit } from "./lib/fit.ts";
 import { type Document, type Node } from "@gltf-transform/core";
 import { countTriangles, readGlb } from "./lib/gltf.ts";
-import { COMPOSITES, scriptedPropIds } from "./lib/scripted.ts";
+import { COMPOSITES, SETS, scriptedPropIds } from "./lib/scripted.ts";
 import { loadSourced } from "./lib/sourced.ts";
 import { type Manifest, type Provenance, listPaths, readManifest, validateManifest } from "./manifest.ts";
 import { loadPropSource } from "./tripo/studio.ts";
@@ -143,7 +143,8 @@ function checkBounds(b: PropBounds, budget: Budget): string[] {
   const cz = (b.min[2] + b.max[2]) / 2;
   // A composite keeps its body fixed (doors on the PSD bays), so a nose a little long or wide shifts the centre.
   const [tx, tz] = b.generator === "composite" ? [(budget.scale_tolerance * size[0]) / 2, budget.nose_fit_tolerance_m / 2] : [floor, floor];
-  if (Math.abs(cx) > tx || Math.abs(cz) > tz) out.push(`prop ${b.id}: not centred on X/Z (centre ${cx.toFixed(3)}, ${cz.toFixed(3)} m)`);
+  // Each model of a set stands on its own origin; the box they share is centred on none.
+  if (!SETS.includes(b.id) && (Math.abs(cx) > tx || Math.abs(cz) > tz)) out.push(`prop ${b.id}: not centred on X/Z (centre ${cx.toFixed(3)}, ${cz.toFixed(3)} m)`);
   return out;
 }
 

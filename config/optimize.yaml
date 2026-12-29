@@ -120,6 +120,11 @@ propOverrides:
       ratios:
         value: [1.0, 0.85, 0.8]
         assumption: "as escalator"
+  vehicles:
+    simplify:
+      ratios:
+        value: [1.0, 1.0, 1.0]
+        assumption: "each level is modelled anew by scripts/blender/vehicles.py; the simplifier would tear the seams between paint, glass and gaps"
   planter:
     textures:
       mapMaxSize: { data: 512, normal: 512 }

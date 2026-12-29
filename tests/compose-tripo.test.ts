@@ -49,7 +49,7 @@ const STUDIO_PROPS = ["tvm", "crowd-office", "crowd-hijab", "crowd-student", "cr
 function base(): string {
   const b = mkdtempSync(join(tmpdir(), "tripo-nose-"));
   for (const d of ["config", "params", "props", "raw/props"]) mkdirSync(join(b, d), { recursive: true });
-  for (const f of ["config/budget.yaml", "config/optimize.yaml", "config/toolchain.yaml", "params/props.yaml", "params/shell.yaml", "params/signage.yaml", "props/ratangga-head-nose.yaml", "props/bench.yaml", ...STUDIO_PROPS.map((id) => `props/${id}.yaml`)]) cpSync(join(root, f), join(b, f));
+  for (const f of ["config/budget.yaml", "config/optimize.yaml", "config/toolchain.yaml", "params/props.yaml", "params/vehicles.yaml", "params/shell.yaml", "params/signage.yaml", "props/ratangga-head-nose.yaml", "props/bench.yaml", ...STUDIO_PROPS.map((id) => `props/${id}.yaml`)]) cpSync(join(root, f), join(b, f));
   const params = join(b, "params/props.yaml");
   writeFileSync(params, readFileSync(params, "utf8").replace("      value: scripted\n      assumption: \"owner rejected", "      value: tripo\n      assumption: \"owner rejected"));
   const cfg = join(b, "props/ratangga-head-nose.yaml");

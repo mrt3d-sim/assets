@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { type Accessor, type Document, type Material, type Primitive, getBounds } from "@gltf-transform/core";
 import { parse, stringify } from "yaml";
 import { countTriangles, nodeNames, readGlb } from "../scripts/lib/gltf.ts";
-import { SCRIPTED_VALIDATORS, loadScriptedProps, propParams, scriptedPropIds } from "../scripts/lib/scripted.ts";
+import { SCRIPTED_VALIDATORS, SETS, loadScriptedProps, propParams, scriptedPropIds } from "../scripts/lib/scripted.ts";
 import { loadSourced } from "../scripts/lib/sourced.ts";
 import { run } from "./run.ts";
 
@@ -57,7 +57,7 @@ const setCar = (path: string, value: unknown) => (d: Doc) => {
 };
 
 test("params/props.yaml: scripted props, sourced, valid, each declares its front, no Tripo3D config", () => {
-  assert.deepEqual(scriptedPropIds(root), IDS);
+  assert.deepEqual(scriptedPropIds(root), [...IDS, ...SETS]);
   assert.deepEqual(Object.keys(SCRIPTED_VALIDATORS), IDS);
   const props = loadScriptedProps(root).props;
   assert.equal(props["sign-frame"]?.material, "mat.sign-panel");
@@ -254,7 +254,7 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
   }
   const base = tempBase(() => {});
   try {
-    assert.deepEqual(scriptedPropIds(base), IDS);
+    assert.deepEqual(scriptedPropIds(base), [...IDS, ...SETS]);
     writeFileSync(join(base, "props/sign-frame.yaml"), "id: sign-frame\n");
     assert.throws(() => loadScriptedProps(base), /scripted prop must not have a Tripo3D config props\/sign-frame\.yaml/);
     rmSync(join(base, "props/sign-frame.yaml"));
@@ -682,7 +682,8 @@ function assertInterior(doc: Document, car: string): void {
 test("scripted props: exact budget size, placement convention, within face budget, deterministic", { skip: !hasBlender, timeout: 600_000 }, async () => {
   const dirs = [mkdtempSync(join(tmpdir(), "sp-a-")), mkdtempSync(join(tmpdir(), "sp-b-"))];
   try {
-    for (const d of dirs) await run("make", ["scripted-props", `SCRIPTED_DIR=${d}`, `BLENDER=${blender}`], root, 600_000);
+    // -o: without the vehicles, which take two minutes and have their own test.
+    for (const d of dirs) await run("make", ["scripted-props", "-o", `${d}/vehicles.lod2.glb`, `SCRIPTED_DIR=${d}`, `BLENDER=${blender}`], root, 600_000);
     const [a, b] = dirs as [string, string];
     for (const id of IDS) {
       const doc = await readGlb(join(a, `${id}.glb`));
