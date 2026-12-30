@@ -57,6 +57,8 @@
   const floor = new THREE.Mesh(new THREE.CircleGeometry(40, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ roughness: 0.55 }));
   floor.receiveShadow = true;
   const steps = new THREE.Group();
+  for (let i = 0; i < 18; i++) steps.add(new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.5, 0.3), new THREE.MeshStandardMaterial({ color: 0x9a9da3, roughness: 0.6 })));
+  for (const step of steps.children) step.receiveShadow = step.castShadow = true;
   scene.add(sun, sun.target, hemi, floor, steps);
   const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 200);
 
@@ -103,11 +105,11 @@
       return [clip.name, action];
     }),
   );
-  const state = { top: query.get("top") ?? "tshirt", clip: query.get("clip") ?? "idle", light: query.get("light") ?? "morning", size: FIRST, smile: 0, blink: 0 };
+  const state = { top: query.get("top") ?? "tshirt", clip: query.get("clip") ?? "idle", light: query.get("light") ?? "morning", size: FIRST, smile: 0, blink: 0, without: [] };
 
   function dress() {
     for (const [kind, nets] of Object.entries(parts))
-      for (const net of nets) net.visible = net.userData.size === state.size && (kind === "base" || kind === state.top || (kind === "long" && state.top !== "tshirt"));
+      for (const net of nets) net.visible = net.userData.size === state.size && !state.without.includes(net.userData.part) && (kind === "base" || kind === state.top || (kind === "long" && state.top !== "tshirt"));
     for (const net of parts.base) {
       const at = net.morphTargetDictionary;
       if (at && "collar" in at) for (const [k, v] of [["collar", state.top === "jacket" ? 1 : 0], ["blink", state.blink], ["smile", state.smile]]) net.morphTargetInfluences[at[k]] = v;
@@ -124,13 +126,6 @@
     floor.material.color.set(l.floor);
     const stair = state.clip.startsWith("stairs");
     floor.visible = !stair;
-    if (stair && steps.children.length === 0)
-      for (let i = -9; i < 9; i++) {
-        const step = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.5, 0.3), new THREE.MeshStandardMaterial({ color: 0x9a9da3, roughness: 0.6 }));
-        step.position.set(0, i / 6 - 0.25, i * 0.3 + 0.15);
-        step.receiveShadow = step.castShadow = true;
-        steps.add(step);
-      }
     steps.visible = stair;
   }
   function play(name, at) {
@@ -138,9 +133,20 @@
     actions[name].reset().play();
     if (at !== undefined) mixer.setTime(at);
   }
+  /** He climbs on the spot, on the line through the edges of the steps, and they pass under him. */
+  function climb() {
+    if (!steps.visible) return;
+    const { velocity, tread, riser, past_nosing: past } = moves.animations.find((a) => a.name === state.clip).userData;
+    const way = Math.sign(velocity[1]);
+    const gone = (past + velocity[2] * actions[state.clip].time) % tread;
+    for (const [n, step] of steps.children.entries()) {
+      const i = n - 9;
+      step.position.set(0, way * (i - gone / tread) * riser - 0.25, (i + way / 2) * tread - gone);
+    }
+  }
   /** Draws one picture. eye and at in metres, he stands at the origin and looks to +z. */
-  window.show = async ({ width = 900, height = 900, eye = [0, 1.5, -3.3], at = [0, 1.0, 0], fov = 50, t = 0, move = [0, 0, 0], turn = 0, ...more }) => {
-    Object.assign(state, more);
+  window.show = async ({ width = 900, height = 900, eye = [0, 1.5, -3.3], at = [0, 1.0, 0], fov = 50, t = 0, move = [0, 0, 0], turn = 0, without = [], ...more }) => {
+    Object.assign(state, more, { without });
     renderer.setPixelRatio(1);
     renderer.setSize(width, height);
     camera.fov = fov;
@@ -152,9 +158,11 @@
     man.position.set(...move);
     man.rotation.y = turn;
     play(state.clip, t);
+    climb();
     renderer.render(scene, camera);
     return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
   };
+  window.parts = [...new Set(Object.values(parts).flatMap((nets) => nets.map((net) => net.userData.part)))];
   window.clips = Object.fromEntries(moves.animations.map((a) => [a.name, { seconds: a.duration, ...a.userData }]));
   window.spot = (bone) => man.getObjectByName(bone).getWorldPosition(new THREE.Vector3()).toArray();
 
@@ -191,6 +199,7 @@
     const clock = new THREE.Clock();
     renderer.setAnimationLoop(() => {
       mixer.update(Math.min(clock.getDelta(), 0.1));
+      climb();
       orbit.update();
       renderer.render(scene, camera);
     });
