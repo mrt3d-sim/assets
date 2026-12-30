@@ -1036,6 +1036,9 @@ props:
     guide_rail:
       value: { flange: 0.09, web: 0.016, height: 0.07 }
       assumption: "T-shaped guide rails of the car behind the glass, one on each side without doors"
+    hoist:
+      value: { from: 0.26, width: 0.56, height: 1.5, thickness: 0.06, over_floor: 0.45, wheel: 0.2, below_cap: 0.3 }
+      assumption: "counterweight beside the guide rail: from the middle of the side on, its width, height, thickness, height over the upper floor (it is up while the car is down); radius of the wheel that the ropes run over and how far its axle lies under the cap"
   lift-street:
     # Street lifts LFT-2 / LFT-3 (concourse floor to the street, params/shell.yaml facilities): the lift above
     # with every value inherited (`variant_of`); only the level, and so the 10.0 m travel and the budget height,

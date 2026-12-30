@@ -13,7 +13,7 @@ import bpy
 
 import compat
 from common import hex_to_linear, link, make_material, to_blender
-from detail import V2, V3, Drawing, Edge, Solid, Surface, add_solid, circle, corners, flat, left_turning, pane, places, prism, rect, rim, rounded, rounded_box, shrink, tube
+from detail import V2, V3, Drawing, Edge, Solid, Surface, add_solid, circle, corners, flat, lathe, left_turning, pane, places, prism, rect, rim, rounded, rounded_box, shrink, tube
 
 Size = tuple[float, float, float]
 Params = dict[str, Any]
@@ -481,7 +481,7 @@ def lift_doors(p: Params, depth: float, steel: str) -> tuple[Solid, Solid]:
 
 def lift_portal(p: Params, half: float, steel: str, way: int) -> Solid:
     """The steel round a pair of landing doors, on y = 0, its front `back` metres behind the posts: a display in its head with the arrow lit that
-    leads up (`way` 1) or down (-1), a call panel on the right."""
+    leads up (`way` 1) or down (-1), on the right a call panel with a button for that way in a lit ring."""
     q, w, high, r = p["portal"], p["door_width"] / 2, p["door_height"], p["edge"]
     out, x, top = Solid(), w + q["jamb"], high + q["head"]
     outline = rounded([(-x, 0.0), (-w, 0.0), (-w, high), (w, high), (w, 0.0), (x, 0.0), (x, top), (-x, top)], r)
@@ -499,10 +499,10 @@ def lift_portal(p: Params, half: float, steel: str, way: int) -> Solid:
     arrows = [([(s * 0.05 - 0.022, y - s * 0.018), (s * 0.05 + 0.022, y - s * 0.018), (s * 0.05, y + s * 0.02)], LAMP if s == way else "rail") for s in (-1, 1)]
     pane(face, display, 0.004, 0.004, steel, DARK, out, paints=arrows)
     plate.paint(places(rounded(rect(c - px / 2, c + px / 2, py0, py1), 0.008, 2)), DARK)
-    for k in (1, 2):
-        at, tip = py0 + k * (py1 - py0) / 3, 0.007 * (2 * k - 3)
-        plate.paint(places(circle(c, at, 0.015, 14)), steel)
-        plate.paint([(c - 0.008, at - tip), (c + 0.008, at - tip), (c, at + tip)], DARK)
+    at, tip = (py0 + py1) / 2, 0.008 * way
+    for r1, tag in ((0.025, LAMP), (0.018, steel)):
+        plate.paint(places(circle(c, at, r1, 14)), tag)
+    plate.paint([(c - 0.009, at - tip), (c + 0.009, at - tip), (c, at + tip)], DARK)
     plate.lay(face, out)
     return out
 
@@ -539,8 +539,12 @@ def lift_car(p: Params, half: float, sides: Sequence[int], panel: str) -> Solid:
     for x in (-0.3, 0.3):
         ceiling.seam([(x, -half), (x, half)], 0.008, DARK)
     ceiling.lay(lambda x, z: ((x, roof, z), (0.0, -1.0, 0.0)), out)
-    out.extend(rounded_box(-half, half, roof, high - 0.1, -half, half, 0.012, panel, "y0"))
+    # Dark on top, with the beam it hangs from and the drive of each pair of doors: one looks down on it, and a white lid was a box.
+    out.extend(rounded_box(-half, half, roof, high - 0.1, -half, half, 0.012, "floor", "y0"))
     out.extend(rounded_box(-half + 0.02, half - 0.02, high - 0.1, high, -0.07, 0.07, 0.006, "rail", "y0"))
+    for n in sides:
+        drive = rounded_box(-0.45, 0.45, high - 0.1, high - 0.02, half - 0.24, half - 0.06, 0.006, "rail", "y0")
+        out.extend(drive, turn=quarter(n))
     return out
 
 
@@ -571,8 +575,8 @@ def shaft_side(s: Shaft, p: Params, door: bool, steel: str) -> dict[str, Solid]:
         leaves, windows = lift_doors(p, p["door_depth"], steel)
         for y0 in (0.0, s.upper):
             frame.extend(lift_portal(p, s.half, steel, -1 if y0 else 1), (0.0, y0, 0.0))
-            # The sill of the doors, black: light steel that lies flat shows as a white strip.
-            frame.face([((x, y0 + 0.003, z), (0.0, 1.0, 0.0)) for x, z in rect(-s.jamb, s.jamb, s.inner, s.half)], DARK)
+            # The sill of the doors, dark: light steel that lies flat shows as a white strip.
+            frame.face([((x, y0 + 0.003, z), (0.0, 1.0, 0.0)) for x, z in rect(-s.jamb, s.jamb, s.inner, s.half)], "rail")
             out["doors"].extend(leaves, (0.0, y0, s.inner + p["door_depth"] / 2))
             glass.extend(windows, (0.0, y0, s.inner + p["door_depth"] / 2))
         out["car-door"].extend(lift_doors(p, p["car_door_depth"], steel)[0], (0.0, 0.0, s.car + p["car_door_depth"] / 2))
@@ -583,6 +587,31 @@ def shaft_side(s: Shaft, p: Params, door: bool, steel: str) -> dict[str, Solid]:
     frame.extend(prism(corners(tee), "xzy", 0.0, s.top, "rail", caps=(False, False)))
     for y in (b["low"], *s.between, s.upper - b["band"] / 2, s.upper + b["low"]):
         frame.extend(rounded_box(-0.07, 0.07, y - 0.025, y + 0.025, z1, s.mid - b["depth"] / 2, 0.0, "rail", "z0 z1"))
+    return out
+
+
+def hoist(s: Shaft, p: Params, fine: bool) -> Solid:
+    """What the car hangs on, before the front (+Z) between its wall and the glass, beside the guide rail: the counterweight, which is up while the car is
+    down, the ropes of both over a wheel, the motor on a beam under the cap."""
+    q, out = p["hoist"], Solid()
+    z, r, hub = s.inner - p["car_clearance"] / 2, q["wheel"], s.top - q["below_cap"]
+    x0, x1, t = q["from"], q["from"] + q["width"], q["thickness"] / 2
+    y0, middle = s.upper + q["over_floor"], (x0 + x1) / 2 - r
+    y1 = y0 + q["height"]
+    if not fine:
+        for area in ((x0, x1, y0, y1), (middle - r, middle + r, hub - r, hub + r)):
+            sheet(out, *area, z, "rail")
+        return out
+    out.extend(rounded_box(x0, x1, y0, y1, z - t, z + t, 0.0, "rail"))
+    for k in range(1, 5):  # the plates that it is stacked of
+        for facing in (-1.0, 1.0):
+            sheet(out, x0, x1, y0 + k * (y1 - y0) / 5 - 0.004, y0 + k * (y1 - y0) / 5 + 0.004, z + facing * (t + 0.001), DARK, facing)
+    for x, foot in ((middle + r, y1), (middle - r, p["car_height"])):
+        for by in (-0.012, 0.012):
+            out.extend(tube([(x, foot, z + by), (x, hub, z + by)], 0.006, 3, "rail", caps=False))
+    out.extend(lathe([((0.0, -0.03), (0.0, -1.0)), ((r, -0.03), (0.0, -1.0)), ((r, -0.03), (1.0, 0.0)), ((r, 0.03), (1.0, 0.0)), ((r, 0.03), (0.0, 1.0)), ((0.0, 0.03), (0.0, 1.0))], (middle, hub, z), "z", 12, "rail"))
+    out.extend(lathe([((0.0, -0.4), (0.0, -1.0)), ((0.13, -0.4), (0.0, -1.0)), ((0.13, -0.4), (1.0, 0.0)), ((0.13, -0.05), (1.0, 0.0))], (middle, hub, z), "z", 10, "rail"))
+    out.extend(rounded_box(-s.inner, s.inner, hub + 0.14, hub + 0.24, z - 0.25, z - 0.15, 0.0, "rail", "x0 x1"))
     return out
 
 
@@ -631,7 +660,7 @@ def lift(prop_id: str, size: Size, p: Params, level: int = 0) -> None:
     behind the glass, and the car at the lower landing as node `<id>-car` (extras travelAxis / travelDistance: translate it by that to reach
     the upper landing)."""
     steel, panel, fine, s = p["material_frame"], p["material_car"], level == 0, Shaft(size, p)
-    mats = {steel: two_tone(steel), "glass": make_material(p["material_glass"]), panel: two_tone(panel) if fine else make_material(panel)}
+    mats = {steel: two_tone(steel), "glass": make_material(p["material_glass"]), panel: two_tone(panel)}
     root = link(bpy.data.objects.new(prop_id, None))
     doors, high = (0, 2) if p["doors"] == "both" else (0,), p["car_height"]
     parts = {name: Solid() for name in ("frame", "glass", "doors", "car-body", "car-door")}
@@ -640,12 +669,17 @@ def lift(prop_id: str, size: Size, p: Params, level: int = 0) -> None:
         for name, part in one.items():
             parts[name].extend(part, turn=quarter(side))
     parts["frame"].extend(rounded_box(-s.half, s.half, s.top, size[1], -s.half, s.half, 0.012 if fine else 0.0, steel))
+    if level < 2:
+        parts["frame"].extend(hoist(s, p, fine), turn=quarter(1))
     if fine:
         parts["car-body"] = lift_car(p, s.car, doors, panel)
         parts["lamp"], mats[LAMP] = parts["frame"].only(LAMP), lamp_material(LAMP, **p["lamp"])
         parts["frame"].faces = [face for face in parts["frame"].faces if face[1] != LAMP]
     else:
-        parts["car-body"].extend(rounded_box(-s.car, s.car, high - 0.2 if level == 1 else 0.0, high, -s.car, s.car, 0.0, panel))
+        parts["car-body"].extend(rounded_box(-s.car, s.car, high - 0.2 if level == 1 else 0.0, high, -s.car, s.car, 0.0, panel, "y1"))
+        lid = Drawing(rect(-s.car, s.car, -s.car, s.car), "floor")
+        lid.paint(rect(-s.car + 0.02, s.car - 0.02, -0.07, 0.07), "rail")
+        lid.lay(lambda x, z: ((x, high, z), (0.0, 1.0, 0.0)), parts["car-body"])
     car = link(bpy.data.objects.new(f"{prop_id}-car", None), root)
     car["travelAxis"] = "y"
     car["travelDistance"] = s.upper

@@ -265,7 +265,7 @@ function lift(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
   if (!(num(p, "car_height") < num(p, "shaft_head"))) e.push(`car_height ${num(p, "car_height")} must be < shaft_head ${num(p, "shaft_head")}`);
   if (!(num(p, "door_height") < num(p, "car_height"))) e.push("door_height must be < car_height");
   if (!(num(p, "door_depth") < num(p, "post_width"))) e.push("door_depth < post_width (door leaves sit in the front post band)");
-  const [bars, portal, rail] = [p.transom, p.portal, p.guide_rail].map((v) => (v ?? {}) as Params) as [Params, Params, Params];
+  const [bars, portal, rail, hoist] = [p.transom, p.portal, p.guide_rail, p.hoist].map((v) => (v ?? {}) as Params) as [Params, Params, Params, Params];
   if (!(num(p, "roof_thickness") < num(p, "shaft_head") - num(p, "door_height") - num(portal, "head"))) e.push("roof_thickness must leave glass above the portal of the upper landing doors");
   if (!near(sx, sz)) e.push(`the shaft must be square (${sx} x ${sz}): its sides are one drawing turned round`);
   if (!(num(p, "door_width") / 2 + num(portal, "jamb") < sx / 2 - num(p, "post_width"))) e.push(`portal.jamb ${num(portal, "jamb")}: the portal must fit between the posts`);
@@ -277,6 +277,8 @@ function lift(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
   e.push(...ordered(heights, Object.keys(heights)));
   if (!(num(bars, "depth") < num(p, "post_width") && num(bars, "height") < num(bars, "pitch"))) e.push("transom: depth < post_width and height < pitch");
   if (!(num(p, "car_window") < num(p, "door_height") && num(rail, "height") < num(p, "car_clearance"))) e.push("car_window must be < door_height and guide_rail.height < car_clearance");
+  if (!(num(hoist, "from") > num(rail, "flange") / 2 && num(hoist, "from") + num(hoist, "width") < sx / 2 - num(p, "post_width") && num(hoist, "thickness") < num(p, "car_clearance"))) e.push("hoist: the counterweight must hang between guide rail and post, beside the car");
+  if (!(num(p, "roof_thickness") + num(hoist, "below_cap") + num(hoist, "wheel") + num(hoist, "height") + num(hoist, "over_floor") < num(p, "shaft_head"))) e.push("hoist: the counterweight must hang under its wheel, over the upper floor");
   e.push(...lampErrors((p.lamp ?? {}) as Params));
   return e;
 }

@@ -322,13 +322,15 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
 - **Levels drawn by Blender.** Gates, screen doors, lifts, ticket machine and train have all three from Blender (`scripts/blender/props.py` `OWN_LEVELS`): small parts go
   from one level to the next, outline and nodes that move stay, and `make optimize` simplifies nothing. What stands in or out at LOD0 is painted on at
   LOD1, as reader and windows of a gate, display and call panel of a lift. Gate 1,186 / 132 / 100 triangles, wide gate 2,480 / 260 / 200,
-  screen door bay 1,148 / 226 / 130, lift 3,704 / 232 / 148, street lift 2,704 / 200 / 138, ticket machine 3,180 / 898 / 362.
+  screen door bay 1,196 / 274 / 210, lift 3,872 / 244 / 156, street lift 2,854 / 212 / 146, ticket machine 3,180 / 898 / 362.
 - **Look of a lift**: posts in the corners, bars across the glass (at hand height, at the head of the doors, between the floors about every 1.3 m),
   a plinth, a band in front of the upper floor, a cap; round each pair of doors a steel portal with a display and a call panel;
   in each leaf a narrow window; guide rails behind the glass; and a car that one can see into, with panels, handrails, buttons, floor and ceiling.
+  Beside the guide rail on the +X side hangs a counterweight on its ropes, over the upper floor because the car stands at the lower one, and under the cap
+  lie the wheel and the motor of the ropes (LOD0; two plain sheets on LOD1, none on LOD2).
   The glass is one sheet on each side that shows from both sides, for every further layer makes the pale panes whiter.
   Dark parts are COLOR_0 on `mat.stainless` and `mat.wall-panel`: five meshes with one material each. LOD0 alone has a sixth, `<id>-lamp`: in the display
-  the arrow that leads to the other floor, lit with the green of the gates. LOD1 and LOD2 are drawn in sheets
+  the arrow that leads to the other floor and the ring round the call button, lit with the green of the gates. LOD1 and LOD2 are drawn in sheets
   that show from both sides. Proportions by eye from photos on Wikimedia Commons: `File:Taipei_MRT_Elevator-2.JPG`, `File:Bahnhof_Frankenthal_Süd.jpg`,
   `File:Fukuoka_Airport_Domestic_Passenger_Terminal_Bldg_The_elevators_in_the_atrium_Hakata-ku_Fukuoka_20250304_152738.jpg`.
 - **tvm** (ticket machine, [0.798, 1.9, 0.958] m, the box of the generated model before it): two steel cheeks that swing back beside the screen,

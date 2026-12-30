@@ -236,6 +236,8 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
     [setIn("transom", { low: 0.1 }, "lift"), /lift-street: transom\.plinth 0\.2 must be <= transom\.low 0\.1/],
     [setIn("lamp", { strength: 0 }, "lift"), /lift: lamp needs a colour #RRGGBB and a strength > 0/],
     [setIn("guide_rail", { height: 0.1 }, "lift"), /lift: car_window must be < door_height and guide_rail\.height < car_clearance/],
+    [setIn("hoist", { width: 0.7 }, "lift"), /lift: hoist: the counterweight must hang between guide rail and post/],
+    [setIn("hoist", { height: 2 }, "lift"), /lift: hoist: the counterweight must hang under its wheel/],
     [() => {}, /lift: the shaft must be square \(2 x 2\.2\)/, undefined, (b) => ((b.props as Record<string, Record<string, Record<string, unknown>>>).lift!.size!.value = [2, 11, 2.2])],
     [() => {}, /lift-street: budget length 2 must equal LFT-2 length 2\.4 \(shell void\)/, (s) => ((s.facilities as unknown as Record<string, unknown>[]).find((f) => f.id === "LFT-2")!.length = 2.4)],
     [set("lift", "shaft_head", 2.5), /lift-street: upper landing 10\.5 \(budget height 13 - shaft_head 2\.5\) must equal params\/shell\.yaml street_datum - concourse_ffl 10/],
