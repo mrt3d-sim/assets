@@ -22,6 +22,8 @@ interface Rows {
   stride: number;
   mode: "ATTRIBUTES" | "TRIANGLES";
   filter?: Filter;
+  /** How finely the filter rounds, when the usual is too coarse. */
+  bits?: number;
 }
 interface BufferView {
   buffer: number;
@@ -50,8 +52,7 @@ export interface RawGltf {
 
 const MESHOPT = "EXT_meshopt_compression";
 const BASIS = "KHR_texture_basisu";
-const EXP_BITS = 11;
-const QUAT_BITS = 13;
+const BITS: Record<Filter, number> = { OCTAHEDRAL: 8, QUATERNION: 14, EXPONENTIAL: 11 };
 
 export function readGlb(bytes: Buffer): { json: RawGltf; bin: Buffer } {
   const length = bytes.readUInt32LE(12);
@@ -101,16 +102,16 @@ function reorder(json: RawGltf, rows: Map<number, Buffer>): void {
 }
 
 /** Eases the numbers into a form that packs better, still in rows of the same size (the decoder turns them back). */
-function filtered(bytes: Buffer, { count, stride, filter }: Rows): Uint8Array {
+function filtered(bytes: Buffer, { count, stride, filter, bits }: Rows): Uint8Array {
+  if (!filter) return bytes;
+  const fine = bits ?? BITS[filter];
   switch (filter) {
     case "OCTAHEDRAL":
-      return MeshoptEncoder.encodeFilterOct(Float32Array.from(new Int8Array(aligned(bytes)), (v) => v / 127), count, stride, 8);
+      return MeshoptEncoder.encodeFilterOct(Float32Array.from(new Int8Array(aligned(bytes)), (v) => v / 127), count, stride, fine);
     case "QUATERNION":
-      return MeshoptEncoder.encodeFilterQuat(Float32Array.from(new Int16Array(aligned(bytes)), (v) => v / 32767), count, stride, QUAT_BITS);
+      return MeshoptEncoder.encodeFilterQuat(Float32Array.from(new Int16Array(aligned(bytes)), (v) => v / 32767), count, stride, fine);
     case "EXPONENTIAL":
-      return MeshoptEncoder.encodeFilterExp(new Float32Array(aligned(bytes)), count, stride, EXP_BITS);
-    default:
-      return bytes;
+      return MeshoptEncoder.encodeFilterExp(new Float32Array(aligned(bytes)), count, stride, fine);
   }
 }
 
