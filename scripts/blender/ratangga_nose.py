@@ -11,8 +11,8 @@ import bpy
 import numpy as np
 
 from common import link
-from detail import V2, V3, Corner, Drawing, Solid, add_solid, lathe, left_turning, pane, places, prism, rect, rim, rounded, rounded_box, smooth, tube, unit
-from ratangga import DARK, ROOF_STEPS, Params, group, half_width, lean, livery_materials, num, roof_ring
+from detail import V2, V3, Corner, Drawing, Solid, add, add_solid, lathe, left_turning, pane, places, prism, rect, rim, rounded, rounded_box, smooth, tube, unit
+from ratangga import DARK, ROOF_STEPS, Params, group, half_width, interior_materials, lean, livery_materials, num, roof_ring, screen_mesh
 
 
 class Skin:
@@ -242,6 +242,13 @@ def ratangga_nose(part_id: str, size: V3, p: Params, level: int = 0) -> None:
     # Body and lower cab first: the extras name these two.
     add_solid(f"{part_id}-shell", shell, {token: mats[token] for token in (p["material_body"], "livery.cab_lower", *mats)}, root)
     add_solid(f"{part_id}-skirt", below, mats, root)
+    # Flat, 3 mm before the glass of the display: that is round, but by no more than those 3 mm over this width.
+    (half, foot_, head), before = d["sign"], num(p, "set_in") - 0.003  # type: ignore[misc]
+    row = lambda y: [(q[0], q[1], z) for z in (half, -half) for q in [add(*skin(*skin.front(0.0, y)), -before)]]  # noqa: E731
+    (a, b), (e, c) = row(foot_), row(head)
+    sign = screen_mesh(f"{part_id}-display", ([a, b, c, e], [(0, 1, 2, 3)], [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]), interior_materials(p)["interior.display"], root)
+    sign["display"] = "destination"
+    sign["aspect"] = 2 * half / (head - foot_)
 
 
 def lamps(skin: Skin, drawing: Drawing, q: Params, out: Solid, level: int) -> None:
@@ -285,9 +292,11 @@ def coupler(skin: Skin, drawing: Drawing, q: Params, out: Solid, below: Solid, l
     inner = [((m[0] - 0.012, m[1], m[2]), unit((0.0, cy - m[1], -m[2]))) for m in mouth]
     below.strip(inner, [((back, m[1], m[2]), nn) for (m, nn) in inner], "livery.skirt", closed=True)  # type: ignore[arg-type]
     out.face([((back, m[1], m[2]), (1.0, 0.0, 0.0)) for m in mouth], DARK)
-    if level == 2:
-        return
     y, face, head = num(q, "height"), skin.x0 + num(q, "face"), num(q, "head")
+    if level == 2:  # two plain blocks: with none the pocket is a black field
+        below.extend(rounded_box(face - 0.24, face, y - head / 2, y + head / 2, -head / 2 - 0.02, head / 2 + 0.02, 0.0, "livery.skirt", "x0"))
+        below.extend(rounded_box(face - 0.24, face - 0.03, y - head / 2 - 0.13, y - head / 2 - 0.02, -0.2, 0.2, 0.0, "livery.skirt", "x0"))
+        return
     below.extend(rounded_box(face - 0.24, face - 0.02, y - head / 2, y + head / 2, -head / 2 - 0.02, head / 2 + 0.02, 0.03, "livery.skirt"))
     below.extend(rounded_box(face - 0.03, face, y - head / 2 + 0.02, y + head / 2 - 0.02, -head / 2, head / 2, 0.012, "livery.skirt"))
     m = (12, 8)[level]

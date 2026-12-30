@@ -156,7 +156,7 @@ ratangga:
     value: [[0.0, 2.94, 0.7, 0.14], [6.55, 2.94, 0.1, 0.16], [-3.45, 2.94, 0.1, 0.16], [3.45, 1.55, 0.09, 0.13], [-6.55, 1.55, 0.09, 0.13]]
     assumption: "small parts let into the side: a destination display, lamps, covers of the outer door handles: [middle along the car, height, width, height of the part]; photo proportions, blank"
   roof_units:
-    value: { at: [-4.6, 4.2], length: 3.6, width: 1.9, bottom: 3.48, top: 3.7, end_slope: 0.45, side_slope: 0.07, corner: 0.12, fan_radius: 0.4, duct: [0.1, 0.03], duct_from_middle: 1.12 }
+    value: { at: [-4.6, 4.2], length: 3.6, width: 1.9, bottom: 3.48, top: 3.7, end_slope: 0.14, side_slope: 0.07, corner: 0.12, fan_radius: 0.4, duct: [0.1, 0.03], duct_from_middle: 1.12 }
     assumption: "two air conditioners on the roof with sloping ends, louvres and fans, and a cable duct along each side; photo proportions, no maker's design"
   bogie:
     value: { from_middle: 6.9, wheelbase: 2.2, wheel_radius: 0.43, gauge: 1.067, tread: 0.125, tyre: 0.07, frame_in: 0.78, frame_out: 0.94, spring: 0.92 }
@@ -174,11 +174,15 @@ ratangga:
   gangway_width:
     value: 1.1
     unit: m
-    assumption: "gangway bellows width"
+    assumption: "gangway width"
   gangway_height:
     value: 2.0
     unit: m
-    assumption: "gangway bellows height from the floor"
+    assumption: "gangway height from the floor"
+  gangway_wall:
+    value: 0.18
+    unit: m
+    assumption: "how far the bellows reach out round the passage (photos: they fill most of the gap between two cars)"
   gangway_fold:
     value: 0.035
     unit: m
@@ -234,8 +238,8 @@ ratangga:
       value: [0.0, 0.1]
       assumption: "dark glazing band, glossy"
     glass:
-      value: [0.0, 0.05]
-      assumption: "glass"
+      value: [0.0, 0.25]
+      assumption: "glass, less smooth than it is: in a smooth windscreen the lamp panels of the surroundings showed as a white square, brighter than the lamps of the train"
     door:
       value: [1.0, 0.3]
       assumption: "brushed stainless, like DESIGN mat.train-body"
@@ -392,6 +396,10 @@ ratangga:
       value: 0.02
       unit: m
       assumption: "stainless door reveal width round each doorway (closes the lining-to-body gap)"
+    door_mat:
+      value: 0.22
+      unit: m
+      assumption: "black rubber across each doorway, from the sill inwards; by eye"
     # End screens (draft screens): a glass panel in a stainless frame at every bench end beside a door, as in modern
     # metro cars; bench ends at the car end walls get none (the wall closes them).
     screen_width:
@@ -1197,8 +1205,8 @@ props:
         corner: 0.05
       assumption: "three panes: the emergency door in the middle and one on each side; photo proportions of several makers' cars"
     display:
-      value: { bottom: 2.985, top: 3.13, half_width: 0.4, corner: 0.03 }
-      assumption: "destination display over the door, blank"
+      value: { bottom: 2.985, top: 3.13, half_width: 0.4, corner: 0.03, sign: [0.36, 3.008, 3.108] }
+      assumption: "destination display over the door; `sign` is the blank field that the viewer writes on: [half its width, lower, upper edge]"
     lamps:
       value:
         bottom: 2.98
@@ -1228,8 +1236,8 @@ props:
       assumption: "pocket in the apron and the automatic coupler in it: `height` is the middle of the coupler over the rail, `head` its width; by eye"
     wiper:
       value:
-        arms: [[0.72, 1.97, 0.86, 2.42, 14, 0.62], [0.12, 1.97, -0.08, 2.4, -14, 0.5]]
-      assumption: "one wiper on the driver's pane and one on the door's: [foot from the middle, foot height, end of the arm, its height, lean of the blade in degrees, length of the blade]"
+        arms: [[0.72, 1.97, 0.86, 2.42, 14, 0.62], [0.12, 1.97, -0.08, 2.4, -14, 0.5], [-0.72, 1.97, -0.86, 2.42, -14, 0.62]]
+      assumption: "one wiper on each pane: [foot from the middle, foot height, end of the arm, its height, lean of the blade in degrees, length of the blade]"
     # Composition (scripts/compose.ts): the nose rear face is the slab of its vertices within
     # joint_slab_ratio x nose length of its rear end; the body joint the same slab at the body's +X end.
     roof_probe_heights:

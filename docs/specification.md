@@ -371,17 +371,19 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
 
 - **ratangga-middle** (scripted) and **ratangga-head** (composite) share one cross-section and one livery
   (`params/props.yaml` `ratangga`, `scripts/blender/ratangga.py`): 20 m long, 3.0 m wide, 3.7 m high above the
-  base y = 0 (rail top), flat sides up to the eave (3.2 m), a flat arch for a roof (crown 3.56 m) with two air conditioners on it
+  base y = 0 (rail top), flat sides up to the eave (3.2 m), a flat arch for a roof (crown 3.56 m) with two air conditioners on it, as dark as the roof,
   that reach the 3.7 m, bogies with wheels, boxes and tanks under the floor (0.8 m, node `<car>-skirt`), car floor / door sill at 1.15 m.
   The windows are panes 8 mm behind the skin with rubber round them, the panels are divided by 8 mm dark lines, and nothing stands out
   farther than the 3.0 m, because the screen doors are 13 cm away; the doors are separate leaves (below). The side walls are flat, but their
   normals lean a little (`wall_light`), so that they mirror the hall as a wall that bulges. Livery colours are sampled from public Commons photos (unwrapped side of `File:Jakarta_MRT_train.jpg`,
   cab front of `File:Jakarta_MRT_TS11_leaving_Haji_Nawi_Station.jpg`); never from an ad-wrapped side.
 - Front +Z = right-hand side in the direction of travel; the head car's cab nose points to +X; gangways at the
-  coupled ends (both ends of ratangga-middle, -X of ratangga-head).
+  coupled ends (both ends of ratangga-middle, -X of ratangga-head), whose folds are 0.18 m wider all round than the passage in them.
 - **The nose** (`scripts/blender/ratangga_nose.py`) is round in plan and in the side view; the driver's panes, the emergency door between them
   and the display over it are set into a black mask, the lamps lie in two housings (white `livery.headlight`, emissive, each in a dark bowl, and red
-  `livery.taillight`, not lit), the coupler in a pocket of the apron, under which a dark plate hangs over the rails. Its proportions are the average of several makers' metro cars, by eye, from these photos on
+  `livery.taillight`, not lit in the file: the viewer lights the white or the red ones by the way the train goes), the coupler in a pocket of the apron, under which a dark plate hangs over the rails, and before each
+  pane lies a wiper (LOD0 and LOD1). `ratangga-head-nose-display` is the blank field of the display over the door: one quad 3 mm before the glass, material `interior.display`,
+  `TEXCOORD_0` 0..1 with (0, 0) at the top left as seen from ahead, extras `{ display: "destination", aspect: 7.2 }`; the viewer writes on it as on the door indicators. Its proportions are the average of several makers' metro cars, by eye, from these photos on
   Wikimedia Commons: `File:Jakarta_MRT_front_of_the_train.jpg`, `File:Ratangga_K_1_18_19.jpg`, `File:Ratangga_K_1_18_61.jpg`, `File:MRTset12.jpg`,
   `File:MRTset6.jpg`, `File:Ratangga_MRT_Jakarta_(1).jpg`; no maker's design is copied and nothing was measured.
 - **Levels.** Blender draws all three levels of both cars itself (`scripts/blender/props.py` `OWN_LEVELS`), so `make optimize` takes no
@@ -416,7 +418,7 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   doors are open or the camera is near and hide `<car>-vestibules` meanwhile; hide it otherwise.
   Children: `<car>-interior-saloon` (one mesh, materials `interior.floor`, `interior.lining`, `interior.window`,
   `interior.seat`, `interior.light` (emissive 2.0), `mat.stainless`): floor, side lining 80 mm inside the wall with
-  a dark window band and the doorways open (stainless reveals), cove and flat ceiling (y 3.45), end walls with a dark
+  a dark window band and the doorways open (stainless reveals, black rubber on the floor behind the sill), cove and flat ceiling (y 3.45), end walls with a dark
   gangway / cab door panel, longitudinal bench seats between the doors, two stanchion poles by each door, an overhead
   grab rail per side with hanging handles over the benches, two ceiling light strips, a display housing above
   every door and an end screen (draft screen) at every bench end beside a door: a stainless frame (`mat.stainless`)
@@ -430,8 +432,8 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   left edge is at +X), so a `CanvasTexture` with `flipY = false` (as for glTF textures) shows upright, unmirrored.
   Drive it with `material.map = material.emissiveMap = canvasTexture`, `material.emissive = white` (clone the
   material per side or per car to show different text). Triangles: about 5,200 per car (seats, poles, rails,
-  handles, lights, housings, end screens: 60 each); the screens are 8 triangles per side. Totals of the three levels: middle 10,982, 6,154
-  and 4,154, head 13,860, 7,506 and 4,728.
+  handles, lights, housings, end screens: 60 each); the screens are 8 triangles per side. Totals of the three levels: middle 10,950, 6,106
+  and 4,354, head 13,932, 7,520 and 4,950.
 - **Stopping datum.** Cars are coupled end to end at their 20 m length (no coupler gap). A stopped six-car train
   has its car origins (prop root, x = 0 of each car) at PSD bay boundaries: with the 24 bays of one platform side
   centred on the PSD anchor (`PSD-1` / `PSD-2`, x = 0) and running from -60 to +60 m, car k (k = 0 the leading head

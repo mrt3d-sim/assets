@@ -345,7 +345,7 @@ function ticketMachine(p: Params, [sx, sy, sz]: Size): string[] {
 // shell's PSD door pitch and the train (track.train_cars cars) must have exactly psd.door_count_per_side doors,
 // so with the cars coupled end to end every car door centre is a PSD bay centre (README "Ratangga cars").
 function car(p: Params, [sx, sy, sz]: Size, shell: ShellLinks, ctx: Context): string[] {
-  const keys = ["body_bottom", "floor_height", "eave_height", "roof_crown", "edge_radius", "seam_width", "set_in", "seal_width", "cantrail_seam", "gutter", "sill_seam", "door_width", "door_height", "door_seam", "door_leaf_inset", "door_leaf_depth", "door_seal", "door_frame", "door_corner", "vestibule_inset", "stripe_bottom", "stripe_top", "window_bottom", "window_top", "window_inset", "window_margin", "window_post", "window_longest", "window_corner", "gangway_depth", "gangway_width", "gangway_height", "gangway_fold", "gangway_corner", "headlight_emission"];
+  const keys = ["body_bottom", "floor_height", "eave_height", "roof_crown", "edge_radius", "seam_width", "set_in", "seal_width", "cantrail_seam", "gutter", "sill_seam", "door_width", "door_height", "door_seam", "door_leaf_inset", "door_leaf_depth", "door_seal", "door_frame", "door_corner", "vestibule_inset", "stripe_bottom", "stripe_top", "window_bottom", "window_top", "window_inset", "window_margin", "window_post", "window_longest", "window_corner", "gangway_depth", "gangway_width", "gangway_height", "gangway_wall", "gangway_fold", "gangway_corner", "headlight_emission"];
   const e = basics(p, keys, ["doors_per_side"], ["material_body", "material_gangway"]);
   if (keys.some((k) => !(num(p, k) > 0))) e.push(`${keys.join(", ")} must be > 0`);
   const livery = (p.livery ?? {}) as Record<string, unknown>;
@@ -382,7 +382,8 @@ function car(p: Params, [sx, sy, sz]: Size, shell: ShellLinks, ctx: Context): st
   if (!(num(p, "door_leaf_inset") + num(p, "door_leaf_depth") < num(p, "vestibule_inset"))) e.push("door_leaf_inset + door_leaf_depth must be < vestibule_inset (leaves slide in front of the vestibule)");
   const endPier = pitch / 2 - width / 2;
   if (!(num(p, "gangway_depth") < endPier)) e.push(`gangway_depth must be < the end pier ${endPier} (car end to first door edge)`);
-  if (!(num(p, "gangway_width") < sz && num(p, "floor_height") + num(p, "gangway_height") <= num(p, "eave_height"))) e.push("gangway must fit the cross-section (width < car width, floor_height + gangway_height <= eave_height)");
+  const wall = num(p, "gangway_wall");
+  if (!(num(p, "gangway_width") + 2 * wall < sz && num(p, "floor_height") - wall > num(p, "body_bottom") && num(p, "floor_height") + num(p, "gangway_height") + wall < num(p, "roof_crown"))) e.push("gangway: the bellows must fit the cross-section");
   // Interior (decision 135): the display housing fits between the door head and the cove, under the flat ceiling.
   const q = (p.interior ?? {}) as Params;
   const housingTop = doorTop + num(q, "display_gap") + num(q, "display_height") + 2 * num(q, "display_border");
@@ -428,6 +429,8 @@ function ratanggaHead(p: Params, size: Size, shell: ShellLinks, ctx: Context): s
   for (const [z, y, r, colour] of (lamps.lenses ?? []) as [number, number, number, string][]) {
     if (!(z - r > num(lamps, "inner") && z + r < num(lamps, "outer") && y - r > num(lamps, "bottom") && y + r < num(lamps, "top") && LIVERY.includes(colour))) e.push(`lamps: the lens at ${z} must lie in its housing and have a livery colour`);
   }
+  const field = (display.sign ?? []) as number[];
+  if (!(0 < field[0]! && field[0]! < num(display, "half_width") && num(display, "bottom") < field[1]! && field[1]! < field[2]! && field[2]! < num(display, "top"))) e.push("display.sign must lie in the display");
   if (!(num(lamps, "core") > 0 && num(lamps, "core") < 1)) e.push("lamps.core must be a part of the radius, more than 0 and less than 1");
   if (!(num(coupler, "face") + 0.08 < nx && num(coupler, "back") < num(coupler, "face") && num(coupler, "bottom") > num(shape, "foot") && num(coupler, "top") < num(p, "stripe_bottom"))) e.push(`coupler must lie in its pocket behind the tip (nose length ${nx}), between the foot and the stripe`);
   const guard = (p.rail_guard ?? {}) as Params;

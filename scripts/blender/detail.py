@@ -430,9 +430,10 @@ def offset(path: Sequence[V2], by: float) -> list[V2]:
     return out
 
 
-def rim(surface: Surface, outline: Sequence[V2], lip: float, depth: float, tag: str, out: Solid, sink: float = 0.0) -> list[V2]:
+def rim(surface: Surface, outline: Sequence[V2], lip: float, depth: float, tag: str, out: Solid, sink: float = 0.0, turned: bool = True) -> list[V2]:
     """The edge of a part that is set in: from `outline` on the surface down to a line `lip` further in and `depth` lower. Its light turns
-    from that of the surface to that of a wall, as on a rubber seal. With depth < 0 the part stands out. Returns the inner line."""
+    from that of the surface to that of a wall, as on a rubber seal. With depth < 0 the part stands out. Returns the inner line.
+    `turned` False leaves it the light of the surface: on a metal, black too, a wall seen along itself mirrors all light as a white line."""
     lower = shrink(outline, lip)
     rows: tuple[list[Corner], list[Corner]] = ([], [])
     for p, q in zip(outline, lower):
@@ -440,14 +441,15 @@ def rim(surface: Surface, outline: Sequence[V2], lip: float, depth: float, tag: 
         way = add(under, top, -1)
         way = add(way, n0, -sum(x * y for x, y in zip(way, n0)))
         rows[0].append((add(top, n0, -sink), n0))
-        rows[1].append((add(under, n1, -sink - depth), unit(way) if depth > 0 else unit((-way[0], -way[1], -way[2]))))  # type: ignore[arg-type]
+        way = way if depth > 0 else (-way[0], -way[1], -way[2])
+        rows[1].append((add(under, n1, -sink - depth), unit(way) if turned else n1))  # type: ignore[arg-type]
     out.strip(*rows, tag, closed=True)
     return lower
 
 
-def pane(surface: Surface, outline: Sequence[V2], lip: float, depth: float, seal: str, tag: str, out: Solid, dots: Sequence[V2] = (), sink: float = 0.0, paints: Sequence[tuple[Sequence[V2], str]] = ()) -> None:
+def pane(surface: Surface, outline: Sequence[V2], lip: float, depth: float, seal: str, tag: str, out: Solid, dots: Sequence[V2] = (), sink: float = 0.0, paints: Sequence[tuple[Sequence[V2], str]] = (), turned: bool = True) -> None:
     """A plate set into the surface (or standing out, with depth < 0), with its seal and what is painted on it."""
-    plate = Drawing(rim(surface, outline, lip, depth, seal, out, sink), tag)
+    plate = Drawing(rim(surface, outline, lip, depth, seal, out, sink, turned), tag)
     plate.dots = [p for p in dots if inside(p, plate.border)]
     for area, colour in paints:
         plate.paint(area, colour)

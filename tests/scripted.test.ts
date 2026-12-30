@@ -281,6 +281,8 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
     [setIn("rail_guard", { bottom: 0.3 }, "ratangga-head"), /ratangga-head: rail_guard must hang under the apron/],
     [set("ratangga-head", "roof_probe_heights", [3.0, 3.5]), /ratangga-head: roof_probe_heights must be heights in \[eave_height 3\.2, 3\.56\)/],
     [setIn("display", { top: 3.3 }, "ratangga-head"), /ratangga-head: display\.top 3\.3 must be <= eave_height 3\.2/],
+    [setIn("display", { sign: [0.42, 3.0, 3.1] }, "ratangga-head"), /ratangga-head: display\.sign must lie in the display/],
+    [setCar("gangway_wall", 0.4), /ratangga-middle: gangway: the bellows must fit the cross-section/],
     [(d) => (d.props.travelator = { front: "x" }), /travelator: no size in config\/budget\.yaml/],
     [(d) => (d.props.chair = { front: "x" }), /chair: no size in config\/budget\.yaml/],
   ];
@@ -663,7 +665,7 @@ const CHILDREN: Record<string, string[]> = {
   tvm: ["tvm-body"],
   "psd-panel": ["psd-panel-frame", "psd-panel-fixed-glass", "psd-panel-header-strip", "psd-panel-leaf-left", "psd-panel-leaf-right"],
   "ratangga-middle": ["ratangga-middle-shell", "ratangga-middle-skirt", "ratangga-middle-gangway", "ratangga-middle-vestibules", "ratangga-middle-interior", "ratangga-middle-interior-saloon", "ratangga-middle-interior-display-right", "ratangga-middle-interior-display-left"],
-  "ratangga-head": ["ratangga-head-body", "ratangga-head-body-shell", "ratangga-head-body-skirt", "ratangga-head-body-gangway", "ratangga-head-body-vestibules", "ratangga-head-body-interior", "ratangga-head-body-interior-saloon", "ratangga-head-body-interior-display-right", "ratangga-head-body-interior-display-left", "ratangga-head-nose", "ratangga-head-nose-shell", "ratangga-head-nose-skirt"],
+  "ratangga-head": ["ratangga-head-body", "ratangga-head-body-shell", "ratangga-head-body-skirt", "ratangga-head-body-gangway", "ratangga-head-body-vestibules", "ratangga-head-body-interior", "ratangga-head-body-interior-saloon", "ratangga-head-body-interior-display-right", "ratangga-head-body-interior-display-left", "ratangga-head-nose", "ratangga-head-nose-shell", "ratangga-head-nose-skirt", "ratangga-head-nose-display"],
 };
 
 // The materials of the finest level, by the names that the viewer looks up; the ticket machine's are one palette (assertMachine).
@@ -745,6 +747,28 @@ function assertLastLeafInNose(doc: Document): void {
   }
 }
 
+// The field over the emergency door that the viewer writes on: one quad before the glass, upright for one who stands before the train.
+function assertDestination(doc: Document): void {
+  const name = "ratangga-head-nose-display";
+  const node = doc.getRoot().listNodes().find((n) => n.getName() === name)!;
+  const prim = node.getMesh()!.listPrimitives()[0]!;
+  assert.equal(prim.getMaterial()?.getName(), "interior.display");
+  const [half, foot, head] = (loadScriptedProps(root).props["ratangga-head"] as unknown as { display: { sign: [number, number, number] } }).display.sign;
+  assert.deepEqual(node.getExtras(), { materialToken: "interior.display", display: "destination", aspect: (2 * half) / (head - foot) });
+  const uv = prim.getAttribute("TEXCOORD_0")!;
+  const corners = Object.fromEntries(nodeVerts(doc, name).map((at, i) => [String(uv.getElement(i, [0, 0])), at]));
+  assert.deepEqual(Object.keys(corners).sort(), ["0,0", "0,1", "1,0", "1,1"]);
+  const [first, last] = [corners["0,0"]!, corners["1,1"]!];
+  assert.ok(first[1] > last[1] && first[2] > last[2], `${name}: texcoord (0, 0) at the top left, seen from ahead`);
+  // Turned so that ahead looks up.
+  const up = ([x, y, z]: [number, number, number]): [number, number, number] => [z, x, y];
+  const glass = triangles(doc, "ratangga-head-nose-shell").map((tri): Triangle => tri.map(up));
+  for (const [z, x, y] of Object.values(corners).map(up)) {
+    const before = x - highest(glass, z, y);
+    assert.ok(before > 0.001 && before < 0.01, `${name}: ${(1000 * before).toFixed(1)} mm before the glass`);
+  }
+}
+
 function assertWheelsOnRails(doc: Document, car: string, tol: number): void {
   const treads = ["shell", "skirt"].flatMap((part) => nodeVerts(doc, `${car}-${part}`)).filter(([, y]) => y < tol).map(([, , z]) => Math.abs(z));
   assert.ok(Math.abs(Math.min(...treads) - shell.track.gauge / 2) < tol, `${car}: the wheels touch the rail ${Math.min(...treads)} m from the middle`);
@@ -760,7 +784,10 @@ function assertMoves(doc: Document, id: string, tol: number): void {
     assertDoorsOnPsdBays(doc, car, tol);
     assertWheelsOnRails(doc, car, tol);
   }
-  if (id === "ratangga-head") assertLastLeafInNose(doc);
+  if (id === "ratangga-head") {
+    assertLastLeafInNose(doc);
+    assertDestination(doc);
+  }
 }
 
 // Car interior (decision 135, scripts/blender/ratangga.py interior): `<car>-interior` with its viewer extras; one
