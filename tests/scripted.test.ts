@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { type Accessor, type Document, type Material, type Primitive, getBounds } from "@gltf-transform/core";
+import sharp from "sharp";
 import { parse, stringify } from "yaml";
 import { countTriangles, nodeNames, readGlb } from "../scripts/lib/gltf.ts";
 import { SCRIPTED_VALIDATORS, loadScriptedProps, propParams, scriptedPropIds } from "../scripts/lib/scripted.ts";
@@ -17,14 +18,16 @@ const hasBlender = spawnSync(blender, ["--version"], { stdio: "ignore" }).status
 const budget = loadSourced(join(root, "config/budget.yaml")).plain as { props: Record<string, { faces: number; size: [number, number, number] }>; scripted_size_tolerance_m: number };
 const shell = loadSourced(join(root, "params/shell.yaml")).plain as {
   psd: { height: number; door_pitch: number; door_count_per_side: number };
-  track: { train_cars: number; bed_depth: number };
+  track: { train_cars: number; gauge: number; bed_depth: number };
   levels: { platform_ffl: number; concourse_ffl: number; slab: number; street_datum: number };
   concourse: { ceiling: { hall_height: number } };
   lighting: { led: { depth: number } };
   facilities: { id: string; kind: string; level: string; x: number; z: number; length: number; width: number; rotation_deg: number; doors?: string }[];
 };
 
-const IDS = ["sign-frame", "psd-panel", "ticket-gate", "ticket-gate-wide", "escalator", "escalator-concourse", "lift", "lift-street", "platform-bench", "ratangga-middle", "ratangga-head"];
+// Blender draws all three levels of these (scripts/blender/props.py OWN_LEVELS).
+const OWN_LEVELS = ["psd-panel", "ticket-gate", "ticket-gate-wide", "lift", "lift-street", "tvm", "ratangga-middle", "ratangga-head"];
+const IDS = ["sign-frame", "psd-panel", "ticket-gate", "ticket-gate-wide", "escalator", "escalator-concourse", "lift", "lift-street", "platform-bench", "tvm", "ratangga-middle", "ratangga-head"];
 
 type Doc = { ratangga?: Record<string, unknown>; props: Record<string, Record<string, unknown>> };
 type ShellDoc = Record<string, Record<string, unknown>>;
@@ -54,6 +57,10 @@ const setCar = (path: string, value: unknown) => (d: Doc) => {
   let node = d.ratangga as Record<string, unknown>;
   for (const k of keys) node = node[k] as Record<string, unknown>;
   node.value = value;
+};
+// Some values of a group that stands in one `value`, of the shared car or of one prop.
+const setIn = (key: string, values: Record<string, unknown>, id?: string) => (d: Doc) => {
+  Object.assign(((id ? d.props[id] : d.ratangga)?.[key] as { value: Record<string, unknown> }).value, values);
 };
 
 test("params/props.yaml: scripted props, sourced, valid, each declares its front, no Tripo3D config", () => {
@@ -156,11 +163,20 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
     [(d) => delete d.props["psd-panel"]?.front, /psd-panel: front missing/],
     [set("psd-panel", "door_opening", 4.8), /psd-panel: door_opening \+ 2 x \(jamb_width \+ post_width\) must be < budget width 5/],
     [set("psd-panel", "header_strip_height", 0.5), /psd-panel: header_strip_height must be < header_height/],
-    [set("psd-panel", "sill_tone", 1.2), /psd-panel: sill_roughness and sill_tone must be at most 1/],
+    [set("psd-panel", "sill_tone", 1.2), /psd-panel: sill_roughness, sill_tone, steel_tone, header_tone and printed_tone must be at most 1/],
     [set("psd-panel", "leaf_offset", 0.09), /psd-panel: leaf_offset \+ leaf_depth \/ 2 must stay inside/],
     [set("psd-panel", "leaf_offset", 0.015), /psd-panel: leaf band \(leaf_offset - leaf_depth \/ 2\) must clear the fixed glass plane/],
     [set("psd-panel", "door_opening", 2.45), /psd-panel: an open leaf \(door_opening 2\.45\) must stay inside the posts/],
     [set("psd-panel", "material_glass", "glass"), /psd-panel: material_glass must be a mat\.\* token/],
+    [set("psd-panel", "kick_plate", 2), /psd-panel: leaf height 2\.07 \(budget height - sill - header\) must leave glass over the kick_plate/],
+    [set("psd-panel", "seal", 0.03), /psd-panel: seal must be < printed/],
+    [set("psd-panel", "edge", 0.02), /psd-panel: edge 0\.02 must leave flat faces on leaves and jambs/],
+    [set("psd-panel", "header_joints", [2.45]), /psd-panel: header_joints must be places between the posts/],
+    [setIn("sign", { from: 0.9 }, "psd-panel"), /psd-panel: sign must lie on the glass of a door leaf/],
+    [setIn("glass_look", { opacity: 0.3 }, "psd-panel"), /psd-panel: glass_look needs a colour \(#RRGGBB\) and an opacity under/],
+    [set("psd-panel", "frosted", [1.5, 1.4]), /psd-panel: frosted must be a stripe across the glass/],
+    [setIn("lamp", { colour: "green" }, "psd-panel"), /psd-panel: lamp needs a colour #RRGGBB/],
+    [setIn("display", { height: 0.12 }, "psd-panel"), /psd-panel: display needs a colour #RRGGBB and must lie in the strip/],
     [() => {}, /psd-panel: budget width 5 must equal params\/shell\.yaml psd\.door_pitch 4\.5/, (s) => ((s.psd?.door_pitch as Record<string, unknown>).value = 4.5)],
     [() => {}, /psd-panel: budget height 2\.4 must equal params\/shell\.yaml psd\.height 2\.6/, (s) => ((s.psd?.height as Record<string, unknown>).value = 2.6)],
     [(d) => delete d.props["ticket-gate"]?.front, /ticket-gate: front missing/],
@@ -168,8 +184,11 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
     [set("ticket-gate", "lane_pitch", 0.8), /ticket-gate: two closed flaps \(2 x flap_reach\) must leave a gap in the 0\.5 m lane/],
     [set("ticket-gate-wide", "wide_lane", 1.0), /ticket-gate-wide: budget depth 1\.5 must equal 2 x cabinet_depth \+ wide_lane \(1\.6\)/],
     [set("ticket-gate-wide", "cabinet_depth", 0.25), /ticket-gate-wide: cabinet_depth 0\.25 must equal the ticket-gate budget depth 0\.3/],
-    [set("ticket-gate", "pad_inset", 0.7), /ticket-gate: reader pad \(pad_inset \+ pad_size\) must stay in the entry half/],
-    [set("ticket-gate", "bevel_width", 0.2), /ticket-gate: bevel_width 0\.2 must leave flat body faces/],
+    [setIn("console", { screen: [0.225, 0.46] }, "ticket-gate"), /ticket-gate: console: the reader on its field and the screen above it must lie on the 0\.4\d\d m of the slope/],
+    [setIn("hood", { bottom: 0.69 }, "ticket-gate"), /ticket-gate: flap_top 0\.7 must be <= hood\.bottom 0\.69/],
+    [setIn("cassette", { frame: 0.025 }, "ticket-gate"), /ticket-gate: cassette\.frame must leave room for the slot/],
+    [setIn("lamp", { colour: "green" }, "ticket-gate"), /ticket-gate: lamp needs a colour #RRGGBB/],
+    [set("ticket-gate-wide", "leaf_top", 0.74), /ticket-gate-wide: leaf_bottom < leaf_top < hood\.bottom 0\.73, or an open leaf reaches into the hood/],
     [() => {}, /ticket-gate: budget length 1\.6 must fit GATE-1 width 1\.2/, (s) => ((s.facilities as unknown as Record<string, unknown>[]).find((f) => f.id === "GATE-1")!.width = 1.2)],
     [(d) => delete d.props.escalator?.front, /escalator: front missing/],
     [set("escalator", "balustrade_height", 0.9), /escalator: rise 8\.1 \(budget height 9 - balustrade_height 0\.9\) must equal params\/shell\.yaml concourse_ffl - platform_ffl 8/],
@@ -214,6 +233,15 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
     [() => {}, /lift: LFT-1 doors must be front or both, got "back"/, (s) => ((s.facilities as unknown as Record<string, unknown>[]).find((f) => f.id === "LFT-1")!.doors = "back")],
     [set("lift", "car_height", 3.0), /lift: car_height 3 must be < shaft_head 3/],
     [set("lift", "door_width", 1.85), /lift: door_width 1\.85 must fit the car front/],
+    [set("lift", "door_width", 1.6), /lift: portal\.jamb 0\.12: the portal must fit between the posts/],
+    [setIn("portal", { panel: [0.13, 0.95, 1.19] }, "lift"), /lift: portal: the display must fit its head and the panel its upright/],
+    [set("lift", "door_window", [0.12, 0.5, 0.4, 1.75]), /lift: door_window must lie in a door leaf/],
+    [setIn("transom", { low: 0.1 }, "lift"), /lift-street: transom\.plinth 0\.2 must be <= transom\.low 0\.1/],
+    [setIn("lamp", { strength: 0 }, "lift"), /lift: lamp needs a colour #RRGGBB and a strength > 0/],
+    [setIn("guide_rail", { height: 0.1 }, "lift"), /lift: car_window must be < door_height and guide_rail\.height < car_clearance/],
+    [setIn("hoist", { width: 0.7 }, "lift"), /lift: hoist: the counterweight must hang between guide rail and post/],
+    [setIn("hoist", { height: 2 }, "lift"), /lift: hoist: the counterweight must hang under its wheel/],
+    [() => {}, /lift: the shaft must be square \(2 x 2\.2\)/, undefined, (b) => ((b.props as Record<string, Record<string, Record<string, unknown>>>).lift!.size!.value = [2, 11, 2.2])],
     [() => {}, /lift-street: budget length 2 must equal LFT-2 length 2\.4 \(shell void\)/, (s) => ((s.facilities as unknown as Record<string, unknown>[]).find((f) => f.id === "LFT-2")!.length = 2.4)],
     [set("lift", "shaft_head", 2.5), /lift-street: upper landing 10\.5 \(budget height 13 - shaft_head 2\.5\) must equal params\/shell\.yaml street_datum - concourse_ffl 10/],
     [(d) => ((d.props["lift-street"] as Record<string, unknown>).level = "street"), /lift-street: level must be platform or concourse/],
@@ -223,6 +251,15 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
     [set("platform-bench", "plate_width", 0.24), /platform-bench: two foot plates \(2 x plate_width\) must fit in the budget depth 0\.47/],
     [set("platform-bench", "slab_thickness", 0.49), /platform-bench: slab_thickness \+ plate_thickness must leave room for the legs under 0\.5/],
     [set("platform-bench", "bevel_width", 0.008), /platform-bench: bevel_width 0\.008 must leave flat faces/],
+    [setIn("ledge", { bottom: 0.86 }, "tvm"), /tvm: heights must rise from the foot of the cheeks/],
+    [setIn("cheek", { front: 0.41 }, "tvm"), /tvm: depths must fall from half the budget depth/],
+    [setIn("modules", { notes: [0.137, 0.337, 0.35, 0.498] }, "tvm"), /tvm: card and notes overlap on the console/],
+    [setIn("modules", { help: [0.137, 0.38, 0.508, 0.593] }, "tvm"), /tvm: help must lie on the console/],
+    [setIn("screen", { border: 0.02 }, "tvm"), /tvm: screen\.border must cover the 22 mm bezel/],
+    [setIn("tray", { area: [-0.165, 0.165, 0.592, 0.86] }, "tvm"), /tvm: tray\.area with its frame must lie in the door/],
+    [setIn("tray", { flap: 0.155 }, "tvm"), /tvm: tray\.flap must hang inside the tray/],
+    [setIn("head", { letter: 0.2 }, "tvm"), /tvm: head\.letter must fit into the sign/],
+    [setIn("lights", { ground: "white" }, "tvm"), /tvm: glass_colour and lights \(.*\) must be "#RRGGBB"/],
     [(d) => delete d.props["ratangga-middle"]?.front, /ratangga-middle: front missing/],
     [() => {}, /ratangga-middle: door pitch 5 \(budget length 20 \/ doors_per_side 4\) must equal params\/shell\.yaml psd\.door_pitch 4\.5/, (s) => ((s.psd?.door_pitch as Record<string, unknown>).value = 4.5)],
     [() => {}, /ratangga-head: doors_per_side 4 x track\.train_cars 6 must equal params\/shell\.yaml psd\.door_count_per_side 20/, (s) => ((s.psd?.door_count_per_side as Record<string, unknown>).value = 20)],
@@ -237,10 +274,26 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
     [setCar("interior.screen_depth", 0.2), /screen_depth must be < seat_door_gap - pole_from_door - pole_radius/],
     [(d) => delete d.ratangga, /ratangga-middle: the shared ratangga block is missing/],
     [set("ratangga-head", "nose", "ai"), /ratangga-head: nose must be tripo or scripted, got "ai"/],
-    [set("ratangga-head", "rake_deg", 40), /ratangga-head: rake_deg must be in \[0, 45\)|front setback .* must be < nose length 1\.5/],
-    [set("ratangga-head", "windscreen_half_width", 1.3), /windscreen and headlights must stay inside the flanks/],
-    [set("ratangga-head", "roof_probe_heights", [3.0, 3.5]), /ratangga-head: roof_probe_heights must be heights in \[eave_height 3\.2, 3\.7\)/],
-    [set("ratangga-head", "headlight_top", 3.3), /headlight_top 3\.3 must be <= eave_height 3\.2/],
+    [setIn("roof_units", { top: 3.75 }), /ratangga-middle: roof_units\.top must equal the budget height 3\.7/],
+    [setIn("roof_units", { width: 3.1 }), /ratangga-middle: bogies, boxes, tanks, pipes and roof units must stay inside half the width 1\.5/],
+    [setCar("under_middle", 0.8), /ratangga-middle: under_middle must lie between the rail and the floor/],
+    [setIn("bogie", { gauge: 1.435 }), /ratangga-middle: bogie\.gauge 1\.435 must equal params\/shell\.yaml track\.gauge 1\.067/],
+    [setIn("bogie", { wheel_radius: 0.5 }), /ratangga-middle: bogie\.wheel_radius: the wheels must fit under the floor/],
+    [setIn("bogie", { from_middle: 7.1 }), /ratangga-head: joint_slab_ratio: the joint face must be clear of the wheels/],
+    [set("ratangga-head", "front_edge", [[1.05, 0.3], [1.6, 0.8], [0, 3.2]]), /ratangga-head: front_edge must run upwards from nose_shape\.foot to eave_height, within the nose length 1\.5/],
+    [setIn("cab_window", { rake: 0.36 }, "ratangga-head"), /ratangga-head: cab_window: its upper front corner 0\.5796 must be >= rear \+ corner 0\.72, or the window crosses itself/],
+    [setIn("cab_window", { front: 1.6 }, "ratangga-head"), /ratangga-head: cab_window: the slanting edge must stay behind front_edge, on the cheek/],
+    [setIn("lamps", { inner: 0.6 }, "ratangga-head"), /ratangga-head: lamps: the lens at 0\.655 must lie in its housing/],
+    [setIn("lamps", { core: 1 }, "ratangga-head"), /ratangga-head: lamps\.core must be a part of the radius/],
+    [setIn("coupler", { face: 1.45 }, "ratangga-head"), /ratangga-head: coupler must lie in its pocket behind the tip/],
+    [setIn("rail_guard", { bottom: 0.3 }, "ratangga-head"), /ratangga-head: rail_guard must hang under the apron/],
+    [set("ratangga-head", "roof_probe_heights", [3.0, 3.5]), /ratangga-head: roof_probe_heights must be heights in \[eave_height 3\.2, 3\.56\)/],
+    [setIn("display", { top: 3.3 }, "ratangga-head"), /ratangga-head: display\.top 3\.3 must be <= eave_height 3\.2/],
+    [setIn("display", { sign: [0.42, 3.0, 3.1] }, "ratangga-head"), /ratangga-head: display\.sign must lie in the display/],
+    [setCar("gangway_wall", [0.7, 0.4]), /ratangga-middle: gangway: the bellows must fit the cross-section/],
+    [setCar("gangway_wall", [0.95, 0.18]), /ratangga-middle: gangway: the bellows must fit the cross-section/],
+    [setIn("side_sign", { middle: 2.8 }), /ratangga-middle: side_sign must lie on the wall/],
+    [setIn("side_sign", { at: 1.5 }), /ratangga-middle: side_sign must lie on the wall/],
     [(d) => (d.props.travelator = { front: "x" }), /travelator: no size in config\/budget\.yaml/],
     [(d) => (d.props.chair = { front: "x" }), /chair: no size in config\/budget\.yaml/],
   ];
@@ -299,18 +352,37 @@ function boxOf(verts: [number, number, number][]): Box {
   return { min: [0, 1, 2].map((i) => Math.min(...verts.map((v) => v[i]!))), max: [0, 1, 2].map((i) => Math.max(...verts.map((v) => v[i]!))) };
 }
 
-const overlaps = (a: Box, b: Box, tol = 1e-4): boolean => [0, 1, 2].every((i) => a.min[i]! < b.max[i]! - tol && b.min[i]! < a.max[i]! - tol);
+const overlaps = (a: Box, b: Box, tol: number): boolean => [0, 1, 2].every((i) => a.min[i]! < b.max[i]! - tol && b.min[i]! < a.max[i]! - tol);
 
-// I-3: each leaf, swept along its slide path (extras slideDistance), overlaps no jamb, fixed glass or frame
-// part; the frame (posts, sill, header) is checked as the opening the sweep must stay inside.
-function assertLeavesSlideClear(doc: Document): void {
+type Triangle = [number, number, number][];
+
+// The triangles of a mesh node, in the prop frame.
+function triangles(doc: Document, name: string): Triangle[] {
+  const verts = nodeVerts(doc, name);
+  let next = 0;
+  return doc.getRoot().listNodes().find((n) => n.getName() === name)!.getMesh()!.listPrimitives().flatMap((prim) => {
+    const [index, first] = [prim.getIndices()!, next];
+    next += prim.getAttribute("POSITION")!.getCount();
+    return Array.from({ length: index.getCount() / 3 }, (_, t) => [0, 1, 2].map((k) => verts[first + index.getScalar(3 * t + k)]!));
+  });
+}
+
+// How high the highest triangle under `limit` lies over the place (x, z).
+const highest = (tris: Triangle[], x: number, z: number, limit = Infinity): number => Math.max(...tris.map(([a, b, c]) => {
+  const d = (b![2] - c![2]) * (a![0] - c![0]) + (c![0] - b![0]) * (a![2] - c![2]);
+  const [u, v] = [((b![2] - c![2]) * (x - c![0]) + (c![0] - b![0]) * (z - c![2])) / d, ((c![2] - a![2]) * (x - c![0]) + (a![0] - c![0]) * (z - c![2])) / d];
+  const y = u * a![1] + v * b![1] + (1 - u - v) * c![1];
+  return u >= -1e-9 && v >= -1e-9 && u + v <= 1 + 1e-9 && y < limit ? y : -Infinity;
+}));
+
+// I-3: each leaf, swept along its slide path (extras slideDistance), meets no triangle of what stands still, and stays
+// between the posts, the sill and the header.
+function assertLeavesSlideClear(doc: Document, tol: number): void {
   const p = loadScriptedProps(root).props["psd-panel"] as Record<string, number>;
   const [sx, sy] = budget.props["psd-panel"]?.size ?? [0, 0, 0];
-  const jambs = nodeVerts(doc, "psd-panel-frame").filter(([x]) => Math.abs(x) < sx / 2 - p.post_width! - 1e-4);
-  assert.ok(jambs.length > 0, "the frame holds the jambs");
-  const halfJambs = [jambs.filter(([x]) => x < 0), jambs.filter(([x]) => x > 0)].map(boxOf);
-  const fixed = nodeVerts(doc, "psd-panel-fixed-glass");
-  const halfFixed = [fixed.filter(([x]) => x < 0), fixed.filter(([x]) => x > 0)].map(boxOf);
+  const still = ["frame", "header-strip", "fixed-glass"].flatMap((name) => triangles(doc, `psd-panel-${name}`).map(boxOf));
+  // One face over the whole depth of the jamb: along the platform one looks at it, and without it through the frame.
+  for (const s of [-1, 1]) assert.ok(still.some((b) => [b.min, b.max].every(([x]) => Math.abs(x! - s * p.door_opening! / 2) < tol) && b.max[1]! - b.min[1]! > 2 && b.max[2]! - b.min[2]! > 0.1), "a solid jamb stands at the opening");
   for (const side of ["left", "right"]) {
     const node = doc.getRoot().listNodes().find((n) => n.getName() === `psd-panel-leaf-${side}`);
     const extras = node?.getExtras() as { slideAxis?: string; slideDistance?: number };
@@ -319,14 +391,15 @@ function assertLeavesSlideClear(doc: Document): void {
     const leaf = boxOf([...nodeVerts(doc, `psd-panel-leaf-${side}-frame`), ...nodeVerts(doc, `psd-panel-leaf-${side}-glass`)]);
     const dx = extras.slideDistance ?? 0;
     const sweep: Box = { min: [Math.min(leaf.min[0]!, leaf.min[0]! + dx), leaf.min[1]!, leaf.min[2]!], max: [Math.max(leaf.max[0]!, leaf.max[0]! + dx), leaf.max[1]!, leaf.max[2]!] };
-    for (const b of [...halfJambs, ...halfFixed]) assert.ok(!overlaps(sweep, b), `${side} leaf sweep hits ${JSON.stringify(b)}`);
-    assert.ok(sweep.min[0]! >= -(sx / 2 - p.post_width!) - 1e-4 && sweep.max[0]! <= sx / 2 - p.post_width! + 1e-4, `${side}: inside the posts`);
-    assert.ok(sweep.min[1]! >= p.sill_height! - 1e-4 && sweep.max[1]! <= sy - p.header_height! + 1e-4, `${side}: between sill and header`);
+    for (const b of still) assert.ok(!overlaps(sweep, b, tol), `${side} leaf sweep hits ${JSON.stringify(b)}`);
+    assert.ok(sweep.min[0]! >= -(sx / 2 - p.post_width!) - tol && sweep.max[0]! <= sx / 2 - p.post_width! + tol, `${side}: inside the posts`);
+    assert.ok(sweep.min[1]! >= p.sill_height! - tol && sweep.max[1]! <= sy - p.header_height! + tol, `${side}: between sill and header`);
   }
 }
 
 // Steel that lies flat mirrors the light panels of the viewer's surroundings as a white strip. So the top of the sill is darker, and only its top: on its front
-// the darker steel is a black band. The leaves and the panes have nothing that lies at their foot. `tol` in metres: the finished files are quantised.
+// the darker steel is a black band. Beside the doorway it is darker still, and the leaves and the panes have nothing light that lies at their foot (rubber may: it is black). `tol` in metres: the
+// finished files are quantised.
 function assertDoorFeet(doc: Document, tol: number): void {
   const p = loadScriptedProps(root).props["psd-panel"] as Record<string, number>;
   const [sx, , sz] = budget.props["psd-panel"]?.size ?? [0, 0, 0];
@@ -342,12 +415,41 @@ function assertDoorFeet(doc: Document, tol: number): void {
   const { min, max } = boxOf(nodeVerts(doc, "psd-panel-frame").slice(before, before + count));
   assert.ok(Array.from({ length: count }, (_, i) => up(frame[sill]!, i)).every(Boolean), "nothing that stands has the darker steel");
   for (const [is, wanted] of [[min, [-inner, p.sill_height!, -sz / 2]], [max, [inner, p.sill_height!, sz / 2]]] as const) is.forEach((v, i) => assert.ok(Math.abs(v - wanted[i]!) <= tol, `sill ${is} is not ${wanted}`));
+  const tone = frame[sill]!.getAttribute("COLOR_0")!;
+  const tones = nodeVerts(doc, "psd-panel-frame").slice(before, before + count).map(([x], i) => ({ beside: Math.abs(x) > p.door_opening! / 2 + tol, tone: tone.getElement(i, [])[0]! }));
+  assert.ok(Math.max(...tones.map((c) => c.tone)) < 0.6, "matt steel lying flat is lighter than the posts beside it unless its colour is darker");
+  const beside = tones.filter((c) => c.beside);
+  assert.ok(beside.length >= 4 && Math.max(...beside.map((c) => c.tone)) < 0.3, "beside the doorway it is darker still");
 
   for (const name of ["fixed-glass", "leaf-left-glass", "leaf-right-glass", "leaf-left-frame", "leaf-right-frame"]) {
-    const lies = parts(`psd-panel-${name}`).map((prim) => prim.getAttribute("NORMAL")!).flatMap((normal) => Array.from({ length: normal.getCount() }, (_, i) => normal.getElement(i, [0, 0, 0])[1]!));
+    const lies = parts(`psd-panel-${name}`).flatMap((prim) => {
+      const [normal, colour] = [prim.getAttribute("NORMAL")!, prim.getAttribute("COLOR_0")];
+      return Array.from({ length: normal.getCount() }, (_, i) => (colour && colour.getElement(i, [])[0]! < 0.1 ? 0 : normal.getElement(i, [0, 0, 0])[1]!));
+    });
     const low = nodeVerts(doc, `psd-panel-${name}`).filter(([, y], i) => y < 1 && (name.endsWith("glass") ? Math.abs(lies[i]!) : lies[i]!) > 0.99);
     assert.equal(low.length, 0, `${name}: a lying face at the foot shows through the glass as a white line`);
   }
+}
+
+// The field over the doorway that the viewer writes on: the foremost of the header, upright for one on the platform.
+function assertDoorSign(doc: Document, tol: number): void {
+  const p = loadScriptedProps(root).props["psd-panel"] as unknown as { header_height: number; display: { width: number; height: number } };
+  const [sx, sy, sz] = budget.props["psd-panel"]?.size ?? [0, 0, 0];
+  const { width, height } = p.display;
+  const node = doc.getRoot().listNodes().find((n) => n.getName() === "psd-panel-sign")!;
+  const prim = node.getMesh()!.listPrimitives()[0]!;
+  assert.deepEqual([prim.getMaterial()?.getName(), node.getExtras()], ["interior.display", { materialToken: "interior.display", display: "destination", aspect: width / height }]);
+  const uv = prim.getAttribute("TEXCOORD_0")!;
+  const corners = nodeVerts(doc, "psd-panel-sign");
+  assert.equal(corners.length, 4);
+  // The joints between two bays, at its ends, stand out farther.
+  const front = boxOf(nodeVerts(doc, "psd-panel-header-strip").filter(([x, y]) => y > sy - p.header_height && Math.abs(x) < sx / 2 - 0.05)).max[2]!;
+  corners.forEach(([x, y, z], i) => {
+    const [u, v] = uv.getElement(i, [0, 0]) as [number, number];
+    const want = [(u - 0.5) * width, sy - p.header_height / 2 + (0.5 - v) * height, sz / 2 - 0.001];
+    assert.ok([x, y, z].every((c, k) => Math.abs(c - want[k]!) < tol), `psd-panel-sign: ${[x, y, z]} instead of ${want}: texcoord (0, 0) at the top left, seen from the platform`);
+    assert.ok(z - front > 0.001, `psd-panel-sign: ${z - front} m before the strip`);
+  });
 }
 
 // One line for everything: level, a bend, the incline, the same bend back, level. The steps move along it; skirts, glass, brushes and handrails stand
@@ -452,14 +554,8 @@ function assertEscalator(doc: Document, id: string, tol: number, lod = 0): void 
   const faces = (part: string, verts: [number, number, number][]) => {
     const index = prim(part).getIndices()!;
     const corner = (i: number) => verts[index.getScalar(i)]!;
-    return Array.from({ length: index.getCount() / 3 }, (_, t) => [corner(3 * t), corner(3 * t + 1), corner(3 * t + 2)] as const);
+    return Array.from({ length: index.getCount() / 3 }, (_, t): Triangle => [corner(3 * t), corner(3 * t + 1), corner(3 * t + 2)]);
   };
-  const highest = (tris: ReturnType<typeof faces>, x: number, z: number, limit: number): number => Math.max(...tris.map(([a, b, c]) => {
-    const d = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]);
-    const [u, v] = [((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / d, ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / d];
-    const y = u * a[1] + v * b[1] + (1 - u - v) * c[1];
-    return u >= 0 && v >= 0 && u + v <= 1 && y < limit ? y : -Infinity;
-  }));
   const [railFaces, bodyFaces] = [faces("handrails", rails), faces("body", body)];
   for (const z of [-1, 1].map((side) => side * (sz / 2 - p.skirt_width! / 2))) for (let x = 1 - sx / 2; x <= sx / 2 - 1; x += 0.05) {
     const out = highest(railFaces, x, z, floorAt(x) + top / 2) - highest(bodyFaces, x, z, Infinity);
@@ -506,16 +602,19 @@ function assertEscalator(doc: Document, id: string, tol: number, lod = 0): void 
 
 // Lift: closed landing doors on the front (+Z), at the back too with `doors: both`, at both floors (LFT-1: platform and
 // concourse; lift-street: concourse and street); the car is its own node that travels up by the rise (extras travelAxis / travelDistance).
-async function assertLift(doc: Document, id = "lift", upper = shell.levels.concourse_ffl - shell.levels.platform_ffl): Promise<void> {
+function assertLift(doc: Document, id: string, tol: number): void {
   const { props } = loadScriptedProps(root), p = props.lift as Record<string, number>;
   const sides = props[id]!.doors === "both" ? [1, -1] : [1];
   const [, sy, sz] = budget.props[id]?.size ?? [0, 0, 0];
-  const tol = 1e-4;
+  const upper = id === "lift" ? shell.levels.concourse_ffl - shell.levels.platform_ffl : shell.levels.street_datum - shell.levels.concourse_ffl;
   const car = doc.getRoot().listNodes().find((n) => n.getName() === `${id}-car`);
   assert.deepEqual(car?.getExtras(), { travelAxis: "y", travelDistance: upper });
   const doors = nodeVerts(doc, `${id}-doors`);
   assert.ok(doors.every(([, , z]) => sides.some((s) => s * z >= sz / 2 - p.post_width! - tol)), `landing doors on ${sides.length} side(s)`);
-  for (const s of sides) for (const y0 of [0, upper]) assert.ok([y0, y0 + p.door_height!].every((h) => doors.some(([, y, z]) => s * z > 0 && Math.abs(y - h) <= tol)), `landing door on side ${s} at y ${y0}`);
+  for (const s of sides) for (const y0 of [0, upper]) {
+    const ys = doors.filter(([, y, z]) => s * z > 0 && Math.abs(y - y0) < upper / 2).map(([, y]) => y - y0);
+    assert.ok(Math.abs(Math.min(...ys)) <= tol && Math.max(...ys) >= p.door_height! - tol, `landing door on side ${s} at y ${y0}`);
+  }
   const cab = boxOf([...nodeVerts(doc, `${id}-car-body`), ...nodeVerts(doc, `${id}-car-door`)]);
   assert.ok(Math.abs(cab.min[1]!) <= tol && Math.abs(cab.max[1]! - p.car_height!) <= tol, "car at the platform landing");
   const carDoors = boxOf(nodeVerts(doc, `${id}-car-door`));
@@ -524,7 +623,6 @@ async function assertLift(doc: Document, id = "lift", upper = shell.levels.conco
   const middle = nodeVerts(doc, `${id}-glass`).filter(([x, y, z]) => Math.abs(x) < 0.01 && y > 0.5 && y < 1.5 && Math.abs(z) > sz / 2 - p.post_width!);
   assert.deepEqual(middle, []);
   assert.ok(Math.abs(boxOf(nodeVerts(doc, `${id}-frame`)).max[1]! - sy) <= tol, "shaft cap at the budget height");
-  assert.deepEqual([...materials(doc).keys()].sort(), ["mat.psd-glass", "mat.stainless", "mat.wall-panel"]);
 }
 
 // Platform bench: one flat slab with nothing over it, so no backrest and no separate seats; four steel legs under its corners, each in
@@ -552,24 +650,44 @@ function assertBench(doc: Document): void {
   }
 }
 
-// Gate moving parts (decision 86): flaps retracted at rest inside the cabinet, closed = slid flap_reach into
-// the lane; wide-gate leaves along the cabinet at rest, closed = swung 90 deg across the lane at the hinge.
-async function assertGateMoves(doc: Document, id: string): Promise<void> {
-  const gate = loadScriptedProps(root).props["ticket-gate"] as Record<string, number>;
-  const byName = (n: string) => doc.getRoot().listNodes().find((x) => x.getName() === n)!;
+// Ticket machine: one draw for the viewer. Colour, finish and light of a face are a field of 4 x 4 px in small textures, and its UV is the middle of it.
+async function assertMachine(doc: Document): Promise<void> {
+  const prims = doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives());
+  assert.equal(prims.length, 1, "the viewer draws a small prop from the first primitive of its first mesh");
+  const material = prims[0]!.getMaterial()!;
+  assert.deepEqual([material.getAlphaMode(), material.getMetallicFactor(), material.getRoughnessFactor(), ...material.getEmissiveFactor()], ["OPAQUE", 1, 1, 1, 1, 1]);
+  const textures = [material.getBaseColorTexture()!, material.getMetallicRoughnessTexture()!, material.getEmissiveTexture()!];
+  const uv = prims[0]!.getAttribute("TEXCOORD_0")!;
+  for (const texture of textures) {
+    const [wide, high] = texture.getSize()!;
+    assert.equal(high, 4, texture.getName());
+    for (let i = 0; i < uv.getCount(); i++) assert.ok(Math.abs(((uv.getElement(i, [0, 0])[0]! * wide) % 4) - 2) < 0.1, `${texture.getName()}: a UV off the middle of its field`);
+  }
+  if (textures[2]!.getMimeType() === "image/png") assert.ok((await sharp(textures[2]!.getImage()!).stats()).channels[0]!.max > 240, "lamp, word and screen shine by themselves");
+}
+
+// Gate moving parts (decision 86): a flap at rest stands inside the cabinet behind the slot in its lane face, under the hood, closed = slid flap_reach into
+// the lane; wide-gate leaves along the cabinet at rest, closed = swung 90 deg across the lane at the hinge on its lane face.
+function assertGateMoves(doc: Document, id: string, tol: number): void {
+  const p = propParams(loadScriptedProps(root), id) as Record<string, number> & { body: { side: number } };
+  const half = budget.props[id]!.size[2] / 2;
+  const byName = (n: string) => doc.getRoot().listNodes().find((x) => x.getName() === `${id}-${n}`)!;
+  const near = (name: string, got: number[], want: number[], by = tol) => got.forEach((v, i) => assert.ok(Math.abs(v - want[i]!) <= by, `${id}-${name}: ${got}, not ${want}`));
   for (const [flap, sign] of [["flap-a", 1], ["flap-b", -1]] as const) {
-    const node = byName(`${id}-${flap}`);
-    assert.deepEqual(node.getExtras(), { slideAxis: "z", slideDistance: sign * gate.flap_reach!, restState: "open" }, `${id}-${flap} extras`);
-    const b = getBounds(node);
-    const half = (budget.props[id]?.size[2] ?? 0) / 2;
-    assert.ok(b.min[2]! >= -half - 1e-6 && b.max[2]! <= half + 1e-6, `${id}-${flap} retracted inside the prop at rest`);
+    assert.deepEqual(byName(flap).getExtras(), { slideAxis: "z", slideDistance: sign * p.flap_reach!, restState: "open" }, `${id}-${flap} extras`);
+    const [{ min, max }, face] = [getBounds(byName(flap)), sign * (half - p.body.side)];
+    // On the finest level its rubber stands out 2 mm.
+    near(flap, [min[0]!, max[0]!], [-p.flap_thickness! / 2, p.flap_thickness! / 2], tol + 0.002);
+    near(flap, [min[1]!, max[1]!], [p.flap_top! - p.flap_height!, p.flap_top!]);
+    near(flap, [min[2]!, max[2]!], [face, face - sign * p.flap_reach!].sort((a, b) => a - b));
   }
   if (id !== "ticket-gate-wide") return;
-  for (const [leaf, angle] of [["leaf-a", -90], ["leaf-b", 90]] as const) {
-    const node = byName(`${id}-${leaf}`);
-    assert.deepEqual(node.getExtras(), { hingeAxis: "y", swingAngleDeg: angle, restState: "open" }, `${id}-${leaf} extras`);
-    const b = getBounds(node);
-    assert.ok(Math.abs(b.min[0]! - 0) < 1e-6 && b.max[0]! > 0.3, `${id}-${leaf} lies along +X from the hinge at x 0`);
+  const hinge = half - p.cabinet_depth! + p.body.side;
+  for (const [leaf, sign] of [["leaf-a", -1], ["leaf-b", 1]] as const) {
+    assert.deepEqual(byName(leaf).getExtras(), { hingeAxis: "y", swingAngleDeg: 90 * sign, restState: "open" }, `${id}-${leaf} extras`);
+    const { min, max } = getBounds(byName(leaf));
+    near(leaf, byName(leaf).getTranslation(), [0, 0, sign * hinge]);
+    near(leaf, [min[0]!, max[0]!, min[1]!, max[1]!], [0, hinge - p.leaf_gap! / 2, p.leaf_bottom!, p.leaf_top!]);
   }
 }
 
@@ -582,9 +700,23 @@ const CHILDREN: Record<string, string[]> = {
   lift: ["lift-frame", "lift-glass", "lift-doors", "lift-car", "lift-car-body", "lift-car-door"],
   "lift-street": ["lift-street-frame", "lift-street-glass", "lift-street-doors", "lift-street-car", "lift-street-car-body", "lift-street-car-door"],
   "platform-bench": ["platform-bench-body"],
-  "psd-panel": ["psd-panel-frame", "psd-panel-fixed-glass", "psd-panel-header-strip", "psd-panel-leaf-left", "psd-panel-leaf-right"],
-  "ratangga-middle": ["ratangga-middle-shell", "ratangga-middle-skirt", "ratangga-middle-gangway", "ratangga-middle-vestibules", "ratangga-middle-interior", "ratangga-middle-interior-saloon", "ratangga-middle-interior-display-right", "ratangga-middle-interior-display-left"],
-  "ratangga-head": ["ratangga-head-body", "ratangga-head-body-shell", "ratangga-head-body-skirt", "ratangga-head-body-gangway", "ratangga-head-body-vestibules", "ratangga-head-body-interior", "ratangga-head-body-interior-saloon", "ratangga-head-body-interior-display-right", "ratangga-head-body-interior-display-left", "ratangga-head-nose", "ratangga-head-nose-shell", "ratangga-head-nose-skirt"],
+  tvm: ["tvm-body"],
+  "psd-panel": ["psd-panel-frame", "psd-panel-fixed-glass", "psd-panel-header-strip", "psd-panel-sign", "psd-panel-leaf-left", "psd-panel-leaf-right"],
+  "ratangga-middle": ["ratangga-middle-shell", "ratangga-middle-sign", "ratangga-middle-skirt", "ratangga-middle-gangway", "ratangga-middle-vestibules", "ratangga-middle-interior", "ratangga-middle-interior-saloon", "ratangga-middle-interior-display-right", "ratangga-middle-interior-display-left"],
+  "ratangga-head": ["ratangga-head-body", "ratangga-head-body-shell", "ratangga-head-body-sign", "ratangga-head-body-skirt", "ratangga-head-body-gangway", "ratangga-head-body-vestibules", "ratangga-head-body-interior", "ratangga-head-body-interior-saloon", "ratangga-head-body-interior-display-right", "ratangga-head-body-interior-display-left", "ratangga-head-nose", "ratangga-head-nose-shell", "ratangga-head-nose-skirt", "ratangga-head-nose-display"],
+};
+
+// The materials of the finest level, by the names that the viewer looks up; the ticket machine's are one palette (assertMachine).
+const CAR = ["interior.display", "interior.floor", "interior.light", "interior.lining", "interior.screen_glass", "interior.seat", "interior.window", "livery.door-leaf", "livery.glass", "livery.skirt", "livery.stripe", "livery.window_band", "mat.stainless", "mat.train-body"];
+const MATERIALS: Record<string, string[]> = {
+  "sign-frame": ["mat.sign-panel"],
+  "psd-panel": ["interior.display", "mat.gate-lamp", "mat.psd-glass", "mat.psd-sill", "mat.sign-panel", "mat.stainless", "mat.stair-stone"],
+  "ticket-gate": ["mat.gate-lamp", "mat.psd-glass", "mat.queue-line", "mat.sign-panel", "mat.stainless"],
+  "ticket-gate-wide": ["mat.gate-lamp", "mat.psd-glass", "mat.queue-line", "mat.sign-panel", "mat.stainless"],
+  lift: ["mat.gate-lamp", "mat.psd-glass", "mat.stainless", "mat.wall-panel"],
+  "lift-street": ["mat.gate-lamp", "mat.psd-glass", "mat.stainless", "mat.wall-panel"],
+  "ratangga-middle": CAR,
+  "ratangga-head": [...CAR, "livery.cab_lower", "livery.cab_upper", "livery.headlight", "livery.taillight"].sort(),
 };
 
 // Door leaves (livery.door faces of the shell) of one car side: each door spans door_width minus its two edge
@@ -593,13 +725,13 @@ const CHILDREN: Record<string, string[]> = {
 // a pair per door on each side, extras slideAxis x / slideDistance -leaf (a) / +leaf (b), each one primitive
 // (livery.door-leaf + COLOR_0); each pair's closed extent is centred on a PSD bay, its open sweep stays inside
 // the bay pitch, and the shell's side wall has a hole where the leaves are.
-function assertDoorsOnPsdBays(doc: Document, car: string): void {
+function assertDoorsOnPsdBays(doc: Document, car: string, tol: number): void {
   const p = loadScriptedProps(root).ratangga as Record<string, number>;
   const [length, , width] = budget.props["ratangga-middle"]?.size ?? [0, 0, 0];
   const pitch = shell.psd.door_pitch;
   const leaf = p.door_width! / 2 - p.door_seam!;
   const doorTop = p.floor_height! + p.door_height!;
-  const wall = nodeVerts(doc, `${car}-shell`).filter(([, , z]) => Math.abs(Math.abs(z) - width / 2) < 1e-4);
+  const wall = nodeVerts(doc, `${car}-shell`).filter(([, , z]) => Math.abs(Math.abs(z) - width / 2) < tol);
   for (const [side, sign] of [["right", 1], ["left", -1]] as const) {
     const group = doc.getRoot().listNodes().find((n) => n.getName() === `${car}-doors-${side}`);
     assert.equal(group?.listChildren().length, 2 * p.doors_per_side!, `${car}-doors-${side}: two leaves per door`);
@@ -609,7 +741,8 @@ function assertDoorsOnPsdBays(doc: Document, car: string): void {
       const boxes: Box[] = (["a", "b"] as const).map((l, i): Box => {
         const name = `${car}-door-${side}-${n}${l}`;
         const node = doc.getRoot().listNodes().find((x) => x.getName() === name);
-        assert.equal(node?.getParentNode(), group, `${name}: under ${car}-doors-${side}`);
+        // Not assert.equal: a failed one prints the whole document.
+        assert.ok(node?.getParentNode() === group, `${name}: under ${car}-doors-${side}`);
         assert.deepEqual(node?.getExtras(), { slideAxis: "x", slideDistance: (i === 0 ? -1 : 1) * leaf, side }, `${name}: extras`);
         const prims = node?.listChildren()[0]?.getMesh()?.listPrimitives() ?? [];
         assert.equal(prims.length, 1, `${name}: one primitive (one draw call)`);
@@ -618,18 +751,106 @@ function assertDoorsOnPsdBays(doc: Document, car: string): void {
         return boxOf(nodeVerts(doc, `${name}-panel`));
       });
       const [a, b] = boxes as [Box, Box];
-      assert.ok(Math.abs((a.min[0]! + b.max[0]!) / 2 - centre) < 1e-4, `${car} ${side} ${n}: door centre on PSD bay ${centre}`);
-      assert.ok(Math.abs(b.max[0]! - a.min[0]! - 2 * leaf) < 1e-4 && Math.abs(a.max[0]! - b.min[0]!) < 1e-4, `${car} ${side} ${n}: two leaves meeting at the centre`);
+      assert.ok(Math.abs((a.min[0]! + b.max[0]!) / 2 - centre) < tol, `${car} ${side} ${n}: door centre on PSD bay ${centre}`);
+      assert.ok(Math.abs(b.max[0]! - a.min[0]! - 2 * leaf) < tol && Math.abs(a.max[0]! - b.min[0]!) < tol, `${car} ${side} ${n}: two leaves meeting at the centre`);
       assert.ok(a.min[0]! - leaf > centre - pitch / 2 && b.max[0]! + leaf < centre + pitch / 2, `${car} ${side} ${n}: open leaves stay within the bay pitch`);
-      const inside = (["a", "b"] as const).flatMap((l) => nodeVerts(doc, `${car}-door-${side}-${n}${l}-panel`)).filter(([, , z]) => Math.abs(sign * z - (width / 2 - p.door_leaf_inset! - p.door_leaf_depth!)) < 1e-4);
-      assert.ok(inside.some(([, y]) => Math.abs(y - p.window_bottom! - p.window_inset!) < 1e-4), `${car} ${side} ${n}: leaf inside face split at the door window`);
+      const inside = (["a", "b"] as const).flatMap((l) => nodeVerts(doc, `${car}-door-${side}-${n}${l}-panel`)).filter(([, , z]) => Math.abs(sign * z - (width / 2 - p.door_leaf_inset! - p.door_leaf_depth!)) < tol);
+      assert.ok(inside.some(([, y]) => Math.abs(y - p.window_bottom! - p.window_inset!) < tol), `${car} ${side} ${n}: leaf inside face split at the door window`);
       for (const bx of boxes) {
         assert.ok(sign * bx.min[2]! > 0 && sign * bx.max[2]! < width / 2, `${car} ${side} ${n}: leaf on the ${side} side, inside the wall`);
-        assert.ok(Math.abs(bx.min[1]! - p.floor_height!) < 1e-4 && Math.abs(bx.max[1]! - doorTop) < 1e-4, `${car} ${side} ${n}: floor to door top`);
+        assert.ok(Math.abs(bx.min[1]! - p.floor_height!) < tol && Math.abs(bx.max[1]! - doorTop) < tol, `${car} ${side} ${n}: floor to door top`);
       }
-      const inHole = wall.filter(([x, y, z]) => sign * z > 0 && Math.abs(x - centre) < leaf - 1e-4 && y > p.floor_height! + 1e-4 && y < doorTop - 1e-4);
+      const inHole = wall.filter(([x, y, z]) => sign * z > 0 && Math.abs(x - centre) < leaf - tol && y > p.floor_height! + tol && y < doorTop - tol);
       assert.deepEqual(inHole, [], `${car} ${side} ${n}: doorway is a hole in the side wall`);
     }
+  }
+}
+
+// The head car's last leaf slides past the joint into the nose: open, all of it has to lie behind the skin, or a light strip of it stands on the cheek and the black band.
+function assertLastLeafInNose(doc: Document): void {
+  const joint = boxOf(nodeVerts(doc, "ratangga-head-body-shell")).max[0]!;
+  for (const [side, sign] of [["right", 1], ["left", -1]] as const) {
+    const name = `ratangga-head-body-door-${side}-4b`;
+    const { slideDistance } = doc.getRoot().listNodes().find((n) => n.getName() === name)!.getExtras() as { slideDistance: number };
+    // Turned so that the side of the car looks up.
+    const up = (tri: Triangle): Triangle => tri.map(([x, y, z]) => [x, sign * z, y]);
+    const leaf = boxOf(up(nodeVerts(doc, `${name}-panel`)));
+    const skin = triangles(doc, "ratangga-head-nose-shell").map(up).filter((tri) => tri.some(([, out]) => out > 0));
+    assert.ok(leaf.max[0]! + slideDistance > joint + 0.2, `${name}: slides into the nose`);
+    // From its leading edge back, for there the nose is narrowest. A millimetre of room, or leaf and skin flicker from afar.
+    for (let x = leaf.max[0]! + slideDistance - 0.001; x > joint; x -= 0.01) for (let y = leaf.min[2]! + 0.005; y < leaf.max[2]!; y += 0.02) {
+      const cover = highest(skin, x, y) - leaf.max[1]!;
+      assert.ok(cover > 0.001, `${name}: open, it lies ${(1000 * cover).toFixed(1)} mm behind the skin of the nose at x ${x.toFixed(2)}, y ${y.toFixed(2)}`);
+    }
+  }
+}
+
+// The field over the emergency door that the viewer writes on: one quad before the glass, upright for one who stands before the train.
+function assertDestination(doc: Document): void {
+  const name = "ratangga-head-nose-display";
+  const node = doc.getRoot().listNodes().find((n) => n.getName() === name)!;
+  const prim = node.getMesh()!.listPrimitives()[0]!;
+  assert.equal(prim.getMaterial()?.getName(), "interior.display");
+  const [half, foot, head] = (loadScriptedProps(root).props["ratangga-head"] as unknown as { display: { sign: [number, number, number] } }).display.sign;
+  assert.deepEqual(node.getExtras(), { materialToken: "interior.display", display: "destination", aspect: (2 * half) / (head - foot) });
+  const uv = prim.getAttribute("TEXCOORD_0")!;
+  const corners = Object.fromEntries(nodeVerts(doc, name).map((at, i) => [String(uv.getElement(i, [0, 0])), at]));
+  assert.deepEqual(Object.keys(corners).sort(), ["0,0", "0,1", "1,0", "1,1"]);
+  const [first, last] = [corners["0,0"]!, corners["1,1"]!];
+  assert.ok(first[1] > last[1] && first[2] > last[2], `${name}: texcoord (0, 0) at the top left, seen from ahead`);
+  // Turned so that ahead looks up.
+  const up = ([x, y, z]: [number, number, number]): [number, number, number] => [z, x, y];
+  const glass = triangles(doc, "ratangga-head-nose-shell").map((tri): Triangle => tri.map(up));
+  for (const [z, x, y] of Object.values(corners).map(up)) {
+    const before = x - highest(glass, z, y);
+    assert.ok(before > 0.001 && before < 0.01, `${name}: ${(1000 * before).toFixed(1)} mm before the glass`);
+  }
+}
+
+// The same field over the windows on both sides of a car, upright for one who stands beside it, and nothing of the wall before it.
+function assertSideSigns(doc: Document, car: string, tol: number): void {
+  const name = `${car}-sign`;
+  const p = loadScriptedProps(root).ratangga as unknown as { side_sign: Record<string, number>; set_in: number };
+  const [, , width] = budget.props["ratangga-middle"]!.size;
+  const { at, middle, width: wide, height } = p.side_sign as { at: number; middle: number; width: number; height: number };
+  const node = doc.getRoot().listNodes().find((n) => n.getName() === name)!;
+  const prim = node.getMesh()!.listPrimitives()[0]!;
+  assert.equal(prim.getMaterial()?.getName(), "interior.display");
+  assert.deepEqual(node.getExtras(), { materialToken: "interior.display", display: "destination", aspect: wide / height });
+  const uv = prim.getAttribute("TEXCOORD_0")!;
+  const corners = nodeVerts(doc, name).map((place, i) => ({ place, uv: uv.getElement(i, [0, 0]) as [number, number] }));
+  assert.equal(corners.length, 8, `${name}: a field on each side`);
+  for (const { place: [x, y, z], uv: [u, v] } of corners) {
+    const side = Math.sign(z);
+    const want = [at + side * (u - 0.5) * wide, middle + (0.5 - v) * height, side * (width / 2 - p.set_in)];
+    assert.ok([x, y, z].every((c, k) => Math.abs(c - want[k]!) < tol), `${name}: ${[x, y, z]} instead of ${want}: texcoord (0, 0) at the top left, seen from beside the car`);
+  }
+  const wall = triangles(doc, `${car}-shell`).map((tri): Triangle => tri.map(([x, y, z]): [number, number, number] => [x, z, y]));
+  assert.ok(highest(wall, at, middle) < width / 2 - 0.1, `${name}: the wall is open behind it`);
+}
+
+function assertWheelsOnRails(doc: Document, car: string, tol: number): void {
+  const treads = ["shell", "skirt"].flatMap((part) => nodeVerts(doc, `${car}-${part}`)).filter(([, y]) => y < tol).map(([, , z]) => Math.abs(z));
+  assert.ok(Math.abs(Math.min(...treads) - shell.track.gauge / 2) < tol, `${car}: the wheels touch the rail ${Math.min(...treads)} m from the middle`);
+}
+
+// What moves, by the extras that the viewer moves it by, from the place where it stands at rest. `tol` in metres: the finished files are quantised.
+function assertMoves(doc: Document, id: string, tol: number): void {
+  if (id === "psd-panel") {
+    assertLeavesSlideClear(doc, tol);
+    assertDoorSign(doc, tol);
+  }
+  if (id.startsWith("ticket-gate")) assertGateMoves(doc, id, tol);
+  if (id.startsWith("lift")) assertLift(doc, id, tol);
+  if (id.startsWith("ratangga")) {
+    const car = id === "ratangga-head" ? "ratangga-head-body" : id;
+    assertDoorsOnPsdBays(doc, car, tol);
+    assertSideSigns(doc, car, tol);
+    assertWheelsOnRails(doc, car, tol);
+  }
+  if (id === "ratangga-head") {
+    assertLastLeafInNose(doc);
+    assertDestination(doc);
   }
 }
 
@@ -679,6 +900,27 @@ function assertInterior(doc: Document, car: string): void {
   }
 }
 
+// The finest of `files` has the MATERIALS; a further level that Blender draws itself has its box, nodes, extras and materials, and fewer triangles than the one before it.
+// Small things (lamps, rubber, clamps) are nodes that the finest level alone has; those of CHILDREN stay in every one. In a finished (quantised) file a node with a mesh has a place that says nothing.
+async function assertLevels(dir: string, id: string, files: string[], tol: number): Promise<void> {
+  const facts = async (file: string) => {
+    const doc = await readGlb(join(dir, file));
+    const { min, max } = getBounds(doc.getRoot().listScenes()[0]!);
+    const nodes = Object.fromEntries(doc.getRoot().listNodes().map((n) => [n.getName(), { extras: n.getExtras(), at: n.getMesh() ? undefined : n.getTranslation(), parent: n.getParentNode()?.getName(), mats: n.getMesh()?.listPrimitives().map((x) => x.getMaterial()!.getName()).sort() }]));
+    return { box: [...min, ...max], nodes, tris: countTriangles(doc) };
+  };
+  let finer = await facts(files[0]!);
+  if (MATERIALS[id]) assert.deepEqual([...new Set(Object.values(finer.nodes).flatMap((n) => n.mats ?? []))].sort(), MATERIALS[id]);
+  for (const file of files.slice(1)) {
+    const level = await facts(file);
+    assert.deepEqual(level.nodes, Object.fromEntries(Object.entries(finer.nodes).filter(([name]) => name in level.nodes)), `${file}: nodes, extras and materials of the finest level`);
+    assert.ok(level.box.every((v, i) => Math.abs(v - finer.box[i]!) <= tol), `${file}: box ${level.box}, not ${finer.box}`);
+    assert.deepEqual((CHILDREN[id] ?? []).filter((name) => !(name in level.nodes)), [], `${file}: nodes that the viewer looks for`);
+    assert.ok(level.tris < finer.tris, `${file}: ${level.tris} triangles after ${finer.tris}`);
+    finer = level;
+  }
+}
+
 test("scripted props: exact budget size, placement convention, within face budget, deterministic", { skip: !hasBlender, timeout: 600_000 }, async () => {
   const dirs = [mkdtempSync(join(tmpdir(), "sp-a-")), mkdtempSync(join(tmpdir(), "sp-b-"))];
   try {
@@ -697,19 +939,27 @@ test("scripted props: exact budget size, placement convention, within face budge
       assert.ok(Math.abs(min[1]) <= tol, `${id}: base on y = 0`);
       assert.ok(Math.abs(min[0] + max[0]) <= tol && Math.abs(min[2] + max[2]) <= tol, `${id}: centred on X/Z`);
       const tris = countTriangles(doc);
-      // The escalators may use all of theirs: four round ends of a handrail.
-      assert.ok(tris > 0 && tris <= (budget.props[id]?.faces ?? 0) / (id.startsWith("escalator") ? 1 : 4), `${id}: ${tris} triangles, want well under the face budget`);
-      assert.ok(readFileSync(join(a, `${id}.glb`)).equals(readFileSync(join(b, `${id}.glb`))), `${id}: rebuild is byte-identical`);
+      // The escalators may use all of theirs: four round ends of a handrail. So may those whose levels Blender draws.
+      const levels = [1, 2].map((lod) => `${id}.lod${lod}.glb`).filter((file) => existsSync(join(a, file)));
+      assert.equal(levels.length, OWN_LEVELS.includes(id) ? 2 : 0, `${id}: levels of its own`);
+      assert.ok(tris > 0 && tris <= (budget.props[id]?.faces ?? 0) / (id.startsWith("escalator") || levels.length > 0 ? 1 : 4), `${id}: ${tris} triangles, want well under the face budget`);
+      await assertLevels(a, id, [`${id}.glb`, ...levels], tol);
+      for (const file of [`${id}.glb`, ...levels]) {
+        assert.ok(readFileSync(join(a, file)).equals(readFileSync(join(b, file))), `${file}: rebuild is byte-identical`);
+        assertMoves(await readGlb(join(a, file)), id, tol);
+      }
+      for (const node of doc.getRoot().listNodes()) {
+        const { materialToken, decalToken } = node.getExtras() as { materialToken?: string; decalToken?: string };
+        const mats = node.getMesh()?.listPrimitives().map((x) => x.getMaterial()!.getName()) ?? [];
+        if (materialToken !== undefined) assert.deepEqual([materialToken, decalToken], [mats[0], mats[1]], `${node.getName()}: the extras name the first two materials`);
+      }
     }
     const sign = materials(await readGlb(join(a, "sign-frame.glb")));
-    assert.deepEqual([...sign.keys()], ["mat.sign-panel"]);
     assert.equal(sign.get("mat.sign-panel")?.getMetallicFactor(), 0);
     assert.ok(Math.abs((sign.get("mat.sign-panel")?.getRoughnessFactor() ?? 0) - 0.4) < 1e-6);
 
-    assertLeavesSlideClear(await readGlb(join(a, "psd-panel.glb")));
     const psd = materials(await readGlb(join(a, "psd-panel.glb")));
     assertDoorFeet(await readGlb(join(a, "psd-panel.glb")), 1e-4);
-    assert.deepEqual([...psd.keys()].sort(), ["mat.psd-glass", "mat.psd-sill", "mat.sign-panel", "mat.stainless"]);
     const glass = psd.get("mat.psd-glass");
     assert.equal(glass?.getAlphaMode(), "BLEND");
     assert.ok(Math.abs((glass?.getBaseColorFactor()[3] ?? 0) - 0.25) < 1e-6);
@@ -718,38 +968,40 @@ test("scripted props: exact budget size, placement convention, within face budge
     const [steel, sill] = [psd.get("mat.stainless")!, psd.get("mat.psd-sill")!];
     assert.deepEqual([steel.getMetallicFactor(), sill.getMetallicFactor()], [1, 1]);
     assert.ok(sill.getRoughnessFactor() > 0.9, "a lying sill as smooth as the posts mirrors the light panels of the viewer's surroundings");
-    assert.ok(sill.getBaseColorFactor()[1]! < 0.6 * steel.getBaseColorFactor()[1]!, "matt steel lying flat is lighter than the posts beside it unless its colour is darker");
 
     const gate = materials(await readGlb(join(a, "ticket-gate.glb")));
-    assert.deepEqual([...gate.keys()].sort(), ["mat.psd-glass", "mat.queue-line", "mat.sign-panel", "mat.stainless"]);
+    assert.ok(gate.get("mat.gate-lamp")!.getEmissiveFactor()[1]! > 0.1, "the arrow and what the screen shows are lit");
     assert.equal(gate.get("mat.psd-glass")?.getAlphaMode(), "BLEND");
-    await assertGateMoves(await readGlb(join(a, "ticket-gate.glb")), "ticket-gate");
-    await assertGateMoves(await readGlb(join(a, "ticket-gate-wide.glb")), "ticket-gate-wide");
 
-    assertDoorsOnPsdBays(await readGlb(join(a, "ratangga-middle.glb")), "ratangga-middle");
     assertInterior(await readGlb(join(a, "ratangga-middle.glb")), "ratangga-middle");
     assertInterior(await readGlb(join(a, "ratangga-head.glb")), "ratangga-head-body");
     const head = await readGlb(join(a, "ratangga-head.glb"));
-    assertDoorsOnPsdBays(head, "ratangga-head-body");
     const nose = head.getRoot().listNodes().find((n) => n.getName() === "ratangga-head-nose");
     assert.deepEqual(nose?.getExtras(), { noseSource: "scripted", uniformScale: 1, residualMm: { width: 0, height: 0, crown: 0, roof: 0 } });
     const bodyBox = getBounds(head.getRoot().listNodes().find((n) => n.getName() === "ratangga-head-body")!);
     assert.deepEqual([...bodyBox.min, ...bodyBox.max].map((v) => +v.toFixed(4)), [-10, 0, -1.5, 8.5, 3.7, 1.5], "head body: 20 m - 1.5 m nose");
     const car = materials(head);
-    for (const m of ["mat.train-body", "mat.sign-panel", "livery.stripe", "livery.window_band", "livery.glass", "livery.door-leaf", "livery.skirt", "livery.cab_upper", "livery.cab_lower", "livery.headlight"]) assert.ok(car.has(m), m);
     const leafMat = car.get("livery.door-leaf")!;
     assert.deepEqual([leafMat.getMetallicFactor(), +leafMat.getRoughnessFactor().toFixed(4), leafMat.getAlphaMode()], [1, 0.3, "OPAQUE"], "door leaf: door finish, opaque");
     const hex = (m: string) => car.get(m)!.getBaseColorFactor().slice(0, 3).map((c) => Math.round(255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055)));
     assert.deepEqual(hex("livery.stripe"), [0x15, 0x4d, 0x95], "one livery: stripe colour from params");
     assert.deepEqual(materials(await readGlb(join(a, "ratangga-middle.glb"))).get("livery.stripe")?.getBaseColorFactor(), car.get("livery.stripe")?.getBaseColorFactor(), "same livery on both cars");
     for (const id of ["escalator", "escalator-concourse"]) assertEscalator(await readGlb(join(a, `${id}.glb`)), id, 1e-4);
-    await assertLift(await readGlb(join(a, "lift.glb")));
-    await assertLift(await readGlb(join(a, "lift-street.glb")), "lift-street", shell.levels.street_datum - shell.levels.concourse_ffl);
     assertBench(await readGlb(join(a, "platform-bench.glb")));
+    await assertMachine(await readGlb(join(a, "tvm.glb")));
   } finally {
     for (const d of dirs) rmSync(d, { recursive: true, force: true });
   }
 });
+
+// CI has no Blender: there these files are all that shows another name, another material or another travel.
+for (const id of OWN_LEVELS) {
+  test(`the finished ${id}: names, extras, materials and moving parts in every LOD`, async () => {
+    const [dir, files] = [join(root, "dist/props"), [0, 1, 2].map((lod) => `${id}.lod${lod}.glb`)];
+    await assertLevels(dir, id, files, 1.5e-3);
+    for (const file of files) assertMoves(await readGlb(join(dir, file)), id, 1.5e-3);
+  });
+}
 
 test("no white strip and no dark band at the foot of the finished screen doors, in every LOD", async () => {
   for (const lod of [0, 1, 2]) assertDoorFeet(await readGlb(join(root, `dist/props/psd-panel.lod${lod}.glb`)), 1.5e-3);
@@ -757,6 +1009,10 @@ test("no white strip and no dark band at the foot of the finished screen doors, 
 
 test("the finished platform bench has the shape of the real one in every LOD", async () => {
   for (const lod of [0, 1, 2]) assertBench(await readGlb(join(root, `dist/props/platform-bench.lod${lod}.glb`)));
+});
+
+test("the finished ticket machine is one draw in every LOD", async () => {
+  for (const lod of [0, 1, 2]) await assertMachine(await readGlb(join(root, `dist/props/tvm.lod${lod}.glb`)));
 });
 
 for (const id of ["escalator", "escalator-concourse"]) for (const lod of [0, 1, 2]) {

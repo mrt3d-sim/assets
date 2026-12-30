@@ -1,6 +1,6 @@
 # ADR 0001 (assets) — Scripted Blender props vs Tripo3D props
 
-Status: accepted (owner decision 2026-11-21); amended 2026-12-06 (Tripo Studio MCP channel) and 2026-12-27 (platform-bench is scripted)
+Status: accepted (owner decision 2026-11-21); amended 2026-12-06 (Tripo Studio MCP channel), 2026-12-27 (platform-bench is scripted) and 2026-12-29 (tvm is scripted)
 
 Date: 2026-11-21. Builds on platform ADR 0001
 (Tripo3D for props) and platform ADR 0008
@@ -50,6 +50,7 @@ Platform ADR 0001 sends every prop to Tripo3D. The first two live props showed w
 | ratangga-head | Blender script (composite: scripted body + scripted nose) | nose confirmed scripted 2026-12-04; see "Ratangga nose: scripted (confirmed)" |
 | bench | Tripo3D | shape-heavy; proportions matter less than form |
 | platform-bench (2026-12-27) | Blender script | a slab on four legs is no shape for a generator, and its measures are read off a photo; see "Studio batch 2" |
+| tvm (2026-12-29) | Blender script | from 1.5 m the generated parts were not readable; see "Lesson from the TVM A/B" |
 
 psd-panel, ticket-gate and escalator replaced their Tripo3D configs (never run, 0 credits). None of them has a placeholder any more.
 
@@ -165,6 +166,12 @@ Rule for Studio props: **use P2.0 Smart Mesh with `face_limit` close to the fina
 HD output does not survive decimation to browser budgets (thousands of triangles). Both models
 ignored the 0.6 m depth in the prompt (about 0.95 m), so the size check stays the gate. A Smart Mesh
 output is already near its simplification floor: budget at or above about 40% of `face_limit`.
+
+**tvm is scripted since 2026-12-29** (owner, batch A10: "like a toy"). From 1.5 m the generated machine had an empty screen, readers that
+melted into each other and a black blot over its tray, and its three maps were most of its 779 KB. The scripted one
+(`scripts/blender/fittings.py`, `params/props.yaml`) keeps its box, because its shadow is baked into the floor, and says by its parts what it is:
+a word, a lit screen, slots, keys. The raw model is gone; both configs stay as the record of the A/B (`props/tvm-a.yaml`, `props/tvm-b.yaml`),
+and the ledger keeps both tasks.
 
 ### Studio batch (platform decision 84, 2026-12-06)
 

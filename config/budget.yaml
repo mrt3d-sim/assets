@@ -61,16 +61,16 @@ lod1_warn_ratio:
 props:
   ratangga-head:
     faces:
-      value: 50000
-      assumption: "face budget from ../platform/docs/research/3d-tooling.md (scripted budget assumption); body + nose together"
+      value: 14000
+      assumption: "body + nose together (owner order of batch A10); it is drawn twice in a train"
     size:
       value: [20, 3.7, 3.0]
       unit: m
       assumption: "MRTJ 1000 series approx. car dimensions, https://en.wikipedia.org/wiki/MRTJ_1000_series; exact values assumption. 20 m overall = body + nose"
   ratangga-middle:
     faces:
-      value: 50000
-      assumption: "face budget from ../platform/docs/research/3d-tooling.md (scripted budget assumption)"
+      value: 11000
+      assumption: "owner order of batch A10; it is drawn four times in a train"
     size:
       value: [20, 3.7, 3.0]
       unit: m
@@ -93,40 +93,40 @@ props:
       assumption: "ESC-C variant: the 21 x 1.6 m ESC-C footprint (params/shell.yaml, layout v2); 11.0 m overall height = the shell's concourse-to-street rise 10.0 m (levels.street_datum - concourse_ffl) + balustrade_height 1.0; asserted by scripts/lib/scripted.ts"
   lift:
     faces:
-      value: 5000
-      assumption: "glazed shaft, car and landing doors are boxes; far below the escalator's 10,000"
+      value: 4000
+      assumption: "limit of the finest level, owner order of batch A10"
     size:
       value: [2.0, 11.0, 2.0]
       unit: m
       assumption: "shaft = the shell's LFT-1 footprint 2.0 x 2.0 m (its void through the B2 ceiling and B1 floor); 11.0 m = upper landing 8.0 m (levels.concourse_ffl - platform_ffl) + shaft_head 3.0 (params/props.yaml), 0.1 m below the hall's ceiling; asserted by scripts/lib/scripted.ts"
   lift-street:
     faces:
-      value: 5000
-      assumption: "same face budget as the LFT-1 lift (same builder)"
+      value: 4000
+      assumption: "same limit as the LFT-1 lift (same builder)"
     size:
       value: [2.0, 13.0, 2.0]
       unit: m
       assumption: "shaft = the shell's LFT-2 / LFT-3 footprint 2.0 x 2.0 m (params/shell.yaml); 13.0 m = upper landing 10.0 m (levels.street_datum - concourse_ffl) + shaft_head 3.0 (params/props.yaml lift); asserted by scripts/lib/scripted.ts"
   ticket-gate:
     faces:
-      value: 10000
-      assumption: "face budget from ../platform/docs/research/3d-tooling.md (scripted budget assumption)"
+      value: 2500
+      assumption: "limit of the finest level, owner order of batch A10; LOD0 of Blender, which draws all three levels, may use all of it"
     size:
       value: [1.6, 1.0, 0.3]
       unit: m
       assumption: "typical flap-gate cabinet: 1.6 m along the passage, 1.0 m high, 0.3 m wide; not an MRT figure"
   ticket-gate-wide:
     faces:
-      value: 10000
-      assumption: "same face budget as the ticket-gate (two cabinets of the same boxes plus two glass leaves)"
+      value: 2500
+      assumption: "same limit as the ticket-gate (owner order of batch A10), for two cabinets, two glass leaves and their posts"
     size:
       value: [2.0, 1.0, 1.5]
       unit: m
       assumption: "two 0.3 m ticket-gate cabinets across a 0.9 m accessible lane (params/props.yaml ticket-gate-wide), 2.0 m long (the longer leaf housing of a wide gate; also keeps X the unambiguous longest side); not an MRT figure"
   psd-panel:
     faces:
-      value: 10000
-      assumption: "face budget from ../platform/docs/research/3d-tooling.md (scripted budget assumption)"
+      value: 1500
+      assumption: "limit of the finest level, owner order of batch A10: the viewer draws the bay 48 times"
     size:
       value: [5.0, 2.4, 0.2]
       unit: m
@@ -149,12 +149,12 @@ props:
       assumption: "typical framed wayfinding sign 2.0 m wide, 60 mm thick; 0.6 m is the overall height including the hanger rods on top (params/props.yaml rod_length 0.1 m, so the panel is 0.5 m). Scripted prop, exact size; real sign sizes come from params/signage.yaml"
   tvm:
     faces:
-      value: 10000
-      assumption: "owner 2026-12-06: the Tripo Studio P2.0 Smart Mesh output (23,320 triangles) cannot be simplified below about 9,300 within the error ladder; props/tvm.yaml"
+      value: 9000
+      assumption: "owner order of batch A10; the scripted machine needs about a third of it"
     size:
-      value: [1.0, 1.9, 0.9]
+      value: [0.798, 1.9, 0.958]
       unit: m
-      assumption: "generic free-standing ticket vending machine 1.0 m wide, 1.9 m tall; 0.9 m deep (owner 2026-12-06): wall-standing cabinet, both Studio A/B outputs came back about 0.95 m deep. Not an MRT figure"
+      assumption: "the box of the generated model that it replaced on 2026-12-29 (asked for as 1.0 x 1.9 x 0.6 m, in use as measured here): its shadow is baked into the floor. Not an MRT figure"
 
   platform-bench:
     faces:
@@ -260,7 +260,7 @@ parts:
   ratangga-head-nose:
     faces:
       value: 20000
-      assumption: "cab nose module face budget, inside the 50,000 of the whole head car; the Tripo3D face_limit (props/ratangga-head-nose.yaml) stays below it"
+      assumption: "face budget of a Tripo3D cab nose: its face_limit (props/ratangga-head-nose.yaml) stays below it. The scripted nose counts with the 14,000 of the whole car"
     size:
       value: [1.5, 3.7, 3.0]
       unit: m

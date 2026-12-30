@@ -145,6 +145,12 @@ export function propSource(base: string, id: string, exists: (p: string) => bool
   return exists(tripo) ? tripo : resolve(base, workDir(), "raw/placeholders", `${id}.glb`);
 }
 
+// The raw file of one LOD: its own when Blender drew that level (props.py OWN_LEVELS), else that of LOD0 to be simplified.
+export function levelSource(src: string, lod: number, exists: (p: string) => boolean = existsSync): string {
+  const own = src.replace(/\.glb$/, `.lod${lod}.glb`);
+  return lod > 0 && exists(own) ? own : src;
+}
+
 export function ktx2Info(buf: Uint8Array): Ktx2Info {
   const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
   if (Buffer.from(buf.subarray(1, 7)).toString("latin1") !== "KTX 20") throw new Error("not a KTX2 file");
@@ -606,8 +612,8 @@ export async function optimizeAsset(
   if (c.weld) await doc.transform(weld());
   if (c.instance && match) await doc.transform(instanceMatching(c.instance.min, match));
 
-  const id = cls === "prop" ? basename(input, ".glb") : cls;
-  const ratio = simplifyRatio(config, cls, id, lod);
+  const id = cls === "prop" ? basename(input).replace(/(\.lod\d)?\.glb$/, "") : cls;
+  const ratio = /\.lod\d\.glb$/.test(input) ? 1 : simplifyRatio(config, cls, id, lod);
   let fit: Step | null = null;
   let ratioStep: Step | null = null;
   let scale: number | null = null;
@@ -712,7 +718,7 @@ export async function buildAll(base: string, dist: string): Promise<OutputRow[]>
     const orientation = raw ? sources.get(id)?.orientation : undefined;
     if (raw && !orientation) throw new Error(`props/${id}.yaml needs orientation (front, rawFront) to optimize raw/props/${id}.glb`);
     for (let lod = 0; lod < config.classes.prop.simplify.ratios.length; lod++) {
-      tris.push((await run(src, `props/${id}.lod${lod}.glb`, "prop", lod, orientation, scripted.includes(id), raw ? sources.get(id)?.textureEdits : undefined, raw ? sources.get(id)?.meshEdits : undefined)).triangles);
+      tris.push((await run(levelSource(src, lod), `props/${id}.lod${lod}.glb`, "prop", lod, orientation, scripted.includes(id), raw ? sources.get(id)?.textureEdits : undefined, raw ? sources.get(id)?.meshEdits : undefined)).triangles);
     }
     assertLodsDecrease(id, tris, scripted.includes(id));
   }

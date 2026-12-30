@@ -14,38 +14,38 @@
   "props/ratangga-head.lod0.glb": {
     "mode": "none",
     "error": null,
-    "target": 50000,
-    "reached": 8860
+    "target": 14000,
+    "reached": 13908
   },
   "props/ratangga-head.lod1.glb": {
-    "mode": "standard",
-    "error": 0.02,
-    "target": 4430,
-    "reached": 6990
+    "mode": "none",
+    "error": null,
+    "target": null,
+    "reached": null
   },
   "props/ratangga-head.lod2.glb": {
-    "mode": "standard",
-    "error": 0.02,
-    "target": 1772,
-    "reached": 6178
+    "mode": "none",
+    "error": null,
+    "target": null,
+    "reached": null
   },
   "props/ratangga-middle.lod0.glb": {
     "mode": "none",
     "error": null,
-    "target": 50000,
-    "reached": 8640
+    "target": 11000,
+    "reached": 10906
   },
   "props/ratangga-middle.lod1.glb": {
-    "mode": "standard",
-    "error": 0.02,
-    "target": 4320,
-    "reached": 7088
+    "mode": "none",
+    "error": null,
+    "target": null,
+    "reached": null
   },
   "props/ratangga-middle.lod2.glb": {
-    "mode": "standard",
-    "error": 0.02,
-    "target": 1728,
-    "reached": 6471
+    "mode": "none",
+    "error": null,
+    "target": null,
+    "reached": null
   },
   "props/escalator.lod0.glb": {
     "mode": "none",
@@ -86,92 +86,92 @@
   "props/lift.lod0.glb": {
     "mode": "none",
     "error": null,
-    "target": 5000,
-    "reached": 264
+    "target": 4000,
+    "reached": 3872
   },
   "props/lift.lod1.glb": {
     "mode": "none",
     "error": null,
-    "target": 132,
-    "reached": 264
+    "target": null,
+    "reached": null
   },
   "props/lift.lod2.glb": {
     "mode": "none",
     "error": null,
-    "target": 52,
-    "reached": 264
+    "target": null,
+    "reached": null
   },
   "props/lift-street.lod0.glb": {
     "mode": "none",
     "error": null,
-    "target": 5000,
-    "reached": 192
+    "target": 4000,
+    "reached": 2854
   },
   "props/lift-street.lod1.glb": {
     "mode": "none",
     "error": null,
-    "target": 96,
-    "reached": 192
+    "target": null,
+    "reached": null
   },
   "props/lift-street.lod2.glb": {
     "mode": "none",
     "error": null,
-    "target": 38,
-    "reached": 192
+    "target": null,
+    "reached": null
   },
   "props/ticket-gate.lod0.glb": {
     "mode": "none",
     "error": null,
-    "target": 10000,
-    "reached": 156
+    "target": 2500,
+    "reached": 1186
   },
   "props/ticket-gate.lod1.glb": {
-    "mode": "standard",
-    "error": 0.02,
-    "target": 78,
-    "reached": 102
+    "mode": "none",
+    "error": null,
+    "target": null,
+    "reached": null
   },
   "props/ticket-gate.lod2.glb": {
-    "mode": "standard",
-    "error": 0.02,
-    "target": 31,
-    "reached": 68
+    "mode": "none",
+    "error": null,
+    "target": null,
+    "reached": null
   },
   "props/ticket-gate-wide.lod0.glb": {
     "mode": "none",
     "error": null,
-    "target": 10000,
-    "reached": 312
+    "target": 2500,
+    "reached": 2480
   },
   "props/ticket-gate-wide.lod1.glb": {
-    "mode": "standard",
-    "error": 0.02,
-    "target": 156,
-    "reached": 204
+    "mode": "none",
+    "error": null,
+    "target": null,
+    "reached": null
   },
   "props/ticket-gate-wide.lod2.glb": {
-    "mode": "standard",
-    "error": 0.02,
-    "target": 62,
-    "reached": 138
+    "mode": "none",
+    "error": null,
+    "target": null,
+    "reached": null
   },
   "props/psd-panel.lod0.glb": {
     "mode": "none",
     "error": null,
-    "target": 10000,
-    "reached": 216
+    "target": 1500,
+    "reached": 1222
   },
   "props/psd-panel.lod1.glb": {
     "mode": "none",
     "error": null,
-    "target": 108,
-    "reached": 216
+    "target": null,
+    "reached": null
   },
   "props/psd-panel.lod2.glb": {
     "mode": "none",
     "error": null,
-    "target": 43,
-    "reached": 216
+    "target": null,
+    "reached": null
   },
   "props/bench.lod0.glb": {
     "mode": "standard",
@@ -210,22 +210,22 @@
     "reached": 52
   },
   "props/tvm.lod0.glb": {
-    "mode": "standard",
-    "error": 0.005,
-    "target": 10000,
-    "reached": 9999
+    "mode": "none",
+    "error": null,
+    "target": 9000,
+    "reached": 3180
   },
   "props/tvm.lod1.glb": {
-    "mode": "standard",
-    "error": 0.02,
-    "target": 4999,
-    "reached": 8884
+    "mode": "none",
+    "error": null,
+    "target": null,
+    "reached": null
   },
   "props/tvm.lod2.glb": {
-    "mode": "permissive",
-    "error": 0.002,
-    "target": 1999,
-    "reached": 1994
+    "mode": "none",
+    "error": null,
+    "target": null,
+    "reached": null
   },
   "props/platform-bench.lod0.glb": {
     "mode": "none",

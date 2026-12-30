@@ -27,7 +27,9 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import compat  # noqa: E402
 import ratangga  # noqa: E402
-from common import MATERIALS, MeshData, add_mesh_object, box, hex_to_linear, link, make_material, run_main, slab, to_blender  # noqa: E402
+from fittings import lift, psd_panel, ticket_gate, ticket_gate_wide, ticket_machine  # noqa: E402
+from ratangga_nose import ratangga_nose  # noqa: E402
+from common import MATERIALS, MeshData, add_mesh_object, box, hex_to_linear, link, make_material, run_main, to_blender  # noqa: E402
 
 Size = tuple[float, float, float]
 Params = dict[str, Any]
@@ -85,156 +87,6 @@ def mesh_part(
     obj = add_mesh_object(name, data, [token], mats, parent)
     finish(obj, bevel_width, bevel_segments, smooth_angle_deg)
     return obj
-
-
-def open_at(y: float, data: MeshData) -> MeshData:
-    """`data` without the faces that lie at the height y."""
-    kept = [i for i, face in enumerate(data.faces) if any(abs(data.verts[v][1] - y) > 1e-9 for v in face)]
-    return MeshData(data.verts, [data.faces[i] for i in kept], [data.slots[i] for i in kept])
-
-
-def psd_panel(prop_id: str, size: Size, p: Params) -> None:
-    """One platform-screen-door bay, front (+Z) = platform side: end posts, matt sill, header with a dark strip
-    set into its front, fixed side glass behind the bay centre plane and two closed sliding leaves in front
-    of it. Each leaf is its own node with extras slideAxis / slideDistance (open = translate by it); the
-    jambs stop behind the leaf plane, so a leaf slides over the jamb and the fixed glass without touching.
-    The rail at the foot of a leaf is a channel, open at its top, and no pane has an underside: whatever lies there shows
-    through the glass as a white line."""
-    sx, sy, sz = size
-    hx, hz = sx / 2, sz / 2
-    angle = p["smooth_angle_deg"]
-    door_top = sy - p["header_height"]
-    half_door = p["door_opening"] / 2
-    jamb_out = half_door + p["jamb_width"]
-    inner = hx - p["post_width"]
-    mats: dict[str, bpy.types.Material] = {}
-    root = link(bpy.data.objects.new(prop_id, None))
-
-    s, d = p["leaf_stile"], p["leaf_depth"] / 2
-    z0, z1 = p["leaf_offset"] - d, p["leaf_offset"] + d
-    frame = MeshData()
-    for sign in (-1, 1):
-        frame.extend(box(*sorted((sign * hx, sign * inner)), 0.0, sy, -hz, hz))
-        frame.extend(box(*sorted((sign * half_door, sign * jamb_out)), p["sill_height"], door_top, -hz, z0))
-    frame.extend(box(-inner, inner, door_top, sy, -hz, hz - p["header_strip_depth"]))
-    # The lying face only: on one that stands, the darker steel is half as light as the posts.
-    frame.extend(slab((-inner, inner, -hz, hz), 0.0, p["sill_height"], inlays=[(-inner, inner, -hz, hz)]), None)
-    mats[p["material_frame"]] = make_material(p["material_frame"])
-    mats["mat.psd-sill"] = make_material(p["material_frame"], "mat.psd-sill")
-    steel = compat.principled_bsdf(mats["mat.psd-sill"]).inputs
-    steel["Roughness"].default_value = p["sill_roughness"]
-    steel["Base Color"].default_value = (*(p["sill_tone"] * c for c in steel["Base Color"].default_value[:3]), 1.0)
-    finish(add_mesh_object(f"{prop_id}-frame", frame, [p["material_frame"], "mat.psd-sill"], mats, root), 0.0, 0, angle)
-
-    strip_y0 = door_top + (p["header_height"] - p["header_strip_height"]) / 2
-    strip = box(-inner, inner, strip_y0, strip_y0 + p["header_strip_height"], hz - p["header_strip_depth"], hz)
-    mesh_part(f"{prop_id}-header-strip", strip, p["material_header_strip"], mats, root, angle)
-
-    g = p["glass_thickness"] / 2
-    fixed = MeshData()
-    for sign in (-1, 1):
-        fixed.extend(open_at(p["sill_height"], box(*sorted((sign * jamb_out, sign * inner)), p["sill_height"], door_top, -p["leaf_offset"] - g, -p["leaf_offset"] + g)))
-    mesh_part(f"{prop_id}-fixed-glass", fixed, p["material_glass"], mats, root, angle)
-
-    y0, y1 = p["sill_height"], door_top
-    for side, sign, (x0, x1) in (("left", -1, (-half_door, 0.0)), ("right", 1, (0.0, half_door))):
-        leaf = link(bpy.data.objects.new(f"{prop_id}-leaf-{side}", None), root)
-        leaf["slideAxis"] = "x"
-        leaf["slideDistance"] = sign * half_door
-        stiles = MeshData()
-        stiles.extend(box(x0, x0 + s, y0, y1, z0, z1))
-        stiles.extend(box(x1 - s, x1, y0, y1, z0, z1))
-        stiles.extend(open_at(y0 + s, box(x0 + s, x1 - s, y0, y0 + s, z0, z1)))
-        stiles.extend(box(x0 + s, x1 - s, y1 - s, y1, z0, z1))
-        mesh_part(f"{prop_id}-leaf-{side}-frame", stiles, p["material_frame"], mats, leaf, angle)
-        pane = open_at(y0 + s, box(x0 + s, x1 - s, y0 + s, y1 - s, p["leaf_offset"] - g, p["leaf_offset"] + g))
-        mesh_part(f"{prop_id}-leaf-{side}-glass", pane, p["material_glass"], mats, leaf, angle)
-
-
-def gate_cabinet(p: Params, size: Size, zc: float, facing: int) -> dict[str, MeshData]:
-    """One flap-gate cabinet centred at z = zc: body, top panel overhanging the lane face (+Z when facing = 1,
-    -Z when -1) and the reader pad at the entry end (-X)."""
-    sx, sy, sz = size
-    hx, hz = sx / 2, sz / 2
-    top_y = sy - p["pad_thickness"]
-    body_top = top_y - p["top_thickness"]
-    lane = hz - p["top_overhang"]
-    z0, z1 = sorted((zc - facing * hz, zc + facing * lane))
-    pad_x0 = -hx + p["pad_inset"]
-    half_pad = p["pad_size"] / 2
-    return {
-        "body": box(-hx, hx, 0.0, body_top, z0, z1),
-        "top": box(-hx, hx, body_top, top_y, zc - hz, zc + hz),
-        "pad": box(pad_x0, pad_x0 + p["pad_size"], top_y, sy, zc - half_pad, zc + half_pad),
-    }
-
-
-def gate_flap(name: str, p: Params, size: Size, face_z: float, direction: int, mats: dict[str, bpy.types.Material], root: bpy.types.Object) -> None:
-    """Flap at rest retracted in the cabinet body behind the face at face_z (rest = open, so the prop keeps its
-    budget size). Extras: close = translate by slideDistance along z (flap_reach into the lane, direction +1 = +Z)."""
-    body_top = size[1] - p["pad_thickness"] - p["top_thickness"]
-    half = p["flap_thickness"] / 2
-    node = link(bpy.data.objects.new(name, None), root)
-    node["slideAxis"] = "z"
-    node["slideDistance"] = direction * p["flap_reach"]
-    node["restState"] = "open"
-    z0, z1 = sorted((face_z, face_z - direction * p["flap_reach"]))
-    panel = box(-half, half, body_top - p["flap_height"], body_top, z0, z1)
-    mesh_part(f"{name}-panel", panel, p["material_flap"], mats, node, p["smooth_angle_deg"])
-
-
-def ticket_gate(prop_id: str, size: Size, p: Params) -> None:
-    """One flap-gate cabinet, long side along the passage (X), front (+Z) = the lane face: bevelled body, top
-    panel overhanging the lane side, reader pad at the entry end (-X), and two bi-parting flaps (retracted at
-    rest): `<id>-flap-a` closes into the +Z lane, `<id>-flap-b` into the -Z lane; closed, each meets the next
-    cabinet's opposite flap with a gap of lane_pitch - depth - 2 * flap_reach."""
-    hz = size[2] / 2
-    mats: dict[str, bpy.types.Material] = {}
-    root = link(bpy.data.objects.new(prop_id, None))
-    parts = gate_cabinet(p, size, 0.0, 1)
-    angle = p["smooth_angle_deg"]
-    mesh_part(f"{prop_id}-body", parts["body"], p["material_body"], mats, root, angle, p["bevel_width"], p["bevel_segments"])
-    mesh_part(f"{prop_id}-top", parts["top"], p["material_top"], mats, root, angle)
-    mesh_part(f"{prop_id}-reader-pad", parts["pad"], p["material_pad"], mats, root, angle)
-    gate_flap(f"{prop_id}-flap-a", p, size, hz - p["top_overhang"], 1, mats, root)
-    gate_flap(f"{prop_id}-flap-b", p, size, -hz, -1, mats, root)
-
-
-def ticket_gate_wide(prop_id: str, size: Size, p: Params) -> None:
-    """Wide (accessible) gate: two cabinets of the ticket-gate size facing each other across a wide_lane lane,
-    closed by two glass swing leaves; each cabinet's outer face has a normal flap (`<id>-flap-a` +Z, `-flap-b`
-    -Z) for the next standard lane. Leaf nodes `<id>-leaf-a` (on the -Z cabinet) and `<id>-leaf-b` sit at the
-    hinge (x = 0 on the lane face). Rest = open: each leaf lies along its cabinet towards +X (the walking
-    direction); close = rotate by swingAngleDeg about local y, into the lane."""
-    sx, sy, sz = size
-    cab: Size = (sx, sy, p["cabinet_depth"])
-    hz, ch = sz / 2, p["cabinet_depth"] / 2
-    lane = ch - p["top_overhang"]
-    mats: dict[str, bpy.types.Material] = {}
-    root = link(bpy.data.objects.new(prop_id, None))
-    merged: dict[str, MeshData] = {"body": MeshData(), "top": MeshData(), "pad": MeshData()}
-    for zc, facing in ((-hz + ch, 1), (hz - ch, -1)):
-        for k, m in gate_cabinet(p, cab, zc, facing).items():
-            merged[k].extend(m)
-    angle = p["smooth_angle_deg"]
-    mesh_part(f"{prop_id}-body", merged["body"], p["material_body"], mats, root, angle, p["bevel_width"], p["bevel_segments"])
-    mesh_part(f"{prop_id}-top", merged["top"], p["material_top"], mats, root, angle)
-    mesh_part(f"{prop_id}-reader-pad", merged["pad"], p["material_pad"], mats, root, angle)
-    gate_flap(f"{prop_id}-flap-a", p, cab, hz, 1, mats, root)
-    gate_flap(f"{prop_id}-flap-b", p, cab, -hz, -1, mats, root)
-
-    body_top = sy - p["pad_thickness"] - p["top_thickness"]
-    reach = (sz - 2 * (p["cabinet_depth"] - p["top_overhang"]) - p["leaf_gap"]) / 2
-    g = p["leaf_thickness"] / 2
-    for name, face, direction in (("a", -hz + ch + lane, 1), ("b", hz - ch - lane, -1)):
-        leaf = link(bpy.data.objects.new(f"{prop_id}-leaf-{name}", None), root)
-        leaf.location = to_blender((0.0, 0.0, face))
-        leaf["hingeAxis"] = "y"
-        leaf["swingAngleDeg"] = -direction * p["leaf_open_angle_deg"]
-        leaf["restState"] = "open"
-        z0, z1 = sorted((0.0, direction * 2 * g))
-        pane = box(0.0, reach, p["leaf_bottom"], body_top, z0, z1)
-        mesh_part(f"{prop_id}-leaf-{name}-glass", pane, p["material_leaf"], mats, leaf, angle)
 
 
 def profile_prism(xs: list[float], bottom: Callable[[float], float], top: Callable[[float], float], z0: float, z1: float) -> MeshData:
@@ -586,62 +438,6 @@ def escalator(prop_id: str, size: Size, p: Params) -> None:
     rail_obj["uPerMetre"] = round(1 / p["handrail_texture_repeat"], 6)
 
 
-def lift(prop_id: str, size: Size, p: Params) -> None:
-    """LFT-1 glazed shaft, front (+Z) = landing doors, at the back too when params/shell.yaml says `doors: both`.
-    Upper landing = size y - shaft_head (the concourse floor). Corner posts and cap, glass on every side between
-    the posts (it leaves the two door openings on a side with doors), closed landing doors in the post band at
-    both floors, and the car at the platform landing as node `<id>-car` (extras travelAxis / travelDistance:
-    translate it by that to reach the concourse landing)."""
-    sx, sy, sz = size
-    hx, hz = sx / 2, sz / 2
-    angle = p["smooth_angle_deg"]
-    pw, g = p["post_width"], p["glass_thickness"] / 2
-    upper = sy - p["shaft_head"]
-    top = sy - p["roof_thickness"]
-    dw, dh = p["door_width"] / 2, p["door_height"]
-    sides = (1, -1) if p["doors"] == "both" else (1,)
-    mats: dict[str, bpy.types.Material] = {}
-    root = link(bpy.data.objects.new(prop_id, None))
-
-    frame = MeshData()
-    for cx in (-hx + pw / 2, hx - pw / 2):
-        for cz in (-hz + pw / 2, hz - pw / 2):
-            frame.extend(box(cx - pw / 2, cx + pw / 2, 0.0, top, cz - pw / 2, cz + pw / 2))
-    frame.extend(box(-hx, hx, top, sy, -hz, hz))
-    mesh_part(f"{prop_id}-frame", frame, p["material_frame"], mats, root, angle)
-
-    ix, iz = hx - pw, hz - pw
-    fx, fz = hx - pw / 2, hz - pw / 2
-    glass = MeshData()
-    glass.extend(box(-fx - g, -fx + g, 0.0, top, -iz, iz))
-    glass.extend(box(fx - g, fx + g, 0.0, top, -iz, iz))
-    if -1 not in sides:
-        glass.extend(box(-ix, ix, 0.0, top, -fz - g, -fz + g))
-    for s in sides:
-        for x0, x1 in ((-ix, -dw), (dw, ix)):
-            glass.extend(box(x0, x1, 0.0, top, s * fz - g, s * fz + g))
-        for y0, y1 in ((dh, upper), (upper + dh, top)):
-            glass.extend(box(-dw, dw, y0, y1, s * fz - g, s * fz + g))
-    mesh_part(f"{prop_id}-glass", glass, p["material_glass"], mats, root, angle)
-
-    dd = p["door_depth"] / 2
-    doors = MeshData()
-    for s in sides:
-        for y0 in (0.0, upper):
-            doors.extend(box(-dw, dw, y0, y0 + dh, s * fz - dd, s * fz + dd))
-    mesh_part(f"{prop_id}-doors", doors, p["material_frame"], mats, root, angle)
-
-    car = link(bpy.data.objects.new(f"{prop_id}-car", None), root)
-    car["travelAxis"] = "y"
-    car["travelDistance"] = upper
-    cx, cz = ix - p["car_clearance"], iz - p["car_clearance"]
-    mesh_part(f"{prop_id}-car-body", box(-cx, cx, 0.0, p["car_height"], -cz, cz), p["material_car"], mats, car, angle)
-    car_doors = box(-dw, dw, 0.0, dh, cz, cz + p["car_door_depth"])
-    if -1 in sides:
-        car_doors.extend(box(-dw, dw, 0.0, dh, -cz - p["car_door_depth"], -cz))
-    mesh_part(f"{prop_id}-car-door", car_doors, p["material_frame"], mats, car, angle)
-
-
 def platform_bench(prop_id: str, size: Size, p: Params) -> None:
     """One flat slab on four square legs, each on a dark foot plate; no backrest, no separate seats. The budget size is
     the box over the plates, which stand out round the slab. One mesh with one material, as the viewer draws every small
@@ -667,17 +463,20 @@ def platform_bench(prop_id: str, size: Size, p: Params) -> None:
     compat.set_face_colours(body.data, [hex_to_linear(dark if face.center.z < foot + 1e-6 else steel) for face in body.data.polygons])
 
 
-def ratangga_head(prop_id: str, size: Size, p: Params, parts: dict[str, Any]) -> dict[str, Callable[[], None]]:
+def ratangga_head(prop_id: str, size: Size, p: Params, parts: dict[str, Any]) -> dict[str, Callable[[int], None]]:
     """Head car parts: body (car length - nose length) and the scripted nose (budget.json parts.<id>-nose)."""
     body_id, nose_id = f"{prop_id}-body", f"{prop_id}-nose"
     nose_size: Size = tuple(float(v) for v in parts[nose_id]["size"])  # type: ignore[assignment]
     return {
-        body_id: lambda: ratangga.ratangga_head_body(body_id, size, nose_size[0], p),
-        nose_id: lambda: ratangga.ratangga_nose(nose_id, nose_size, p),
+        body_id: lambda level: ratangga.ratangga_head_body(body_id, size, nose_size[0], p, level),
+        nose_id: lambda level: ratangga_nose(nose_id, nose_size, p, level),
     }
 
 
-BUILDERS: dict[str, Callable[[str, Size, Params], None]] = {
+# These draw each of their three levels themselves (their last argument); scripts/optimize.ts simplifies the others.
+OWN_LEVELS = ("psd-panel", "ticket-gate", "ticket-gate-wide", "lift", "lift-street", "tvm", "ratangga-middle", "ratangga-head")
+
+BUILDERS: dict[str, Callable[..., None]] = {
     "sign-frame": sign_frame,
     "psd-panel": psd_panel,
     "ticket-gate": ticket_gate,
@@ -687,10 +486,11 @@ BUILDERS: dict[str, Callable[[str, Size, Params], None]] = {
     "lift": lift,
     "lift-street": lift,
     "platform-bench": platform_bench,
+    "tvm": ticket_machine,
     "ratangga-middle": ratangga.ratangga_middle,
 }
 
-COMPOSITES: dict[str, Callable[[str, Size, Params, dict[str, Any]], dict[str, Callable[[], None]]]] = {
+COMPOSITES: dict[str, Callable[[str, Size, Params, dict[str, Any]], dict[str, Callable[[int], None]]]] = {
     "ratangga-head": ratangga_head,
 }
 
@@ -723,21 +523,26 @@ def main() -> None:
             return {**params[params[prop_id]["variant_of"]], **own}
         return {**doc["ratangga"], **own} if prop_id in CAR_PROPS else own
 
-    out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "parts").mkdir(exist_ok=True)
+    def write(name: str, level: int, build: Callable[[], None]) -> None:
+        file = f"{name}.lod{level}.glb" if level else f"{name}.glb"
+        compat.reset_scene()
+        build()
+        compat.export_glb(str((out_dir / file).resolve()))
+        print(f"props: wrote {file}")
+
+    (out_dir / "parts").mkdir(parents=True, exist_ok=True)
     for prop_id, builder in BUILDERS.items():
         size: Size = tuple(float(v) for v in budget[prop_id]["size"])  # type: ignore[assignment]
-        compat.reset_scene()
-        builder(prop_id, size, prop_params(prop_id))
-        compat.export_glb(str((out_dir / f"{prop_id}.glb").resolve()))
-        print(f"props: wrote {prop_id}.glb")
+        if prop_id in OWN_LEVELS:
+            for level in range(3):
+                write(prop_id, level, lambda: builder(prop_id, size, prop_params(prop_id), level))
+        else:
+            write(prop_id, 0, lambda: builder(prop_id, size, prop_params(prop_id)))
     for prop_id, composite in COMPOSITES.items():
         size = tuple(float(v) for v in budget[prop_id]["size"])  # type: ignore[assignment]
         for part_id, build in composite(prop_id, size, prop_params(prop_id), budget_doc.get("parts", {})).items():
-            compat.reset_scene()
-            build()
-            compat.export_glb(str((out_dir / "parts" / f"{part_id}.glb").resolve()))
-            print(f"props: wrote parts/{part_id}.glb")
+            for level in range(3):
+                write(f"parts/{part_id}", level, lambda: build(level))
     print(f"props: done (Blender {compat.blender_version()})")
 
 

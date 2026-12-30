@@ -70,7 +70,8 @@ test("both groups of gates of a line, flaps and leaves closed, fit beside the ti
   }
 });
 
-// Turned by 90 degrees one walks -Z: the lanes of a prop lie along X, its length along Z.
+// Turned by 90 degrees one walks -Z: the lanes of a prop lie along X, its length along Z. Measured at the hoods; the bodies under them are 2 cm
+// narrower on each side, so the fence ends at the face of a body, under its hood.
 test("the side exit: three gates and a wide one stand in the paid area and close the opening in the fence without a slit", async () => {
   const { side_fence_z: fence, side_exit: exit } = shell.paid_area;
   const cabinets = [];
@@ -85,7 +86,7 @@ test("the side exit: three gates and a wide one stand in the paid area and close
   }
   assert.deepEqual(cabinets.map((c) => c.id), ["ticket-gate", "ticket-gate", "ticket-gate", "ticket-gate-wide"]);
   for (const c of cabinets) assert.ok(c.z0 >= fence - shell.railings.rail_width / 2 - 1e-6 && c.z1 <= fence + exit.depth + 1e-6, `${c.id}: z ${c.z0}..${c.z1}`);
-  for (let i = 1; i < cabinets.length; i++) assert.ok(Math.abs(cabinets[i]!.x0 - cabinets[i - 1]!.x1 - 0.64) < 0.01, `lane ${i}: from x ${cabinets[i - 1]!.x1} to ${cabinets[i]!.x0}`);
+  for (let i = 1; i < cabinets.length; i++) assert.ok(Math.abs(cabinets[i]!.x0 - cabinets[i - 1]!.x1 - 0.6) < 0.01, `lane ${i}: from x ${cabinets[i - 1]!.x1} to ${cabinets[i]!.x0}`);
   for (const [name, inside] of [["south", exit.x0 - cabinets[0]!.x0], ["north", cabinets.at(-1)!.x1 - exit.x1]] as const) assert.ok(inside > 0.01 && inside < 0.03, `${name}: the fence ends ${inside} m inside the outer cabinet`);
 });
 
