@@ -14,16 +14,17 @@ const root = join(import.meta.dirname, "..");
 const blender = process.env.BLENDER ?? "blender";
 const hasBlender = spawnSync(blender, ["--version"], { stdio: "ignore" }).status === 0;
 const KINDS = ["van", "hatch", "suv", "sedan", "delivery", "bus", "scooter"];
+const RIDERS = ["rider-man", "rider-woman"];
 const file = (lod: number) => join(root, `dist/props/vehicles.lod${lod}.glb`);
-const budget = loadSourced(join(root, "config/budget.yaml")).plain as { vehicle_triangles: number[]; vehicle_bytes: [number, number] };
+const budget = loadSourced(join(root, "config/budget.yaml")).plain as { vehicle_triangles: number[]; rider_triangles: number[]; vehicle_bytes: number };
 const { plain, issues } = loadSourced(join(root, "params/vehicles.yaml"));
-const params = plain as Record<string, { size: [number, number, number]; wheelbase: number }>;
+const params = plain as Record<string, { size: [number, number, number]; wheelbase: number; shape: { bars: [number, number, number] } }>;
 
 const PARTS: Record<string, number[]> = { sedan: [0, 1, 2, 3, 4, 5], bus: [0, 1, 2, 3, 4, 5, 6], scooter: [0, 1, 3, 5, 7] };
 const wheelParts = (kind: string) => (kind === "scooter" ? [1, 3] : [1, 2, 3, 4]);
-const [PAINT, GLASS, METAL, HEAD, TAIL, DISPLAY] = [1, 2, 3, 4, 5, 7];
+const [MATT, PAINT, GLASS, METAL, HEAD, TAIL, DISPLAY, INSIDE, JACKET, TROUSERS, SHELL] = [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11];
 
-type Extras = { size: number[]; body: number[]; wheels: number[][]; rim: number; pipe: number[]; steer?: { at: number[]; axis: number[] }; seat?: number[]; bars?: number[]; feet?: number[] };
+type Extras = { size: number[]; body: number[]; wheels: number[][]; rim: number; pipe: number[]; steer?: { at: number[]; axis: number[] } };
 type Point = { p: number[]; n: number[]; rgb: number[]; part: number; finish: number };
 
 // Points in metres of the model's own frame: the optimizer keeps them as whole numbers with a scale and a place on the node.
@@ -53,14 +54,14 @@ const levels = await Promise.all(
 
 test("vehicles: every measure has a source or is an assumption", () => {
   assert.deepEqual(issues, []);
-  assert.deepEqual(Object.keys(params), KINDS);
+  assert.deepEqual(Object.keys(params).filter((name) => params[name]!.shape), [...KINDS, ...RIDERS]);
 });
 
-test("vehicles: seven kinds under one node, one primitive each, the same four attributes in every level", () => {
+test("vehicles: seven kinds and two riders under one node, one primitive each, the same four attributes in every level", () => {
   for (const [lod, { doc }] of levels.entries()) {
     const scene = doc.getRoot().listScenes()[0]!.listChildren();
     assert.deepEqual(scene.map((n) => n.getName()), ["vehicles"], `level ${lod}`);
-    assert.deepEqual(scene[0]!.listChildren().map((n) => n.getName()), KINDS, `level ${lod}`);
+    assert.deepEqual(scene[0]!.listChildren().map((n) => n.getName()), [...KINDS, ...RIDERS], `level ${lod}`);
     for (const node of scene[0]!.listChildren()) {
       const what = `${node.getName()}, level ${lod}`;
       assert.equal(node.getMesh()!.getName(), node.getName(), what);
@@ -75,25 +76,26 @@ test("vehicles: seven kinds under one node, one primitive each, the same four at
 
 test("vehicles: triangles and bytes within config/budget.yaml", () => {
   for (const [lod, { doc }] of levels.entries()) {
-    const most = budget.vehicle_triangles[lod]!;
     for (const node of doc.getRoot().listNodes().filter((n) => n.getMesh())) {
+      const most = (RIDERS.includes(node.getName()) ? budget.rider_triangles : budget.vehicle_triangles)[lod]!;
       const n = node.getMesh()!.listPrimitives()[0]!.getIndices()!.getCount() / 3;
       assert.ok(n <= most && n > most / 2, `${node.getName()}, level ${lod}: ${n} triangles, at most ${most}`);
     }
   }
   const bytes = [0, 1, 2].map((lod) => statSync(file(lod)).size);
-  assert.ok(bytes[0]! <= budget.vehicle_bytes[0], `level 0: ${bytes[0]} bytes`);
-  assert.ok(bytes[1]! + bytes[2]! <= budget.vehicle_bytes[1], `levels 1 and 2: ${bytes[1]} + ${bytes[2]} bytes`);
+  assert.ok(bytes[0]! + bytes[1]! + bytes[2]! <= budget.vehicle_bytes, `${bytes.join(" + ")} bytes`);
 });
 
 test("vehicles: parts and finishes that the viewer moves and paints, paint without a colour of its own", () => {
   for (const [lod, { kinds }] of levels.entries()) {
-    for (const [kind, { points }] of kinds) {
+    for (const kind of KINDS) {
+      const { points } = kinds.get(kind)!;
       const what = `${kind}, level ${lod}`;
       assert.deepEqual([...new Set(points.map((q) => q.part))].sort(), PARTS[kind] ?? [0, 1, 2, 3, 4], what);
       const finishes = new Set(points.map((q) => q.finish));
       for (const f of [PAINT, HEAD, TAIL, ...(kind === "scooter" ? [] : [GLASS])]) assert.ok(finishes.has(f), `${what}: finish ${f}`);
-      assert.ok([...finishes].every((f) => f <= DISPLAY), what);
+      assert.ok([...finishes].every((f) => f <= INSIDE), what);
+      assert.equal(finishes.has(INSIDE), lod === 0 && kind !== "scooter", `${what}: something behind the glass`);
       for (const q of points) {
         assert.equal(q.finish === DISPLAY, kind === "bus" && q.part >= 5, `${what}: only the letters are lit`);
         if (q.finish === PAINT) assert.ok(Math.max(...q.rgb) - Math.min(...q.rgb) < 0.01, `${what}: paint ${q.rgb}`);
@@ -113,7 +115,7 @@ test("vehicles: sizes as in params/vehicles.yaml, the same in every level to 2 c
       const what = `${kind}, level ${lod}`;
       const { points, extras } = kinds.get(kind)!;
       assert.deepEqual(extras, first, `${what}: the extras are those of level 0`);
-      assert.deepEqual(Object.keys(extras).sort(), ["body", "pipe", "rim", "size", "wheels", ...(kind === "scooter" ? ["bars", "feet", "seat", "steer"] : [])].sort(), what);
+      assert.deepEqual(Object.keys(extras).sort(), ["body", "pipe", "rim", "size", ...(kind === "scooter" ? ["steer"] : []), "wheels"], what);
       const own = box(points.filter((q) => q.part !== 5 && q.part !== 6)).map(([a, b]) => b - a);
       for (const [i, axis] of [0, 2, 1].entries()) near(own[axis]!, extras.size[i]!, lod === 0 ? 0.002 : 0.02, `${what}: size ${i}`);
       near(box(points)[1]![0], 0, 0.005, `${what}: lowest point`);
@@ -131,6 +133,32 @@ test("vehicles: sizes as in params/vehicles.yaml, the same in every level to 2 c
         assert.ok(inner < z && z < outer, `${what}: wheel ${part} round its centre`);
         if (kind !== "scooter") assert.equal(Math.sign(z), i % 2 ? 1 : -1, `${what}: left wheels at -z`);
       }
+    }
+  }
+});
+
+test("vehicles: the riders sit in the frame of the scooter, hands on its grips, shoes on its footboard; cloth and helmet without a colour of their own", () => {
+  const [x, y, z] = params.scooter!.shape.bars;
+  for (const kind of RIDERS) {
+    const first = levels[0]!.kinds.get(kind)!.extras;
+    for (const [lod, { kinds }] of levels.entries()) {
+      const what = `${kind}, level ${lod}`;
+      const { points, extras } = kinds.get(kind)!;
+      assert.deepEqual(Object.keys(extras), ["size"], what);
+      assert.deepEqual(extras, first, `${what}: the extras are those of level 0`);
+      assert.deepEqual([...new Set(points.map((q) => q.part))], [0], what);
+      assert.deepEqual([...new Set(points.map((q) => q.finish))].sort((a, b) => a - b), [MATT, GLASS, JACKET, TROUSERS, SHELL], what);
+      for (const q of points) if (q.finish >= JACKET) assert.ok(Math.max(...q.rgb) - Math.min(...q.rgb) < 0.01, `${what}: cloth ${q.rgb}`);
+      const limits = box(points);
+      const own = limits.map(([a, b]) => b - a);
+      for (const [i, axis] of [0, 2, 1].entries()) near(own[axis]!, extras.size[i]!, lod === 0 ? 0.002 : 0.05, `${what}: size ${i}`);
+      near(limits[1]![0], 0.29, 0.02, `${what}: soles`);
+      for (const side of [1, -1]) {
+        const hand = Math.min(...points.map((q) => Math.hypot(q.p[0]! - x, q.p[1]! - y, q.p[2]! - side * z)));
+        assert.ok(hand < 0.05, `${what}: the nearest point is ${hand} m from the grip`);
+      }
+      const shell = box(points.filter((q) => q.finish === SHELL))[2]!;
+      near(shell[1] - shell[0], 0.255, lod === 2 ? 0.03 : 0.02, `${what}: width of the helmet`);
     }
   }
 });
@@ -177,7 +205,8 @@ test("vehicles: the paint of a car has no step", () => {
 
 test("vehicles: a wheel seen from its side shows the front of every face", () => {
   for (const [lod, { kinds }] of levels.entries()) {
-    for (const [kind, { node, points, extras }] of kinds) {
+    for (const kind of KINDS) {
+      const { node, points, extras } = kinds.get(kind)!;
       const index = node.getMesh()!.listPrimitives()[0]!.getIndices()!.getArray()!;
       for (const [i, part] of wheelParts(kind).entries()) {
         const [x, y, z, r] = extras.wheels[i] as [number, number, number, number];

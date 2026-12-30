@@ -1,5 +1,6 @@
-# Seven vehicles for the road before the start view, made by scripts/blender/vehicles.py. Concept/demo, data simulated. One file for each level, in it one
-# node for each kind (docs/specification.md "Vehicles"). No brand, no badge and no one maker's model: a source gives a size, never a shape.
+# Seven vehicles and two riders for the road before the start view, made by scripts/blender/vehicles.py. Concept/demo, data simulated. One file for each
+# level, in it one node for each that has a `shape` (docs/specification.md "Vehicles"). No brand, no badge and no one maker's model: a source gives a size,
+# never a shape.
 #
 #   size         length, width without mirrors, height; `wheelbase`
 #   tyre         radius, width, radius of the rim with its flange; `rear_tyre` where it differs
@@ -37,12 +38,13 @@
 #   plates       [view, y, how far out, lean]
 #   cabin        `seats` [x, y, z of the hip, half the width, lean], `wheel` [x, y, radius, tilt], `hold` behind the seats [x of its wall, x of its end, y of
 #                its middle, half the width and height]; bus: `planes` [x, x, z, z, y, way, colour], `cross` and `risers` the upright ones, `seats` [every x,
-#                every z]
+#                every z], `seat` the driver's. `driver` [who of `people`, colours of the clothes], `passengers` [who, x, y, z of the hip or of the feet,
+#                degrees turned to the left, colours]. All colours as bright as in the shade: the viewer keeps the sun off what lies behind glass
 #   rows, cols   bus: heights and places with points of their own, where the rear corners bend
 #   text         bus: size of a dot and lower edge of the letters over the windscreen; `side_text` [x where they begin, y, size of a dot] on the kerb's side
 # Scooter
 #   rake         of the steering axis in degrees, `offset` how far the axis passes behind the front wheel's centre
-#   seat, bars, feet  where the rider sits, holds on and stands (extras of the finished node)
+#   bars         middle of the right grip
 #   shield       [y, x of its middle, x of its edge, half the width, how far the rows rise at the edge, power of the bend]; `shield_fold` [z, y] the crisp line
 #                under which its side lies deeper
 #   headlamp     `loop` the dark housing, `eye` the lens in it, `bowls` [z, y, radius]
@@ -50,6 +52,19 @@
 #   solids       (sill, belly, cushion, belt, muffler, the `guards` on both ...) [x, y, z, half the width, half the height]; `cushion` without z, `cowl`
 #                [z, x, y, half, half]
 #   box          [x, y, z, length, width, height]
+# People (scripts/blender/people.py): crowd figures of raw/props, `high` metres tall, their clothes measured on the standing figure in shares of its height
+#   figures      `head` [size, lift]; where `shoe`, `hair` and `scarf` begin; `light` tells the shirt from the darker trousers; `pit` the armpit, `side` [y, z]
+#                the line between arm and body; `joints` of the right half
+#   pose         `hip` the right hip joint; `spine` [height, degrees forward, half the length of the bend] from below; `neck` degrees back, `look` degrees to
+#                the right; places of `ankle` and `wrist` and which way `knee` and `elbow` point, for both sides alike or [right, left]
+#   hold         middle of the right grip, its direction outwards, its radius
+#   triangles    most of each part at the three levels; `wear` its colour, `sole` how much brighter the sole is than the shoe
+#   jacket       from `neck` (0: the figure's own collar) to `hem`, `cuff` before the wrist; hangs straight from the `ribs`, `wider` there; `sleeve` radius at
+#                the elbow and the wrist; `drape` how much of it goes with the thighs; depth of the folds at `waist`, `elbow`, `pit`, `wrist`
+#   trousers     from `top` to `ankle`, `wide` over the shoe; depth of the folds at `knee`, `lap` and over the shoe (`stack`)
+#   head, foot   of another figure where the first one's do not suit; `bare`: hair below this height goes; `tucked` [y, radius] of the scarf in the collar
+#   helmet       seen from the side round the ear (`ears`): `rim` its outline, `half` its width, `edge` where it ends below and in front, `port` the opening
+#                for the face, `visor` with the distance `off`, how clear it is (`tint`) and its `pivot`, `vents`, `stripes` [brightness, outline]
 
 van: # family van, three rows of seats
   size:
@@ -170,6 +185,8 @@ van: # family van, three rows of seats
         dash: [[1.02, 1.05], [0.84, 1.045], [0.70, 1.02], [0.655, 0.95], [0.70, 0.74], [0.80, 0.40]]
         wheel: [0.545, 0.955, 0.180, 0.42]
         seats: [[0.09, 0.66, 0.365, 0.25, 0.32], [0.09, 0.66, -0.365, 0.25, 0.32], [-0.80, 0.68, 0.0, 0.60, 0.34], [-1.50, 0.72, 0.0, 0.52, 0.30]]
+        driver: [man, {top: [0.40, 0.47, 0.56]}]
+        colours: {lining: [0.20, 0.19, 0.175], dash: [0.050, 0.050, 0.052], seats: [0.17, 0.155, 0.135], roof: [0.55, 0.54, 0.51]}
 
 hatch: # small hatchback
   size:
@@ -291,6 +308,8 @@ hatch: # small hatchback
         dash: [[0.84, 0.985], [0.68, 0.985], [0.555, 0.955], [0.51, 0.885], [0.555, 0.68], [0.65, 0.36]]
         wheel: [0.405, 0.885, 0.180, 0.42]
         seats: [[-0.045, 0.555, 0.355, 0.24, 0.36], [-0.045, 0.555, -0.355, 0.24, 0.36], [-0.86, 0.60, 0.0, 0.57, 0.36]]
+        driver: [woman, {legs: [0.33, 0.15, 0.15], scarf: [0.55, 0.42, 0.36]}]
+        colours: {lining: [0.075, 0.074, 0.073], dash: [0.040, 0.040, 0.042], seats: [0.075, 0.073, 0.072], roof: [0.50, 0.49, 0.47]}
 
 suv:
   size:
@@ -416,6 +435,8 @@ suv:
         dash: [[1.05, 1.115], [0.86, 1.115], [0.72, 1.085], [0.675, 1.015], [0.72, 0.80], [0.82, 0.42]]
         wheel: [0.565, 1.020, 0.182, 0.42]
         seats: [[0.11, 0.715, 0.385, 0.255, 0.34], [0.11, 0.715, -0.385, 0.255, 0.34], [-0.80, 0.74, 0.0, 0.63, 0.36]]
+        driver: [man, {top: [0.60, 0.59, 0.57], hair: [0.13, 0.125, 0.12]}]
+        colours: {lining: [0.090, 0.088, 0.085], dash: [0.035, 0.035, 0.036], seats: [0.045, 0.043, 0.042], roof: [0.50, 0.49, 0.47]}
 
 sedan: # the taxi
   size:
@@ -536,6 +557,8 @@ sedan: # the taxi
         dash: [[0.95, 0.965], [0.78, 0.965], [0.65, 0.935], [0.605, 0.865], [0.65, 0.66], [0.75, 0.34]]
         wheel: [0.495, 0.865, 0.180, 0.42]
         seats: [[0.03, 0.515, 0.36, 0.245, 0.40], [0.03, 0.515, -0.36, 0.245, 0.40], [-0.80, 0.55, 0.0, 0.58, 0.42]]
+        driver: [man, {top: [0.42, 0.36, 0.26]}]
+        colours: {lining: [0.22, 0.20, 0.17], dash: [0.060, 0.058, 0.056], seats: [0.24, 0.21, 0.17], roof: [0.55, 0.54, 0.51]}
         shelf: [-1.10, -1.72, 0.985]
 
 delivery: # small panel van, two seats
@@ -654,6 +677,8 @@ delivery: # small panel van, two seats
         dash: [[1.66, 1.045], [1.50, 1.055], [1.40, 1.030], [1.35, 0.965], [1.38, 0.76], [1.45, 0.40]]
         wheel: [1.215, 1.000, 0.185, 0.80]
         seats: [[0.80, 0.780, 0.36, 0.235, 0.18], [0.80, 0.780, -0.36, 0.235, 0.18]]
+        driver: [man, {top: [0.075, 0.090, 0.080]}]
+        colours: {lining: [0.18, 0.18, 0.18], dash: [0.055, 0.055, 0.057], seats: [0.060, 0.060, 0.062], roof: [0.45, 0.45, 0.44]}
         hold: [0.40, -1.80, 1.06, 0.64]
 
 bus: # city bus with a high floor
@@ -682,7 +707,7 @@ bus: # city bus with a high floor
       https://commons.wikimedia.org/wiki/File:TJ_1626.jpg
       https://commons.wikimedia.org/wiki/File:MYS-18156_Mayasari_Bakti_Transjakarta_Cityline_2_Laksana.jpg
     value:
-      level: [{tol: 0.003, longest: 1.6, grid: 0.72, shine: 0.035, round: 28, mend: 0.00025}, {tol: 0.0098, longest: 3.0, grid: 2.0, round: 12}, {tol: 0.1, longest: 12.0, grid: 9.0}]
+      level: [{tol: 0.0035, longest: 1.6, grid: 0.72, shine: 0.035, round: 28, mend: 0.0004}, {tol: 0.0098, longest: 3.0, grid: 2.0, round: 12}, {tol: 0.1, longest: 12.0, grid: 9.0}]
       outline:
         [[5.86, 0.06, 0.055, 0.30], [5.905, 0.17, 0.055, 0.30], [5.945, 0.29, 0.055, 0.30], [5.975, 0.43, 0.055, 0.30], [5.992, 0.62, 0.055, 0.30],
          [5.998, 0.85, 0.055, 0.30], [5.995, 1.10, 0.055, 0.30], [5.983, 1.40, 0.055, 0.30], [5.962, 1.75, 0.055, 0.30], [5.935, 2.10, 0.055, 0.29],
@@ -768,34 +793,48 @@ bus: # city bus with a high floor
       wipers: [[[0.66, 1.235], [0.42, 1.49], [-0.36, 1.62]], [[-0.40, 1.235], [-0.48, 1.44], [-1.00, 1.60]]]
       plates: [[f, 0.545, 0.012, 0.0], [r, 0.520, 0.012, 0.0]]
       cabin:
+        colours: {lining: [0.48, 0.48, 0.465], dash: [0.070, 0.070, 0.073], seats: [0.030, 0.062, 0.15], poles: [0.62, 0.40, 0.035]}
         lining:
           right: [[5.42, 0.84], [5.42, 2.93], [-5.55, 2.93], [-5.55, 1.21], [4.06, 1.21], [4.06, 0.84]]
           left: [[5.42, 0.40], [5.42, 2.93], [-5.55, 2.93], [-5.55, 1.21], [4.08, 1.21], [4.08, 0.40]]
         planes:
-          - [5.45, -5.55, -1.16, 1.16, 2.93, -1, [0.34, 0.34, 0.33]]
-          - [4.02, -5.55, -0.60, 0.60, 1.10, 1, [0.050, 0.054, 0.060]]
-          - [4.02, 2.74, -1.20, -0.60, 1.21, 1, [0.050, 0.054, 0.060]]
-          - [2.74, -1.89, -1.20, -0.60, 1.10, 1, [0.050, 0.054, 0.060]]
-          - [-1.89, -3.21, -1.20, -0.60, 1.21, 1, [0.050, 0.054, 0.060]]
-          - [-3.21, -5.55, -1.20, -0.60, 1.10, 1, [0.050, 0.054, 0.060]]
-          - [4.02, 2.74, 0.60, 1.20, 1.21, 1, [0.050, 0.054, 0.060]]
-          - [2.74, -1.89, 0.60, 1.20, 1.10, 1, [0.050, 0.054, 0.060]]
-          - [-1.89, -3.21, 0.60, 1.20, 1.21, 1, [0.050, 0.054, 0.060]]
-          - [-3.21, -5.55, 0.60, 1.20, 1.10, 1, [0.050, 0.054, 0.060]]
-          - [5.70, 4.02, -0.42, 1.18, 0.86, 1, [0.040, 0.041, 0.043]]
-          - [5.40, 4.05, -1.20, -0.42, 0.44, 1, [0.050, 0.050, 0.050]]
-          - [5.40, 4.05, -0.80, -0.42, 0.65, 1, [0.050, 0.050, 0.050]]
-          - [5.78, 5.18, -1.02, 1.12, 1.46, 1, [0.030, 0.030, 0.032]]
+          - [5.45, -5.55, -1.16, 1.16, 2.93, -1, [0.62, 0.62, 0.60]]
+          - [4.02, -5.55, -0.60, 0.60, 1.10, 1, [0.15, 0.155, 0.165]]
+          - [4.02, 2.74, -1.20, -0.60, 1.21, 1, [0.15, 0.155, 0.165]]
+          - [2.74, -1.89, -1.20, -0.60, 1.10, 1, [0.15, 0.155, 0.165]]
+          - [-1.89, -3.21, -1.20, -0.60, 1.21, 1, [0.15, 0.155, 0.165]]
+          - [-3.21, -5.55, -1.20, -0.60, 1.10, 1, [0.15, 0.155, 0.165]]
+          - [4.02, 2.74, 0.60, 1.20, 1.21, 1, [0.15, 0.155, 0.165]]
+          - [2.74, -1.89, 0.60, 1.20, 1.10, 1, [0.15, 0.155, 0.165]]
+          - [-1.89, -3.21, 0.60, 1.20, 1.21, 1, [0.15, 0.155, 0.165]]
+          - [-3.21, -5.55, 0.60, 1.20, 1.10, 1, [0.15, 0.155, 0.165]]
+          - [5.70, 4.02, -0.42, 1.18, 0.86, 1, [0.12, 0.122, 0.128]]
+          - [5.40, 4.05, -1.20, -0.42, 0.44, 1, [0.15, 0.15, 0.15]]
+          - [5.40, 4.05, -0.80, -0.42, 0.65, 1, [0.15, 0.15, 0.15]]
+          - [5.78, 5.18, -1.02, 1.12, 1.46, 1, [0.070, 0.070, 0.073]]
         cross:
-          - [5.18, -1.02, 1.12, 0.86, 1.46, -1, [0.030, 0.030, 0.032]]
-          - [3.98, 0.14, 1.20, 0.86, 2.30, 1, [0.12, 0.12, 0.12]]
-          - [4.03, -1.20, -0.42, 0.44, 1.10, 1, [0.10, 0.10, 0.10]]
-          - [-5.55, -1.20, 1.20, 1.10, 2.93, 1, [0.16, 0.16, 0.16]]
-        risers: [[5.40, 4.05, -0.80, 0.44, 0.65, [0.35, 0.23, 0.02]], [5.40, 4.05, -0.42, 0.65, 0.86, [0.35, 0.23, 0.02]]]
+          - [5.18, -1.02, 1.12, 0.86, 1.46, -1, [0.070, 0.070, 0.073]]
+          - [3.98, 0.14, 1.20, 0.86, 2.30, 1, [0.30, 0.30, 0.295]]
+          - [4.03, -1.20, -0.42, 0.44, 1.10, 1, [0.25, 0.25, 0.25]]
+          - [-5.55, -1.20, 1.20, 1.10, 2.93, 1, [0.42, 0.42, 0.41]]
+        risers: [[5.40, 4.05, -0.80, 0.44, 0.65, [0.62, 0.40, 0.035]], [5.40, 4.05, -0.42, 0.65, 0.86, [0.62, 0.40, 0.035]]]
         seats: [[[3.35, 2.55, 1.75, 0.95, 0.15, -0.65, -1.45, -2.25, -3.05, -3.85, -4.65], [-0.95, -0.51]], [[3.35, 2.55, -0.65, -1.45, -2.25], [0.95]]]
         poles: [[3.0, -0.52], [1.35, -0.52], [-0.25, -0.52], [-1.85, -0.52], [-3.45, -0.52], [1.42, 0.62], [-0.08, 0.62], [-3.20, 0.62], [-4.70, 0.62]]
-        driver: [4.42, 1.34, 0.66, 0.26, 0.16]
+        seat: [4.42, 1.34, 0.66, 0.26, 0.16]
+        driver: [man, {top: [0.30, 0.33, 0.36]}]
         wheel: [4.98, 1.56, 0.225, 1.02]
+        passengers:
+          - [man sitting, 3.28, 1.64, -0.95, 0, {top: [0.24, 0.27, 0.30]}]
+          - [woman sitting, 2.48, 1.64, -0.95, 0, {legs: [0.12, 0.17, 0.19], scarf: [0.36, 0.33, 0.29]}]
+          - [woman sitting, 0.88, 1.64, -0.95, 0, {legs: [0.20, 0.10, 0.12], scarf: [0.11, 0.075, 0.085]}]
+          - [man sitting, -0.72, 1.64, -0.95, 0, {top: [0.40, 0.39, 0.36]}]
+          - [man sitting, -2.32, 1.64, -0.51, 0, {top: [0.065, 0.090, 0.13]}]
+          - [woman sitting, -3.92, 1.64, -0.95, 0, {legs: [0.055, 0.052, 0.060], scarf: [0.30, 0.20, 0.17]}]
+          - [woman sitting, 3.28, 1.64, 0.95, 0, {legs: [0.24, 0.21, 0.15], scarf: [0.17, 0.15, 0.11]}]
+          - [man sitting, -1.52, 1.64, 0.95, 0, {top: [0.33, 0.29, 0.22]}]
+          - [man standing, 1.12, 1.10, 0.36, -90, {top: [0.075, 0.075, 0.085]}]
+          - [woman standing, -0.36, 1.10, 0.36, -90, {legs: [0.085, 0.12, 0.10], scarf: [0.33, 0.31, 0.27]}]
+          - [man standing, -3.14, 1.10, -0.28, 90, {top: [0.36, 0.37, 0.39]}]
       rear_rim: dish
       rear_track: 0.925
 
@@ -828,9 +867,7 @@ scooter: # size over the mirrors, but its width without them
       axle: 0.790
       rake: 26.5
       offset: 0.035
-      seat: [0.0, 0.775]
       bars: [0.355, 0.992, 0.275]
-      feet: [0.235, 0.292, 0.100]
       pipe: [-0.775, 0.392, 0.168]
       shield:
         [[0.935, 0.512, 0.452, 0.075, 0.000, 2.0], [0.900, 0.560, 0.444, 0.112, 0.004, 1.95], [0.850, 0.625, 0.436, 0.150, 0.010, 1.88],
@@ -913,3 +950,157 @@ scooter: # size over the mirrors, but its width without them
         stalk: [[0.378, 1.020, 0.165], [0.402, 1.110, 0.200], [0.392, 1.190, 0.268], [0.386, 1.225, 0.300]]
         mirror: [0.380, 1.240, 0.305]
       box: [-0.700, 0.900, 0.0, 0.40, 0.45, 0.32]
+
+figures: # the crowd figures of raw/props that the people are made from
+  assumption: measured on the figures, in shares of their height; `head` by eye, for their heads are larger than an adult's
+  value:
+    crowd-office:
+      head: [0.87, 0.018]
+      shoe: 0.066
+      hair: 0.85
+      pit: 0.692
+      side: [[0.40, 0.128], [0.576, 0.113], [0.610, 0.109], [0.645, 0.1035], [0.680, 0.098], [0.692, 0.0977], [0.8256, 0.0872]]
+      joints:
+        {hip: [-0.003, 0.523, 0.0494], knee: [-0.007, 0.291, 0.0628], ankle: [-0.032, 0.0523, 0.0802], shoulder: [-0.0174, 0.7994, 0.1047],
+         elbow: [-0.0436, 0.6453, 0.1494], wrist: [-0.003, 0.4884, 0.1785], neck: [-0.0174, 0.8314, 0.0]}
+    crowd-woman-casual:
+      head: [0.87, 0.012]
+      shoe: 0.060
+      hair: 0.62
+      pit: 0.744
+      side: [[0.431, 0.119], [0.469, 0.113], [0.506, 0.117], [0.544, 0.104], [0.581, 0.089], [0.619, 0.083], [0.656, 0.0737], [0.694, 0.0697], [0.731, 0.069], [0.815, 0.072]]
+      joints:
+        {hip: [-0.006, 0.5375, 0.0530], knee: [0.003, 0.2937, 0.0490], ankle: [-0.0225, 0.0563, 0.0456], shoulder: [-0.0125, 0.778, 0.0840],
+         elbow: [-0.0150, 0.6625, 0.1040], wrist: [0.0269, 0.500, 0.1400], neck: [-0.006, 0.825, 0.0]}
+    crowd-hijab:
+      head: [0.87, 0.012]
+      shoe: 0.060
+      hair: 2.0
+      scarf: 0.77
+      light: 9.0
+      pit: 0.713
+      side: [[0.394, 0.138], [0.431, 0.131], [0.469, 0.126], [0.506, 0.108], [0.544, 0.097], [0.581, 0.086], [0.619, 0.0765], [0.656, 0.074], [0.713, 0.0735], [0.79, 0.072]]
+      joints:
+        {hip: [0.0, 0.5375, 0.0530], knee: [0.003, 0.2937, 0.0490], ankle: [-0.0125, 0.0563, 0.0440], shoulder: [-0.010, 0.750, 0.0840],
+         elbow: [-0.0070, 0.640, 0.1090], wrist: [0.0120, 0.465, 0.1580], neck: [-0.015, 0.820, 0.0]}
+
+people: # who sits and stands inside; a driver's pose comes from the seat and the wheel
+  assumption: by eye; as tall as adults in Jakarta, colours as bright as cloth is in the shade
+  value:
+    man:
+      figure: crowd-office
+      high: 1.70
+      wear: &man {skin: [0.300, 0.141, 0.074], hand: [0.300, 0.141, 0.074], hair: [0.030, 0.019, 0.013], legs: [0.050, 0.050, 0.056], top: [0.4, 0.4, 0.4]}
+      triangles: {top: [300, 0, 0], legs: [110, 0, 0], skin: [300, 0, 0], hair: [110, 0, 0], hand: [84, 0, 0]}
+    woman:
+      figure: crowd-hijab
+      high: 1.58
+      wear: &woman {skin: [0.330, 0.165, 0.090], hand: [0.330, 0.165, 0.090], legs: [0.3, 0.3, 0.3], scarf: [0.4, 0.4, 0.4]}
+      triangles: {legs: [420, 0, 0], skin: [170, 0, 0], scarf: [240, 0, 0], hand: [84, 0, 0]}
+    man sitting:
+      figure: crowd-office
+      high: 1.68
+      wear: *man
+      triangles: &few {top: [54, 0, 0], legs: [22, 0, 0], skin: [40, 0, 0], hair: [20, 0, 0]}
+      pose: &sitting
+        {hip: [0.0, 0.0, 0.083], spine: [[0.555, -9, 0.05], [0.68, 8, 0.07], [0.77, 7, 0.05]], neck: 4, look: 12, ankle: [0.42, -0.45, 0.10],
+         knee: [0.5, 1.0, 0.15], wrist: [0.24, 0.11, 0.09], elbow: [-0.5, -0.7, 0.6]}
+    man standing:
+      figure: crowd-office
+      high: 1.70
+      wear: *man
+      triangles: *few
+      pose:
+        {hip: [-0.005, 0.889, 0.084], spine: [[0.555, 2, 0.05]], neck: 0, look: -10, ankle: [-0.054, 0.089, 0.136], knee: [1.0, 0.0, 0.1],
+         wrist: [[0.02, 0.84, 0.29], [0.23, 1.34, -0.27]], elbow: [[-1.0, 0.0, 0.3], [0.0, -1.0, -0.5]]}
+    woman sitting:
+      figure: crowd-hijab
+      high: 1.56
+      wear: *woman
+      triangles: &gown {legs: [64, 0, 0], skin: [22, 0, 0], scarf: [48, 0, 0]}
+      pose: *sitting
+    woman standing:
+      figure: crowd-hijab
+      high: 1.56
+      wear: *woman
+      triangles: *gown
+      pose:
+        {hip: [0.0, 0.839, 0.083], spine: [[0.555, 2, 0.05]], neck: 0, look: 8, ankle: [-0.02, 0.088, 0.069], knee: [1.0, 0.0, 0.1],
+         wrist: [[0.03, 0.73, 0.25], [0.22, 1.24, -0.26]], elbow: [[-1.0, 0.0, 0.3], [0.0, -1.0, -0.5]]}
+
+rider-man:
+  shape:
+    assumption: >-
+      by eye, after photos of people on scooters, on the seat, the grips and the footboard of `scooter`; the helmet 25 cm wide, 27 cm high and 34 cm
+      long, as an adult's full-face helmet is
+    value:
+      figure: crowd-office
+      high: 1.70
+      hold: &grips [[0.355, 0.992, 0.275], [-0.018, -0.002, 0.112], 0.0165]
+      pose:
+        {hip: [-0.065, 0.872, 0.085], spine: [[0.555, -1, 0.05], [0.62, 10, 0.06], [0.71, 9, 0.06], [0.78, 5, 0.05]], neck: 17, look: 6,
+         ankle: [[0.165, 0.377, 0.118], [0.185, 0.377, -0.112]], knee: [[1.0, 0.6, 0.32], [1.0, 0.6, -0.25]], wrist: [0.285, 1.035, 0.285],
+         elbow: [[-0.45, -0.7, 0.62], [-0.40, -0.75, -0.52]]}
+      jacket:
+        {neck: 0, cuff: 0.030, hem: 0.497, fine: 0.014, ribs: 0.60, wider: 0.05, sleeve: [0.058, 0.037], thick: 0.009, drape: 0.55, seed: 3, waist: 0.0065,
+         elbow: 0.0075, pit: 0.006, wrist: 0.004}
+      trousers: {top: 0.545, ankle: 0.066, fine: 0.014, thick: 0.003, wide: 0.006, seed: 21, knee: 0.008, lap: 0.007, stack: 0.005}
+      sole: 2.6
+      wear: &rider
+        {skin: [0.300, 0.141, 0.074], hand: [0.300, 0.141, 0.074], jacket: [1, 1, 1], zip: [0.22, 0.22, 0.22], trousers: [1, 1, 1], shoes: [0.035, 0.032, 0.030],
+         scarf: [0.36, 0.30, 0.26]}
+      triangles: {jacket: [1500, 330, 58], zip: [99, 0, 0], trousers: [1200, 230, 44], shoes: [230, 56, 10], skin: [120, 24, 4], hand: [210, 40, 4]}
+      ears: [-0.005, 1.548, 0.0]
+      helmet:
+        level: &smooth [{tol: 0.0004, longest: 0.05, grid: 0.03, shine: 0.004}, {tol: 0.0025, longest: 0.12, grid: 0.1}, {tol: 0.012, longest: 0.3, grid: 0.5}]
+        rim: &skull
+          [[0.166, -0.02], [0.158, 0.045], [0.125, 0.104], [0.062, 0.138], [-0.015, 0.146], [-0.090, 0.128], [-0.143, 0.080], [-0.166, 0.010], [-0.161, -0.060],
+           [-0.135, -0.125], [-0.07, -0.185], [0.02, -0.200], [0.10, -0.180], [0.146, -0.130], [0.163, -0.08]]
+        half: 0.125
+        edge: [[0.150, -0.121], [0.10, -0.127], [0.02, -0.126], [-0.06, -0.116], [-0.150, -0.100]]
+        band: 0.008
+        port: [[0.158, 0.052], [0.10, 0.054], [0.055, 0.050], [0.032, 0.030], [0.028, 0.0], [0.042, -0.030], [0.078, -0.047], [0.12, -0.053], [0.166, -0.054]]
+        port_edge: [[0.156, 0.060], [0.10, 0.062], [0.050, 0.058], [0.024, 0.034], [0.020, 0.0], [0.036, -0.036], [0.076, -0.055], [0.12, -0.061], [0.166, -0.062]]
+        visor: [[0.152, 0.072], [0.09, 0.074], [0.038, 0.066], [0.010, 0.040], [0.004, 0.004], [0.020, -0.034], [0.062, -0.060], [0.12, -0.069], [0.166, -0.070]]
+        off: 0.009
+        tint: [0.05, 0.052, 0.055]
+        pivot: [0.012, 0.006, 0.020]
+        vents: [[[0.170, -0.083], [0.135, -0.082], [0.128, -0.094], [0.170, -0.098]], [[0.080, 0.104], [0.035, 0.118], [0.032, 0.111], [0.077, 0.097]]]
+        stripes: [[0.16, [[-0.17, 0.030], [-0.09, 0.050], [-0.02, 0.080], [0.05, 0.112], [0.06, 0.104], [0.0, 0.050], [-0.05, 0.012], [-0.17, -0.020]]]]
+
+rider-woman: # her scarf goes into the collar of the jacket
+  shape:
+    assumption: by eye like the man's, the helmet open at the front
+    value:
+      figure: crowd-woman-casual
+      high: 1.58
+      bare: [0.83]
+      head: [crowd-hijab, 1.58]
+      foot: [crowd-office, 1.50]
+      tucked: [[0.785, 0.052], [0.83, 0.066], [0.855, 0.072], [0.88, 0.2]]
+      hold: *grips
+      pose:
+        {hip: [-0.045, 0.866, 0.085], spine: [[0.555, 0, 0.05], [0.62, 9, 0.06], [0.71, 8, 0.06], [0.78, 5, 0.05]], neck: 15, look: -4,
+         ankle: [[0.165, 0.377, 0.118], [0.185, 0.377, -0.112]], knee: [[1.0, 0.6, 0.32], [1.0, 0.6, -0.25]], wrist: [0.285, 1.035, 0.285],
+         elbow: [[-0.45, -0.7, 0.62], [-0.40, -0.75, -0.52]]}
+      jacket:
+        {neck: 0.832, cuff: 0.030, hem: 0.50, fine: 0.014, ribs: 0.62, wider: 0.05, sleeve: [0.052, 0.035], thick: 0.009, drape: 0.55, seed: 41, waist: 0.0065,
+         elbow: 0.0075, pit: 0.006, wrist: 0.004}
+      trousers: {top: 0.545, ankle: 0.062, fine: 0.014, thick: 0.003, wide: 0.006, seed: 57, knee: 0.008, lap: 0.007, stack: 0.005}
+      sole: 3.0
+      wear: *rider
+      triangles: {jacket: [1430, 310, 58], zip: [99, 0, 0], trousers: [1200, 220, 44], shoes: [230, 56, 10], skin: [120, 24, 4], hand: [210, 40, 4], scarf: [220, 44, 8]}
+      ears: [-0.005, 1.425, 0.0]
+      helmet:
+        level: *smooth
+        rim: *skull
+        half: 0.125
+        edge:
+          [[0.140, 0.080], [0.115, 0.080], [0.088, 0.062], [0.066, 0.020], [0.057, -0.030], [0.052, -0.080], [0.046, -0.108], [0.030, -0.120], [-0.02, -0.119],
+           [-0.08, -0.106], [-0.155, -0.088]]
+        band: 0.008
+        visor: [[0.140, 0.097], [0.09, 0.099], [0.045, 0.086], [0.014, 0.054], [0.006, 0.020], [0.022, -0.012], [0.062, -0.046], [0.11, -0.070], [0.163, -0.076]]
+        off: 0.011
+        tint: [0.12, 0.124, 0.13]
+        pivot: [0.016, 0.022, 0.021]
+        vents: [[[0.060, 0.118], [0.010, 0.128], [0.008, 0.121], [0.058, 0.111]]]

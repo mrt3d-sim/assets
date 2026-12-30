@@ -50,7 +50,7 @@ Platform ADR 0001 sends every prop to Tripo3D. The first two live props showed w
 | ratangga-head | Blender script (composite: scripted body + scripted nose) | nose confirmed scripted 2026-12-04; see "Ratangga nose: scripted (confirmed)" |
 | bench | Tripo3D | shape-heavy; proportions matter less than form |
 | platform-bench (2026-12-27) | Blender script | a slab on four legs is no shape for a generator, and its measures are read off a photo; see "Studio batch 2" |
-| vehicles (2026-12-29) | Blender script | the owner wants no generated model and no copy of one maker's car on the road; the viewer has to find wheels, glass and lamps by themselves, and each level is modelled anew instead of simplified |
+| vehicles (2026-12-29) | Blender script | the owner wants no generated model and no copy of one maker's car on the road; the viewer has to find wheels, glass and lamps by themselves, and each level is modelled anew instead of simplified. The people in and on them are the crowd figures, bent and dressed by script: no new model |
 
 psd-panel, ticket-gate and escalator replaced their Tripo3D configs (never run, 0 credits). None of them has a placeholder any more.
 

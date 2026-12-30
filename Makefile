@@ -109,7 +109,7 @@ scripted-props: $(WORK)/budget.json $(WORK)/props.params.json $(SCRIPTED_DIR)/ve
 	$(NODE) scripts/compose.ts $(SCRIPTED_DIR)
 
 # The vehicles take three minutes, so they have a rule of their own. The last of the three files stands in for the set.
-$(SCRIPTED_DIR)/vehicles.lod2.glb: $(WORK)/vehicles.params.json scripts/blender/vehicles.py scripts/blender/common.py
+$(SCRIPTED_DIR)/vehicles.lod2.glb: $(WORK)/vehicles.params.json $(addprefix scripts/blender/,vehicles.py people.py forms.py common.py) $(wildcard raw/props/crowd-*.glb)
 	mkdir -p $(SCRIPTED_DIR)
 	$(BLENDER) -b --factory-startup --python scripts/blender/vehicles.py -- $(WORK)/vehicles.params.json $(SCRIPTED_DIR)
 
