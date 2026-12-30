@@ -513,7 +513,7 @@ class Car:
                 y, slope, _, end = self.k["chin"]
                 w.lines += [self.level_line("f", y + d * slope, np.linspace(-0.02, end, 10)) for d in (-0.5, 0.0, 0.5)]
         if not self.far:
-            self.seam(w, self.bonnet()[1])
+            self.seam(w, self.bonnet()[1], flat=True)
         for f in k.get("fogs", []):
             if self.far and high(f) < 0.2:
                 continue
@@ -582,7 +582,7 @@ class Car:
         for y in k.get("rows", []) if self.fine else []:
             w.lines += w.free(self.level_line("r", y, np.linspace(-0.02, 0.64, 8)))
         for line in k["seams"] if not self.far else []:
-            self.seam(w, eased(self.mixed(line)))
+            self.seam(w, eased(self.mixed(line)), flat=True)
         if k.get("recess") and self.fine:
             self.dent(w, soften(self.both("r", k["recess"]), 0.03), 0.020)
         if k.get("handle") and not self.far:
@@ -614,7 +614,7 @@ class Car:
         k = self.k["top"]
         along = self.body.along
         if not self.far:
-            self.seam(l, self.bonnet()[0])
+            self.seam(l, self.bonnet()[0], flat=True)
         low, high, margin = k["windscreen"]
         if not self.far:
             cowl = self.across(k["bonnet"][0], low - 0.012, k["bonnet"][1] + 0.004)

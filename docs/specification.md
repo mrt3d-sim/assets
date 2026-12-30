@@ -399,7 +399,7 @@ copy of one maker's model. `tests/vehicles.test.ts` checks what this section say
 | part | what |
 |---|---|
 | 0 | body |
-| 1, 2, 3, 4 | wheel front left, front right, rear left, rear right; scooter: 1 front, 3 rear |
+| 1, 2, 3, 4 | wheel front left, front right, rear left, rear right; scooter: 1 front, 3 rear. On levels 1 and 2 of cars and bus the tread and the back lack what a wheel at rest hides, so there a viewer turns only the faces that look outwards |
 | 5 | only on some of a kind: roof lamp of a taxi (`sedan`), box behind the seat (`scooter`), the text KOTA (`bus`) |
 | 6 | only on the others: the text BLOK M (`bus`) |
 | 7 | what turns with the handlebar of the `scooter`: fork, mudguard, cowl, grips, mirrors |
