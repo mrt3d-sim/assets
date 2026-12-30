@@ -434,7 +434,7 @@ function assertDoorFeet(doc: Document, tol: number): void {
 // The field over the doorway that the viewer writes on: the foremost of the header, upright for one on the platform.
 function assertDoorSign(doc: Document, tol: number): void {
   const p = loadScriptedProps(root).props["psd-panel"] as unknown as { header_height: number; display: { width: number; height: number } };
-  const [, sy, sz] = budget.props["psd-panel"]?.size ?? [0, 0, 0];
+  const [sx, sy, sz] = budget.props["psd-panel"]?.size ?? [0, 0, 0];
   const { width, height } = p.display;
   const node = doc.getRoot().listNodes().find((n) => n.getName() === "psd-panel-sign")!;
   const prim = node.getMesh()!.listPrimitives()[0]!;
@@ -442,7 +442,8 @@ function assertDoorSign(doc: Document, tol: number): void {
   const uv = prim.getAttribute("TEXCOORD_0")!;
   const corners = nodeVerts(doc, "psd-panel-sign");
   assert.equal(corners.length, 4);
-  const front = boxOf(nodeVerts(doc, "psd-panel-header-strip").filter(([, y]) => y > sy - p.header_height)).max[2]!;
+  // The joints between two bays, at its ends, stand out farther.
+  const front = boxOf(nodeVerts(doc, "psd-panel-header-strip").filter(([x, y]) => y > sy - p.header_height && Math.abs(x) < sx / 2 - 0.05)).max[2]!;
   corners.forEach(([x, y, z], i) => {
     const [u, v] = uv.getElement(i, [0, 0]) as [number, number];
     const want = [(u - 0.5) * width, sy - p.header_height / 2 + (0.5 - v) * height, sz / 2 - 0.001];
