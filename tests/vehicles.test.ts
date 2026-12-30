@@ -107,6 +107,12 @@ test("vehicles: parts and finishes that the viewer moves and paints, paint witho
         if (q.finish === PAINT) assert.ok(Math.max(...q.rgb) - Math.min(...q.rgb) < 0.01, `${what}: paint ${q.rgb}`);
         if (q.part === DRIVER) assert.equal(q.finish, INSIDE, `${what}: the driver sits behind glass`);
       }
+      const plates = points.filter((q) => q.part === 0 && q.finish === MATT && q.rgb[1]! > 0.55).map((q) => q.p);
+      const ends = [0, 1].map((end) => plates.filter(([x]) => (end ? x! > 0 : x! < 0)));
+      for (const plate of ends) {
+        const [wide, high] = [2, 1].map((axis) => Math.max(...plate.map((p) => p[axis]!)) - Math.min(...plate.map((p) => p[axis]!)));
+        assert.ok(wide! > 0.2 && wide! < 0.5 && high! < 0.2, `${what}: only the plates are matt and so bright, ${wide} x ${high}`);
+      }
     }
   }
 });

@@ -38,7 +38,7 @@
 #                of a bumper, its last two points at the wheel arch
 #   front_end    `lip` the front edge of the bonnet from the middle outwards, over the grille and the lamps
 #   rear_end     `recess` round the plate, the `handle` of the boot lid and a rubber `pad`, each by two corners; `ledge` how far a dark bumper stands out
-#   top          `bonnet` [x of its rear edge, margin to the side], `windscreen`, `back` [x, x, margin to the side], `ditches` of the roof [x, x, margin]
+#   top          `bonnet` [x of its rear edge, margin to the side], `windscreen`, `back` [x, x, margin to the side]
 #   tail_parts   `spoiler` [how far it reaches back, how far down, half its width], `wiper` [z, y, z, y], `aerial` its x
 #   roof_lamp    [x, half its width, half its length, height]
 #   plates       [view, y, how far out, lean]
@@ -66,7 +66,8 @@
 #   box          [x, y, z, length, width, height]
 # People (scripts/blender/people.py): crowd figures of raw/props, `high` metres tall, their clothes measured on the standing figure in shares of its height
 #   figures      `head` [size, lift]; where `shoe`, `hair` and `scarf` begin; `light` tells the shirt from the darker trousers; `pit` the armpit, `side` [y, z]
-#                the line between arm and body; `joints` of the right half
+#                the line between arm and body; `joints` of the right half; `face` [height, from, to beside the middle, how high] of the bands that are its
+#                eyes and brows (`marks`) and its mouth (`lips`)
 #   pose         `hip` the right hip joint; `spine` [height, degrees forward, half the length of the bend] from below; `neck` degrees back, `look` degrees to
 #                the right; places of `ankle` and `wrist` and which way `knee` and `elbow` point, for both sides alike or [right, left]
 #   hold         middle of the right grip, its direction outwards, its radius
@@ -187,7 +188,7 @@ van: # family van, three rows of seats
             - [[r, 0.60, 0.925], [s, -1.99, 0.928], [s, -1.97, 0.946], [r, 0.60, 0.943]]
           clear: [[r, 0.545, 0.945], [r, 0.625, 0.955], [r, 0.62, 0.985], [r, 0.545, 0.972]]
           amber: [[s, -1.985, 0.955], [s, -1.90, 0.960], [s, -1.87, 0.998], [s, -1.975, 0.995]]
-      top: {bonnet: [1.140, 0.045], windscreen: [1.075, 0.36, 0.042], ditches: [[0.28, -1.92, 0.045]], seams: [[[-1.86, -0.02], [-1.86, 0.528], [-2.10, 0.518]]]}
+      top: {bonnet: [1.140, 0.045], windscreen: [1.075, 0.36, 0.042], seams: [[[-1.86, -0.02], [-1.86, 0.528], [-2.10, 0.518]]]}
       wipers: [[0.10, 0.04, 0.62], [-0.48, -0.60, -0.06]]
       tail_parts: {spoiler: [0.085, -0.004, 0.52], wiper: [0.0, 1.145, 0.33, 1.185], aerial: -1.70}
       plates: [[f, 0.545, 0.012, 0.0], [r, 0.785, 0.004, 0.09]]
@@ -310,7 +311,7 @@ hatch: # small hatchback
             - [[r, 0.505, 0.800], [r, 0.62, 0.780], [s, -1.67, 0.810], [s, -1.655, 0.830], [r, 0.62, 0.800], [r, 0.515, 0.820]]
           clear: [[r, 0.545, 0.845], [r, 0.645, 0.850], [r, 0.650, 0.888], [r, 0.560, 0.885]]
           amber: [[s, -1.665, 0.860], [s, -1.57, 0.880], [s, -1.56, 0.915], [s, -1.655, 0.905]]
-      top: {bonnet: [0.970, 0.045], windscreen: [0.905, 0.235, 0.040], ditches: [[0.14, -1.45, 0.045]], seams: [[[-1.397, -0.02], [-1.397, 0.562], [-1.60, 0.559]]]}
+      top: {bonnet: [0.970, 0.045], windscreen: [0.905, 0.235, 0.040], seams: [[[-1.397, -0.02], [-1.397, 0.562], [-1.60, 0.559]]]}
       wipers: [[0.10, 0.04, 0.60], [-0.46, -0.57, -0.06]]
       tail_parts: {spoiler: [0.075, -0.012, 0.47], wiper: [0.0, 1.030, 0.30, 1.075]}
       plates: [[f, 0.425, 0.012, 0.0], [r, 0.784, 0.004, 0.17]]
@@ -437,7 +438,7 @@ suv:
             - [[r, 0.67, 0.985], [s, -2.01, 1.000], [s, -2.00, 1.018], [r, 0.665, 1.005]]
           clear: [[r, 0.585, 1.012], [r, 0.665, 1.018], [r, 0.665, 1.048], [r, 0.585, 1.036]]
           amber: [[s, -2.02, 1.028], [s, -1.93, 1.036], [s, -1.91, 1.066], [s, -2.01, 1.062]]
-      top: {bonnet: [1.170, 0.050], windscreen: [1.105, 0.335, 0.044], ditches: [], seams: [[[-1.821, -0.02], [-1.821, 0.570], [-2.10, 0.565]]]}
+      top: {bonnet: [1.170, 0.050], windscreen: [1.105, 0.335, 0.044], seams: [[[-1.821, -0.02], [-1.821, 0.570], [-2.10, 0.565]]]}
       rails: [0.02, -1.62]
       wipers: [[0.10, 0.04, 0.66], [-0.50, -0.63, -0.06]]
       tail_parts: {spoiler: [0.095, -0.010, 0.54], wiper: [0.0, 1.215, 0.34, 1.260], aerial: -1.62}
@@ -560,7 +561,6 @@ sedan: # the taxi
         bonnet: [1.095, 0.045]
         windscreen: [1.030, 0.290, 0.040]
         back: [-1.665, -1.045, 0.045]
-        ditches: [[0.20, -0.95, 0.055]]
         rows: [0.025, 0.060, 0.110]
         seams: [[[-1.755, -0.02], [-1.755, 0.590], [-2.30, 0.620]]]
       wipers: [[0.10, 0.04, 0.62], [-0.48, -0.60, -0.06]]
@@ -683,7 +683,7 @@ delivery: # small panel van, two seats
             - [[r, 0.738, 0.985], [s, -1.900, 0.985], [s, -1.900, 1.100], [r, 0.735, 1.100]]
           clear: [[r, 0.742, 0.815], [s, -1.900, 0.815], [s, -1.900, 0.905], [r, 0.740, 0.905]]
           amber: [[r, 0.740, 0.917], [s, -1.900, 0.917], [s, -1.900, 0.970], [r, 0.738, 0.970]]
-      top: {bonnet: [1.745, 0.045], windscreen: [1.690, 1.125, 0.045], ditches: [[0.98, -1.88, 0.045]]}
+      top: {bonnet: [1.745, 0.045], windscreen: [1.690, 1.125, 0.045]}
       wipers: [[0.10, 0.04, 0.62], [-0.50, -0.60, -0.06]]
       tail_parts: {wiper: [0.0, 1.095, 0.34, 1.140]}
       plates: [[f, 0.538, 0.012, 0.0], [r, 0.720, 0.004, 0.0]]
@@ -1001,6 +1001,7 @@ figures: # the crowd figures of raw/props that the people are made from
       joints:
         {hip: [-0.003, 0.523, 0.0494], knee: [-0.007, 0.291, 0.0628], ankle: [-0.032, 0.0523, 0.0802], shoulder: [-0.0174, 0.7994, 0.1047],
          elbow: [-0.0436, 0.6453, 0.1494], wrist: [-0.003, 0.4884, 0.1785], neck: [-0.0174, 0.8314, 0.0]}
+      face: {marks: [[0.921, 0.0095, 0.0265, 0.0065], [0.9335, 0.0080, 0.0295, 0.0045]], lips: [[0.8855, 0, 0.0150, 0.0050]]}
     crowd-woman-casual:
       head: [0.87, 0.012]
       shoe: 0.060
@@ -1021,6 +1022,7 @@ figures: # the crowd figures of raw/props that the people are made from
       joints:
         {hip: [0.0, 0.5375, 0.0530], knee: [0.003, 0.2937, 0.0490], ankle: [-0.0125, 0.0563, 0.0440], shoulder: [-0.010, 0.750, 0.0840],
          elbow: [-0.0070, 0.640, 0.1090], wrist: [0.0120, 0.465, 0.1580], neck: [-0.015, 0.820, 0.0]}
+      face: {marks: [[0.9000, 0.0095, 0.0265, 0.0065], [0.9120, 0.0080, 0.0285, 0.0035]], lips: [[0.8580, 0, 0.0145, 0.0050]]}
 
 people: # who sits and stands inside; a driver's pose comes from the seat and the wheel
   assumption: by eye; as tall as adults in Jakarta, colours as bright as cloth is in the shade
@@ -1028,14 +1030,14 @@ people: # who sits and stands inside; a driver's pose comes from the seat and th
     man:
       figure: crowd-office
       high: 1.70
-      wear: &man {skin: [0.300, 0.141, 0.074], hand: [0.300, 0.141, 0.074], hair: [0.030, 0.019, 0.013], legs: [0.050, 0.050, 0.056], top: [0.4, 0.4, 0.4]}
-      triangles: {top: [300, 50, 0], legs: [110, 0, 0], skin: [300, 0, 0], hair: [110, 0, 0], hand: [84, 10, 0]}
+      wear: &man {marks: [0.030, 0.019, 0.013], lips: [0.170, 0.062, 0.042], skin: [0.300, 0.141, 0.074], hand: [0.300, 0.141, 0.074], hair: [0.030, 0.019, 0.013], legs: [0.050, 0.050, 0.056], top: [0.4, 0.4, 0.4]}
+      triangles: {top: [300, 50, 0], legs: [110, 0, 0], skin: [300, 0, 0], hair: [110, 0, 0], hand: [84, 10, 0], marks: [16, 0, 0], lips: [4, 0, 0]}
       bust: [0.840, 0.868, 0.898, 0.950, 0.978]
     woman:
       figure: crowd-hijab
       high: 1.58
-      wear: &woman {skin: [0.330, 0.165, 0.090], hand: [0.330, 0.165, 0.090], legs: [0.3, 0.3, 0.3], scarf: [0.4, 0.4, 0.4]}
-      triangles: {legs: [420, 50, 0], skin: [170, 0, 0], scarf: [240, 0, 0], hand: [84, 10, 0]}
+      wear: &woman {marks: [0.030, 0.019, 0.013], lips: [0.200, 0.060, 0.046], skin: [0.330, 0.165, 0.090], hand: [0.330, 0.165, 0.090], legs: [0.3, 0.3, 0.3], scarf: [0.4, 0.4, 0.4]}
+      triangles: {legs: [420, 50, 0], skin: [170, 0, 0], scarf: [240, 0, 0], hand: [84, 10, 0], marks: [16, 0, 0], lips: [4, 0, 0]}
       bust: [0.790, 0.835, 0.862, 0.905, 0.955, 0.978]
     man sitting:
       figure: crowd-office

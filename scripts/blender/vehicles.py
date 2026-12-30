@@ -630,11 +630,8 @@ class Car:
             a, n = self.edge_arc[-1] - back, 6 if self.fine else 3
             l.lines.append(np.c_[np.full(n, a), np.linspace(0, self.lid_edge(a) - 0.03, n)])
         if self.fine:
-            for x0, x1, m in k.get("ditches", []):
-                a = np.linspace(along(x0), along(x1), 40)
-                l.gap(np.c_[a, self.lid_edge(a) - m], 0.016)
             for line in k.get("seams", []):
-                l.gap(rounded([(along(x), z) for x, z in line], 0.05, closed=False))
+                self.seam(l, rounded([(along(x), z) for x, z in line], 0.05, closed=False), flat=True)  # seen so flat a gap breaks into dashes
 
     # the whole car ----------------------------------------------------
 
@@ -1602,7 +1599,7 @@ class Scooter:
         self.mesh.solid(pos, seen(pos, tri, way) if way and self.far else tri, rgb, finish, part, side, crease)
 
     def shell(self, at, outline, way, build, part=BODY, finish=PAINT, rgb=WHITE, thick=0.004, inner=True, even=False):
-        """Both halves of a shell of the chart polygon `outline`; `build` cuts its areas and, where the mesh is to be `even`, draws its rows. Its edges are thick, its inside dark."""
+        """Both halves of a shell of the chart polygon `outline`; `build` cuts its areas and, where the mesh is to be `even`, draws its rows. Its edges are thick and of its colour: a dark one as wide as a pixel breaks into dots. Its inside is dark."""
         q = np.asarray(outline, float)
         patch = Patch(at, q.mean(0, keepdims=True), way)
         g = self.level.grid
@@ -1621,7 +1618,7 @@ class Scooter:
                         continue
                     n = patch.normal(None, np.array([qi, qj]))
                     f = np.array([pi, pi - n[0] * thick, pj - n[1] * thick, pj])
-                    self.mesh.solid(f, facing(f, np.array([(0, 1, 2), (0, 2, 3)]), np.cross(pj - pi, n[0])), BLACK if inner else rgb, MATT if inner else finish, part, side)
+                    self.mesh.solid(f, facing(f, np.array([(0, 1, 2), (0, 2, 3)]), np.cross(pj - pi, n[0])), rgb, finish, part, side)
             if inner and not self.far:
                 b = Sheet(at, patch.normal, q[:1], replace(self.level, tol=self.level.tol * 2.5, shine=0.0), MATT, BLACK, thick)
                 b.areas = [Area(b.loop(q), MATT, BLACK, thick)]

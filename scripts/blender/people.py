@@ -677,6 +677,19 @@ def zipper(fig, v, p, tri):
     return pos, facing(pos, tri, np.array([1.0, 0.2, 0]))
 
 
+def features(fig: Figure, pose: Pose, bands):
+    """Eyes, brows or lips: bands that lie on the skin. From some metres a face without them is that of a dummy."""
+    tree, parts = BVHTree.FromPolygons(fig.p.tolist(), fig.tri.tolist()), []
+    for y, a, b, high in np.array(bands) * fig.high:
+        for side in (1, -1) if a else (1,):
+            rows = [[np.array(tree.ray_cast(Vector((0.5, y + d, z * side)), Vector((-1, 0, 0)))[0]) + [0.003, 0, 0] for z in np.linspace(a or -b, b, 3)] for d in (high / 2, -high / 2)]
+            parts.append(strip(rows, closed=False))
+    p = np.vstack([q for q, _ in parts])
+    tri = np.vstack([t + n * len(parts[0][0]) for n, (_, t) in enumerate(parts)])
+    p = pose(np.c_[p, np.zeros(len(p))])
+    return p, facing(p, tri, np.array([1.0, 0, 0]))
+
+
 class Cast:
     """Everybody on and in the vehicles. The clothes of one are made once, as fine as folds need, and reduced for each level."""
 
@@ -724,6 +737,10 @@ class Cast:
             p = Pose(foot, k["pose"])(v)
             n, bright = folds(p, tri)
             out["shoes"] = p, n, np.where(v[:, 1:2] < 0.013 * foot.high, k["sole"], bright), tri
+        for name in ("marks", "lips"):
+            if name in k["triangles"]:
+                p, tri = features(head, above, self.k[k.get("head", [k["figure"]])[0]]["face"][name])
+                out[name] = p, normals(p, tri), np.ones((len(p), 1)), tri
         for side in (1, -1) if "hold" in k else ():
             grip, axis, r = k["hold"]
             m = np.array([1, 1, side])

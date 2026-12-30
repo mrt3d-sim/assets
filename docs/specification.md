@@ -366,7 +366,7 @@ copy of one maker's model. `tests/vehicles.test.ts` checks what this section say
 
 | finish | what | colour in the file |
 |---|---|---|
-| 0 | matt: rubber, plastic, plates; of a rider the skin, the shoes, the scarf | its own |
+| 0 | matt: rubber, plastic, plates; of a rider the skin, the shoes, the scarf | its own; the plates are blank, and nothing else of part 0 is brighter than 0.55: so a viewer can give them the colour of their kind |
 | 1 | paint | white, darker where the shape shuts off the sky; the viewer gives the colour |
 | 2 | glass, single faces that look outwards | how clear it is: 1 the cover of a lamp, 0.95 the windscreen and the windows beside the driver, 0.5 those behind, 0.05 to 0.12 the visor of a helmet, 0.01 closed dark glass: every pane of level 2, the band round the windows of the bus and the dark field at its rear, the visor of the scooter |
 | 3 | bright metal | its own |
