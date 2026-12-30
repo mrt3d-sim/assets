@@ -15,7 +15,7 @@
     "mode": "none",
     "error": null,
     "target": 14000,
-    "reached": 13860
+    "reached": 13932
   },
   "props/ratangga-head.lod1.glb": {
     "mode": "none",
@@ -33,7 +33,7 @@
     "mode": "none",
     "error": null,
     "target": 11000,
-    "reached": 10982
+    "reached": 10950
   },
   "props/ratangga-middle.lod1.glb": {
     "mode": "none",
@@ -87,7 +87,7 @@
     "mode": "none",
     "error": null,
     "target": 4000,
-    "reached": 3704
+    "reached": 3872
   },
   "props/lift.lod1.glb": {
     "mode": "none",
@@ -105,7 +105,7 @@
     "mode": "none",
     "error": null,
     "target": 4000,
-    "reached": 2704
+    "reached": 2854
   },
   "props/lift-street.lod1.glb": {
     "mode": "none",
@@ -159,7 +159,7 @@
     "mode": "none",
     "error": null,
     "target": 1500,
-    "reached": 1148
+    "reached": 1196
   },
   "props/psd-panel.lod1.glb": {
     "mode": "none",

@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 13163677,
+  "payloadBytes": 13196309,
   "assets": [
     {
       "id": "shell",
@@ -852,20 +852,20 @@
         {
           "level": 0,
           "path": "props/lift.lod0.glb",
-          "bytes": 33684,
-          "triangles": 3704,
+          "bytes": 34972,
+          "triangles": 3872,
           "simplifier": {
             "mode": "none",
             "error": null,
             "target": 4000,
-            "reached": 3704
+            "reached": 3872
           }
         },
         {
           "level": 1,
           "path": "props/lift.lod1.glb",
-          "bytes": 10144,
-          "triangles": 232,
+          "bytes": 10660,
+          "triangles": 244,
           "simplifier": {
             "mode": "none",
             "error": null,
@@ -876,8 +876,8 @@
         {
           "level": 2,
           "path": "props/lift.lod2.glb",
-          "bytes": 8908,
-          "triangles": 148,
+          "bytes": 9332,
+          "triangles": 156,
           "simplifier": {
             "mode": "none",
             "error": null,
@@ -902,20 +902,20 @@
         {
           "level": 0,
           "path": "props/lift-street.lod0.glb",
-          "bytes": 28944,
-          "triangles": 2704,
+          "bytes": 30080,
+          "triangles": 2854,
           "simplifier": {
             "mode": "none",
             "error": null,
             "target": 4000,
-            "reached": 2704
+            "reached": 2854
           }
         },
         {
           "level": 1,
           "path": "props/lift-street.lod1.glb",
-          "bytes": 9792,
-          "triangles": 200,
+          "bytes": 10284,
+          "triangles": 212,
           "simplifier": {
             "mode": "none",
             "error": null,
@@ -926,8 +926,8 @@
         {
           "level": 2,
           "path": "props/lift-street.lod2.glb",
-          "bytes": 8764,
-          "triangles": 138,
+          "bytes": 9304,
+          "triangles": 146,
           "simplifier": {
             "mode": "none",
             "error": null,
@@ -1065,20 +1065,20 @@
         {
           "level": 0,
           "path": "props/psd-panel.lod0.glb",
-          "bytes": 18852,
-          "triangles": 1148,
+          "bytes": 22296,
+          "triangles": 1196,
           "simplifier": {
             "mode": "none",
             "error": null,
             "target": 1500,
-            "reached": 1148
+            "reached": 1196
           }
         },
         {
           "level": 1,
           "path": "props/psd-panel.lod1.glb",
-          "bytes": 12008,
-          "triangles": 226,
+          "bytes": 16704,
+          "triangles": 274,
           "simplifier": {
             "mode": "none",
             "error": null,
@@ -1089,8 +1089,8 @@
         {
           "level": 2,
           "path": "props/psd-panel.lod2.glb",
-          "bytes": 10308,
-          "triangles": 146,
+          "bytes": 16192,
+          "triangles": 210,
           "simplifier": {
             "mode": "none",
             "error": null,
@@ -1115,20 +1115,20 @@
         {
           "level": 0,
           "path": "props/ratangga-head.lod0.glb",
-          "bytes": 137640,
-          "triangles": 13860,
+          "bytes": 141604,
+          "triangles": 13932,
           "simplifier": {
             "mode": "none",
             "error": null,
             "target": 14000,
-            "reached": 13860
+            "reached": 13932
           }
         },
         {
           "level": 1,
           "path": "props/ratangga-head.lod1.glb",
-          "bytes": 95460,
-          "triangles": 7506,
+          "bytes": 98736,
+          "triangles": 7520,
           "simplifier": {
             "mode": "none",
             "error": null,
@@ -1139,8 +1139,8 @@
         {
           "level": 2,
           "path": "props/ratangga-head.lod2.glb",
-          "bytes": 80796,
-          "triangles": 4728,
+          "bytes": 83916,
+          "triangles": 4950,
           "simplifier": {
             "mode": "none",
             "error": null,
@@ -1195,20 +1195,20 @@
         {
           "level": 0,
           "path": "props/ratangga-middle.lod0.glb",
-          "bytes": 107984,
-          "triangles": 10982,
+          "bytes": 109620,
+          "triangles": 10950,
           "simplifier": {
             "mode": "none",
             "error": null,
             "target": 11000,
-            "reached": 10982
+            "reached": 10950
           }
         },
         {
           "level": 1,
           "path": "props/ratangga-middle.lod1.glb",
-          "bytes": 75116,
-          "triangles": 6154,
+          "bytes": 76168,
+          "triangles": 6106,
           "simplifier": {
             "mode": "none",
             "error": null,
@@ -1219,8 +1219,8 @@
         {
           "level": 2,
           "path": "props/ratangga-middle.lod2.glb",
-          "bytes": 65636,
-          "triangles": 4154,
+          "bytes": 66800,
+          "triangles": 4354,
           "simplifier": {
             "mode": "none",
             "error": null,
