@@ -359,8 +359,9 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   (`mat.psd-sill`, a second primitive of the frame; its front keeps the steel of the posts), nothing but black rubber lies at the foot of
   a leaf or a pane, and no pane has an underside. Leaves and fixed glass are steel frames with a kick plate, the glass set in behind black
   rubber and printed black along its edge; the leaves have a lock, a grip and rubber where they meet, the header has joints and a slot under it, and between the posts of two bays runs a dark
-  joint. What is dark in header, posts and jambs is part of `psd-panel-header-strip`; round the panes and on the leaves it is COLOR_0 on `mat.stainless`, so the bay keeps its 8
-  primitives (the viewer draws it 48 times). Proportions by eye from photos on Wikimedia Commons: `File:Jakarta_MRT_Setiabudi_Station_Platform.jpg`,
+  joint. What is dark in header, posts and jambs is part of `psd-panel-header-strip`; round the panes and on the leaves it is COLOR_0 on `mat.stainless`. The front of the
+  header and the sides of the posts behind the fixed glass are light grey paint (`mat.stair-stone`), over each doorway a small green lamp is lit (`mat.gate-lamp`), and on the
+  glass of each leaf an arrow on a dark plate shows the platform which way it slides. That makes 10 primitives on every level. LOD2 has no black edge round a pane, because from afar it flickers; the steel round the pane is darker instead. Proportions by eye from photos on Wikimedia Commons: `File:Jakarta_MRT_Setiabudi_Station_Platform.jpg`,
   `File:Jakarta_MRT_Bendungan_Hilir_Station_Platform.jpg`, `File:KLIA_ERL_Station_PSD_(211128)_01.jpg`, `File:Platform_level_Bang_Phai_Station.jpg` and
   `File:Mockup_of_platform_screen_doors_inside_Metro_Academy_during_Metro_Trains_Open_Day_April_2023,_Kensington.jpg`.
 - Scripted props never use Permissive simplification (`config/optimize.yaml` `scriptedPermissiveLods: []`), and

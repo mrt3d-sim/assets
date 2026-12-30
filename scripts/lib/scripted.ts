@@ -97,7 +97,7 @@ function signFrame(p: Params, [sx, sy, sz]: Size): string[] {
 // One PSD door bay: width = shell psd.door_pitch, height = shell psd.height (the shell's header beam sits above).
 function psdPanel(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
   const keys = ["post_width", "sill_height", "sill_roughness", "sill_tone", "header_height", "header_strip_height", "header_strip_depth", "door_opening", "jamb_width", "leaf_stile", "leaf_depth", "leaf_offset", "glass_thickness", "kick_plate", "edge", "seal", "printed", "leaf_rubber"];
-  const e = basics(p, keys, [], ["material_frame", "material_glass", "material_header_strip"]);
+  const e = basics(p, keys, [], ["material_frame", "material_glass", "material_header", "material_header_strip"]);
   if (!near(sx, shell.psd.door_pitch)) e.push(`budget width ${sx} must equal params/shell.yaml psd.door_pitch ${shell.psd.door_pitch}`);
   if (!near(sy, shell.psd.height)) e.push(`budget height ${sy} must equal params/shell.yaml psd.height ${shell.psd.height}`);
   if (keys.some((k) => !(num(p, k) > 0))) e.push(`${keys.join(", ")} must be > 0`);
@@ -110,6 +110,9 @@ function psdPanel(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
   if (!(Math.min(num(p, "door_opening") / 2 - num(p, "leaf_rubber"), fixedW) > 2 * border)) e.push("a door leaf (door_opening / 2) and the fixed glass must be wider than 2 x (leaf_stile + printed)");
   if (!(num(p, "seal") < num(p, "printed"))) e.push("seal must be < printed (the black edge of the glass, rubber and all)");
   if (!(2 * num(p, "edge") < Math.min(num(p, "leaf_depth"), num(p, "jamb_width")))) e.push(`edge ${num(p, "edge")} must leave flat faces on leaves and jambs`);
+  const sign = (p.sign ?? {}) as Params;
+  if (!(num(sign, "from") > 0 && 2 * num(p, "leaf_stile") + num(sign, "from") + num(sign, "width") < num(p, "door_opening") / 2 && num(p, "kick_plate") < num(sign, "middle") - num(sign, "height") && num(sign, "middle") + num(sign, "height") < leafH)) e.push("sign must lie on the glass of a door leaf");
+  e.push(...lampErrors((p.lamp ?? {}) as Params));
   const joints = p.header_joints;
   if (!(Array.isArray(joints) && joints.every((x) => typeof x === "number" && Math.abs(x) < sx / 2 - num(p, "post_width")))) e.push("header_joints must be places between the posts");
   if (!(num(p, "header_strip_height") < num(p, "header_height"))) e.push("header_strip_height must be < header_height");

@@ -172,6 +172,8 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
     [set("psd-panel", "seal", 0.03), /psd-panel: seal must be < printed/],
     [set("psd-panel", "edge", 0.02), /psd-panel: edge 0\.02 must leave flat faces on leaves and jambs/],
     [set("psd-panel", "header_joints", [2.45]), /psd-panel: header_joints must be places between the posts/],
+    [setIn("sign", { from: 0.9 }, "psd-panel"), /psd-panel: sign must lie on the glass of a door leaf/],
+    [setIn("lamp", { colour: "green" }, "psd-panel"), /psd-panel: lamp needs a colour #RRGGBB/],
     [() => {}, /psd-panel: budget width 5 must equal params\/shell\.yaml psd\.door_pitch 4\.5/, (s) => ((s.psd?.door_pitch as Record<string, unknown>).value = 4.5)],
     [() => {}, /psd-panel: budget height 2\.4 must equal params\/shell\.yaml psd\.height 2\.6/, (s) => ((s.psd?.height as Record<string, unknown>).value = 2.6)],
     [(d) => delete d.props["ticket-gate"]?.front, /ticket-gate: front missing/],
@@ -672,7 +674,7 @@ const CHILDREN: Record<string, string[]> = {
 const CAR = ["interior.display", "interior.floor", "interior.light", "interior.lining", "interior.screen_glass", "interior.seat", "interior.window", "livery.door-leaf", "livery.glass", "livery.skirt", "livery.stripe", "livery.window_band", "mat.sign-panel", "mat.stainless", "mat.train-body"];
 const MATERIALS: Record<string, string[]> = {
   "sign-frame": ["mat.sign-panel"],
-  "psd-panel": ["mat.psd-glass", "mat.psd-sill", "mat.sign-panel", "mat.stainless"],
+  "psd-panel": ["mat.gate-lamp", "mat.psd-glass", "mat.psd-sill", "mat.sign-panel", "mat.stainless", "mat.stair-stone"],
   "ticket-gate": ["mat.gate-lamp", "mat.psd-glass", "mat.queue-line", "mat.sign-panel", "mat.stainless"],
   "ticket-gate-wide": ["mat.gate-lamp", "mat.psd-glass", "mat.queue-line", "mat.sign-panel", "mat.stainless"],
   lift: ["mat.gate-lamp", "mat.psd-glass", "mat.stainless", "mat.wall-panel"],

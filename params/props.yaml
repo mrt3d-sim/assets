@@ -494,6 +494,9 @@ props:
     material_glass:
       value: mat.psd-glass
       source: https://commons.wikimedia.org/wiki/File:Inside_Jakarta_MRT_Station_Bundaran_HI.jpg
+    material_header:
+      value: mat.stair-stone
+      assumption: "light grey matt paint of the header round its dark band (photo: File:Jakarta_MRT_Setiabudi_Station_Platform.jpg); reuses the DESIGN stone token, the white of the walls is a glaring strip there"
     material_header_strip:
       value: mat.sign-panel
       assumption: "dark display band along the PSD header (door number / status); reuses the DESIGN dark sign token"
@@ -568,6 +571,12 @@ props:
       value: 0.012
       unit: m
       assumption: "rubber along the edge where the two leaves meet, half of it on each"
+    lamp:
+      value: { colour: "#2FCB6A", strength: 1.6 }
+      assumption: "small lit lamp in the header over each doorway, as other systems have: the green lamp of the gates, `mat.gate-lamp`"
+    sign:
+      value: { from: 0.04, width: 0.15, height: 0.09, middle: 1.45 }
+      assumption: "light arrow on a dark plate on the glass of each leaf that says which way it slides, as on other systems' doors: from the steel beside the closing edge on, over the platform"
     header_joints:
       value: [-1.2, 1.2]
       unit: m

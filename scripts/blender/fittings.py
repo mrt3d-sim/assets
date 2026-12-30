@@ -296,8 +296,8 @@ def two_tone(token: str) -> bpy.types.Material:
 
 
 def glazed(x0: float, x1: float, y0: float, y1: float, p: Params, level: int, steel: str, dark: str, leaf: bool = False) -> tuple[Solid, Solid]:
-    """A pane in a steel frame with a kick plate at its foot, alike on both faces but for the lock: rubber round the glass, and the glass printed black along
-    it. Returns the frame and the glass; the glass has no edges, they would show as white lines."""
+    """A pane in a steel frame with a kick plate at its foot, alike on both faces but for the lock and the sign: rubber round the glass, and the glass printed
+    black along it. Returns the frame and the glass; the glass has no edges, they would show as white lines."""
     s, foot, d, g = p["leaf_stile"], p["kick_plate"], p["leaf_depth"] / 2, p["glass_thickness"] / 2
     half, pane_, frame, glass = Solid(), Solid(), Solid(), Solid()
     face = flat((0.0, 0.0, d), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0))
@@ -326,6 +326,16 @@ def glazed(x0: float, x1: float, y0: float, y1: float, p: Params, level: int, st
         if leaf:
             for x in (x0, x1 - p["leaf_rubber"]):
                 plate.paint(rect(x, x + p["leaf_rubber"], y0, y1), dark)
+    else:
+        # No black edge along the pane, which flickers from afar: there the steel round it is as dark as the two together.
+        plate.paint(rect(x0, x1, y0 + foot, y1), "stile")
+    if leaf:
+        # On the glass, for those on the platform: which way the leaf slides.
+        q = p["sign"]
+        u, v = x0 + s + q["from"] + q["width"] / 2, q["middle"]
+        sign = Drawing(places(rounded(rect(u - q["width"] / 2, u + q["width"] / 2, v - q["height"] / 2, v + q["height"] / 2), 0.012, 2 - min(level, 1))), dark)
+        sign.paint([(u + y, v - x) for x, y in ARROW], steel)
+        sign.lay(face, frame, d - g - 0.001)
     plate.hole(opening)
     plate.lay(face, half)
     for turn in (None, mirror_z):
@@ -339,6 +349,7 @@ def psd_panel(prop_id: str, size: Size, p: Params, level: int = 0) -> None:
     set into its front, fixed side glass behind the bay centre plane and two closed sliding leaves in front
     of it. Each leaf is its own node with extras slideAxis / slideDistance (open = translate by it); the
     jambs stop behind the leaf plane, so a leaf slides over the jamb and the fixed glass without touching.
+    The front of the header is painted light and matt: bright steel there mirrored the lamps of the platform as a white glare.
     Nothing light lies at the foot of a leaf or a pane: it shows through the glass as a white line. What is dark in header,
     posts and jambs is one mesh with the header strip; round the panes and on the leaves it is a colour of the steel."""
     sx, sy, sz = size
@@ -347,20 +358,20 @@ def psd_panel(prop_id: str, size: Size, p: Params, level: int = 0) -> None:
     half_door = p["door_opening"] / 2
     jamb_out = half_door + p["jamb_width"]
     inner = hx - p["post_width"]
-    steel, dark, clear = p["material_frame"], p["material_header_strip"], p["material_glass"]
+    steel, light, dark, clear = p["material_frame"], p["material_header"], p["material_header_strip"], p["material_glass"]
     fine, r = level == 0, p["edge"] if level == 0 else 0.0
-    mats = {steel: two_tone(steel) if level < 2 else make_material(steel), "mat.psd-sill": make_material(steel, "mat.psd-sill"), dark: make_material(dark), "glass": make_material(clear)}
+    mats = {steel: two_tone(steel), "mat.psd-sill": make_material(steel, "mat.psd-sill"), light: make_material(light), LAMP: lamp_material(LAMP, **p["lamp"]), dark: make_material(dark), "glass": make_material(clear)}
     worn = compat.principled_bsdf(mats["mat.psd-sill"]).inputs
     worn["Roughness"].default_value = p["sill_roughness"]
     worn["Base Color"].default_value = (*(p["sill_tone"] * c for c in worn["Base Color"].default_value[:3]), 1.0)
     root = link(bpy.data.objects.new(prop_id, None))
     out, panes = Solid(), Solid()
-    tones = {DARK: (0.03, 0.03, 0.03)} if level < 2 else None
+    tones = {DARK: (0.03, 0.03, 0.03), "stile": (0.6, 0.6, 0.6)}
 
     leaf_back = p["leaf_offset"] - p["leaf_depth"] / 2
     # Post and jamb are sharp at their back, which one sees along the opening: a round edge there shows as a row of white dashes. Towards
-    # the next bay the round edges are dark: they are the joint between two posts.
-    joint = [dark if fine and i in (2, 4) else steel for i in range(8)]
+    # the next bay the round edges are dark: they are the joint between two posts. Behind the fixed glass it is painted: steel mirrors the dark tunnel there.
+    joint = [dark if fine and i in (2, 4) else light if i == 7 else steel for i in range(8)]
     post = prism(rounded(rect(inner, hx, -hz, hz), [0.0, r, r, r]), "xzy", 0.0, sy, steel, caps=(False, False), tags=joint)
     # The jamb wears a brush where the leaf passes it.
     jamb = rounded(rect(half_door, jamb_out, -hz, leaf_back), [0.0, 0.0, r, r])
@@ -372,15 +383,16 @@ def psd_panel(prop_id: str, size: Size, p: Params, level: int = 0) -> None:
         out.extend(frame, (0.0, 0.0, -p["leaf_offset"]), turn)
         panes.extend(pane_, (0.0, 0.0, -p["leaf_offset"]), turn)
 
-    # Header: front with joints, under it the slot that the leaves hang in, the back. Its lower edge is sharp, as at the posts.
+    # Header: front with joints and a lit lamp over the doorway, under it the slot that the leaves hang in, the back. Its lower edge is sharp, as at the posts.
     front = hz - p["header_strip_depth"]
-    cover = Drawing(rect(-inner, inner, door_top, sy), steel)
+    cover = Drawing(rect(-inner, inner, door_top, sy), light)
+    lamp = rect(-0.07, 0.07, door_top + 0.013, door_top + 0.036)
+    cover.paint(places(rounded(lamp, 0.01, 2)) if fine else lamp, LAMP)
     under = Drawing(rect(-inner, inner, -hz, front), steel)
     if fine:
         for x in p["header_joints"]:
             cover.seam([(x, door_top), (x, sy)], 0.004, dark)
         cover.seam([(-inner, door_top + 0.045), (inner, door_top + 0.045)], 0.004, dark)
-        cover.paint(places(rounded(rect(-0.07, 0.07, door_top + 0.013, door_top + 0.036), 0.01, 2)), dark)
         under.paint(rect(-inner + 1e-3, inner - 1e-3, leaf_back - 0.004, leaf_back + p["leaf_depth"] + 0.004), dark)
     cover.lay(flat((0.0, 0.0, front), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)), out)
     under.lay(flat((0.0, door_top, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0)), out)
@@ -402,7 +414,7 @@ def psd_panel(prop_id: str, size: Size, p: Params, level: int = 0) -> None:
     add_solid(f"{prop_id}-header-strip", out.only(dark), mats, root)
     add_solid(f"{prop_id}-fixed-glass", panes, mats, root)
 
-    # One leaf, from x = 0 outwards. The coarser levels have the same one twice, moved and not mirrored, so that the file holds it once.
+    # One leaf, from x = 0 outwards, and its mirror image: the signs on them point away from each other.
     lip, d = p["leaf_rubber"] if fine else 0.0, p["leaf_depth"] / 2
     frame, pane_ = glazed(lip, half_door, sill, door_top, p, level, steel, DARK, True)
     edge = rounded(rect(lip, half_door, sill, door_top), r)
@@ -415,10 +427,9 @@ def psd_panel(prop_id: str, size: Size, p: Params, level: int = 0) -> None:
         leaf = link(bpy.data.objects.new(f"{prop_id}-leaf-{side}", None), root)
         leaf["slideAxis"] = "x"
         leaf["slideDistance"] = sign * half_door
-        turn, x = (mirror_x, 0.0) if fine and sign < 0 else (None, min(sign, 0) * half_door)
         for name, part, colours in (("frame", frame, tones), ("glass", pane_, None)):
             placed = Solid()
-            placed.extend(part, (x, 0.0, p["leaf_offset"]), turn)
+            placed.extend(part, (0.0, 0.0, p["leaf_offset"]), mirror_x if sign < 0 else None)
             add_solid(f"{prop_id}-leaf-{side}-{name}", placed, mats, leaf, colours)
 
 
