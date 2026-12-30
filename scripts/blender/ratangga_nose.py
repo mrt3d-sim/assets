@@ -199,7 +199,8 @@ def ratangga_nose(part_id: str, size: V3, p: Params, level: int = 0) -> None:
     slant = lambda y, by=0.0: (num(b, "front") - num(b, "rake") * (y - y0) - by, y)  # noqa: E731
     for sign in (1, -1):
         drawing.paint(on_side(places(rounded([(0.0, lo), slant(lo), slant(hi), (0.0, hi)], [0.0, 0.0, num(b, "corner"), 0.0], k)), sign), DARK)
-        drawing.paint(on_side([(0.0, y0), slant(y0), slant(lo), (0.0, lo)], sign), "livery.stripe")
+        # Over the cheek too, to the stripe of the front: with a white gap between them the two seemed to lie at different heights.
+        drawing.paint(on_side([(0.0, y0), *((skin(*q)[0][0] - skin.x0, y) for q, y in zip(cross, (y0, lo))), (0.0, lo)], sign), "livery.stripe")
         window(on_side(places(rounded([(num(b, "rear"), lo + inset), slant(lo + inset, inset), slant(hi - inset, inset), (num(b, "rear"), hi - inset)], [0.02, num(b, "corner"), 0.02, 0.02], k)), sign))
         window(on_side(places(rounded(rect(*c["window"], lo + inset, hi - inset), num(b, "corner"), k)), sign))  # type: ignore[misc]
         if level == 0:
@@ -232,10 +233,11 @@ def ratangga_nose(part_id: str, size: V3, p: Params, level: int = 0) -> None:
     back = skin.x0 + num(cheek, "from") + 0.02
     below.extend(rounded_box(back, back + 0.03, skin.foot + 0.05, skin.bottom + 0.02, -skin.foot_hw + 0.05, skin.foot_hw - 0.05, 0.0, "livery.skirt"))
     guard = group(p, "rail_guard")
-    board = rect(-num(guard, "half_width"), num(guard, "half_width"), num(guard, "bottom"), skin.foot + 0.05)
-    below.extend(prism(rounded(board, [num(guard, "corner"), num(guard, "corner"), 0.0, 0.0], k), "zyx", skin.x0 + num(guard, "back"), skin.x0 + num(guard, "front"), "livery.skirt", caps=(False, True)))
+    for sign in (1, -1):  # one over each rail
+        z, half = sign * num(group(p, "bogie"), "gauge") / 2, num(guard, "width") / 2
+        below.extend(rounded_box(skin.x0 + num(guard, "back"), skin.x0 + num(guard, "front"), num(guard, "bottom"), skin.foot + 0.05, z - half, z + half, 0.0, "livery.skirt", "y1"))
     if level < 2:
-        wipers(skin, group(p, "wiper"), shell, level)
+        wipers(skin, group(p, "wiper"), below, level)
 
     root = link(bpy.data.objects.new(part_id, None))
     mats = livery_materials(p)
@@ -313,16 +315,16 @@ def coupler(skin: Skin, drawing: Drawing, q: Params, out: Solid, below: Solid, l
 
 
 def wipers(skin: Skin, q: Params, out: Solid, level: int) -> None:
-    """Arm and blade lie on the glass and follow it, so flat that they stay behind the tip of the nose."""
+    """Arm and blade lie on the glass and follow it, so flat that they stay behind the tip of the nose. Matt: glossy black showed a lamp as a white line."""
     for z0, y0, z1, y1, tilt, blade in q["arms"]:  # type: ignore[union-attr]  # foot, end of the arm, how far the blade leans, its length
         foot = skin(*skin.front(z0, y0))[0]
-        out.extend(lathe([((0.028, -0.01), (1.0, 0.0)), ((0.028, 0.013), (1.0, 0.0)), ((0.028, 0.013), (0.0, 1.0)), ((0.0, 0.017), (0.0, 1.0))], foot, "x", (10, 6)[level], DARK))
+        out.extend(lathe([((0.028, -0.01), (1.0, 0.0)), ((0.028, 0.013), (1.0, 0.0)), ((0.028, 0.013), (0.0, 1.0)), ((0.0, 0.017), (0.0, 1.0))], foot, "x", (10, 6)[level], "livery.skirt"))
         n = (5, 3)[level]
         arm = [skin(*skin.front(z0 + (z1 - z0) * k / n, y0 + (y1 - y0) * k / n)) for k in range(n + 1)]
-        out.extend(ribbon(arm, 0.018, 0.011, 0.005, DARK))
+        out.extend(ribbon(arm, 0.018, 0.011, 0.005, "livery.skirt"))
         a = math.radians(tilt)
         ends = [(z1 + blade / 2 * k * math.sin(a), y1 + blade / 2 * k * math.cos(a)) for k in np.linspace(-1, 1, (7, 4)[level])]
-        out.extend(ribbon([skin(*skin.front(float(z), float(y))) for z, y in ends], 0.014, 0.018, 0.001, DARK))
+        out.extend(ribbon([skin(*skin.front(float(z), float(y))) for z, y in ends], 0.014, 0.018, 0.001, "livery.skirt"))
 
 
 def ribbon(line: Sequence[Corner], width: float, thick: float, lift: float, tag: str) -> Solid:

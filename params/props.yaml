@@ -60,10 +60,6 @@ ratangga:
     value: 0.014
     unit: m
     assumption: "black rubber round a window, seen from the front"
-  cantrail_seam:
-    value: 3.1
-    unit: m
-    assumption: "line between the side wall and the roof's edge over the doors, above rail"
   gutter:
     value: 0.014
     unit: m
@@ -153,8 +149,11 @@ ratangga:
     unit: m
     assumption: "round corners of the windows (photos)"
   side_plates:
-    value: [[0.0, 2.94, 0.7, 0.14], [6.55, 2.94, 0.1, 0.16], [-3.45, 2.94, 0.1, 0.16], [3.45, 1.55, 0.09, 0.13], [-6.55, 1.55, 0.09, 0.13]]
-    assumption: "small parts let into the side: a destination display, lamps, covers of the outer door handles: [middle along the car, height, width, height of the part]; photo proportions, blank"
+    value: [[6.55, 2.94, 0.1, 0.16], [-3.45, 2.94, 0.1, 0.16], [3.45, 1.55, 0.09, 0.13], [-6.55, 1.55, 0.09, 0.13]]
+    assumption: "covers with a lock in the side: [middle along the car, height, width, height of the part]; photo proportions, blank"
+  side_sign:
+    value: { at: 0.0, middle: 2.965, width: 0.936, height: 0.13, frame: 0.02 }
+    assumption: "destination display over the windows in the middle of each side: where its middle lies along the car and above the rail, the blank field that the viewer writes on, in the proportions of the one on the nose, and the dark frame round it; by eye"
   roof_units:
     value: { at: [-4.6, 4.2], length: 3.6, width: 1.9, bottom: 3.48, top: 3.7, end_slope: 0.14, side_slope: 0.07, corner: 0.12, fan_radius: 0.4, duct: [0.1, 0.03], duct_from_middle: 1.12 }
     assumption: "two air conditioners on the roof with sloping ends, louvres and fans, and a cable duct along each side; photo proportions, no maker's design"
@@ -164,6 +163,13 @@ ratangga:
   under_boxes:
     value: [[-4.9, -3.2, 0.36, 0.3, 1.27], [-2.9, -2.1, 0.5, 0.55, 1.2], [-1.8, 0.5, 0.32, 0.25, 1.3], [0.8, 1.5, 0.46, 0.5, 1.22], [3.4, 5.0, 0.4, 0.3, 1.28], [-5.0, -3.9, 0.42, -1.25, -0.3], [-3.6, -1.4, 0.34, -1.3, -0.25], [1.1, 2.0, 0.5, -1.2, -0.5], [2.3, 4.9, 0.36, -1.28, -0.3]]
     assumption: "equipment under the floor: [from, to along the car, lower edge above the rail, from, to across]; by eye"
+  under_middle:
+    value: 0.2
+    unit: m
+    assumption: "lower edge above the rail of a dark wall along the middle under the floor, where the parts hang closer together than here; rendering choice"
+  under_pipes:
+    value: [[-5.4, 5.4, 0.745, 1.33, 0.03], [-5.4, 5.4, 0.745, -1.33, 0.03], [-4.6, 3.2, 0.68, 1.35, 0.018], [-3.4, 5.2, 0.68, -1.35, 0.018]]
+    assumption: "air pipes and cables along the floor, before the boxes: [from, to along the car, height of the axis, across, radius]; by eye"
   under_tanks:
     value: [[1.8, 3.1, 0.56, 0.95, 0.17], [-1.1, 0.8, 0.54, -0.98, 0.18]]
     assumption: "air tanks: [from, to along the car, height of the axis, across, radius]; by eye"
@@ -180,23 +186,20 @@ ratangga:
     unit: m
     assumption: "gangway height from the floor"
   gangway_wall:
-    value: 0.18
+    value: [0.7, 0.18]
     unit: m
-    assumption: "how far the bellows reach out round the passage (photos: they fill most of the gap between two cars)"
+    assumption: "how far the bellows reach out beside the passage, and over and under it (photos: they fill most of the gap between two cars)"
   gangway_fold:
     value: 0.035
     unit: m
     assumption: "depth of the folds of the bellows"
   gangway_corner:
-    value: 0.08
+    value: 0.15
     unit: m
     assumption: "round corners of the bellows"
   material_body:
     value: mat.train-body
     source: https://commons.wikimedia.org/wiki/File:Jakarta_MRT_train.jpg
-  material_gangway:
-    value: mat.sign-panel
-    assumption: "black rubber gangway bellows; reuses the DESIGN dark token"
   # One livery for both cars, sRGB. Side colours sampled from the unwrapped side of
   # File:Jakarta_MRT_train.jpg (CC BY 4.0, VulcanSphere); cab colours from the front (not the ad-wrapped
   # sides) of File:Jakarta_MRT_TS11_leaving_Haji_Nawi_Station.jpg (CC BY-SA 4.0, Irfan Muhammad). Body:
@@ -238,8 +241,8 @@ ratangga:
       value: [0.0, 0.1]
       assumption: "dark glazing band, glossy"
     glass:
-      value: [0.0, 0.25]
-      assumption: "glass, less smooth than it is: in a smooth windscreen the lamp panels of the surroundings showed as a white square, brighter than the lamps of the train"
+      value: [0.0, 0.08]
+      assumption: "smooth glass"
     door:
       value: [1.0, 0.3]
       assumption: "brushed stainless, like DESIGN mat.train-body"
@@ -250,8 +253,8 @@ ratangga:
       value: [0.0, 0.15]
       assumption: "glossy painted cab front (photo highlights)"
     cab_lower:
-      value: [0.0, 0.3]
-      assumption: "painted cab front"
+      value: [0.0, 0.15]
+      assumption: "painted cab front, as glossy as its upper half"
     headlight:
       value: [0.0, 0.2]
       assumption: "lens"
@@ -397,7 +400,7 @@ ratangga:
       unit: m
       assumption: "stainless door reveal width round each doorway (closes the lining-to-body gap)"
     door_mat:
-      value: 0.22
+      value: 0.1
       unit: m
       assumption: "black rubber across each doorway, from the sill inwards; by eye"
     # End screens (draft screens): a glass panel in a stainless frame at every bench end beside a door, as in modern
@@ -537,7 +540,7 @@ props:
     leaf_stile:
       value: 0.05
       unit: m
-      assumption: "stainless frame around each sliding door leaf's glass"
+      assumption: "frame round the glass: that of a leaf is steel, that of the fixed glass printed black like the edge of the glass (photos: File:Jakarta_MRT_Setiabudi_Station_Platform.jpg)"
     leaf_depth:
       value: 0.04
       unit: m
@@ -551,6 +554,22 @@ props:
       unit: m
       assumption: "laminated safety glass"
     # What one sees from near, by eye from the photos that docs/specification.md names.
+    steel_tone:
+      value: 0.6
+      assumption: "colour of posts, jambs and kick plates as a share of the colour of material_frame: as light as that they burn out white in the viewer, whose light goes along with the camera"
+    header_tone:
+      value: 0.7
+      assumption: "the same for the header and the colour of material_header"
+    printed_tone:
+      value: 0.1
+      assumption: "the same for the black printed round the glass and over its frame: it shines a little, so it is no hole"
+    glass_look:
+      value: { colour: "#2A3237", opacity: 0.12 }
+      assumption: "the clear part of the glass, as the token of the viewer (`MATERIAL_TOKENS.glass`): the pale one of material_glass hides the train behind it"
+    frosted:
+      value: [1.4, 1.5]
+      unit: m
+      assumption: "stripe across every pane at eye height that keeps people from running into the glass, as on other systems' doors: it has the look of material_glass"
     kick_plate:
       value: 0.23
       unit: m
@@ -566,14 +585,17 @@ props:
     printed:
       value: 0.03
       unit: m
-      assumption: "black edge of the glass, from its steel frame on; the rubber is part of it"
+      assumption: "black edge of the fixed glass, from its frame on; the rubber is part of it"
     leaf_rubber:
       value: 0.012
       unit: m
       assumption: "rubber along the edge where the two leaves meet, half of it on each"
     lamp:
       value: { colour: "#2FCB6A", strength: 1.6 }
-      assumption: "small lit lamp in the header over each doorway, as other systems have: the green lamp of the gates, `mat.gate-lamp`"
+      assumption: "lit lamp in a dark field in the header over each doorway, as other systems have: the green lamp of the gates, `mat.gate-lamp`"
+    display:
+      value: { width: 0.648, height: 0.09, colour: "#0B1220" }
+      assumption: "blank field in the dark strip of the header, 7.2 : 1 like those of the train: the viewer writes there where the trains go"
     sign:
       value: { from: 0.04, width: 0.15, height: 0.09, middle: 1.45 }
       assumption: "light arrow on a dark plate on the glass of each leaf that says which way it slides, as on other systems' doors: from the steel beside the closing edge on, over the platform"
@@ -1197,8 +1219,8 @@ props:
       value: { from: 0.1, to: 0.45, thickness: 0.03 }
       assumption: "the lower edge of the skin runs from the body's lower edge at `from` down to the foot at `to`; photo proportions"
     rail_guard:
-      value: { half_width: 0.95, bottom: 0.12, corner: 0.08, back: 0.9, front: 0.95 }
-      assumption: "dark plate under the apron, over both rails and before the wheels; by eye"
+      value: { width: 0.07, bottom: 0.05, back: 0.72, front: 0.8 }
+      assumption: "a dark iron over each rail, under the apron and before the wheels: how wide it is, how high over the rail it ends, from and to along the car; by eye"
     cab_door:
       value: { rear: 0.07, front: 0.6, bottom: 1.15, top: 2.92, corner: 0.05, window: [0.17, 0.5], step: [0.98, 1.05], rail: [1.27, 1.74], rail_radius: 0.012, rail_off: 0.027 }
       assumption: "driver's door behind the front, drawn with a panel line, with a window in the band, a step let in under it and a hand rail before it"
@@ -1248,8 +1270,8 @@ props:
       assumption: "pocket in the apron and the automatic coupler in it: `height` is the middle of the coupler over the rail, `head` its width; by eye"
     wiper:
       value:
-        arms: [[0.72, 1.97, 0.86, 2.42, 14, 0.62], [0.12, 1.97, -0.08, 2.4, -14, 0.5], [-0.72, 1.97, -0.86, 2.42, -14, 0.62]]
-      assumption: "one wiper on each pane: [foot from the middle, foot height, end of the arm, its height, lean of the blade in degrees, length of the blade]"
+        arms: [[0.52, 1.965, 0.8, 2.035, 87, 0.52], [-0.21, 1.965, 0.02, 2.03, 87, 0.44], [-1.05, 1.965, -0.76, 2.035, 87, 0.52]]
+      assumption: "one wiper on each pane, at rest along its lower edge: [foot from the middle, foot height, end of the arm, its height, lean of the blade in degrees, length of the blade]"
     # Composition (scripts/compose.ts): the nose rear face is the slab of its vertices within
     # joint_slab_ratio x nose length of its rear end; the body joint the same slab at the body's +X end.
     roof_probe_heights:

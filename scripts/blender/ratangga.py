@@ -28,11 +28,15 @@ import bpy
 import compat
 import detail
 from common import MeshData, add_mesh_object, box, hex_to_linear, link, make_material, to_blender
-from detail import V3, Corner, Drawing, Edge, Solid, Surface, add_solid, corners, lathe, pane, places, prism, rect, rim, rounded, rounded_box, unit
+from detail import V2, V3, Corner, Drawing, Edge, Solid, Surface, add_solid, corners, lathe, pane, places, prism, rect, rim, rounded, rounded_box, unit
 
 LEAF_MATERIAL = "livery.door-leaf"
 DARK = "livery.window_band"  # rubber, the bottom of a gap, the window band
 UNDER = "livery.skirt"  # what hangs under the floor, the roof
+# How light the parts under the floor are against the tyres: in one grey they looked like one casting.
+BELOW = {"tyre": (1.0, 1.0, 1.0), "wheel": (0.5, 0.48, 0.46), "frame": (0.3, 0.3, 0.32), "axle box": (0.55, 0.53, 0.5), "spring": (0.12, 0.12, 0.12), "box": (0.42, 0.43, 0.46), "lid": (0.1, 0.1, 0.11), "tank": (0.72, 0.72, 0.72)}
+# The two slopes of a fold of the bellows, as with light from one end of the car.
+FOLDS = {"to the light": (1.0, 1.0, 1.0), "away": (0.28, 0.28, 0.29)}
 # How far the end wall of the body stands clear of that of the saloon. The length that 8 mm gives the shell lays the grid of its finished mesh
 # (config/optimize.yaml positionBits) within 0.4 mm of the sides; with 5 mm the head came out 1.2 mm too narrow (`make budget`).
 END_CLEAR = 0.008
@@ -61,10 +65,10 @@ class Palette:
 
 
 def livery_materials(car: Params) -> dict[str, bpy.types.Material]:
-    """One material per livery colour (`livery.<name>`), plus the DESIGN tokens for body and gangway."""
+    """One material per livery colour (`livery.<name>`), plus the DESIGN token for the body."""
     livery: dict[str, str] = car["livery"]  # type: ignore[assignment]
     finish: dict[str, list[float]] = car["finish"]  # type: ignore[assignment]
-    mats = {car["material_body"]: make_material(str(car["material_body"])), car["material_gangway"]: make_material(str(car["material_gangway"]))}
+    mats = {car["material_body"]: make_material(str(car["material_body"]))}
     for name, hex_colour in livery.items():
         metallic, roughness = finish[name]
         mat = bpy.data.materials.new(f"livery.{name}")
@@ -163,7 +167,7 @@ def door_leaf(car: Params, width: float, z_out: float, z_in: float, direction: i
     face = Drawing(rect(*span(0.0, width), y0, y1), "door")
     if level < 2:
         face.paint(rect(*span(0.0, num(q, "lip")), y0, y1), "window_band")
-    window = places(rounded(rect(*span(a, b), lo, hi), num(q, "corner"), (3, 1, 1)[level]))
+    window = places(rounded(rect(*span(a, b), lo, hi), num(q, "corner"), (2, 1, 1)[level]))
     if level < 2:
         face.hole(window)
         pane(front, window, num(car, "seal_width"), num(q, "set_in"), "window_band", "glass", out, turned=False)
@@ -267,19 +271,21 @@ def side_wall(car: Params, doors: Doors, hw: float, ends: tuple[float, float], j
         else:
             drawing.paint(outline, "livery.glass")
 
+    border = num(group(car, "side_sign"), "frame")
+    drawing.hole(sign_outline(car, border))
+    rim(surface, sign_outline(car, border), border, num(car, "set_in"), DARK, out)
     if level == 0:
-        width, low, high = num(car, "seam_width"), num(car, "sill_seam"), num(car, "cantrail_seam")
-        for y in (low, high):
-            drawing.seam([(s0, y), (s1, y)], width, DARK)
+        width, low = num(car, "seam_width"), num(car, "sill_seam")
+        drawing.seam([(s0, low), (s1, low)], width, DARK)
         for a, b in zip(piers[::2], piers[1::2]):
             x = (a + b) / 2
             drawing.seam([(x, low + width / 2), (x, num(car, "stripe_bottom"))], width, DARK)
-            drawing.seam([(x, num(car, "window_top")), (x, high - width / 2)], width, DARK)
+            drawing.seam([(x, num(car, "window_top")), (x, eave - num(car, "gutter"))], width, DARK)
         for x, y, w, h in car["side_plates"]:  # type: ignore[union-attr]
-            if s0 < x - w and x + w < s1:
+            if s0 < x - w and x + w < s1:  # steel like the wall, with its lock: as dark plates they looked like holes
                 outline = rect(x - w / 2, x + w / 2, y - h / 2, y + h / 2)
-                drawing.hole(outline)
-                pane(surface, outline, num(car, "seal_width") / 2, num(car, "set_in"), DARK, "livery.glass", out)
+                drawing.seam([*outline, outline[0]], width, DARK)
+                drawing.paint(rect(x - 0.012, x + 0.012, y - h * 0.3, y - h * 0.3 + 0.024), DARK)
     drawing.lay(surface, out)
     y0 = bottom - r
     # Dark like what hangs below it: steel turning downwards was a row of light dots from some metres off.
@@ -287,9 +293,26 @@ def side_wall(car: Params, doors: Doors, hw: float, ends: tuple[float, float], j
     out.face([((x, y0, sign * z), (0.0, -1.0, 0.0)) for x, z in ((s1, 0.0), (s0, 0.0), *((x, hw - by) for x, by in edge))], UNDER)
 
 
-def body_end(car: Params, hw: float, x: float, outward: int, out: Solid, level: int) -> None:
-    """The end wall of a car with its round edge: steel along the sides, with the light of the wall, for its own mirrored the lamps as a white line; else dark,
-    as what one sees between two cars."""
+def sign_outline(car: Params, frame: float = 0.0) -> list[V2]:
+    """The display on a side wall, with its frame."""
+    q = group(car, "side_sign")
+    x, y, w, h = num(q, "at"), num(q, "middle"), num(q, "width") / 2 + frame, num(q, "height") / 2 + frame
+    return rect(x - w, x + w, y - h, y + h)
+
+
+def side_signs(part_id: str, car: Params, hw: float, mats: dict[str, bpy.types.Material], root: bpy.types.Object) -> None:
+    """One mesh with the display of each side, upright for one who stands beside the car."""
+    a, b, c, d = sign_outline(car)
+    z = hw - num(car, "set_in")
+    quads = [(x, y, sign * z) for sign, ring in ((1, (a, b, c, d)), (-1, (b, a, d, c))) for x, y in ring]
+    node = screen_mesh(f"{part_id}-sign", (quads, [(0, 1, 2, 3), (4, 5, 6, 7)], [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)] * 2), mats["interior.display"], root)
+    node["display"] = "destination"
+    node["aspect"] = num(group(car, "side_sign"), "width") / num(group(car, "side_sign"), "height")
+
+
+def body_end(car: Params, hw: float, x: float, outward: int, out: Solid, gap: Solid, level: int) -> None:
+    """The end wall of a car with its round edge: steel along the sides, with the light of the wall, for its own mirrored the lamps as a white line. The face itself
+    goes into `gap`: between two cars there is no light."""
     r, bottom = num(car, "edge_radius") + END_CLEAR, num(car, "body_bottom")
     half = [((hw, bottom + r), (1.0, 0.0)), *roof_ring(car, hw, ROOF_STEPS[level])]
     ring = [*half, *(((-z, y), (-a, b)) for (z, y), (a, b) in reversed(half[:-1]))]
@@ -298,7 +321,10 @@ def body_end(car: Params, hw: float, x: float, outward: int, out: Solid, level: 
     start, end = sorted((x, x - outward * r))
     tags = [str(car["material_body"]) if min(abs(a[0][0]), abs(b[0][0])) > hw - 1e-6 else UNDER for a, b in zip(ring, [*ring[1:], ring[0]])]
     for corners, tag in prism(ring, "zyx", start, end, UNDER, r, (outward < 0, outward > 0), tags).faces:
-        out.face(corners if tag == UNDER else [(p, wall(car, hw, 1 if p[2] > 0 else -1)(p[0], p[1])[1]) for p, _ in corners], tag)
+        if all(abs(n[0]) == 1 for _, n in corners):
+            gap.face(corners, "away")
+        else:
+            out.face(corners if tag == UNDER else [(p, wall(car, hw, 1 if p[2] > 0 else -1)(p[0], p[1])[1]) for p, _ in corners], tag)
 
 
 def roof(car: Params, hw: float, ends: tuple[float, float], out: Solid, level: int) -> None:
@@ -373,9 +399,12 @@ def roof_unit(q: Params, x: float, out: Solid, level: int) -> None:
 # ---------- under the floor ----------
 
 
-def underframe(car: Params, below: Solid, level: int) -> None:
-    """Two bogies with their wheels on the rails, and the boxes and tanks between them."""
+def underframe(car: Params, wall: tuple[float, float], below: Solid, level: int) -> None:
+    """Two bogies with their wheels on the rails, the boxes and tanks between them, and from end to end of `wall` something dark behind all that."""
     q = group(car, "bogie")
+    # Along the middle nobody looks through: between the boxes one saw the bright wall on the other side.
+    for sign in (1, -1):
+        below.face([((a, b, 0.01 * sign), (0.0, 0.0, float(sign))) for a, b in rect(*wall, num(car, "under_middle"), num(car, "body_bottom"))], "lid")
     half = num(q, "wheelbase") / 2
     for x in (-num(q, "from_middle"), num(q, "from_middle")):
         for sign in (1, -1):
@@ -384,25 +413,39 @@ def underframe(car: Params, below: Solid, level: int) -> None:
             bogie_side(q, x, sign, below, level)
         if level < 2:
             for axle in (-half, half):
-                below.extend(lathe([((0.08, -0.5), (1.0, 0.0)), ((0.08, 0.5), (1.0, 0.0))], (x + axle, num(q, "wheel_radius"), 0.0), "z", 4, UNDER))
-            below.extend(rounded_box(x - 0.35, x + 0.35, 0.36, 0.74, -0.8, 0.8, 0.0, UNDER, "y1 z0 z1"))
+                below.extend(lathe([((0.08, -0.5), (1.0, 0.0)), ((0.08, 0.5), (1.0, 0.0))], (x + axle, num(q, "wheel_radius"), 0.0), "z", 4, "wheel"))
+            below.extend(rounded_box(x - 0.35, x + 0.35, 0.36, 0.74, -0.8, 0.8, 0.0, "frame", "y1 z0 z1"))
     y1 = num(car, "body_bottom")
     for x0, x1, y0, z0, z1 in car["under_boxes"]:  # type: ignore[union-attr]
-        below.extend(rounded_box(x0, x1, y0, y1, z0, z1, (0.02, 0.02, 0.0)[level], UNDER, "y1 z0" if z0 > 0 else "y1 z1"))
+        below.extend(rounded_box(x0, x1, y0, y1, z0, z1, 0.0, "box", "y1 z0" if z0 > 0 else "y1 z1"))
+        if level == 0:  # the gaps between its lids
+            n, z = max(1, round((x1 - x0) / 0.7)), (z1 + 0.002) if z0 > 0 else (z0 - 0.002)
+            for k in range(1, n):
+                x = x0 + (x1 - x0) * k / n
+                below.face([((a, b, z), (0.0, 0.0, math.copysign(1.0, z))) for a, b in rect(x - 0.008, x + 0.008, y0 + 0.02, y1)], "lid")
+            if x1 - x0 > 2:  # the slots through which the largest ones breathe
+                for k in range(6):
+                    below.face([((a, b, z), (0.0, 0.0, math.copysign(1.0, z))) for a, b in rect(x0 + 0.1, x0 + 0.6, y0 + 0.08 + 0.05 * k, y0 + 0.1 + 0.05 * k)], "lid")
     if level < 2:
+        for x0, x1, y, z, r in car["under_pipes"]:  # type: ignore[union-attr]
+            below.extend(lathe([((r, x0), (1.0, 0.0)), ((r, x1), (1.0, 0.0))], (0.0, y, z), "x", 6 - 2 * level, "tank"))
         for x0, x1, y, z, r in car["under_tanks"]:  # type: ignore[union-attr]
             h = (x1 - x0) / 2
-            below.extend(lathe([((0.0, -h), (0.0, -1.0)), ((r * 0.75, -h), (0.4, -0.92)), ((r, -h + 0.05), (1.0, 0.0)), ((r, h - 0.05), (1.0, 0.0)), ((r * 0.75, h), (0.4, 0.92)), ((0.0, h), (0.0, 1.0))], ((x0 + x1) / 2, y, z), "x", (8, 6)[level], UNDER))
+            below.extend(lathe([((0.0, -h), (0.0, -1.0)), ((r * 0.75, -h), (0.4, -0.92)), ((r, -h + 0.05), (1.0, 0.0)), ((r, h - 0.05), (1.0, 0.0)), ((r * 0.75, h), (0.4, 0.92)), ((0.0, h), (0.0, 1.0))], ((x0 + x1) / 2, y, z), "x", (8, 6)[level], "tank"))
 
 
 def wheel(q: Params, x: float, sign: int, below: Solid, level: int) -> None:
-    """Standing on the rail. All of it dark: bright steel shone like a lamp there, where no light comes in truth."""
+    """Standing on the rail, its tyre lighter than its disc. All of it dark: bright steel shone like a lamp there, where no light comes in truth."""
     r, tyre = num(q, "wheel_radius"), num(q, "wheel_radius") - num(q, "tyre")
     centre = (x, r, sign * (num(q, "gauge") / 2 + num(q, "tread")))
-    n = 12 if level else 16  # by four: a corner stands on the rail
-    below.extend(lathe([((r, -sign * num(q, "tread")), (1.0, 0.0)), ((r, 0.0), (0.8, 0.6 * sign))], centre, "z", n, UNDER))
-    face = [((r, 0.0), (0.0, sign)), ((0.0, 0.0), (0.0, sign))] if level else [((r, 0.0), (0.3, 0.95 * sign)), ((tyre, 0.0), (0.0, sign)), ((tyre, 0.0), (0.8, 0.6 * sign)), ((tyre * 0.8, -0.05 * sign), (0.0, sign)), ((0.0, -0.05 * sign), (0.0, sign))]
-    below.extend(lathe(face, centre, "z", n, UNDER))
+    n = 16 if level else 24  # by four: a corner stands on the rail
+    below.extend(lathe([((r, -sign * num(q, "tread")), (1.0, 0.0)), ((r, 0.0), (0.8, 0.6 * sign))], centre, "z", n, "tyre"))
+    if level < 2:
+        below.extend(lathe([((r, 0.0), (0.3, 0.95 * sign)), ((tyre, 0.0), (0.0, sign))], centre, "z", n, "tyre"))
+    if level:
+        below.extend(lathe([((tyre if level == 1 else r, 0.0), (0.0, sign)), ((0.0, 0.0), (0.0, sign))], centre, "z", n, "wheel"))
+    else:  # its bowl begins behind the edge of the tyre, so half the corners will do
+        below.extend(lathe([((tyre / math.cos(math.pi / 12), -0.002 * sign), (0.8, 0.6 * sign)), ((tyre * 0.8, -0.05 * sign), (0.0, sign)), ((0.0, -0.05 * sign), (0.0, sign))], centre, "z", 12, "wheel"))
 
 
 def bogie_side(q: Params, x: float, sign: int, below: Solid, level: int) -> None:
@@ -412,27 +455,26 @@ def bogie_side(q: Params, x: float, sign: int, below: Solid, level: int) -> None
     beam = [(-half - 0.3, 0.47), (-half + 0.24, 0.47), (-half + 0.46, 0.34), (half - 0.46, 0.34), (half - 0.24, 0.47), (half + 0.3, 0.47), (half + 0.26, 0.64), (half - 0.12, 0.68), (half - 0.42, 0.59), (-half + 0.42, 0.59), (-half + 0.12, 0.68), (-half - 0.26, 0.64)]
     if level == 2:
         beam = beam[:1] + beam[5:7] + beam[-1:]
-    below.extend(prism(corners([(x + a, b) for a, b in beam]), "xyz", z0, z1, UNDER, caps=(sign < 0, sign > 0)))
+    below.extend(prism(corners([(x + a, b) for a, b in beam]), "xyz", z0, z1, "frame", caps=(sign < 0, sign > 0)))
     if level == 2:
         return
     for axle in (-half, half):
-        below.extend(prism(rounded(rect(x + axle - 0.15, x + axle + 0.15, r - 0.15, r + 0.12), 0.035), "xyz", z0 - 0.03, z1 + 0.03, UNDER, caps=(sign < 0, sign > 0)))
+        below.extend(prism(rounded(rect(x + axle - 0.15, x + axle + 0.15, r - 0.15, r + 0.12), 0.035), "xyz", z0 - 0.03, z1 + 0.03, "axle box", caps=(sign < 0, sign > 0)))
         if level == 0:
-            below.extend(lathe([((0.085, sign * 0.03), (0.7, 0.7 * sign)), ((0.0, sign * 0.055), (0.0, float(sign)))], (x + axle, r, sign * face), "z", 8, UNDER))
-    below.extend(lathe([((0.19, 0.0), (0.9, -0.44)), ((0.26, 0.1), (1.0, 0.0)), ((0.19, 0.2), (0.9, 0.44))] if level == 0 else [((0.23, 0.0), (1.0, 0.0)), ((0.23, 0.2), (1.0, 0.0))], (x, 0.6, sign * num(q, "spring")), "y", 6, UNDER))
+            below.extend(lathe([((0.085, sign * 0.03), (0.7, 0.7 * sign)), ((0.0, sign * 0.055), (0.0, float(sign)))], (x + axle, r, sign * face), "z", 8, "tyre"))
+    below.extend(lathe([((0.19, 0.0), (0.9, -0.44)), ((0.26, 0.1), (1.0, 0.0)), ((0.19, 0.2), (0.9, 0.44))] if level == 0 else [((0.23, 0.0), (1.0, 0.0)), ((0.23, 0.2), (1.0, 0.0))], (x, 0.6, sign * num(q, "spring")), "y", 6, "spring"))
     if level == 0:
-        below.extend(lathe([((0.035, 0.0), (1.0, 0.0)), ((0.035, 0.36), (1.0, 0.0))], (x + 0.55, 0.45, sign * (face + 0.06)), "y", 6, UNDER))
+        below.extend(lathe([((0.035, 0.0), (1.0, 0.0)), ((0.035, 0.36), (1.0, 0.0))], (x + 0.55, 0.45, sign * (face + 0.06)), "y", 6, "tank"))
 
 
 # ---------- the car ----------
 
 
-def bellows(car: Params, x0: float, x1: float, token: str, level: int) -> Solid:
+def bellows(car: Params, x0: float, x1: float, level: int) -> Solid:
     """Gangway at a car end: folds of rubber, wider all round than the passage in them."""
-    wall, floor = num(car, "gangway_wall"), num(car, "floor_height")
-    hw, y0, y1 = num(car, "gangway_width") / 2 + wall, floor - wall, floor + num(car, "gangway_height") + wall
-    folds = (3, 1, 1)[level]
-    deep = num(car, "gangway_fold") if folds > 1 else 0.0
+    (side, wall), floor = car["gangway_wall"], num(car, "floor_height")  # type: ignore[misc]
+    hw, y0, y1 = num(car, "gangway_width") / 2 + side, floor - wall, floor + num(car, "gangway_height") + wall
+    folds, deep = (3, 2, 2)[level], num(car, "gangway_fold")
     out = Solid()
     rows = []
     for i in range(2 * folds + 1):
@@ -442,9 +484,9 @@ def bellows(car: Params, x0: float, x1: float, token: str, level: int) -> Solid:
     tilt = deep * 2 * folds / (x1 - x0)
     for (xa, a), (xb, b) in zip(rows, rows[1:]):
         t = tilt if a[0][0][0] < b[0][0][0] else -tilt
-        out.strip([((xa, p[1], p[0]), (t, n[1], n[0])) for p, n in a], [((xb, p[1], p[0]), (t, n[1], n[0])) for p, n in b], token, closed=True)
+        out.strip([((xa, p[1], p[0]), (t, n[1], n[0])) for p, n in a], [((xb, p[1], p[0]), (t, n[1], n[0])) for p, n in b], "to the light" if t > 0 else "away", closed=True)
     for x, plan, facing in ((x0, rows[0][1], -1.0), (x1, rows[-1][1], 1.0)):
-        out.face([((x, p[1], p[0]), (facing, 0.0, 0.0)) for p, _ in plan], token)
+        out.face([((x, p[1], p[0]), (facing, 0.0, 0.0)) for p, _ in plan], "away")
     return out
 
 
@@ -459,38 +501,40 @@ def car_body(part_id: str, car: Params, car_length: float, size: V3, gangways: t
     gd, r = num(car, "gangway_depth"), num(car, "edge_radius")
     s0 = x0 + gd if gangways[0] else x0
     s1 = x1 - gd if gangways[1] else x1
-    mats = livery_materials(car)
+    mats = {**livery_materials(car), **interior_materials(car)}
     root = link(bpy.data.objects.new(part_id, None))
     doors = car_doors(car, car_length)
 
-    shell, below = Solid(), Solid()
+    shell, below, gangway = Solid(), Solid(), Solid()
     ends = (s0 + r if gangways[0] else s0, s1 - r if gangways[1] else s1)
     for sign in (1, -1):
         side_wall(car, doors, hw, ends, not gangways[1], windows(car, doors, x0, x1), sign, shell, level)
     roof(car, hw, ends, shell, level)
     for x, outward, open_end in ((s0, -1, gangways[0]), (s1, 1, gangways[1])):
         if open_end:
-            body_end(car, hw, x + END_CLEAR * outward, outward, shell, level)
+            body_end(car, hw, x + END_CLEAR * outward, outward, shell, gangway, level)
         else:  # against the nose: only a dark wall, should the two ever leave a gap
             ring = [q for q, _ in roof_ring(car, hw, ROOF_STEPS[level])]
             half = [(hw, num(car, "body_bottom")), *ring]
             shell.face([((x, y, z), (float(outward), 0.0, 0.0)) for z, y in [*half, *((-z, y) for z, y in reversed(half[:-1]))]], DARK)
-    underframe(car, below, level)
+    # Not as far as the joint: by what it finds there scripts/compose.ts fits the nose.
+    underframe(car, (x0, x1 if gangways[1] else x1 - 0.07), below, level)
     add_solid(f"{part_id}-shell", shell, mats, root)
+    side_signs(part_id, car, hw, mats, root)
 
     vest = Palette()
     vest.slot(DARK)
     add_mesh_object(f"{part_id}-vestibules", vestibules(car, doors, hw, (s0, s1)), vest.tokens, mats, root)
     interior(part_id, car, doors, hw, (s0, s1), mats, root, level)
-    add_solid(f"{part_id}-skirt", below, mats, root)
+    dark = {UNDER: compat.tint_by_mesh(mats[UNDER])}
+    add_solid(f"{part_id}-skirt", below, dark, root, BELOW)
     door_leaves(part_id, car, doors, hw, mats, root, level)
 
-    gangway = Solid()
     for end, (a, b) in zip(gangways, ((x0, s0), (s1, x1))):
         if end:
-            gangway.extend(bellows(car, a, b, str(car["material_gangway"]), level))
+            gangway.extend(bellows(car, a, b, level))
     if gangway.faces:
-        add_solid(f"{part_id}-gangway", gangway, mats, root)
+        add_solid(f"{part_id}-gangway", gangway, dark, root, FOLDS)
 
 
 def ratangga_middle(prop_id: str, size: V3, p: Params, level: int = 0) -> None:
@@ -712,12 +756,11 @@ def screen_mesh(name: str, quads: tuple[list[V3], list[tuple[int, ...]], list[tu
     return obj
 
 
-def interior(part_id: str, car: Params, doors: Doors, hw: float, ends: tuple[float, float], body_mats: dict[str, bpy.types.Material], root: bpy.types.Object, level: int) -> None:
+def interior(part_id: str, car: Params, doors: Doors, hw: float, ends: tuple[float, float], mats: dict[str, bpy.types.Material], root: bpy.types.Object, level: int) -> None:
     """`<part>-interior` (extras: when the viewer shows it) with `<part>-interior-saloon` (lining, seats, poles,
     rails, handles, lights, display housings) and `<part>-interior-display-<right|left>` (the door indicator screens,
     material interior.display, UV 0..1 per screen; README "Ratangga cars")."""
     q: Params = car["interior"]  # type: ignore[assignment]
-    mats = {**body_mats, **interior_materials(car)}
     node = link(bpy.data.objects.new(f"{part_id}-interior", None), root)
     node["showWhen"] = "doorsOpen or cameraNear"
     node["hideWhileShown"] = f"{part_id}-vestibules"

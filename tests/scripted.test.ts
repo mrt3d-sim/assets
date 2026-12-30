@@ -163,7 +163,7 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
     [(d) => delete d.props["psd-panel"]?.front, /psd-panel: front missing/],
     [set("psd-panel", "door_opening", 4.8), /psd-panel: door_opening \+ 2 x \(jamb_width \+ post_width\) must be < budget width 5/],
     [set("psd-panel", "header_strip_height", 0.5), /psd-panel: header_strip_height must be < header_height/],
-    [set("psd-panel", "sill_tone", 1.2), /psd-panel: sill_roughness and sill_tone must be at most 1/],
+    [set("psd-panel", "sill_tone", 1.2), /psd-panel: sill_roughness, sill_tone, steel_tone, header_tone and printed_tone must be at most 1/],
     [set("psd-panel", "leaf_offset", 0.09), /psd-panel: leaf_offset \+ leaf_depth \/ 2 must stay inside/],
     [set("psd-panel", "leaf_offset", 0.015), /psd-panel: leaf band \(leaf_offset - leaf_depth \/ 2\) must clear the fixed glass plane/],
     [set("psd-panel", "door_opening", 2.45), /psd-panel: an open leaf \(door_opening 2\.45\) must stay inside the posts/],
@@ -173,7 +173,10 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
     [set("psd-panel", "edge", 0.02), /psd-panel: edge 0\.02 must leave flat faces on leaves and jambs/],
     [set("psd-panel", "header_joints", [2.45]), /psd-panel: header_joints must be places between the posts/],
     [setIn("sign", { from: 0.9 }, "psd-panel"), /psd-panel: sign must lie on the glass of a door leaf/],
+    [setIn("glass_look", { opacity: 0.3 }, "psd-panel"), /psd-panel: glass_look needs a colour \(#RRGGBB\) and an opacity under/],
+    [set("psd-panel", "frosted", [1.5, 1.4]), /psd-panel: frosted must be a stripe across the glass/],
     [setIn("lamp", { colour: "green" }, "psd-panel"), /psd-panel: lamp needs a colour #RRGGBB/],
+    [setIn("display", { height: 0.12 }, "psd-panel"), /psd-panel: display needs a colour #RRGGBB and must lie in the strip/],
     [() => {}, /psd-panel: budget width 5 must equal params\/shell\.yaml psd\.door_pitch 4\.5/, (s) => ((s.psd?.door_pitch as Record<string, unknown>).value = 4.5)],
     [() => {}, /psd-panel: budget height 2\.4 must equal params\/shell\.yaml psd\.height 2\.6/, (s) => ((s.psd?.height as Record<string, unknown>).value = 2.6)],
     [(d) => delete d.props["ticket-gate"]?.front, /ticket-gate: front missing/],
@@ -272,7 +275,8 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
     [(d) => delete d.ratangga, /ratangga-middle: the shared ratangga block is missing/],
     [set("ratangga-head", "nose", "ai"), /ratangga-head: nose must be tripo or scripted, got "ai"/],
     [setIn("roof_units", { top: 3.75 }), /ratangga-middle: roof_units\.top must equal the budget height 3\.7/],
-    [setIn("roof_units", { width: 3.1 }), /ratangga-middle: bogies, boxes, tanks and roof units must stay inside half the width 1\.5/],
+    [setIn("roof_units", { width: 3.1 }), /ratangga-middle: bogies, boxes, tanks, pipes and roof units must stay inside half the width 1\.5/],
+    [setCar("under_middle", 0.8), /ratangga-middle: under_middle must lie between the rail and the floor/],
     [setIn("bogie", { gauge: 1.435 }), /ratangga-middle: bogie\.gauge 1\.435 must equal params\/shell\.yaml track\.gauge 1\.067/],
     [setIn("bogie", { wheel_radius: 0.5 }), /ratangga-middle: bogie\.wheel_radius: the wheels must fit under the floor/],
     [setIn("bogie", { from_middle: 7.1 }), /ratangga-head: joint_slab_ratio: the joint face must be clear of the wheels/],
@@ -286,7 +290,10 @@ test("scripted params fail loudly: provenance, geometry, front, shell drift, unk
     [set("ratangga-head", "roof_probe_heights", [3.0, 3.5]), /ratangga-head: roof_probe_heights must be heights in \[eave_height 3\.2, 3\.56\)/],
     [setIn("display", { top: 3.3 }, "ratangga-head"), /ratangga-head: display\.top 3\.3 must be <= eave_height 3\.2/],
     [setIn("display", { sign: [0.42, 3.0, 3.1] }, "ratangga-head"), /ratangga-head: display\.sign must lie in the display/],
-    [setCar("gangway_wall", 0.4), /ratangga-middle: gangway: the bellows must fit the cross-section/],
+    [setCar("gangway_wall", [0.7, 0.4]), /ratangga-middle: gangway: the bellows must fit the cross-section/],
+    [setCar("gangway_wall", [0.95, 0.18]), /ratangga-middle: gangway: the bellows must fit the cross-section/],
+    [setIn("side_sign", { middle: 2.8 }), /ratangga-middle: side_sign must lie on the wall/],
+    [setIn("side_sign", { at: 1.5 }), /ratangga-middle: side_sign must lie on the wall/],
     [(d) => (d.props.travelator = { front: "x" }), /travelator: no size in config\/budget\.yaml/],
     [(d) => (d.props.chair = { front: "x" }), /chair: no size in config\/budget\.yaml/],
   ];
@@ -391,7 +398,8 @@ function assertLeavesSlideClear(doc: Document, tol: number): void {
 }
 
 // Steel that lies flat mirrors the light panels of the viewer's surroundings as a white strip. So the top of the sill is darker, and only its top: on its front
-// the darker steel is a black band. The leaves and the panes have nothing light that lies at their foot (rubber may: it is black). `tol` in metres: the finished files are quantised.
+// the darker steel is a black band. Beside the doorway it is darker still, and the leaves and the panes have nothing light that lies at their foot (rubber may: it is black). `tol` in metres: the
+// finished files are quantised.
 function assertDoorFeet(doc: Document, tol: number): void {
   const p = loadScriptedProps(root).props["psd-panel"] as Record<string, number>;
   const [sx, , sz] = budget.props["psd-panel"]?.size ?? [0, 0, 0];
@@ -407,6 +415,11 @@ function assertDoorFeet(doc: Document, tol: number): void {
   const { min, max } = boxOf(nodeVerts(doc, "psd-panel-frame").slice(before, before + count));
   assert.ok(Array.from({ length: count }, (_, i) => up(frame[sill]!, i)).every(Boolean), "nothing that stands has the darker steel");
   for (const [is, wanted] of [[min, [-inner, p.sill_height!, -sz / 2]], [max, [inner, p.sill_height!, sz / 2]]] as const) is.forEach((v, i) => assert.ok(Math.abs(v - wanted[i]!) <= tol, `sill ${is} is not ${wanted}`));
+  const tone = frame[sill]!.getAttribute("COLOR_0")!;
+  const tones = nodeVerts(doc, "psd-panel-frame").slice(before, before + count).map(([x], i) => ({ beside: Math.abs(x) > p.door_opening! / 2 + tol, tone: tone.getElement(i, [])[0]! }));
+  assert.ok(Math.max(...tones.map((c) => c.tone)) < 0.6, "matt steel lying flat is lighter than the posts beside it unless its colour is darker");
+  const beside = tones.filter((c) => c.beside);
+  assert.ok(beside.length >= 4 && Math.max(...beside.map((c) => c.tone)) < 0.3, "beside the doorway it is darker still");
 
   for (const name of ["fixed-glass", "leaf-left-glass", "leaf-right-glass", "leaf-left-frame", "leaf-right-frame"]) {
     const lies = parts(`psd-panel-${name}`).flatMap((prim) => {
@@ -416,6 +429,26 @@ function assertDoorFeet(doc: Document, tol: number): void {
     const low = nodeVerts(doc, `psd-panel-${name}`).filter(([, y], i) => y < 1 && (name.endsWith("glass") ? Math.abs(lies[i]!) : lies[i]!) > 0.99);
     assert.equal(low.length, 0, `${name}: a lying face at the foot shows through the glass as a white line`);
   }
+}
+
+// The field over the doorway that the viewer writes on: the foremost of the header, upright for one on the platform.
+function assertDoorSign(doc: Document, tol: number): void {
+  const p = loadScriptedProps(root).props["psd-panel"] as unknown as { header_height: number; display: { width: number; height: number } };
+  const [, sy, sz] = budget.props["psd-panel"]?.size ?? [0, 0, 0];
+  const { width, height } = p.display;
+  const node = doc.getRoot().listNodes().find((n) => n.getName() === "psd-panel-sign")!;
+  const prim = node.getMesh()!.listPrimitives()[0]!;
+  assert.deepEqual([prim.getMaterial()?.getName(), node.getExtras()], ["interior.display", { materialToken: "interior.display", display: "destination", aspect: width / height }]);
+  const uv = prim.getAttribute("TEXCOORD_0")!;
+  const corners = nodeVerts(doc, "psd-panel-sign");
+  assert.equal(corners.length, 4);
+  const front = boxOf(nodeVerts(doc, "psd-panel-header-strip").filter(([, y]) => y > sy - p.header_height)).max[2]!;
+  corners.forEach(([x, y, z], i) => {
+    const [u, v] = uv.getElement(i, [0, 0]) as [number, number];
+    const want = [(u - 0.5) * width, sy - p.header_height / 2 + (0.5 - v) * height, sz / 2 - 0.001];
+    assert.ok([x, y, z].every((c, k) => Math.abs(c - want[k]!) < tol), `psd-panel-sign: ${[x, y, z]} instead of ${want}: texcoord (0, 0) at the top left, seen from the platform`);
+    assert.ok(z - front > 0.001, `psd-panel-sign: ${z - front} m before the strip`);
+  });
 }
 
 // One line for everything: level, a bend, the incline, the same bend back, level. The steps move along it; skirts, glass, brushes and handrails stand
@@ -667,16 +700,16 @@ const CHILDREN: Record<string, string[]> = {
   "lift-street": ["lift-street-frame", "lift-street-glass", "lift-street-doors", "lift-street-car", "lift-street-car-body", "lift-street-car-door"],
   "platform-bench": ["platform-bench-body"],
   tvm: ["tvm-body"],
-  "psd-panel": ["psd-panel-frame", "psd-panel-fixed-glass", "psd-panel-header-strip", "psd-panel-leaf-left", "psd-panel-leaf-right"],
-  "ratangga-middle": ["ratangga-middle-shell", "ratangga-middle-skirt", "ratangga-middle-gangway", "ratangga-middle-vestibules", "ratangga-middle-interior", "ratangga-middle-interior-saloon", "ratangga-middle-interior-display-right", "ratangga-middle-interior-display-left"],
-  "ratangga-head": ["ratangga-head-body", "ratangga-head-body-shell", "ratangga-head-body-skirt", "ratangga-head-body-gangway", "ratangga-head-body-vestibules", "ratangga-head-body-interior", "ratangga-head-body-interior-saloon", "ratangga-head-body-interior-display-right", "ratangga-head-body-interior-display-left", "ratangga-head-nose", "ratangga-head-nose-shell", "ratangga-head-nose-skirt", "ratangga-head-nose-display"],
+  "psd-panel": ["psd-panel-frame", "psd-panel-fixed-glass", "psd-panel-header-strip", "psd-panel-sign", "psd-panel-leaf-left", "psd-panel-leaf-right"],
+  "ratangga-middle": ["ratangga-middle-shell", "ratangga-middle-sign", "ratangga-middle-skirt", "ratangga-middle-gangway", "ratangga-middle-vestibules", "ratangga-middle-interior", "ratangga-middle-interior-saloon", "ratangga-middle-interior-display-right", "ratangga-middle-interior-display-left"],
+  "ratangga-head": ["ratangga-head-body", "ratangga-head-body-shell", "ratangga-head-body-sign", "ratangga-head-body-skirt", "ratangga-head-body-gangway", "ratangga-head-body-vestibules", "ratangga-head-body-interior", "ratangga-head-body-interior-saloon", "ratangga-head-body-interior-display-right", "ratangga-head-body-interior-display-left", "ratangga-head-nose", "ratangga-head-nose-shell", "ratangga-head-nose-skirt", "ratangga-head-nose-display"],
 };
 
 // The materials of the finest level, by the names that the viewer looks up; the ticket machine's are one palette (assertMachine).
-const CAR = ["interior.display", "interior.floor", "interior.light", "interior.lining", "interior.screen_glass", "interior.seat", "interior.window", "livery.door-leaf", "livery.glass", "livery.skirt", "livery.stripe", "livery.window_band", "mat.sign-panel", "mat.stainless", "mat.train-body"];
+const CAR = ["interior.display", "interior.floor", "interior.light", "interior.lining", "interior.screen_glass", "interior.seat", "interior.window", "livery.door-leaf", "livery.glass", "livery.skirt", "livery.stripe", "livery.window_band", "mat.stainless", "mat.train-body"];
 const MATERIALS: Record<string, string[]> = {
   "sign-frame": ["mat.sign-panel"],
-  "psd-panel": ["mat.gate-lamp", "mat.psd-glass", "mat.psd-sill", "mat.sign-panel", "mat.stainless", "mat.stair-stone"],
+  "psd-panel": ["interior.display", "mat.gate-lamp", "mat.psd-glass", "mat.psd-sill", "mat.sign-panel", "mat.stainless", "mat.stair-stone"],
   "ticket-gate": ["mat.gate-lamp", "mat.psd-glass", "mat.queue-line", "mat.sign-panel", "mat.stainless"],
   "ticket-gate-wide": ["mat.gate-lamp", "mat.psd-glass", "mat.queue-line", "mat.sign-panel", "mat.stainless"],
   lift: ["mat.gate-lamp", "mat.psd-glass", "mat.stainless", "mat.wall-panel"],
@@ -773,6 +806,28 @@ function assertDestination(doc: Document): void {
   }
 }
 
+// The same field over the windows on both sides of a car, upright for one who stands beside it, and nothing of the wall before it.
+function assertSideSigns(doc: Document, car: string, tol: number): void {
+  const name = `${car}-sign`;
+  const p = loadScriptedProps(root).ratangga as unknown as { side_sign: Record<string, number>; set_in: number };
+  const [, , width] = budget.props["ratangga-middle"]!.size;
+  const { at, middle, width: wide, height } = p.side_sign as { at: number; middle: number; width: number; height: number };
+  const node = doc.getRoot().listNodes().find((n) => n.getName() === name)!;
+  const prim = node.getMesh()!.listPrimitives()[0]!;
+  assert.equal(prim.getMaterial()?.getName(), "interior.display");
+  assert.deepEqual(node.getExtras(), { materialToken: "interior.display", display: "destination", aspect: wide / height });
+  const uv = prim.getAttribute("TEXCOORD_0")!;
+  const corners = nodeVerts(doc, name).map((place, i) => ({ place, uv: uv.getElement(i, [0, 0]) as [number, number] }));
+  assert.equal(corners.length, 8, `${name}: a field on each side`);
+  for (const { place: [x, y, z], uv: [u, v] } of corners) {
+    const side = Math.sign(z);
+    const want = [at + side * (u - 0.5) * wide, middle + (0.5 - v) * height, side * (width / 2 - p.set_in)];
+    assert.ok([x, y, z].every((c, k) => Math.abs(c - want[k]!) < tol), `${name}: ${[x, y, z]} instead of ${want}: texcoord (0, 0) at the top left, seen from beside the car`);
+  }
+  const wall = triangles(doc, `${car}-shell`).map((tri): Triangle => tri.map(([x, y, z]): [number, number, number] => [x, z, y]));
+  assert.ok(highest(wall, at, middle) < width / 2 - 0.1, `${name}: the wall is open behind it`);
+}
+
 function assertWheelsOnRails(doc: Document, car: string, tol: number): void {
   const treads = ["shell", "skirt"].flatMap((part) => nodeVerts(doc, `${car}-${part}`)).filter(([, y]) => y < tol).map(([, , z]) => Math.abs(z));
   assert.ok(Math.abs(Math.min(...treads) - shell.track.gauge / 2) < tol, `${car}: the wheels touch the rail ${Math.min(...treads)} m from the middle`);
@@ -780,12 +835,16 @@ function assertWheelsOnRails(doc: Document, car: string, tol: number): void {
 
 // What moves, by the extras that the viewer moves it by, from the place where it stands at rest. `tol` in metres: the finished files are quantised.
 function assertMoves(doc: Document, id: string, tol: number): void {
-  if (id === "psd-panel") assertLeavesSlideClear(doc, tol);
+  if (id === "psd-panel") {
+    assertLeavesSlideClear(doc, tol);
+    assertDoorSign(doc, tol);
+  }
   if (id.startsWith("ticket-gate")) assertGateMoves(doc, id, tol);
   if (id.startsWith("lift")) assertLift(doc, id, tol);
   if (id.startsWith("ratangga")) {
     const car = id === "ratangga-head" ? "ratangga-head-body" : id;
     assertDoorsOnPsdBays(doc, car, tol);
+    assertSideSigns(doc, car, tol);
     assertWheelsOnRails(doc, car, tol);
   }
   if (id === "ratangga-head") {
@@ -908,7 +967,6 @@ test("scripted props: exact budget size, placement convention, within face budge
     const [steel, sill] = [psd.get("mat.stainless")!, psd.get("mat.psd-sill")!];
     assert.deepEqual([steel.getMetallicFactor(), sill.getMetallicFactor()], [1, 1]);
     assert.ok(sill.getRoughnessFactor() > 0.9, "a lying sill as smooth as the posts mirrors the light panels of the viewer's surroundings");
-    assert.ok(sill.getBaseColorFactor()[1]! < 0.6 * steel.getBaseColorFactor()[1]!, "matt steel lying flat is lighter than the posts beside it unless its colour is darker");
 
     const gate = materials(await readGlb(join(a, "ticket-gate.glb")));
     assert.ok(gate.get("mat.gate-lamp")!.getEmissiveFactor()[1]! > 0.1, "the arrow and what the screen shows are lit");

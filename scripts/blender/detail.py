@@ -78,13 +78,13 @@ class Solid:
             self.face([(add(spin(p), move), spin(n)) for p, n in corners], tag)
 
 
-def add_solid(name: str, solid: Solid, mats: dict[str, bpy.types.Material], parent: bpy.types.Object, colours: dict[str, V3] | None = None) -> bpy.types.Object:
+def add_solid(name: str, solid: Solid, mats: dict[str, bpy.types.Material], parent: bpy.types.Object, colours: dict[str, tuple[float, ...]] | None = None) -> bpy.types.Object:
     """One mesh: a primitive for each material, in the order of `mats`; the extras name the first two, as in common.add_mesh_object. With
-    `colours` it has COLOR_0 by tag, and a tag without a material of its own takes the first one."""
+    `colours` (and opacity, if it has one) it has COLOR_0 by tag, and a tag without a material of its own takes the first one, or that before its `|`."""
     points: dict[V3, int] = {}
     faces, slots, normals = [], [], []
     first = next(iter(mats))
-    owner = {tag: tag if tag in mats or not colours else first for _, tag in solid.faces}
+    owner = {tag: tag if tag in mats or not colours else tag.split("|")[0] if "|" in tag else first for _, tag in solid.faces}
     used = set(owner.values())
     tokens = [token for token in mats if token in used]
     for corners, tag in solid.faces:
@@ -100,7 +100,7 @@ def add_solid(name: str, solid: Solid, mats: dict[str, bpy.types.Material], pare
     mesh.polygons.foreach_set("material_index", slots)
     if colours:
         layer = mesh.color_attributes.new(name="Color", type="FLOAT_COLOR", domain="CORNER")
-        layer.data.foreach_set("color", [c for corners, tag in solid.faces for _ in corners for c in (*colours.get(tag, (1.0, 1.0, 1.0)), 1.0)])
+        layer.data.foreach_set("color", [c for corners, tag in solid.faces for _ in corners for c in (*colours.get(tag, (1.0, 1.0, 1.0)), 1.0)[:4]])
     mesh.shade_smooth()
     mesh.normals_split_custom_set(normals)
     mesh.update()

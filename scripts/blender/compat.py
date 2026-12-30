@@ -70,6 +70,23 @@ def vertex_colour_material(name: str, metallic: float, roughness: float) -> bpy.
     return mat
 
 
+def tint_by_mesh(mat: bpy.types.Material) -> bpy.types.Material:
+    """Colour and opacity of the material times the `Color` attribute of the mesh (exported as COLOR_0): white leaves it as it is."""
+    nodes, links, sockets = mat.node_tree.nodes, mat.node_tree.links, principled_bsdf(mat).inputs
+    mix, colour = nodes.new("ShaderNodeMix"), nodes.new("ShaderNodeVertexColor")
+    mix.data_type, mix.blend_type, colour.layer_name = "RGBA", "MULTIPLY", "Color"
+    a, b = (s for s in mix.inputs if s.type == "RGBA")
+    mix.inputs[0].default_value, a.default_value = 1.0, sockets["Base Color"].default_value
+    links.new(colour.outputs["Color"], b)
+    links.new(next(s for s in mix.outputs if s.type == "RGBA"), sockets["Base Color"])
+    if sockets["Alpha"].default_value < 1:
+        thin = nodes.new("ShaderNodeMath")
+        thin.operation, thin.inputs[1].default_value = "MULTIPLY", sockets["Alpha"].default_value
+        links.new(colour.outputs["Alpha"], thin.inputs[0])
+        links.new(thin.outputs[0], sockets["Alpha"])
+    return mat
+
+
 def set_face_colours(mesh: bpy.types.Mesh, colours: list[tuple[float, float, float]]) -> None:
     """Linear RGB per polygon, written to every corner of it (attribute `Color`, float, corner domain)."""
     layer = mesh.color_attributes.new(name="Color", type="FLOAT_COLOR", domain="CORNER")
