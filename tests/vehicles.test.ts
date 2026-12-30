@@ -21,6 +21,7 @@ const { plain, issues } = loadSourced(join(root, "params/vehicles.yaml"));
 const params = plain as Record<string, { size: [number, number, number]; wheelbase: number; shape: { bars: [number, number, number] } }>;
 
 const PARTS: Record<string, number[]> = { sedan: [0, 1, 2, 3, 4, 5], bus: [0, 1, 2, 3, 4, 5, 6], scooter: [0, 1, 3, 5, 7] };
+const DRIVER = 8;
 const wheelParts = (kind: string) => (kind === "scooter" ? [1, 3] : [1, 2, 3, 4]);
 const [MATT, PAINT, GLASS, METAL, HEAD, TAIL, DISPLAY, INSIDE, JACKET, TROUSERS, SHELL] = [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11];
 
@@ -91,20 +92,32 @@ test("vehicles: parts and finishes that the viewer moves and paints, paint witho
     for (const kind of KINDS) {
       const { points } = kinds.get(kind)!;
       const what = `${kind}, level ${lod}`;
-      assert.deepEqual([...new Set(points.map((q) => q.part))].sort(), PARTS[kind] ?? [0, 1, 2, 3, 4], what);
+      const manned = lod < 2 && kind !== "scooter";
+      assert.deepEqual([...new Set(points.map((q) => q.part))].sort(), [...(PARTS[kind] ?? [0, 1, 2, 3, 4]), ...(manned ? [DRIVER] : [])], what);
       const finishes = new Set(points.map((q) => q.finish));
       for (const f of [PAINT, HEAD, TAIL, ...(kind === "scooter" ? [] : [GLASS])]) assert.ok(finishes.has(f), `${what}: finish ${f}`);
       assert.ok([...finishes].every((f) => f <= INSIDE), what);
-      assert.equal(finishes.has(INSIDE), lod === 0 && kind !== "scooter", `${what}: something behind the glass`);
+      assert.equal(finishes.has(INSIDE), manned, `${what}: something behind the glass`);
       for (const q of points) {
         assert.equal(q.finish === DISPLAY, kind === "bus" && q.part >= 5, `${what}: only the letters are lit`);
         if (q.finish === PAINT) assert.ok(Math.max(...q.rgb) - Math.min(...q.rgb) < 0.01, `${what}: paint ${q.rgb}`);
+        if (q.part === DRIVER) assert.equal(q.finish, INSIDE, `${what}: the driver sits behind glass`);
       }
     }
   }
 });
 
-test("vehicles: sizes as in params/vehicles.yaml, the same in every level to 2 cm, wheels on the road", () => {
+test("vehicles: how clear a pane is: the windscreen and the windows behind it alike on levels 0 and 1, all closed on level 2", () => {
+  for (const [lod, { kinds }] of levels.entries()) {
+    for (const kind of KINDS.filter((k) => k !== "scooter")) {
+      const clear = new Set(kinds.get(kind)!.points.filter((q) => q.finish === GLASS).map((q) => q.rgb[0]!.toFixed(2)));
+      const closed = kind === "bus" || lod === 2 ? ["0.01"] : [];
+      assert.deepEqual([...clear].sort(), [...closed, ...(lod < 2 ? ["0.50", "0.95"] : []), ...(lod === 0 ? ["1.00"] : [])], `${kind}, level ${lod}`);
+    }
+  }
+});
+
+test("vehicles: sizes as in params/vehicles.yaml, the same on level 1 to 2 cm and on level 2 to 4 cm, wheels on the road", () => {
   for (const kind of KINDS) {
     const first = levels[0]!.kinds.get(kind)!.extras;
     const [length, width, height] = params[kind]!.size;
@@ -117,7 +130,7 @@ test("vehicles: sizes as in params/vehicles.yaml, the same in every level to 2 c
       assert.deepEqual(extras, first, `${what}: the extras are those of level 0`);
       assert.deepEqual(Object.keys(extras).sort(), ["body", "pipe", "rim", "size", ...(kind === "scooter" ? ["steer"] : []), "wheels"], what);
       const own = box(points.filter((q) => q.part !== 5 && q.part !== 6)).map(([a, b]) => b - a);
-      for (const [i, axis] of [0, 2, 1].entries()) near(own[axis]!, extras.size[i]!, lod === 0 ? 0.002 : 0.02, `${what}: size ${i}`);
+      for (const [i, axis] of [0, 2, 1].entries()) near(own[axis]!, extras.size[i]!, [0.002, 0.02, 0.04][lod]!, `${what}: size ${i}`);
       near(box(points)[1]![0], 0, 0.005, `${what}: lowest point`);
       near(extras.wheels[0]![0]! - extras.wheels.at(-1)![0]!, params[kind]!.wheelbase, 1e-6, `${what}: wheelbase`);
       assert.equal(extras.wheels.length, wheelParts(kind).length, what);

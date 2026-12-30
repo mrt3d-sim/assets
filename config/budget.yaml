@@ -21,7 +21,7 @@ vehicle_triangles: [12000, 2500, 399]
 # assumption: the same for somebody who rides the scooter.
 rider_triangles: [5000, 1000, 200]
 # assumption: bytes of the three files together; all that loads after the first picture may weigh 1.5 MB (platform batch A10, 2026-12-29).
-vehicle_bytes: 1040000
+vehicle_bytes: 980000
 
 # ASSET-09 (proposed, accepted): sign textures >= 256 px per metre of sign width.
 sign_px_per_m: 256
@@ -267,7 +267,7 @@ props:
       value: 94000
       assumption: "seven kinds of at most 12,000 triangles (vehicle_triangles) and two riders of at most 5,000 (rider_triangles) in one file; the viewer draws each kind by itself"
     size:
-      value: [12.252, 3.407, 2.986]
+      value: [12.287, 3.407, 2.986]
       unit: m
       assumption: "box round all seven models, which stand on their own origins: the bus with its mirrors, scripts/blender/vehicles.py; params/vehicles.yaml has the size of each kind"
 

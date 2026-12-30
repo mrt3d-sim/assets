@@ -13,7 +13,7 @@ from mathutils import Vector
 from mathutils.geometry import delaunay_2d_cdt
 
 MATT, PAINT, GLASS, METAL, HEAD, TAIL, AMBER, DISPLAY, INSIDE, JACKET, TROUSERS, SHELL = range(12)
-BODY, FRONT_LEFT, FRONT_RIGHT, REAR_LEFT, REAR_RIGHT, EXTRA, OTHER, STEER = range(8)
+BODY, FRONT_LEFT, FRONT_RIGHT, REAR_LEFT, REAR_RIGHT, EXTRA, OTHER, STEER, DRIVER = range(9)
 SIDE = {1: "right", -1: "left"}
 POWER = 2.4  # of the rounding between side and outline: 2 is a circle, more starts softer
 
@@ -43,7 +43,7 @@ class Level:
     mend: float = 0.0  # square metres times the square of an error of the normal: over it a triangle breaks the light and gets a point more
 
 
-LEVELS = (Level(0, 0.0017, 0.24, 0.2, 24, 0.045, 3e-5), Level(1, 0.006, 0.6, 0.4, 13, 0.03), Level(2, 0.036, 2.0, 1.2, 8))
+LEVELS = (Level(0, 0.0017, 0.24, 0.2, 24, 0.045, 3e-5), Level(1, 0.006, 0.6, 0.4, 24, 0.03), Level(2, 0.036, 2.0, 1.2, 12))
 
 
 def smooth(t):
@@ -53,6 +53,17 @@ def smooth(t):
 
 def unit(v):
     return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-12)
+
+
+def swell(t, knots, slopes):
+    """Height at `t` of a line that starts at 0 and has these `slopes` at the `knots`; between them its normal turns evenly, so points of the mesh at the knots give the right light."""
+    knots, slopes = np.asarray(knots, float), np.asarray(slopes, float)
+    long = np.diff(knots)
+    start = np.r_[0, np.cumsum(long * (slopes[1:] + slopes[:-1]) / 2)]
+    t = np.clip(t, knots[0], knots[-1])
+    i = np.clip(np.searchsorted(knots, t) - 1, 0, len(long) - 1)
+    u = t - knots[i]
+    return start[i] + slopes[i] * u + (slopes[i + 1] - slopes[i]) / (2 * long[i]) * u * u
 
 
 # --- curves ------------------------------------------------------------------
@@ -116,6 +127,14 @@ def rounded(corners, radius, closed=True):
         f = np.linspace(0, 1, max(2, int(turn / 0.12)))[:, None]
         out.append(centre + (np.sin((1 - f) * turn) * start + np.sin(f * turn) * end) / math.sin(turn))
     return np.vstack(out)
+
+
+def eased(line, reach=0.05):
+    """The line with its corners drawn round within `reach`; its ends stay."""
+    p, w = dense(line), round(reach / 0.01)
+    w = min(w, len(p) - 1)
+    q = np.vstack([2 * p[0] - p[w:0:-1], p, 2 * p[-1] - p[-2 : -w - 2 : -1]])
+    return np.stack([np.convolve(q[:, i], np.full(2 * w + 1, 1 / (2 * w + 1)), "valid") for i in (0, 1)], 1)
 
 
 def joined(pieces):
@@ -375,7 +394,7 @@ def blob(path, sizes, n, power, rgb, mesh, crease=60, side=1, finish=MATT, up=(0
 
 @dataclass
 class Area:
-    """Polygon on a chart with its own finish, sunk `depth` below the surface; its points on `low` lie `deep` below."""
+    """Polygon on a chart with its own finish, sunk `depth` below the surface; its points on `low` lie `deep` below, or are `dim` times as bright."""
 
     loop: np.ndarray
     finish: int
@@ -383,6 +402,7 @@ class Area:
     depth: float = 0.0
     low: list = field(default_factory=list)
     deep: float = 0.0
+    dim: float = 0.0
     wall: tuple = (MATT, BLACK)
     hole: str = ""
     grid: bool = True
@@ -395,6 +415,7 @@ class Sheet:
         self.surface, self.normal, self.level = surface, normal, level
         self.areas = [Area(ccw(outline), finish, rgb, depth)] if len(outline) > 2 else []
         self.lines: list[np.ndarray] = []
+        self.masks: list[np.ndarray] = []  # polygons that later areas will cover
         self.part = BODY
 
     def keep(self, q, closed=False, tol=1.0):
@@ -409,13 +430,22 @@ class Sheet:
         self.areas.append(Area(ccw(loop), finish, rgb, **more))
         return self.areas[-1]
 
-    def gap(self, q, wide=0.005, deep=0.009, rgb=BLACK, finish=MATT):
-        """Seam along the line `q`: two flanks with a dark bottom."""
-        c = self.keep(dense(q), tol=1.3)
-        d = unit(np.gradient(c, axis=0))
-        n = np.c_[-d[:, 1], d[:, 0]] * wide / 2
-        self.lines.append(c)
-        self.area(np.vstack([c + n, (c - n)[::-1]]), finish, rgb, low=[c], deep=deep, grid=False)
+    def free(self, q):
+        """The pieces of the line `q` on the chart that none of the `masks` will cover; each ends at the first point under one or outside."""
+        over = ~inside(q, self.areas[0].loop)
+        for m in self.masks:
+            over |= inside(q, m)
+        turns = np.diff(np.r_[0, ~over, 0])
+        return [q[max(a - 1, 0) : b + 1] for a, b in zip(np.flatnonzero(turns == 1), np.flatnonzero(turns == -1)) if b - a > 1]
+
+    def gap(self, q, wide=0.011, dim=0.1):
+        """Seam along the line `q`: painted, darker towards its middle, for a real gap of 4 mm breaks into dots from a few metres."""
+        for piece in self.free(dense(q)):
+            c = self.keep(piece, tol=1.3)
+            d = unit(np.gradient(c, axis=0))
+            n = np.c_[-d[:, 1], d[:, 0]] * wide / 2
+            self.lines.append(c)
+            self.area(np.vstack([c + n, (c - n)[::-1]]), self.areas[0].finish, self.areas[0].rgb, low=[c], dim=dim, grid=False)
 
     def pane(self, loop, seal=0.012, depth=0.014, finish=GLASS, rgb=BLACK, edge=(MATT, RUBBER), grid=False):
         """A pane or lens in a sloping seal: the glass lies `depth` behind the surface."""
@@ -480,10 +510,10 @@ class Sheet:
         flat = np.cross(p[tri[:, 1]] - p[tri[:, 0]], p[tri[:, 2]] - p[tri[:, 0]])
         turn = (flat * n[tri].mean(1)).sum(1) < 0
         tri[turn] = tri[turn][:, ::-1]
-        if self.level.rank == 2:  # the mean over the faces round a point, or the few points at the ends make the flat sides look round
-            c = q[tri].mean(1)
-            mean = np.zeros((len(q), 3))
+        if self.level.rank == 2:  # the mean over the faces round a point, or so few points give spots of light
+            c, mean = q[tri].mean(1), np.zeros((len(q), 3))
             np.add.at(mean, tri, (self.normal(self.surface(c), c) * np.linalg.norm(flat, axis=1, keepdims=True))[:, None])
+            mean[np.abs(p[:, 2]) < 1e-6, 2] = 0  # on the middle line both halves have the same
             n[used] = unit(mean[used])
         depth = {}
         for i, a in enumerate(self.areas):
@@ -501,7 +531,9 @@ class Sheet:
             put[v] = np.arange(len(v))
             t = put[tri[area == i]]
             pos = p[v] - n[v] * d[v, None]
-            if a.low:
+            if a.dim:
+                mesh.add(pos, n[v] * (-1 if inwards else 1), t, np.asarray(a.rgb) * np.where(distance(q[v], a.low) < 2e-4, a.dim, 1)[:, None], a.finish, self.part, side)
+            elif a.low:
                 mesh.solid(pos, t, a.rgb, a.finish, self.part, side, 30)
             elif inwards:
                 mesh.add(pos, -n[v], t[:, ::-1], a.rgb, a.finish, self.part, side)
@@ -554,6 +586,8 @@ class Sheet:
         if di + dj < 0:
             a, b, B, i, j = b, a, A, j, i
         quad = np.array([p[i] - n[i] * depth[a][i], p[i] - n[i] * depth[b][i], p[j] - n[j] * depth[b][j], p[j] - n[j] * depth[a][j]])
+        if quad[:, 1].max() < 1.2 and unit(np.cross(quad[2] - quad[0], quad[3] - quad[1]))[1] < -0.6:  # looks at the road, below every eye
+            return
         self.walls.setdefault((B.wall[0], tuple(B.wall[1])), []).append(quad)
 
 

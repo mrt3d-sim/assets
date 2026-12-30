@@ -15,14 +15,16 @@ import bpy
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 
 from forms import (
-    BLACK, GLASS, INSIDE, JACKET, MATT, PLASTIC, RUBBER, SHELL, TROUSERS, WHITE, Area, Level, Mesh, Patch, Sheet, dense, facing, loft, smooth, strip, thin, through, unit,
+    BLACK, BODY, DRIVER, GLASS, INSIDE, JACKET, MATT, PLASTIC, RUBBER, SHELL, TROUSERS, WHITE, Area, Level, Mesh, Patch, Sheet, dense, facing, loft, outward, smooth, strip, thin, through, unit,
 )
 
 RAW = Path(__file__).resolve().parents[2] / "raw/props"
 AREAS = {"skin": 0, "hair": 1, "top": 2, "legs": 3, "shoes": 4, "scarf": 5}
 SKIN, HAIR, TOP, LEGS, SHOE, SCARF = AREAS.values()
+OVER = {SKIN: (HAIR, TOP, LEGS, SHOE, SCARF), LEGS: (TOP, SCARF), TOP: (SCARF,)}  # what is worn over what
 
 
 def step(s, b):
@@ -288,9 +290,18 @@ class Figure:
         off = z - np.interp(y, *np.array(k["side"]).T) - 0.012 * np.sign(p[:, 2]) * n[:, 2] * (y < k["pit"])
         self.arm = np.where(y < k["pit"], off > 0, step(off, 0.026)) * (y < k["joints"]["neck"][1]) * (y > 0.35)
 
-    def piece(self, *areas):
-        """The triangles of some areas, as rows of place and share of the arm."""
-        return tidy(np.c_[self.p, self.arm], self.tri[np.isin(self.area, areas)])
+    def piece(self, area):
+        """The triangles of an area, as rows of place and share of the arm. It goes on for some centimetres under what is worn over it, for each piece is reduced by itself and one would look through between two."""
+        v, own = np.c_[self.p, self.arm], self.tri[self.area == area]
+        if area not in OVER:
+            return tidy(v, own)
+        near = KDTree(len(own := np.unique(own)))
+        for i in own:
+            near.insert(self.p[i], i)
+        near.balance()
+        far = np.array([near.find(q)[2] for q in self.p])
+        v[:, :3] -= normals(self.p, self.tri) * 0.019 * smooth(far / 0.03)[:, None]
+        return cut(v, self.tri[np.isin(self.area, (area, *OVER[area]))], 0.035 - far)
 
 
 class Pose:
@@ -471,7 +482,7 @@ def jacket(fig: Figure, pose: Pose, k: dict):
 
 
 def trousers(fig: Figure, pose: Pose, k: dict):
-    v, tri = fig.piece(LEGS)
+    v, tri = tidy(np.c_[fig.p, fig.arm], fig.tri[fig.area == LEGS])
     h = fig.high
     v, tri = cut(v, tri, np.minimum(k["top"] * h - v[:, 1], v[:, 1] - k["ankle"] * h))
     v, tri = finer(v, tri, k["fine"])
@@ -639,14 +650,16 @@ def border(p, tri):
     return a, b, unit(into)
 
 
-def lined(p, n, tri, deep=0.03):
-    """The dark inside of a hem: from each open border back into the garment."""
+def lined(p, tri, deep=0.03):
+    """The dark inside of a garment: from each open border to a place in its middle, so that nobody looks through a sleeve."""
     a, b, into = border(p, tri)
-    q = p + into * deep - n * 0.012
-    m = len(a)
-    pos = np.vstack([p[a], p[b], q[b], q[a]])
-    k = np.arange(m)
-    return pos, np.vstack([np.c_[k, k + 2 * m, k + m], np.c_[k, k + 3 * m, k + 2 * m]])
+    ring = np.arange(len(p))
+    while (ring[a] != ring[b]).any():  # the points of one border get the same number
+        low = np.minimum(ring[a], ring[b])
+        np.minimum.at(ring, a, low)
+        np.minimum.at(ring, b, low)
+    ends = {r: p[on].mean(0) + unit(into[on].mean(0)) * deep for r in np.unique(ring[a]) for on in [a[ring[a] == r]]}
+    return np.vstack([p[a], [ends[r] for r in ring[a]], p[b]]), np.arange(3 * len(a)).reshape(3, -1).T
 
 
 def zipper(fig, v, p, tri):
@@ -669,7 +682,7 @@ class Cast:
 
     def __init__(self, params: dict):
         self.k, self.people = params["figures"], params["people"]
-        self.figures, self.made, self.less = {}, {}, {}
+        self.figures, self.made, self.less, self.busts = {}, {}, {}, {}
 
     def figure(self, *what) -> Figure:
         """`what`: name, height in metres and, for somebody who wears something over it, up to where hair on the shoulders goes."""
@@ -694,7 +707,7 @@ class Cast:
             v, tri = of.piece(AREAS[name])
             if name == "skin":  # hands that hold something are made anew, sleeves hide the arms
                 wrist, _ = along_arm(of, v, "wrist", "elbow")
-                v, tri = cut(v, tri, np.where(v[:, 3] > 0.5, -1.0 if "jacket" in k else wrist if "hold" in k else 1.0, v[:, 1] - (0.7 * of.high if "jacket" in k else 0)))
+                v, tri = cut(v, tri, np.where(v[:, 3] > 0.5, -1.0 if "jacket" in k else wrist if "hold" in k else 1.0, v[:, 1] - (0.7 if "jacket" in k else 0.3) * of.high))
             if name == "scarf" and "tucked" in k:
                 neck, (low, *_) = of.j["neck"] * [1, 0, 1], np.array(k["tucked"])
                 v, tri = cut(v, tri, v[:, 1] - low[0] * of.high)
@@ -704,6 +717,8 @@ class Cast:
                 p = (above if of is head else pose)(v)
                 out[name] = (eased(p, tri, 3, border=True) if name in ("top", "legs") else p), tri
         out = {n: (p, *folds(p, tri), tri) for n, (p, tri) in out.items()}
+        if "bust" in k:
+            self.busts[key] = self.bust(head, above, k["bust"])
         if "shoes" in k["triangles"]:
             v, tri = foot.piece(SHOE)
             p = Pose(foot, k["pose"])(v)
@@ -717,7 +732,7 @@ class Cast:
         self.made[key] = out, above.head
         return self.made[key]
 
-    def add(self, mesh: Mesh, key: str, k: dict, level: Level, at=(0.0, 0.0, 0.0), turn=0.0, wear=None) -> None:
+    def add(self, mesh: Mesh, key: str, k: dict, level: Level, at=(0.0, 0.0, 0.0), turn=0.0, wear=None, part=BODY) -> None:
         """The person `key` at `at`, turned to the left by `turn` degrees; `wear` gives some of the clothes other colours."""
         parts, on_head = self.dress(key, k)
         c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
@@ -730,18 +745,46 @@ class Cast:
             if (key, name, most) not in self.less:
                 q, t = reduced(p, tri, most)
                 value = look_up(q, normals(q, t), p, tri, np.c_[n, bright])
-                if name == "skin":  # goes on under the hair and the scarf, or one looks through between two pieces that were reduced one by one
-                    a, b, into = border(q, t)
-                    q = q - (into + 0.7 * normals(q, t) * into.any(1, keepdims=True)) * 0.5 * np.linalg.norm(q[a] - q[b], axis=1).mean()
                 self.less[key, name, most] = q, unit(value[:, :3]), value[:, 3:], t
             q, normal, bright, t = self.less[key, name, most]
             finish = INSIDE if inside else {"jacket": JACKET, "zip": JACKET, "trousers": TROUSERS}.get(name, MATT)
             rgb = np.array({**k["wear"], **(wear or {})}[name.split()[0]])
-            mesh.add(q @ m + at, normal @ m, t, bright * rgb, finish)
+            corners, flat = normal[t], normals(q[t].reshape(-1, 3), np.arange(t.size).reshape(-1, 3)).reshape(-1, 3, 3)
+            off = np.maximum(0.05 - (corners * flat).sum(2, keepdims=True), 0)  # of few triangles one can look another way than the cloth it stands for
+            mesh.add(q[t].reshape(-1, 3) @ m + at, unit(corners + off * flat).reshape(-1, 3) @ m, np.arange(t.size).reshape(-1, 3), (bright * rgb)[t].reshape(-1, 3), finish, part)
             if name in ("jacket", "trousers") and level.rank < 2:
-                mesh.solid(*lined(q, normal, t), (0.1, 0.1, 0.1), finish, crease=20)
+                mesh.solid(*lined(q, t), (0.1, 0.1, 0.1), finish, crease=20)
+        for rgb, p, tri in self.busts.get(key, ()) if level.rank == 1 else ():
+            mesh.solid(p @ m + at, tri, {**k["wear"], **(wear or {})}[rgb], finish, part, crease=100)
         if not inside:
             helmet(lambda p: on_head(p + np.array(k["ears"])), k["helmet"], replace(level, **k["helmet"]["level"][level.rank]), mesh)
+
+    @staticmethod
+    def bust(fig: Figure, pose: Pose, heights):
+        """Head and neck for the middle level, where reduced ones look folded from paper: rings through the outermost places in eight directions, each face with the area it lies on."""
+        tree, mid, names = BVHTree.FromPolygons(fig.p.tolist(), fig.tri.tolist()), fig.j["neck"][0] + 0.03 * fig.high, list(AREAS)
+
+        def outermost(i, y):
+            d = Vector((math.cos(i * math.pi / 4), 0, math.sin(i * math.pi / 4)))
+            at, _, face, _ = tree.ray_cast(Vector((mid, y * fig.high, 0)) + d * 0.5, -d)
+            return at, names[fig.area[face]]
+
+        top = (mid, fig.p[:, 1].max(), 0)
+        p, tri = strip([*([outermost(i, y)[0] for i in range(8)] for y in heights), [top] * 8])
+        on = np.array([outermost(i + 0.5, (a + b) / 2)[1] for a, b in zip(heights, [*heights[1:], heights[-1]]) for i in range(8) for _ in "ab"])
+        return [(name, pose(np.c_[p, np.zeros(len(p))]), outward(p, tri)[on == name]) for name in sorted(set(on))]
+
+    def sketch(self, mesh: Mesh, k: dict, at, turn, wear) -> None:
+        """Somebody in the bus at the middle level: a trunk and a head of about thirty triangles."""
+        rgb, long, hip = {**k["wear"], **wear}, k["high"] / 1.68, k["pose"]["hip"][1]
+        c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+        cloth = rgb.get("top", rgb["legs"])
+        for rows, turned_, low, high in (
+            ([(-0.4 if hip else 0.0, 0.0, 0.19, 0.11), (0.45, 0.0, 0.215, 0.105), (0.56, 0.01, 0.052, 0.055)], math.pi / 4, cloth, cloth),
+            ([(0.53, 0.02, 0.050, 0.060), (0.67, 0.02, 0.080, 0.102), (0.79, 0.0, 0.052, 0.064)], 0.0, rgb.get("scarf", rgb["skin"]), rgb.get("scarf", rgb.get("hair")))):
+            pos, tri = loft([(x, hip + y * long, 0) for y, x, _, _ in rows], [r[2:] for r in rows], 4, 2.6, up=(1.0, 0, 0), caps=(False, not turned_), turn=turned_)
+            for on, colour in ((tri.max(1) < 8, low), (tri.max(1) >= 8, high)):
+                mesh.solid(pos @ np.array([[c, 0, -s], [0, 1, 0], [s, 0, c]]) + at, tri[on], colour, INSIDE, crease=100)
 
     def driver(self, mesh: Mesh, key: str, who: str, wear: dict, seat, wheel, level: Level) -> None:
         """Somebody on the seat [x, y, z, half the width, lean] with both hands on the wheel [x, y, radius, tilt]."""
@@ -757,4 +800,4 @@ class Cast:
             "wrist": (grip - on * 0.078 + up * -0.006 + [0, 0, 0.012]).tolist(), "elbow": [-0.35, -0.9, 0.45],
         }
         hold = grip, up * -math.sin(a) + [0, 0, math.cos(a)], 0.014
-        self.add(mesh, key, {**k, "pose": pose, "hold": hold}, level, (0, 0, z), wear=wear)
+        self.add(mesh, key, {**k, "pose": pose, "hold": hold}, level, (0, 0, z), wear=wear, part=DRIVER)

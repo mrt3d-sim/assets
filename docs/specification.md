@@ -345,9 +345,11 @@ copy of one maker's model. `tests/vehicles.test.ts` checks what this section say
   under the rider), **+x ahead, +y up, +z the right-hand side**. The driver sits on the right, the kerb is on the left (-z). A rider has
   the frame of the scooter: put where the scooter is, it sits on it. Its hands do not follow when the handlebar turns.
 - **Levels.** Each level is modelled anew, `make optimize` only packs it: at most 12,000, 2,500 and 399 triangles a kind
-  (`config/budget.yaml` `vehicle_triangles`, `vehicle_bytes`), 5,000, 1,000 and 200 a rider (`rider_triangles`), the same size to 2 cm.
-  Level 0 is meant for the nearest 25 m: only there is something behind the glass (lining, dashboard, seats, a driver, passengers of the
-  bus). On level 2 a lamp is one area of its finish in the mean colour of the whole lamp, and the text is one dim bar.
+  (`config/budget.yaml` `vehicle_triangles`, `vehicle_bytes`), 5,000, 1,000 and 200 a rider (`rider_triangles`). Level 1 has the size of
+  level 0 to 2 cm, level 2 to 4 cm. Level 0 is meant for the nearest 25 m, level 1 for up to 60 m, on a phone from the nearest on. Behind the
+  glass of both lie lining, dashboard, wheel, seats and a driver, in the bus eleven passengers, on level 1 six of a trunk and a head. Only on
+  level 0 are seams, grilles, lamps and handles cut into the body; on levels 1 and 2 most of what is left of them are sheets that lie 1 to 5 cm
+  before it. On level 2 a lamp is one area of its finish in the mean colour of the whole lamp, and the text is one dim bar.
 - **Attributes**, the same in every file: `POSITION`, `NORMAL` (from the formula of the body, so that the paint mirrors without dents),
   `COLOR_0` (linear) and `_PART`, two unsigned bytes `[part, finish]`. The positions are quantised: the node of a kind has a scale and a
   translation, which a viewer that draws many of them has to apply to the points. The optimizer changes the order of the triangles.
@@ -359,12 +361,13 @@ copy of one maker's model. `tests/vehicles.test.ts` checks what this section say
 | 5 | only on some of a kind: roof lamp of a taxi (`sedan`), box behind the seat (`scooter`), the text KOTA (`bus`) |
 | 6 | only on the others: the text BLOK M (`bus`) |
 | 7 | what turns with the handlebar of the `scooter`: fork, mudguard, cowl, grips, mirrors |
+| 8 | the driver, on levels 0 and 1; a viewer leaves him out where a car stands parked: the seat behind him is whole |
 
 | finish | what | colour in the file |
 |---|---|---|
 | 0 | matt: rubber, plastic, plates; of a rider the skin, the shoes, the scarf | its own |
 | 1 | paint | white, darker where the shape shuts off the sky; the viewer gives the colour |
-| 2 | glass, single faces that look outwards | how clear it is: 1 the cover of a lamp, 0.95 the windscreen and the windows beside the driver, 0.5 those behind, 0.05 to 0.12 the visor of a helmet, 0.01 every pane of levels 1 and 2, with nothing behind it |
+| 2 | glass, single faces that look outwards | how clear it is: 1 the cover of a lamp, 0.95 the windscreen and the windows beside the driver, 0.5 those behind, 0.05 to 0.12 the visor of a helmet, 0.01 closed dark glass: every pane of level 2, the band round the windows of the bus and the dark field at its rear, the visor of the scooter |
 | 3 | bright metal | its own |
 | 4, 5, 6 | headlamp, tail lamp, indicator | white to grey, red, amber |
 | 7 | the lit letters of the bus: over the windscreen, on levels 0 and 1 also small in the first window on the left | amber |
