@@ -10,6 +10,13 @@ import sharp from "sharp";
 
 type Filter = "OCTAHEDRAL" | "QUATERNION" | "EXPONENTIAL";
 type PictureKind = "colour" | "surface" | "relief";
+interface Picture {
+  kind: PictureKind;
+  /** Up to 255 in the small form; in the fine form how much may be lost for the sake of size (0 to 10). */
+  quality: number;
+  /** The small form knows 32 steps for each direction of a relief, which shows as a mosaic on smooth leather. The fine form is three times as large. */
+  fine?: boolean;
+}
 interface Rows {
   count: number;
   stride: number;
@@ -34,7 +41,7 @@ export interface RawGltf {
   accessors: { bufferView?: number; byteOffset?: number; count: number }[];
   bufferViews: BufferView[];
   buffers: { byteLength: number; extensions?: Record<string, unknown> }[];
-  images?: { bufferView: number; mimeType: string; extras?: { kind: PictureKind; quality: number } }[];
+  images?: { bufferView: number; mimeType: string; extras?: Picture }[];
   meshes?: { primitives: Primitive[] }[];
   textures?: { source?: number; extensions?: Record<string, unknown> }[];
   extensionsUsed?: string[];
@@ -107,19 +114,19 @@ function filtered(bytes: Buffer, { count, stride, filter }: Rows): Uint8Array {
   }
 }
 
-async function picture(png: Buffer, kind: PictureKind, quality: number): Promise<Buffer> {
+async function picture(png: Buffer, { kind, quality, fine = false }: Picture): Promise<Buffer> {
   const cache = join(process.env.PACK_CACHE ?? join(tmpdir(), "oc-01-ktx2"));
-  const file = join(cache, `${createHash("sha256").update(png).update(`${kind} ${quality} 1`).digest("hex")}.ktx2`);
+  const file = join(cache, `${createHash("sha256").update(png).update(`${kind} ${quality} ${fine ? "fine" : 1}`).digest("hex")}.ktx2`);
   if (existsSync(file)) return readFileSync(file);
   const { data, info } = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   const log = console.log;
   console.log = () => {};
   const out = await encodeToKTX2(new Uint8Array(4), {
-    isUASTC: false,
     isKTX2File: true,
     generateMipmap: true,
-    qualityLevel: quality,
-    compressionLevel: 2,
+    ...(fine
+      ? { isUASTC: true, uastcLDRQualityLevel: 2, needSupercompression: true, enableRDO: true, rdoQualityLevel: quality }
+      : { isUASTC: false, qualityLevel: quality, compressionLevel: 2 }),
     isNormalMap: kind === "relief",
     isPerceptual: kind === "colour",
     isSetKTX2SRGBTransferFunc: kind === "colour",
@@ -163,8 +170,7 @@ export async function pack(raw: Buffer): Promise<Packed> {
   for (const [i, view] of json.bufferViews.entries()) {
     const image = images.get(i);
     if (image) {
-      const { kind, quality } = image.extras ?? { kind: "colour", quality: 128 };
-      const ktx = await picture(rows.get(i)!, kind, quality);
+      const ktx = await picture(rows.get(i)!, image.extras ?? { kind: "colour", quality: 128 });
       views.push({ buffer: 0, byteOffset: add(ktx), byteLength: ktx.length });
       image.mimeType = "image/ktx2";
       delete image.extras;

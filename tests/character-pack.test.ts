@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { MeshoptDecoder } from "meshoptimizer";
+import sharp from "sharp";
 import { pack, readGlb, writeGlb, type RawGltf } from "../src/characters/oc-01/pack.ts";
 
 const turn = (degrees: number): number[] => [0, Math.sin((degrees * Math.PI) / 360), 0, Math.cos((degrees * Math.PI) / 360)];
@@ -82,4 +86,22 @@ test("a shape without normals keeps its row of zeros", async () => {
   const { json, bin } = raw();
   const { json: out } = readGlb((await pack(writeGlb(json, bin))).glb);
   assert.equal(out.accessors[4]!.bufferView, undefined);
+});
+
+test("a relief that asks for the fine form gets it, any other picture the small one", async () => {
+  process.env.PACK_CACHE = mkdtempSync(join(tmpdir(), "oc-01-test-"));
+  const { json, bin } = raw();
+  const png = await sharp(Buffer.from(Uint8Array.from({ length: 64 * 32 * 3 }, (_, i) => (i % 3 === 2 ? 255 : 128 + ((i >> 5) % 9)))), { raw: { width: 64, height: 32, channels: 3 } }).png().toBuffer();
+  const bufferView = json.bufferViews.length;
+  json.bufferViews.push(...[0, 1].map(() => ({ buffer: 0, byteOffset: bin.length, byteLength: png.length })));
+  json.images = [false, true].map((fine, i) => ({ bufferView: bufferView + i, mimeType: "image/png", extras: { kind: "relief", quality: fine ? 2 : 160, fine } }));
+  json.textures = [{ source: 0 }, { source: 1 }];
+  const { json: out, bin: packed } = readGlb((await pack(writeGlb(json, Buffer.concat([bin, png])))).glb);
+  const heads = [0, 1].map((i) => packed.subarray(out.bufferViews[bufferView + i]!.byteOffset));
+  assert.deepEqual(heads.map((head) => [20, 24, 40, 44].map((at) => head.readUInt32LE(at))), [
+    [64, 32, 7, 1],
+    [64, 32, 7, 2],
+  ]);
+  assert.deepEqual(out.textures, [0, 1].map((source) => ({ extensions: { KHR_texture_basisu: { source } } })));
+  assert.deepEqual(out.images, [0, 1].map((i) => ({ bufferView: bufferView + i, mimeType: "image/ktx2" })));
 });
