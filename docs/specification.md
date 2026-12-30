@@ -322,7 +322,7 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
 - **Levels drawn by Blender.** Gates, screen doors, lifts, ticket machine and train have all three from Blender (`scripts/blender/props.py` `OWN_LEVELS`): small parts go
   from one level to the next, outline and nodes that move stay, and `make optimize` simplifies nothing. What stands in or out at LOD0 is painted on at
   LOD1, as reader and windows of a gate, display and call panel of a lift. Gate 1,186 / 132 / 100 triangles, wide gate 2,480 / 260 / 200,
-  screen door bay 1,244 / 330 / 242, lift 3,872 / 244 / 156, street lift 2,854 / 212 / 146, ticket machine 3,180 / 898 / 362.
+  screen door bay 1,222 / 344 / 248, lift 3,872 / 244 / 156, street lift 2,854 / 212 / 146, ticket machine 3,180 / 898 / 362.
 - **Look of a lift**: posts in the corners, bars across the glass (at hand height, at the head of the doors, between the floors about every 1.3 m),
   a plinth, a band in front of the upper floor, a cap; round each pair of doors a steel portal with a display and a call panel;
   in each leaf a narrow window; guide rails behind the glass; and a car that one can see into, with panels, handrails, buttons, floor and ceiling.
@@ -359,11 +359,12 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   they slide without touching any part. The jambs belong to `psd-panel-frame`. Steel that lies flat
   mirrors the light panels of the viewer's surroundings as a white strip, so the top of the sill is matt and darker
   (`mat.psd-sill`, a second primitive of the frame; its front keeps the steel of the posts), nothing but black rubber lies at the foot of
-  a leaf or a pane, and no pane has an underside. Leaves and fixed glass stand on a kick plate, the glass set in behind black
-  rubber and printed black all round, over its frame too; a frosted stripe runs across it at eye height. The leaves have a lock, a grip and rubber where they meet, the header has joints and a slot under it, and between the posts of two bays runs a dark
+  a leaf or a pane, and no pane has an underside. COLOR_0 on `mat.psd-sill` is half as light beside the doorway as in it, so the way in reads as a mat between two sills. Leaves and fixed glass stand on a kick plate, the glass set in behind black
+  rubber. The fixed glass is printed black all round, over its frame too; a leaf shows its steel frame round the glass. A frosted stripe runs across both at eye height. The leaves have a lock, a grip and rubber where they meet, the header has joints and a slot under it, and between the posts of two bays runs a dark
   joint. What is dark in header, posts and jambs is part of `psd-panel-header-strip`; round the panes and on the leaves it is COLOR_0 on `mat.stainless`. The front of the
-  header and the sides of the posts behind the fixed glass are light grey paint (`mat.stair-stone`), over each doorway a small green lamp is lit (`mat.gate-lamp`), and on the
-  glass of each leaf an arrow on a dark plate shows the platform which way it slides. That makes 10 primitives on every level.
+  header and the sides of the posts behind the fixed glass are light grey paint (`mat.stair-stone`), over each doorway a small green lamp is lit in a dark field (`mat.gate-lamp`), and on the
+  glass of each leaf an arrow on a dark plate shows the platform which way it slides. On the header over the doorway is a blank sign, `psd-panel-sign`: one quad of 0.648 x 0.09 m with the
+  material (`interior.display`), the `TEXCOORD_0` and the extras `{ display: "destination", aspect: 7.2 }` of the one on the nose of the train; the viewer writes on it. That makes 11 primitives on every level.
   COLOR_0 on `mat.stainless` and `mat.stair-stone` is a tone too: steel as light as in its material burnt out white in the viewer. On `mat.psd-glass` it has an opacity as well: that of the material for the
   frosted stripe, less for the clear glass (`glass_look`), so a viewer that gives the panes one colour of its own takes the stripe away. Proportions by eye from photos on Wikimedia Commons: `File:Jakarta_MRT_Setiabudi_Station_Platform.jpg`,
   `File:Jakarta_MRT_Bendungan_Hilir_Station_Platform.jpg`, `File:KLIA_ERL_Station_PSD_(211128)_01.jpg`, `File:Platform_level_Bang_Phai_Station.jpg` and
@@ -378,7 +379,8 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   (`params/props.yaml` `ratangga`, `scripts/blender/ratangga.py`): 20 m long, 3.0 m wide, 3.7 m high above the
   base y = 0 (rail top), flat sides up to the eave (3.2 m), a flat arch for a roof (crown 3.56 m) with two air conditioners on it, as dark as the roof,
   that reach the 3.7 m, bogies with wheels, boxes and tanks under the floor (0.8 m, node `<car>-skirt`), car floor / door sill at 1.15 m.
-  COLOR_0 on `<car>-skirt` gives tyres, wheels, frames, boxes and tanks each a tone of the one dark grey.
+  COLOR_0 on `<car>-skirt` gives tyres, wheels, frames, boxes and tanks each a tone of the one dark grey. Along the middle under the floor stands a dark wall, so that nobody sees
+  through between the boxes, with pipes along it; at a joint without gangway it ends 0.07 m before the end of the car, because `scripts/compose.ts` fits the nose there.
   The windows are panes 8 mm behind the skin with rubber round them, the panels are divided by 8 mm dark lines, and nothing stands out
   farther than the 3.0 m, because the screen doors are 13 cm away; the doors are separate leaves (below). The side walls are flat, but their
   normals lean a little (`wall_light`), so that they mirror the hall as a wall that bulges. Livery colours are sampled from public Commons photos (unwrapped side of `File:Jakarta_MRT_train.jpg`,
@@ -390,7 +392,7 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   material, the `TEXCOORD_0` and the extras of the one on the nose (below), upright for one who stands beside the car.
 - **The nose** (`scripts/blender/ratangga_nose.py`) is round in plan and in the side view; the driver's panes, the emergency door between them
   and the display over it are set into a black mask, the lamps lie in two housings (white `livery.headlight`, emissive, each in a dark bowl, and red
-  `livery.taillight`, not lit in the file: the viewer lights the white or the red ones by the way the train goes), the coupler in a pocket of the apron, under which a dark plate hangs over the rails, and before each
+  `livery.taillight`, not lit in the file: the viewer lights the white or the red ones by the way the train goes), the coupler in a pocket of the apron, an iron that hangs over each rail, and before each
   pane lies a wiper (LOD0 and LOD1). `ratangga-head-nose-display` is the blank field of the display over the door: one quad 3 mm before the glass, material `interior.display`,
   `TEXCOORD_0` 0..1 with (0, 0) at the top left as seen from ahead, extras `{ display: "destination", aspect: 7.2 }`; the viewer writes on it as on the door indicators. Its proportions are the average of several makers' metro cars, by eye, from these photos on
   Wikimedia Commons: `File:Jakarta_MRT_front_of_the_train.jpg`, `File:Ratangga_K_1_18_19.jpg`, `File:Ratangga_K_1_18_61.jpg`, `File:MRTset12.jpg`,
@@ -441,8 +443,8 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   left edge is at +X), so a `CanvasTexture` with `flipY = false` (as for glTF textures) shows upright, unmirrored.
   Drive it with `material.map = material.emissiveMap = canvasTexture`, `material.emissive = white` (clone the
   material per side or per car to show different text). Triangles: about 5,200 per car (seats, poles, rails,
-  handles, lights, housings, end screens: 60 each); the screens are 8 triangles per side. Totals of the three levels: middle 10,754, 6,446
-  and 4,546, head 13,736, 7,828 and 5,110.
+  handles, lights, housings, end screens: 60 each); the screens are 8 triangles per side. Totals of the three levels: middle 10,906, 6,482
+  and 4,550, head 13,908, 7,874 and 5,126.
 - **Stopping datum.** Cars are coupled end to end at their 20 m length (no coupler gap). A stopped six-car train
   has its car origins (prop root, x = 0 of each car) at PSD bay boundaries: with the 24 bays of one platform side
   centred on the PSD anchor (`PSD-1` / `PSD-2`, x = 0) and running from -60 to +60 m, car k (k = 0 the leading head
