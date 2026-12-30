@@ -15,7 +15,7 @@
     "mode": "none",
     "error": null,
     "target": 14000,
-    "reached": 13932
+    "reached": 13908
   },
   "props/ratangga-head.lod1.glb": {
     "mode": "none",
@@ -33,7 +33,7 @@
     "mode": "none",
     "error": null,
     "target": 11000,
-    "reached": 10950
+    "reached": 10906
   },
   "props/ratangga-middle.lod1.glb": {
     "mode": "none",
@@ -159,7 +159,7 @@
     "mode": "none",
     "error": null,
     "target": 1500,
-    "reached": 1196
+    "reached": 1222
   },
   "props/psd-panel.lod1.glb": {
     "mode": "none",
