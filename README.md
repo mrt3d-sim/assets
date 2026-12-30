@@ -99,7 +99,8 @@ it is produced by script, with no manual Blender or After Effects step:
 make all      # params, shell, placeholders, scripted-props, signage, splash, logo, optimize, manifest, budget (from committed inputs)
 make dry-run  # Blender, about a minute: the station shell without its light; prints what moves against dist/ and how long a bake would take
 make shell-keep-light        # the dry run, and its shell gets the light of the last bake: for glass and rails, which have none; refuses when a lit part has changed
-make scripted-props          # Blender: scripted props and composite parts from params/props.yaml into the build folder, then scripts/compose.ts (ratangga-head = body + nose; one material for the ticket machine)
+make scripted-props          # Blender: scripted props and composite parts from params/props.yaml into the build folder, then scripts/compose.ts (ratangga-head = body + nose; one material for the ticket machine);
+                             # before them the vehicles when params/vehicles.yaml or their script has changed (three minutes)
 make check    # no Blender: validate dist/manifest.json (schema, files, bytes) and the budget
 make clean    # remove the build folder (WORK, default work) and dist/
 make test     # node --test, one file at a time. Never bakes the station: the shell tests read the shell that `make shell` left in
@@ -146,7 +147,7 @@ below the colour textures; it is set only where a comparison showed no differenc
 - `shell.glb`: Bundaran HI station shell (one file, LOD 0).
 - `signage.glb`: textured `SIGN-*` planes (KTX2 textures).
 - `props/<id>.lod0.glb`, `.lod1.glb`, `.lod2.glb`: per-prop LODs (bench (available, not placed in the preview), escalator, escalator-concourse, lift,
-  lift-street, platform-bench (preview: one row at the south end and one bench in the north), psd-panel, ratangga-head (composite: scripted body + nose), ratangga-middle, sign-frame, ticket-gate, ticket-gate-wide, tvm; Tripo Studio: waste-bin (one, before Entrance B: the viewer makes the sorted bins of the hall itself), planter, service-booth, extinguisher-cabinet, and the crowd figures
+  lift-street, platform-bench (preview: one row at the south end and one bench in the north), psd-panel, ratangga-head (composite: scripted body + nose), ratangga-middle, sign-frame, ticket-gate, ticket-gate-wide, tvm, vehicles (five cars, a bus and a scooter for the road, see the specification; the preview does not place them); Tripo Studio: waste-bin (one, before Entrance B: the viewer makes the sorted bins of the hall itself), planter, service-booth, extinguisher-cabinet, and the crowd figures
   crowd-office, crowd-hijab, crowd-student, crowd-elder, crowd-casual, crowd-woman-casual, crowd-wheelchair, which the viewer instances and the preview does not place;
   all but the last know their body parts, `_PART`, so that they can walk without a skeleton).
 - `splash-light.lottie`, `splash-dark.lottie`: dotLottie splash, 480x480, 30 fps, drawn from the original "MRT3D Sim"

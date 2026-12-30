@@ -26,7 +26,7 @@ test:
 	pnpm test
 
 .PHONY: params
-params: $(WORK)/shell.params.json $(WORK)/props.params.json
+params: $(WORK)/shell.params.json $(WORK)/props.params.json $(WORK)/vehicles.params.json
 
 $(WORK)/shell.params.json: params/shell.yaml scripts/lib/sourced.ts
 	mkdir -p $(WORK)
@@ -77,6 +77,10 @@ $(WORK)/props.params.json: params/props.yaml params/shell.yaml config/budget.yam
 	mkdir -p $(WORK)
 	$(NODE) scripts/lib/scripted.ts $(WORK)/props.params.json
 
+$(WORK)/vehicles.params.json: params/vehicles.yaml scripts/lib/sourced.ts
+	mkdir -p $(WORK)
+	$(NODE) scripts/lib/sourced.ts params/vehicles.yaml $(WORK)/vehicles.params.json
+
 .PHONY: placeholders
 placeholders: $(WORK)/budget.json
 	mkdir -p $(PLACEHOLDER_DIR)
@@ -99,12 +103,17 @@ logo:
 # Blender builds the scripted props and the parts of composite props (parts/); scripts/compose.ts joins
 # ratangga-head = body + nose (Tripo3D raw/props/ratangga-head-nose.glb when present, else the scripted nose).
 .PHONY: scripted-props
-scripted-props: $(WORK)/budget.json $(WORK)/props.params.json
+scripted-props: $(WORK)/budget.json $(WORK)/props.params.json $(SCRIPTED_DIR)/vehicles.lod2.glb
 	mkdir -p $(SCRIPTED_DIR)
 	$(BLENDER) -b --factory-startup --python scripts/blender/props.py -- $(WORK)/budget.json $(WORK)/props.params.json $(SCRIPTED_DIR)
 	$(NODE) scripts/compose.ts $(SCRIPTED_DIR)
 
-RAW_INPUTS = $(WORK)/raw/shell.glb $(WORK)/raw/signage.glb $(PLACEHOLDER_DIR)/bench.glb $(SCRIPTED_DIR)/sign-frame.glb
+# The vehicles take three minutes, so they have a rule of their own. The last of the three files stands in for the set.
+$(SCRIPTED_DIR)/vehicles.lod2.glb: $(WORK)/vehicles.params.json $(addprefix scripts/blender/,vehicles.py people.py forms.py common.py) $(wildcard raw/props/crowd-*.glb)
+	mkdir -p $(SCRIPTED_DIR)
+	$(BLENDER) -b --factory-startup --python scripts/blender/vehicles.py -- $(WORK)/vehicles.params.json $(SCRIPTED_DIR)
+
+RAW_INPUTS = $(WORK)/raw/shell.glb $(WORK)/raw/signage.glb $(PLACEHOLDER_DIR)/bench.glb $(SCRIPTED_DIR)/sign-frame.glb $(SCRIPTED_DIR)/vehicles.lod2.glb
 
 $(WORK)/raw/shell.glb: $(WORK)/shell.params.json scripts/blender/shell.py scripts/blender/bake.py scripts/blender/compat.py scripts/blender/common.py scripts/lightmap.ts
 	$(MAKE) shell SHELL_OUT=$@
@@ -116,7 +125,7 @@ $(WORK)/raw/signage.glb: params/signage.yaml scripts/signage/build.ts scripts/si
 $(PLACEHOLDER_DIR)/bench.glb: $(WORK)/budget.json scripts/blender/placeholders.py scripts/blender/compat.py scripts/blender/common.py
 	$(MAKE) placeholders
 
-# props.py + compose.ts write every scripted prop in one run; sign-frame.glb stands in for the set.
+# props.py + compose.ts write every other scripted prop in one run; sign-frame.glb stands in for them.
 $(SCRIPTED_DIR)/sign-frame.glb: $(WORK)/budget.json $(WORK)/props.params.json scripts/blender/props.py scripts/blender/detail.py scripts/blender/fittings.py scripts/blender/ratangga.py scripts/blender/ratangga_nose.py scripts/blender/compat.py scripts/blender/common.py scripts/compose.ts props/ratangga-head-nose.yaml $(wildcard raw/props/ratangga-head-nose.glb)
 	$(MAKE) scripted-props
 

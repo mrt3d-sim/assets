@@ -373,6 +373,59 @@ Every prop glb (Tripo3D output, scripted prop and placeholder alike), in glTF me
   `make budget` checks their LOD1/LOD2 size too, within `scripted_lod_tolerance_m` (5 mm). What this page says of the escalators
   holds on every LOD; only points of the round bends and ends are left out on LOD1/LOD2 (`tests/scripted.test.ts`).
 
+## Vehicles
+
+`vehicles` is a set: seven vehicles and two riders for the road before the start view, in one file for each level and with one manifest
+entry. All are made by `scripts/blender/vehicles.py` from `params/vehicles.yaml`: sizes and wheels with their sources, the lines of the bodies
+by eye. The people (`people.py`) are the crowd figures of `raw/props`, bent at their joints and dressed by script. No brand, no badge and no
+copy of one maker's model. `tests/vehicles.test.ts` checks what this section says.
+
+- **Nodes.** Under the root `vehicles` one node for each kind: `van`, `hatch`, `suv`, `sedan`, `delivery`, `bus`, `scooter`, and one for each
+  rider: `rider-man`, `rider-woman`. Each has one mesh of the same name and one primitive.
+- **Frame.** Not the placement convention above: each kind stands on its own origin, on the road under the middle of its length (scooter:
+  under the rider), **+x ahead, +y up, +z the right-hand side**. The driver sits on the right, the kerb is on the left (-z). A rider has
+  the frame of the scooter: put where the scooter is, it sits on it. Its hands do not follow when the handlebar turns.
+- **Levels.** Each level is modelled anew, `make optimize` only packs it: at most 12,000, 2,500 and 399 triangles a kind
+  (`config/budget.yaml` `vehicle_triangles`, `vehicle_bytes`), 5,000, 1,000 and 200 a rider (`rider_triangles`). Level 1 has the size of
+  level 0 to 2 cm, level 2 to 4 cm. Level 0 is meant for the nearest 25 m, level 1 for up to 60 m, on a phone from the nearest on. Behind the
+  glass of both lie lining, dashboard, wheel, seats and a driver, in the bus eleven passengers, on level 1 six of a trunk and a head. Only on
+  level 0 are seams, grilles, lamps and handles cut into the body; on levels 1 and 2 most of what is left of them are sheets that lie 1 to 5 cm
+  before it. On level 2 a lamp is one area of its finish in the mean colour of the whole lamp, and the text is one dim bar.
+- **Attributes**, the same in every file: `POSITION`, `NORMAL` (from the formula of the body, so that the paint mirrors without dents),
+  `COLOR_0` (linear) and `_PART`, two unsigned bytes `[part, finish]`. The positions are quantised, all on one grid of half a millimetre
+  (`config/optimize.yaml` `sharedGrid`): the node of a kind has a scale and a translation, which a viewer that draws many of them has to apply
+  to the points. The optimizer changes the order of the triangles.
+
+| part | what |
+|---|---|
+| 0 | body |
+| 1, 2, 3, 4 | wheel front left, front right, rear left, rear right; scooter: 1 front, 3 rear. On levels 1 and 2 of cars and bus the tread and the back lack what a wheel at rest hides, so there a viewer turns only the faces that look outwards |
+| 5 | only on some of a kind: roof lamp of a taxi (`sedan`), box behind the seat (`scooter`), the text KOTA (`bus`) |
+| 6 | only on the others: the text BLOK M (`bus`) |
+| 7 | what turns with the handlebar of the `scooter`: fork, mudguard, cowl, grips, mirrors |
+| 8 | the driver, on levels 0 and 1; a viewer leaves him out where a car stands parked: the seat behind him is whole |
+
+| finish | what | colour in the file |
+|---|---|---|
+| 0 | matt: rubber, plastic, plates; of a rider the skin, the shoes, the scarf | its own; the plates are blank, and nothing else of part 0 is brighter than 0.55: so a viewer can give them the colour of their kind |
+| 1 | paint | white, darker where the shape shuts off the sky; the viewer gives the colour |
+| 2 | glass, single faces that look outwards | how clear it is: 1 the cover of a lamp, 0.95 the windscreen and the windows beside the driver, 0.5 those behind, 0.05 to 0.12 the visor of a helmet, 0.01 closed dark glass: every pane of level 2, the band round the windows of the bus and the dark field at its rear, the visor of the scooter |
+| 3 | bright metal | its own |
+| 4, 5, 6 | headlamp, tail lamp, indicator | white to grey, red, amber |
+| 7 | the lit letters of the bus: over the windscreen, on levels 0 and 1 also small in the first window on the left | amber |
+| 8 | inside, all that lies behind glass: lining, dashboard, wheel, seats, drivers, passengers | its own, as bright as in soft light without sun; darker only where two things meet |
+| 9, 10 | jacket and trousers of a rider | white, darker in the folds and on the seat; the viewer gives the colour |
+| 11 | shell of a helmet, smooth like paint | white, a stripe darker; the viewer gives the colour |
+
+| extras | what, in metres of the frame above |
+|---|---|
+| `size` | length, width with mirrors, height; without the parts 5 and 6. A rider has only this one: the box round him |
+| `body` | length, width without mirrors and door handles |
+| `wheels` | x, y, z of the centre and the radius of each wheel, in the order of the parts |
+| `rim` | where the tyre begins on the outer face, as a share of the wheel's radius; the smaller share where front and rear differ |
+| `pipe` | end of the exhaust |
+| `steer` | scooter: `at`, a point on the steering axis, and `axis`, its direction |
+
 ## Ratangga cars
 
 - **ratangga-middle** (scripted) and **ratangga-head** (composite) share one cross-section and one livery

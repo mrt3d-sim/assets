@@ -137,7 +137,8 @@
             "properties": {
               "ratios": { "type": "array", "minItems": 1, "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 } }
             }
-          }
+          },
+          "sharedGrid": { "$ref": "#/definitions/class/properties/sharedGrid" }
         }
       }
     }

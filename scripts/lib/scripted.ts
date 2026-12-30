@@ -55,6 +55,10 @@ export const COMPOSITES: Record<string, { body: string; nose: string }> = {
 };
 export const COMPOSE_SCRIPT = "scripts/compose.ts";
 
+// A set has several models, each on an origin of its own, and is modelled anew for each level: scripts/blender/<id>.py makes <id>.lod0.glb to
+// <id>.lod2.glb from params/<id>.yaml.
+export const SETS = ["vehicles"];
+
 // Ratangga cars get params/props.yaml `ratangga` (shared cross-section, doors, livery) merged under their entry.
 export const CAR_PROPS = ["ratangga-middle", "ratangga-head"];
 const ESCALATOR_COLOURS = ["plate", "rail", "tread", "riser", "line", "brush", "inlet", "lamp", "glow"];
@@ -534,7 +538,7 @@ export function loadScriptedProps(base: string): ScriptedProps {
 
 export function scriptedPropIds(base: string): string[] {
   if (!existsSync(join(base, SCRIPTED_PARAMS))) return [];
-  return Object.keys(loadScriptedProps(base).props);
+  return [...Object.keys(loadScriptedProps(base).props), ...SETS];
 }
 
 export type NoseSource = "tripo" | "scripted";

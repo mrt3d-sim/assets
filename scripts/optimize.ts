@@ -9,7 +9,7 @@ import { MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
 import sharp from "sharp";
 import { countTriangles, createIO } from "./lib/gltf.ts";
 import { uniformFit } from "./lib/fit.ts";
-import { scriptedPropIds } from "./lib/scripted.ts";
+import { SETS, scriptedPropIds } from "./lib/scripted.ts";
 import { loadSourced } from "./lib/sourced.ts";
 import type { Orientation, RawFront } from "./tripo/estimate.ts";
 import { JOINTS, writeBodyParts } from "./body-parts.ts";
@@ -24,6 +24,11 @@ type MapKind = "colour" | "normal" | "data";
 /** Caps for the maps that are not colour, at every LOD. */
 type MapMaxSize = Partial<Record<Exclude<MapKind, "colour">, number>>;
 
+interface SharedGrid {
+  step: number;
+  match: string;
+}
+
 interface ClassConfig {
   dedup: boolean;
   weld: boolean;
@@ -33,7 +38,7 @@ interface ClassConfig {
   compress: "meshopt";
   meshoptLevel: "medium" | "high";
   positionBits: number;
-  sharedGrid?: { step: number; match: string };
+  sharedGrid?: SharedGrid;
   textures: { format: "ktx2"; mode: TextureMode; dataMode?: TextureMode; maxSize: MaxSize | number[] };
 }
 
@@ -41,7 +46,7 @@ export interface OptimizeConfig {
   normalMode: TextureMode;
   dataMode: TextureMode;
   classes: Record<AssetClass, ClassConfig>;
-  propOverrides?: Record<string, { textures?: { maxSize?: number[]; mapMaxSize?: MapMaxSize; dataMode?: TextureMode }; simplify?: { ratios: number[] } }>;
+  propOverrides?: Record<string, { textures?: { maxSize?: number[]; mapMaxSize?: MapMaxSize; dataMode?: TextureMode }; simplify?: { ratios: number[] }; sharedGrid?: SharedGrid }>;
 }
 
 export type SimplifierMode = "none" | "standard" | "permissive";
@@ -137,10 +142,10 @@ function propBudget(id: string): { faces: number; size: [number, number, number]
 
 const workDir = (): string => process.env.WORK || "work";
 
-// Scripted props come from scripts/blender/props.py; Tripo3D props from raw/props when generated, else
-// their placeholder.
-export function propSource(base: string, id: string, exists: (p: string) => boolean = existsSync, scripted: string[] = scriptedPropIds(base)): string {
-  if (scripted.includes(id)) return resolve(base, workDir(), "raw/scripted", `${id}.glb`);
+// Scripted props come from scripts/blender/props.py, a set from its own script with one file for each level; Tripo3D props from raw/props when
+// generated, else their placeholder.
+export function propSource(base: string, id: string, exists: (p: string) => boolean = existsSync, scripted: string[] = scriptedPropIds(base), lod = 0): string {
+  if (scripted.includes(id)) return resolve(base, workDir(), "raw/scripted", SETS.includes(id) ? `${id}.lod${lod}.glb` : `${id}.glb`);
   const tripo = join(base, "raw/props", `${id}.glb`);
   return exists(tripo) ? tripo : resolve(base, workDir(), "raw/placeholders", `${id}.glb`);
 }
@@ -550,7 +555,7 @@ function assertNamesSurvive(before: string[], after: Document, match: RegExp | n
 
 // gltf-transform lays the grid of a mesh over its bounds. Two points give every matching mesh the same bounds, and so one grid of `step` metres
 // whose lines lie at multiples of it. Returns how to take the points out again.
-function shareGrid(doc: Document, { step, match }: { step: number; match: string }): () => void {
+function shareGrid(doc: Document, { step, match }: SharedGrid): () => void {
   const nodes = doc.getRoot().listNodes().filter((n) => n.getMesh() && new RegExp(match).test(n.getName()));
   const bounds = nodes.map((n) => getBounds(n));
   const half = step * 32767;
@@ -664,8 +669,9 @@ export async function optimizeAsset(
 
   await doc.transform(prune({ keepLeaves: true, keepExtras: true, keepSolidTextures: true, keepAttributes: c.keepAttributes ?? false }));
   await doc.transform(ktx2(c.textures, (map) => textureMaxSize(config, cls, id, lod, map), config.normalMode, textureDataMode(config, cls, id)));
-  const takeOut = c.sharedGrid ? shareGrid(doc, c.sharedGrid) : undefined;
-  await doc.transform(meshopt({ encoder: MeshoptEncoder, level: c.meshoptLevel, quantizePosition: c.positionBits }));
+  const grid = (cls === "prop" ? config.propOverrides?.[id]?.sharedGrid : undefined) ?? c.sharedGrid;
+  const takeOut = grid ? shareGrid(doc, grid) : undefined;
+  await doc.transform(meshopt({ encoder: MeshoptEncoder, level: c.meshoptLevel, quantizePosition: grid ? 16 : c.positionBits }));
   takeOut?.();
   assertNamesSurvive(names, doc, match, input);
 
@@ -718,7 +724,7 @@ export async function buildAll(base: string, dist: string): Promise<OutputRow[]>
     const orientation = raw ? sources.get(id)?.orientation : undefined;
     if (raw && !orientation) throw new Error(`props/${id}.yaml needs orientation (front, rawFront) to optimize raw/props/${id}.glb`);
     for (let lod = 0; lod < config.classes.prop.simplify.ratios.length; lod++) {
-      tris.push((await run(levelSource(src, lod), `props/${id}.lod${lod}.glb`, "prop", lod, orientation, scripted.includes(id), raw ? sources.get(id)?.textureEdits : undefined, raw ? sources.get(id)?.meshEdits : undefined)).triangles);
+      tris.push((await run(levelSource(propSource(base, id, existsSync, scripted, lod), lod), `props/${id}.lod${lod}.glb`, "prop", lod, orientation, scripted.includes(id), raw ? sources.get(id)?.textureEdits : undefined, raw ? sources.get(id)?.meshEdits : undefined)).triangles);
     }
     assertLodsDecrease(id, tris, scripted.includes(id));
   }

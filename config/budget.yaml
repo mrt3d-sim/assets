@@ -15,6 +15,14 @@ shell_triangles: 300000
 # With 100 KB more than before, the first frame came 0.3 s later on a phone on 4G (measured 2026-12-25).
 shell_first_frame_bytes: 590000
 
+# assumption: most triangles of one kind of vehicle at each level (dist/props/vehicles.lod*.glb), for 32 cars, 6 buses and 24 scooters on the road before
+# the start view, the finest within 25 m of the eye only (platform batch A10, 2026-12-29).
+vehicle_triangles: [12000, 2500, 399]
+# assumption: the same for somebody who rides the scooter.
+rider_triangles: [5000, 1000, 200]
+# assumption: bytes of the three files together; all that loads after the first picture may weigh 1.5 MB (platform batch A10, 2026-12-29).
+vehicle_bytes: 980000
+
 # ASSET-09 (proposed, accepted): sign textures >= 256 px per metre of sign width.
 sign_px_per_m: 256
 
@@ -253,6 +261,15 @@ props:
       value: [0.60, 0.90, 0.35]
       unit: m
       assumption: "cabinet 0.60 m wide, 0.90 m tall; 0.35 m deep: the Studio output is 0.37 m deep after the uniform scale (0.25 m asked; ADR 0001: Studio ignores prompt depths). Wall-mounted: the prop's base is y = 0 like every prop; the mounting height is a placement value. Not an MRT figure"
+
+  vehicles:
+    faces:
+      value: 94000
+      assumption: "seven kinds of at most 12,000 triangles (vehicle_triangles) and two riders of at most 5,000 (rider_triangles) in one file; the viewer draws each kind by itself"
+    size:
+      value: [12.287, 3.407, 2.986]
+      unit: m
+      assumption: "box round all seven models, which stand on their own origins: the bus with its mirrors, scripts/blender/vehicles.py; params/vehicles.yaml has the size of each kind"
 
 # Parts of composite props (not shipped on their own; a Tripo3D part has its own props/<id>.yaml). size
 # [x, y, z] in the composed prop's frame.
