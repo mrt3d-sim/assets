@@ -24,6 +24,11 @@ type MapKind = "colour" | "normal" | "data";
 /** Caps for the maps that are not colour, at every LOD. */
 type MapMaxSize = Partial<Record<Exclude<MapKind, "colour">, number>>;
 
+interface SharedGrid {
+  step: number;
+  match: string;
+}
+
 interface ClassConfig {
   dedup: boolean;
   weld: boolean;
@@ -33,7 +38,7 @@ interface ClassConfig {
   compress: "meshopt";
   meshoptLevel: "medium" | "high";
   positionBits: number;
-  sharedGrid?: { step: number; match: string };
+  sharedGrid?: SharedGrid;
   textures: { format: "ktx2"; mode: TextureMode; dataMode?: TextureMode; maxSize: MaxSize | number[] };
 }
 
@@ -41,7 +46,7 @@ export interface OptimizeConfig {
   normalMode: TextureMode;
   dataMode: TextureMode;
   classes: Record<AssetClass, ClassConfig>;
-  propOverrides?: Record<string, { textures?: { maxSize?: number[]; mapMaxSize?: MapMaxSize; dataMode?: TextureMode }; simplify?: { ratios: number[] } }>;
+  propOverrides?: Record<string, { textures?: { maxSize?: number[]; mapMaxSize?: MapMaxSize; dataMode?: TextureMode }; simplify?: { ratios: number[] }; sharedGrid?: SharedGrid }>;
 }
 
 export type SimplifierMode = "none" | "standard" | "permissive";
@@ -544,7 +549,7 @@ function assertNamesSurvive(before: string[], after: Document, match: RegExp | n
 
 // gltf-transform lays the grid of a mesh over its bounds. Two points give every matching mesh the same bounds, and so one grid of `step` metres
 // whose lines lie at multiples of it. Returns how to take the points out again.
-function shareGrid(doc: Document, { step, match }: { step: number; match: string }): () => void {
+function shareGrid(doc: Document, { step, match }: SharedGrid): () => void {
   const nodes = doc.getRoot().listNodes().filter((n) => n.getMesh() && new RegExp(match).test(n.getName()));
   const bounds = nodes.map((n) => getBounds(n));
   const half = step * 32767;
@@ -658,8 +663,9 @@ export async function optimizeAsset(
 
   await doc.transform(prune({ keepLeaves: true, keepExtras: true, keepSolidTextures: true, keepAttributes: c.keepAttributes ?? false }));
   await doc.transform(ktx2(c.textures, (map) => textureMaxSize(config, cls, id, lod, map), config.normalMode, textureDataMode(config, cls, id)));
-  const takeOut = c.sharedGrid ? shareGrid(doc, c.sharedGrid) : undefined;
-  await doc.transform(meshopt({ encoder: MeshoptEncoder, level: c.meshoptLevel, quantizePosition: c.positionBits }));
+  const grid = (cls === "prop" ? config.propOverrides?.[id]?.sharedGrid : undefined) ?? c.sharedGrid;
+  const takeOut = grid ? shareGrid(doc, grid) : undefined;
+  await doc.transform(meshopt({ encoder: MeshoptEncoder, level: c.meshoptLevel, quantizePosition: grid ? 16 : c.positionBits }));
   takeOut?.();
   assertNamesSurvive(names, doc, match, input);
 

@@ -22,6 +22,8 @@
 # positionBits: vertex positions snap to a grid of the mesh's longest side / 2^bits, unless sharedGrid names the mesh. The shell has meshes up to 412 m long:
 #   14 bits is a 25 mm grid, which drops the 4 to 12.5 mm proud floor strips and road markings onto or under their floor
 #   (z-fighting); 16 bits is 6 mm and keeps every layer in order (tests/shell-layers.test.ts).
+# propOverrides.<id>.sharedGrid: one grid for all nodes of a prop. On a grid of its own a small mesh is spread over all 16 bits, which
+#   says no more of it and compresses worse: the vehicles weigh a tenth less on half a millimetre.
 # textures: KTX2 via ktx2-encoder (Basis Universal wasm). mode uastc (quality) | etc1s (size).
 #   Colour slots (baseColor, emissive, specular/sheen colour) use the class mode, sRGB.
 #   Normal maps use normalMode; all other data maps (metallicRoughness, occlusion, packed ORM,
@@ -125,6 +127,7 @@ propOverrides:
       ratios:
         value: [1.0, 1.0, 1.0]
         assumption: "each level is modelled anew by scripts/blender/vehicles.py; the simplifier would tear the seams between paint, glass and gaps"
+    sharedGrid: {step: 0.0005, match: "."}
   planter:
     textures:
       mapMaxSize: { data: 512, normal: 512 }

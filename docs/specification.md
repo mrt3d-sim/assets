@@ -351,8 +351,9 @@ copy of one maker's model. `tests/vehicles.test.ts` checks what this section say
   level 0 are seams, grilles, lamps and handles cut into the body; on levels 1 and 2 most of what is left of them are sheets that lie 1 to 5 cm
   before it. On level 2 a lamp is one area of its finish in the mean colour of the whole lamp, and the text is one dim bar.
 - **Attributes**, the same in every file: `POSITION`, `NORMAL` (from the formula of the body, so that the paint mirrors without dents),
-  `COLOR_0` (linear) and `_PART`, two unsigned bytes `[part, finish]`. The positions are quantised: the node of a kind has a scale and a
-  translation, which a viewer that draws many of them has to apply to the points. The optimizer changes the order of the triangles.
+  `COLOR_0` (linear) and `_PART`, two unsigned bytes `[part, finish]`. The positions are quantised, all on one grid of half a millimetre
+  (`config/optimize.yaml` `sharedGrid`): the node of a kind has a scale and a translation, which a viewer that draws many of them has to apply
+  to the points. The optimizer changes the order of the triangles.
 
 | part | what |
 |---|---|

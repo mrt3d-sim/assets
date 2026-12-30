@@ -585,7 +585,7 @@ def helmet(place, k, level, mesh):
     turn = lambda p: math.atan2(p[1], p[0])
     edge = through(k["edge"], 0.006)
     crown = front(turn(edge[0]), turn(edge[-1]) % (2 * math.pi))
-    rings = ((0.42, 10), (0.68, 18), (0.88, 28)) if fine else ((0.46, 6), (0.80, 13))
+    rings = ((0.42, 10), (0.68, 18), (0.88, 28)) if fine else ((0.40, 5), (0.72, 10), (0.93, 14))
     points = [(0.0, 0.0)] + [(r * math.cos(t), r * math.sin(t)) for r, n in rings for t in np.linspace(0, 2 * math.pi, n, endpoint=False)]
     points = np.array(points) * shell.reach(np.array(points) + 1e-9)[:, None] if level.rank < 2 else ()
     middle = np.array([-0.01, 0.0, 1e-6])

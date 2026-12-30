@@ -474,7 +474,7 @@ class Car:
             c = sheet.keep(piece)
             d = unit(np.gradient(c, axis=0))
             n = np.c_[-d[:, 1], d[:, 0]] * wide / 2
-            self.lay(sheet, np.vstack([c + n, (c - n)[::-1]]), PAINT, (0.3,) * 3 if self.fine else SEAM)
+            self.lay(sheet, self.half(sheet, np.vstack([c + n, (c - n)[::-1]])), PAINT, (0.3,) * 3 if self.fine else SEAM)
 
     def dent(self, sheet: Sheet, q, wide, deep=0.010):
         """A part of the body that lies `deep` below the rest, with a slope of the width `wide` round it."""
@@ -1540,7 +1540,7 @@ class Bus(Car):
 
         if not self.fine:  # beside the windows the wall is dark glass, which one sees from both sides: only below it, down to the driver's floor, does it need a lining, and the ceiling comes down to it
             (x0, x1, *_, rgb), *_ = c["planes"]
-            plane([(x0, 2.87, -1.2), (x1, 2.87, -1.2), (x1, 2.87, 1.2), (x0, 2.87, 1.2)], (0, -1, 0), rgb)
+            plane([(x0, 2.86, -1.15), (x1, 2.86, -1.15), (x1, 2.86, 1.15), (x0, 2.86, 1.15)], (0, -1, 0), rgb)
             for side in (1, -1):
                 for a, b in self.between(x0, x1, side):
                     plane([(a, 0.86, side * 1.19), (b, 0.86, side * 1.19), (b, 1.56, side * 1.19), (a, 1.56, side * 1.19)], (0, 0, -side), wall)

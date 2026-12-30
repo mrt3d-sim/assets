@@ -87,6 +87,10 @@ test("vehicles: triangles and bytes within config/budget.yaml", () => {
   assert.ok(bytes[0]! + bytes[1]! + bytes[2]! <= budget.vehicle_bytes, `${bytes.join(" + ")} bytes`);
 });
 
+test("vehicles: the places of all kinds lie on one grid of half a millimetre", () => {
+  for (const [lod, { kinds }] of levels.entries()) for (const [kind, { node }] of kinds) near(node.getScale()[0]! / 32767, 0.0005, 1e-7, `${kind}, level ${lod}`);
+});
+
 test("vehicles: parts and finishes that the viewer moves and paints, paint without a colour of its own", () => {
   for (const [lod, { kinds }] of levels.entries()) {
     for (const kind of KINDS) {
@@ -99,7 +103,7 @@ test("vehicles: parts and finishes that the viewer moves and paints, paint witho
       assert.ok([...finishes].every((f) => f <= INSIDE), what);
       assert.equal(finishes.has(INSIDE), manned, `${what}: something behind the glass`);
       for (const q of points) {
-        assert.equal(q.finish === DISPLAY, kind === "bus" && q.part >= 5, `${what}: only the letters are lit`);
+        assert.equal(q.finish === DISPLAY, kind === "bus" && (q.part === 5 || q.part === 6), `${what}: only the letters are lit`);
         if (q.finish === PAINT) assert.ok(Math.max(...q.rgb) - Math.min(...q.rgb) < 0.01, `${what}: paint ${q.rgb}`);
         if (q.part === DRIVER) assert.equal(q.finish, INSIDE, `${what}: the driver sits behind glass`);
       }
@@ -121,8 +125,9 @@ test("vehicles: sizes as in params/vehicles.yaml, the same on level 1 to 2 cm an
   for (const kind of KINDS) {
     const first = levels[0]!.kinds.get(kind)!.extras;
     const [length, width, height] = params[kind]!.size;
-    near(first.body[0]!, length, 0.05, `${kind}: length`);
-    near(first.body[1]!, width, 0.03, `${kind}: width without mirrors`);
+    const out = kind === "bus" ? 0.03 : 0; // its bumper stands out on three sides
+    near(first.body[0]!, length, 0.05 + out, `${kind}: length`);
+    near(first.body[1]!, width, 0.03 + out, `${kind}: width without mirrors`);
     near(first.size[2]!, height, 0.03, `${kind}: height`);
     for (const [lod, { kinds }] of levels.entries()) {
       const what = `${kind}, level ${lod}`;
