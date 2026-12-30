@@ -13,7 +13,7 @@ import bpy
 
 import compat
 from common import MATERIALS, hex_to_linear, link, make_material, to_blender
-from detail import V2, V3, Drawing, Edge, Solid, Surface, add_solid, circle, corners, flat, lathe, left_turning, pane, places, prism, rect, rim, rounded, rounded_box, shrink, tube
+from detail import V2, V3, Drawing, Edge, Solid, Surface, add_solid, circle, corners, flat, lathe, left_turning, pane, places, prism, rect, rim, rounded, rounded_box, shrink, tint_by_mesh, tube
 from ratangga import screen_mesh
 
 Size = tuple[float, float, float]
@@ -285,7 +285,7 @@ SILL = "mat.psd-sill"
 
 
 def two_tone(token: str) -> bpy.types.Material:
-    return compat.tint_by_mesh(make_material(token))
+    return tint_by_mesh(make_material(token))
 
 
 def glazed(x0: float, x1: float, y0: float, y1: float, p: Params, level: int, steel: str, dark: str, leaf: bool = False) -> tuple[Solid, Solid]:
@@ -358,7 +358,7 @@ def psd_panel(prop_id: str, size: Size, p: Params, level: int = 0) -> None:
     inner = hx - p["post_width"]
     steel, light, dark, clear = p["material_frame"], p["material_header"], p["material_header_strip"], p["material_glass"]
     fine, r = level == 0, p["edge"] if level == 0 else 0.0
-    worn = compat.tint_by_mesh(make_material(steel, SILL))
+    worn = tint_by_mesh(make_material(steel, SILL))
     compat.principled_bsdf(worn).inputs["Roughness"].default_value = p["sill_roughness"]
     mats = {steel: two_tone(steel), SILL: worn, light: two_tone(light), LAMP: lamp_material(LAMP, **p["lamp"]), dark: make_material(dark), "glass": two_tone(clear)}
     root = link(bpy.data.objects.new(prop_id, None))

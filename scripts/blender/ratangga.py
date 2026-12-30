@@ -526,7 +526,7 @@ def car_body(part_id: str, car: Params, car_length: float, size: V3, gangways: t
     vest.slot(DARK)
     add_mesh_object(f"{part_id}-vestibules", vestibules(car, doors, hw, (s0, s1)), vest.tokens, mats, root)
     interior(part_id, car, doors, hw, (s0, s1), mats, root, level)
-    dark = {UNDER: compat.tint_by_mesh(mats[UNDER])}
+    dark = {UNDER: detail.tint_by_mesh(mats[UNDER])}
     add_solid(f"{part_id}-skirt", below, dark, root, BELOW)
     door_leaves(part_id, car, doors, hw, mats, root, level)
 

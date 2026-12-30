@@ -12,6 +12,7 @@ from collections.abc import Callable, Iterable, Sequence
 import bpy
 from mathutils.geometry import delaunay_2d_cdt
 
+import compat
 from common import link, to_blender
 
 V2 = tuple[float, float]
@@ -76,6 +77,24 @@ class Solid:
         spin = turn or (lambda v: v)
         for corners, tag in other.faces:
             self.face([(add(spin(p), move), spin(n)) for p, n in corners], tag)
+
+
+def tint_by_mesh(mat: bpy.types.Material) -> bpy.types.Material:
+    """Colour and opacity of the material times the `Color` attribute of the mesh (exported as COLOR_0): white leaves it as it is.
+    Not in compat.py, which is a source of the shell: a newer one starts a bake."""
+    nodes, links, sockets = mat.node_tree.nodes, mat.node_tree.links, compat.principled_bsdf(mat).inputs
+    mix, colour = nodes.new("ShaderNodeMix"), nodes.new("ShaderNodeVertexColor")
+    mix.data_type, mix.blend_type, colour.layer_name = "RGBA", "MULTIPLY", "Color"
+    a, b = (s for s in mix.inputs if s.type == "RGBA")
+    mix.inputs[0].default_value, a.default_value = 1.0, sockets["Base Color"].default_value
+    links.new(colour.outputs["Color"], b)
+    links.new(next(s for s in mix.outputs if s.type == "RGBA"), sockets["Base Color"])
+    if sockets["Alpha"].default_value < 1:
+        thin = nodes.new("ShaderNodeMath")
+        thin.operation, thin.inputs[1].default_value = "MULTIPLY", sockets["Alpha"].default_value
+        links.new(colour.outputs["Alpha"], thin.inputs[0])
+        links.new(thin.outputs[0], sockets["Alpha"])
+    return mat
 
 
 def add_solid(name: str, solid: Solid, mats: dict[str, bpy.types.Material], parent: bpy.types.Object, colours: dict[str, tuple[float, ...]] | None = None) -> bpy.types.Object:
