@@ -69,6 +69,8 @@
   const man = base.scene;
   scene.add(man);
   const parts = { tshirt: [], hoodie: [], jacket: [], base: [] };
+  // For the back of a triangle three.js turns the direction of the surface round. In a fold that lies inside out it already looks at the eye, and turned round the cloth would shine like metal.
+  const BY_EYE = THREE.ShaderChunk.normal_fragment_begin.replace("gl_FrontFacing ?", "gl_FrontFacing || dot( vNormal, vViewPosition ) > 0.0 ?");
   /** A top comes with a skeleton of its own: its nets go onto the bones that are already there. */
   function wear(gltf, top) {
     const nets = [];
@@ -79,6 +81,7 @@
         net.bind(new THREE.Skeleton(net.skeleton.bones.map((b) => man.getObjectByName(b.name)), net.skeleton.boneInverses), net.bindMatrix);
         man.add(net);
       }
+      if (net.material.side === THREE.DoubleSide) net.material.onBeforeCompile = (shader) => (shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_begin>", BY_EYE));
       net.castShadow = net.receiveShadow = true;
       net.frustumCulled = false;
       net.userData.part = name;
