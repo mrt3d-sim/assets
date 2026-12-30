@@ -631,7 +631,11 @@ class Car:
             l.lines.append(np.c_[np.full(n, a), np.linspace(0, self.lid_edge(a) - 0.03, n)])
         if self.fine:
             for line in k.get("seams", []):
-                self.seam(l, rounded([(along(x), z) for x, z in line], 0.05, closed=False), flat=True)  # seen so flat a gap breaks into dashes
+                q = rounded([(along(x), z) for x, z in line], 0.05, closed=False)
+                if self.body.lid(q)[:, 1].min() > 1.2:  # one sees a roof so flat that a gap breaks into dashes
+                    self.seam(l, q, flat=True)
+                else:
+                    l.gap(q)
 
     # the whole car ----------------------------------------------------
 

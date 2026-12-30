@@ -17,6 +17,7 @@ import {
   KTX2_MODEL,
   KTX2_TRANSFER,
   ktx2Info,
+  levelSource,
   lodRecord,
   loadOptimizeConfig,
   optimizeAsset,
@@ -113,6 +114,7 @@ test("prop source: scripted props from work/raw/scripted, else raw/props over pl
   assert.equal(relative(root, propSource(root, "sign-frame", () => true)), join("work", "raw", "scripted", "sign-frame.glb"), "scripted wins over a stray raw glb");
   assert.equal(relative(root, propSource(root, "ratangga-head", () => true)), join("work", "raw", "scripted", "ratangga-head.glb"), "composite: composed by scripts/compose.ts");
   assert.equal(relative(root, propSource(root, "vehicles", () => true, SCRIPTED, 2)), join("work", "raw", "scripted", "vehicles.lod2.glb"), "a set has a file for each level");
+  assert.deepEqual([0, 1, 2].map((lod) => levelSource("raw/lift.glb", lod, (p) => p !== "raw/lift.lod2.glb")), ["raw/lift.glb", "raw/lift.lod1.glb", "raw/lift.glb"], "a level that Blender drew wins over LOD0");
 });
 
 test("signage: KTX2 UASTC textures, meshopt, names and pxPerMetre extras survive, deterministic", async () => {
@@ -186,8 +188,10 @@ test("props: three LODs, LOD1 <= LOD0, LOD2 < LOD1 above 500, LOD0 within face b
     const tris: number[] = [];
     for (const lod of [0, 1, 2]) {
       const out = join(dir, `${id}.lod${lod}.glb`);
-      const r = await optimizeAsset(propSource(root, id, existsSync, SCRIPTED, lod), out, "prop", lod, { scripted: SCRIPTED.includes(id) });
+      const drawn = levelSource(propSource(root, id, existsSync, SCRIPTED, lod), lod);
+      const r = await optimizeAsset(drawn, out, "prop", lod, { scripted: SCRIPTED.includes(id) });
       const doc = await readGlb(out);
+      if (/\.lod\d\.glb$/.test(drawn)) assert.equal(r.triangles, countTriangles(await readGlb(drawn)), `${id} lod${lod}: a level that Blender drew keeps every triangle`);
       assert.ok(usedExtensions(doc).includes("EXT_meshopt_compression"), `${id} lod${lod}`);
       assertKtx2(doc, `${id} lod${lod}`);
       assert.ok(nodeNames(doc).includes(id), `${id} lod${lod}: root node name`);
@@ -199,9 +203,10 @@ test("props: three LODs, LOD1 <= LOD0, LOD2 < LOD1 above 500, LOD0 within face b
     assert.ok(l0 > 0 && l0 <= faces, `${id}: lod0 ${l0} vs budget ${faces}`);
     assert.doesNotThrow(() => assertLodsDecrease(id, tris, SCRIPTED.includes(id)), `${id}: ${tris.join(", ")}`);
   }
-  const first = PROP_IDS[0] as string;
+  // One whose LOD1 is simplified here, not drawn by Blender.
+  const first = PROP_IDS.find((id) => levelSource(propSource(root, id), 1) === propSource(root, id)) as string;
   const again = join(dir, "again.glb");
-  await optimizeAsset(propSource(root, first), again, "prop", 1);
+  await optimizeAsset(propSource(root, first), again, "prop", 1, { scripted: SCRIPTED.includes(first) });
   assert.ok(readFileSync(again).equals(readFileSync(join(dir, `${first}.lod1.glb`))), "prop output differs between runs");
 });
 

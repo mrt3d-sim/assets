@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 15152805,
+  "payloadBytes": 14159093,
   "assets": [
     {
       "id": "shell",
@@ -852,37 +852,37 @@
         {
           "level": 0,
           "path": "props/lift.lod0.glb",
-          "bytes": 9624,
-          "triangles": 264,
+          "bytes": 34972,
+          "triangles": 3872,
           "simplifier": {
             "mode": "none",
             "error": null,
-            "target": 5000,
-            "reached": 264
+            "target": 4000,
+            "reached": 3872
           }
         },
         {
           "level": 1,
           "path": "props/lift.lod1.glb",
-          "bytes": 9624,
-          "triangles": 264,
+          "bytes": 10660,
+          "triangles": 244,
           "simplifier": {
             "mode": "none",
             "error": null,
-            "target": 132,
-            "reached": 264
+            "target": null,
+            "reached": null
           }
         },
         {
           "level": 2,
           "path": "props/lift.lod2.glb",
-          "bytes": 9624,
-          "triangles": 264,
+          "bytes": 9332,
+          "triangles": 156,
           "simplifier": {
             "mode": "none",
             "error": null,
-            "target": 52,
-            "reached": 264
+            "target": null,
+            "reached": null
           }
         }
       ],
@@ -902,37 +902,37 @@
         {
           "level": 0,
           "path": "props/lift-street.lod0.glb",
-          "bytes": 8564,
-          "triangles": 192,
+          "bytes": 30080,
+          "triangles": 2854,
           "simplifier": {
             "mode": "none",
             "error": null,
-            "target": 5000,
-            "reached": 192
+            "target": 4000,
+            "reached": 2854
           }
         },
         {
           "level": 1,
           "path": "props/lift-street.lod1.glb",
-          "bytes": 8564,
-          "triangles": 192,
+          "bytes": 10284,
+          "triangles": 212,
           "simplifier": {
             "mode": "none",
             "error": null,
-            "target": 96,
-            "reached": 192
+            "target": null,
+            "reached": null
           }
         },
         {
           "level": 2,
           "path": "props/lift-street.lod2.glb",
-          "bytes": 8564,
-          "triangles": 192,
+          "bytes": 9304,
+          "triangles": 146,
           "simplifier": {
             "mode": "none",
             "error": null,
-            "target": 38,
-            "reached": 192
+            "target": null,
+            "reached": null
           }
         }
       ],
@@ -1065,37 +1065,37 @@
         {
           "level": 0,
           "path": "props/psd-panel.lod0.glb",
-          "bytes": 10824,
-          "triangles": 216,
+          "bytes": 25876,
+          "triangles": 1222,
           "simplifier": {
             "mode": "none",
             "error": null,
-            "target": 10000,
-            "reached": 216
+            "target": 1500,
+            "reached": 1222
           }
         },
         {
           "level": 1,
           "path": "props/psd-panel.lod1.glb",
-          "bytes": 10824,
-          "triangles": 216,
+          "bytes": 20660,
+          "triangles": 344,
           "simplifier": {
             "mode": "none",
             "error": null,
-            "target": 108,
-            "reached": 216
+            "target": null,
+            "reached": null
           }
         },
         {
           "level": 2,
           "path": "props/psd-panel.lod2.glb",
-          "bytes": 10824,
-          "triangles": 216,
+          "bytes": 19936,
+          "triangles": 248,
           "simplifier": {
             "mode": "none",
             "error": null,
-            "target": 43,
-            "reached": 216
+            "target": null,
+            "reached": null
           }
         }
       ],
@@ -1115,37 +1115,37 @@
         {
           "level": 0,
           "path": "props/ratangga-head.lod0.glb",
-          "bytes": 96520,
-          "triangles": 8860,
+          "bytes": 146036,
+          "triangles": 13908,
           "simplifier": {
             "mode": "none",
             "error": null,
-            "target": 50000,
-            "reached": 8860
+            "target": 14000,
+            "reached": 13908
           }
         },
         {
           "level": 1,
           "path": "props/ratangga-head.lod1.glb",
-          "bytes": 96580,
-          "triangles": 6990,
+          "bytes": 104460,
+          "triangles": 7874,
           "simplifier": {
-            "mode": "standard",
-            "error": 0.02,
-            "target": 4430,
-            "reached": 6990
+            "mode": "none",
+            "error": null,
+            "target": null,
+            "reached": null
           }
         },
         {
           "level": 2,
           "path": "props/ratangga-head.lod2.glb",
-          "bytes": 92816,
-          "triangles": 6178,
+          "bytes": 87984,
+          "triangles": 5126,
           "simplifier": {
-            "mode": "standard",
-            "error": 0.02,
-            "target": 1772,
-            "reached": 6178
+            "mode": "none",
+            "error": null,
+            "target": null,
+            "reached": null
           }
         }
       ],
@@ -1195,37 +1195,37 @@
         {
           "level": 0,
           "path": "props/ratangga-middle.lod0.glb",
-          "bytes": 86652,
-          "triangles": 8640,
+          "bytes": 114012,
+          "triangles": 10906,
           "simplifier": {
             "mode": "none",
             "error": null,
-            "target": 50000,
-            "reached": 8640
+            "target": 11000,
+            "reached": 10906
           }
         },
         {
           "level": 1,
           "path": "props/ratangga-middle.lod1.glb",
-          "bytes": 88228,
-          "triangles": 7088,
+          "bytes": 82104,
+          "triangles": 6482,
           "simplifier": {
-            "mode": "standard",
-            "error": 0.02,
-            "target": 4320,
-            "reached": 7088
+            "mode": "none",
+            "error": null,
+            "target": null,
+            "reached": null
           }
         },
         {
           "level": 2,
           "path": "props/ratangga-middle.lod2.glb",
-          "bytes": 85680,
-          "triangles": 6471,
+          "bytes": 71032,
+          "triangles": 4550,
           "simplifier": {
-            "mode": "standard",
-            "error": 0.02,
-            "target": 1728,
-            "reached": 6471
+            "mode": "none",
+            "error": null,
+            "target": null,
+            "reached": null
           }
         }
       ],
@@ -1362,37 +1362,37 @@
         {
           "level": 0,
           "path": "props/ticket-gate.lod0.glb",
-          "bytes": 6976,
-          "triangles": 156,
+          "bytes": 18212,
+          "triangles": 1186,
           "simplifier": {
             "mode": "none",
             "error": null,
-            "target": 10000,
-            "reached": 156
+            "target": 2500,
+            "reached": 1186
           }
         },
         {
           "level": 1,
           "path": "props/ticket-gate.lod1.glb",
-          "bytes": 6680,
-          "triangles": 102,
+          "bytes": 7736,
+          "triangles": 132,
           "simplifier": {
-            "mode": "standard",
-            "error": 0.02,
-            "target": 78,
-            "reached": 102
+            "mode": "none",
+            "error": null,
+            "target": null,
+            "reached": null
           }
         },
         {
           "level": 2,
           "path": "props/ticket-gate.lod2.glb",
-          "bytes": 6448,
-          "triangles": 68,
+          "bytes": 7512,
+          "triangles": 100,
           "simplifier": {
-            "mode": "standard",
-            "error": 0.02,
-            "target": 31,
-            "reached": 68
+            "mode": "none",
+            "error": null,
+            "target": null,
+            "reached": null
           }
         }
       ],
@@ -1412,37 +1412,37 @@
         {
           "level": 0,
           "path": "props/ticket-gate-wide.lod0.glb",
-          "bytes": 9872,
-          "triangles": 312,
+          "bytes": 28312,
+          "triangles": 2480,
           "simplifier": {
             "mode": "none",
             "error": null,
-            "target": 10000,
-            "reached": 312
+            "target": 2500,
+            "reached": 2480
           }
         },
         {
           "level": 1,
           "path": "props/ticket-gate-wide.lod1.glb",
-          "bytes": 9288,
-          "triangles": 204,
+          "bytes": 10392,
+          "triangles": 260,
           "simplifier": {
-            "mode": "standard",
-            "error": 0.02,
-            "target": 156,
-            "reached": 204
+            "mode": "none",
+            "error": null,
+            "target": null,
+            "reached": null
           }
         },
         {
           "level": 2,
           "path": "props/ticket-gate-wide.lod2.glb",
-          "bytes": 8820,
-          "triangles": 138,
+          "bytes": 9992,
+          "triangles": 200,
           "simplifier": {
-            "mode": "standard",
-            "error": 0.02,
-            "target": 62,
-            "reached": 138
+            "mode": "none",
+            "error": null,
+            "target": null,
+            "reached": null
           }
         }
       ],
@@ -1462,63 +1462,47 @@
         {
           "level": 0,
           "path": "props/tvm.lod0.glb",
-          "bytes": 779304,
-          "triangles": 9999,
+          "bytes": 24032,
+          "triangles": 3180,
           "simplifier": {
-            "mode": "standard",
-            "error": 0.005,
-            "target": 10000,
-            "reached": 9999
+            "mode": "none",
+            "error": null,
+            "target": 9000,
+            "reached": 3180
           }
         },
         {
           "level": 1,
           "path": "props/tvm.lod1.glb",
-          "bytes": 341232,
-          "triangles": 8884,
+          "bytes": 11336,
+          "triangles": 898,
           "simplifier": {
-            "mode": "standard",
-            "error": 0.02,
-            "target": 4999,
-            "reached": 8884
+            "mode": "none",
+            "error": null,
+            "target": null,
+            "reached": null
           }
         },
         {
           "level": 2,
           "path": "props/tvm.lod2.glb",
-          "bytes": 93748,
-          "triangles": 1994,
+          "bytes": 7924,
+          "triangles": 362,
           "simplifier": {
-            "mode": "permissive",
-            "error": 0.002,
-            "target": 1999,
-            "reached": 1994
+            "mode": "none",
+            "error": null,
+            "target": null,
+            "reached": null
           }
         }
       ],
-      "uniformScale": 1.9009281875915973,
       "provenance": {
-        "generator": "tripo3d",
-        "script": "scripts/tripo/studio.ts",
+        "generator": "blender-script",
+        "script": "scripts/blender/props.py",
         "references": [
-          "https://studio.tripo3d.ai"
+          "https://commons.wikimedia.org/wiki/File:Jakarta_MRT_ticket_vending_machine.jpg"
         ],
-        "params": "props/tvm.yaml",
-        "tripo": {
-          "taskIds": [
-            "01a24b96-4370-7630-b860-4b44deece783"
-          ],
-          "model": "P2.0",
-          "textureModel": "P2.0",
-          "configHash": "e5d1e96f428defa8c220c78935eb0f3c5494aaee3200d98175ee0bf7ad2b5e2b",
-          "creditsUsed": 115,
-          "attribution": [],
-          "channel": "studio",
-          "license": "CC BY 4.0"
-        },
-        "modifications": [
-          "texture edited: pseudo-text removed (screen bezel, tray, card-reader label); flat panels repainted as non-metal painted steel"
-        ]
+        "params": "params/props.yaml"
       }
     },
     {
@@ -1528,13 +1512,13 @@
         {
           "level": 0,
           "path": "props/vehicles.lod0.glb",
-          "bytes": 687144,
-          "triangles": 90338,
+          "bytes": 687132,
+          "triangles": 89930,
           "simplifier": {
             "mode": "none",
             "error": null,
             "target": 94000,
-            "reached": 90338
+            "reached": 89930
           }
         },
         {

@@ -1,18 +1,22 @@
 // Composite props (README "Ratangga cars"): joins the Blender body part with a nose into one prop glb.
-// Usage: node scripts/compose.ts <scripted-dir>   reads <dir>/parts/<part>.glb, writes <dir>/<id>.glb
+// Usage: node scripts/compose.ts <scripted-dir>   reads <dir>/parts/<part>.glb, writes <dir>/<id>.glb; the same for the levels
+// that Blender draws itself (<part>.lod1.glb, <part>.lod2.glb)
 //
 // ratangga-head = scripted body (params/props.yaml, scripts/blender/ratangga.py) + nose. The nose is the Tripo3D
 // raw output raw/props/ratangga-head-nose.glb when params ask for it (`nose: tripo`) and it exists, else the
 // scripted nose part. Either nose is fitted the same way: rotated so its rawFront faces +Z (Tripo3D only), then ONE
 // uniform scale (least squares on the rear-face width and height against the body's joint cross-section, never
-// per axis) and a translation (rear face on the body's joint plane, base on y = 0, rear face centred on Z). The
+// per axis) and a translation (rear face on the body's joint face). The
 // residual steps at the joint (width, height, roof line, mm) and the composed length must stay within
 // config/budget.yaml nose_fit_tolerance_m and scale_tolerance, else the build fails. A Tripo3D nose's base-colour
 // textures are repainted onto the scripted livery (repaintTexels).
+//
+// tvm: the viewer draws a small prop from its first mesh with one material, so the plain materials of the ticket machine become one
+// (gltf-transform `palette`: small textures of colour, finish and light, and a UV that points at a field of them).
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { type Document, type Node, type vec4 } from "@gltf-transform/core";
-import { mergeDocuments, unpartition } from "@gltf-transform/functions";
+import { type Document, Logger, type Node, type vec4 } from "@gltf-transform/core";
+import { join as joinPrimitives, mergeDocuments, palette, unpartition } from "@gltf-transform/functions";
 import sharp from "sharp";
 import { countTriangles, createIO } from "./lib/gltf.ts";
 import { COMPOSITES, type NoseSource, loadScriptedProps, noseSource, propParams } from "./lib/scripted.ts";
@@ -150,8 +154,7 @@ export interface NoseFit {
 const mm = (m: number): number => Math.round(m * 10000) / 10 + 0;
 
 // Uniform scale s minimising (s W_n - W_b)^2 + (s H_n - H_b)^2 over the rear-face width W and height H; the
-// translation puts the nose's rear face on the body's joint plane, its lowest point on y = 0 (like the body) and
-// its rear face's Z centre on the body's. Residuals (mm): width and height of the scaled rear face minus the
+// translation puts the nose's rear face on the body's joint face: same plane, same lower edge, same Z centre. Residuals (mm): width and height of the scaled rear face minus the
 // body's; crown = the step in the roof line at the joint (nose rear-face top minus body joint top); roof = the
 // worst half-width difference of the roof curve at the probe heights (eave, mid-roof, near the crown), both
 // joint faces folded about their centre line (review I-1). `nose` vertices are already oriented (tip +X,
@@ -164,8 +167,7 @@ export function fitNose(body: V3[], nose: V3[], o: FitOptions): NoseFit {
   const noseSlab = slabOf(nose, "min", o.jointSlabRatio * (nx1 - nx0));
   const n = jointSection(nose, "min", o.jointSlabRatio * (nx1 - nx0));
   const s = (n.width * b.width + n.height * b.height) / (n.width ** 2 + n.height ** 2);
-  const ny0 = minOf(nose.map((v) => v[1]));
-  const t: V3 = [b.xEnd - s * nx0, -s * ny0, b.zCentre - s * n.zCentre];
+  const t: V3 = [b.xEnd - s * nx0, b.yMin - s * n.yMin, b.zCentre - s * n.zCentre];
   const bodyHull = foldedHull(bodySlab.near, b.zCentre);
   const placed = noseSlab.near.map((v): V3 => [s * v[0] + t[0], s * v[1] + t[1], s * v[2] + t[2]]);
   const noseHull = foldedHull(placed, b.zCentre);
@@ -355,12 +357,13 @@ export async function composeAll(base: string, dir: string): Promise<void> {
     nose_fit_tolerance_m: number;
     scale_tolerance: number;
   };
-  for (const [id, parts] of Object.entries(COMPOSITES)) {
-    if (!doc.props[id]) continue;
+  for (const [id, parts] of Object.entries(COMPOSITES)) for (const level of ["", ".lod1", ".lod2"]) {
+    const bodyPath = join(dir, "parts", `${parts.body}${level}.glb`);
+    if (!doc.props[id] || (level && !existsSync(bodyPath))) continue;
     const p = propParams(doc, id);
     const source = noseSource(base, id);
-    const body = await io.read(join(dir, "parts", `${parts.body}.glb`));
-    const nosePath = source === "tripo" ? join(base, "raw/props", `${parts.nose}.glb`) : join(dir, "parts", `${parts.nose}.glb`);
+    const body = await io.read(bodyPath);
+    const nosePath = source === "tripo" ? join(base, "raw/props", `${parts.nose}.glb`) : join(dir, "parts", `${parts.nose}${level}.glb`);
     const nose = await io.read(nosePath);
     const livery = p.livery as Record<string, string>;
     const rp = p.repaint as Omit<Repaint, "stripe" | "navy" | "body">;
@@ -381,7 +384,7 @@ export async function composeAll(base: string, dir: string): Promise<void> {
       lengthTolerance: budget.scale_tolerance,
       ...(source === "tripo" ? { repaint: { ...rp, stripe: hexRgb(livery.stripe!), navy: hexRgb(livery.cab_lower!), body: bodyColour(body, p.material_body as string) } } : {}),
     });
-    const target = join(dir, `${id}.glb`);
+    const target = join(dir, `${id}${level}.glb`);
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, await io.writeBinary(out));
     const r = fit.residualMm;
@@ -389,6 +392,17 @@ export async function composeAll(base: string, dir: string): Promise<void> {
     console.log(`${id}: roof curve half-width residual ${fit.roofProbesMm.map((q) => `${q.mm} mm at y ${q.y}`).join(", ")}`);
     if (repaint) console.log(`${id}: repaint texels kept ${repaint.kept}, neutral ${repaint.neutral}, stripe ${repaint.stripe}, navy ${repaint.navy}`);
     console.log(`compose: wrote ${target}`);
+  }
+  for (const level of ["", ".lod1", ".lod2"]) {
+    const target = join(dir, `tvm${level}.glb`);
+    if (!existsSync(target)) continue;
+    const machine = await io.read(target);
+    machine.setLogger(new Logger(Logger.Verbosity.WARN));
+    await machine.transform(palette({ min: 2 }), joinPrimitives());
+    // The materials that the extras name are gone.
+    for (const node of machine.getRoot().listNodes()) node.setExtras({});
+    writeFileSync(target, await io.writeBinary(machine));
+    console.log(`compose: one material for ${target}`);
   }
 }
 

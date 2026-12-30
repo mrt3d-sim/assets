@@ -9,6 +9,7 @@ export const SCRIPTED_SCRIPT = "scripts/blender/props.py";
 export const SHELL_PARAMS = "params/shell.yaml";
 
 type Size = [number, number, number];
+type Size4 = [number, number, number, number];
 type Params = Record<string, unknown>;
 
 interface Facility {
@@ -28,7 +29,7 @@ interface Facility {
 export interface ShellLinks {
   psd: { height: number; door_pitch: number; door_count_per_side: number };
   levels: { platform_ffl: number; concourse_ffl: number; slab: number; street_datum: number };
-  track: { train_cars: number; bed_depth: number };
+  track: { train_cars: number; gauge: number; bed_depth: number };
   concourse: { ceiling: { hall_height: number } };
   lighting: { led: { depth: number } };
   facilities: Facility[];
@@ -61,18 +62,23 @@ export const SETS = ["vehicles"];
 // Ratangga cars get params/props.yaml `ratangga` (shared cross-section, doors, livery) merged under their entry.
 export const CAR_PROPS = ["ratangga-middle", "ratangga-head"];
 const ESCALATOR_COLOURS = ["plate", "rail", "tread", "riser", "line", "brush", "inlet", "lamp", "glow"];
-const LIVERY = ["stripe", "window_band", "glass", "door", "skirt", "cab_upper", "cab_lower", "headlight"];
+const LIVERY = ["stripe", "window_band", "glass", "door", "skirt", "cab_upper", "cab_lower", "headlight", "taillight"];
 
 const num = (p: Params, k: string): number => (typeof p[k] === "number" ? (p[k] as number) : Number.NaN);
 const near = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-9;
 const isHex = (v: unknown): boolean => typeof v === "string" && /^#[0-9A-Fa-f]{6}$/.test(v);
 const isFinish = (v: unknown): boolean => Array.isArray(v) && v.length === 2 && v.every((n) => typeof n === "number" && n >= 0 && n <= 1);
 
-function common(p: Params, numbers: string[], integers: string[], materials: string[]): string[] {
+function basics(p: Params, numbers: string[], integers: string[], materials: string[]): string[] {
   const e: string[] = [];
   for (const k of numbers) if (!Number.isFinite(num(p, k))) e.push(`${k} must be a number`);
   for (const k of integers) if (!(Number.isInteger(p[k]) && (p[k] as number) >= 1)) e.push(`${k} must be an integer >= 1`);
   for (const k of materials) if (typeof p[k] !== "string" || !(p[k] as string).startsWith("mat.")) e.push(`${k} must be a mat.* token`);
+  return e;
+}
+
+function common(p: Params, numbers: string[], integers: string[], materials: string[]): string[] {
+  const e = basics(p, numbers, integers, materials);
   const angle = num(p, "smooth_angle_deg");
   if (!(angle > 0 && angle < 90)) e.push("smooth_angle_deg must be in (0, 90)");
   return e;
@@ -94,17 +100,31 @@ function signFrame(p: Params, [sx, sy, sz]: Size): string[] {
 
 // One PSD door bay: width = shell psd.door_pitch, height = shell psd.height (the shell's header beam sits above).
 function psdPanel(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
-  const keys = ["post_width", "sill_height", "sill_roughness", "sill_tone", "header_height", "header_strip_height", "header_strip_depth", "door_opening", "jamb_width", "leaf_stile", "leaf_depth", "leaf_offset", "glass_thickness"];
-  const e = common(p, keys, [], ["material_frame", "material_glass", "material_header_strip"]);
+  const keys = ["post_width", "sill_height", "sill_roughness", "sill_tone", "header_height", "header_strip_height", "header_strip_depth", "door_opening", "jamb_width", "leaf_stile", "leaf_depth", "leaf_offset", "glass_thickness", "kick_plate", "edge", "seal", "printed", "leaf_rubber", "steel_tone", "header_tone", "printed_tone"];
+  const e = basics(p, keys, [], ["material_frame", "material_glass", "material_header", "material_header_strip"]);
   if (!near(sx, shell.psd.door_pitch)) e.push(`budget width ${sx} must equal params/shell.yaml psd.door_pitch ${shell.psd.door_pitch}`);
   if (!near(sy, shell.psd.height)) e.push(`budget height ${sy} must equal params/shell.yaml psd.height ${shell.psd.height}`);
   if (keys.some((k) => !(num(p, k) > 0))) e.push(`${keys.join(", ")} must be > 0`);
-  if (num(p, "sill_roughness") > 1 || num(p, "sill_tone") > 1) e.push("sill_roughness and sill_tone must be at most 1");
+  if (["sill_roughness", "sill_tone", "steel_tone", "header_tone", "printed_tone"].some((k) => num(p, k) > 1)) e.push("sill_roughness, sill_tone, steel_tone, header_tone and printed_tone must be at most 1");
   const leafH = sy - num(p, "sill_height") - num(p, "header_height");
   const fixedW = sx / 2 - num(p, "post_width") - num(p, "door_opening") / 2 - num(p, "jamb_width");
   if (!(fixedW > 0)) e.push(`door_opening + 2 x (jamb_width + post_width) must be < budget width ${sx} (fixed glass width ${fixedW})`);
-  if (!(leafH > 2 * num(p, "leaf_stile"))) e.push(`leaf height ${leafH} (budget height - sill - header) must exceed 2 x leaf_stile`);
-  if (!(num(p, "door_opening") / 2 > 2 * num(p, "leaf_stile"))) e.push("each door leaf (door_opening / 2) must be wider than 2 x leaf_stile");
+  const border = num(p, "leaf_stile") + num(p, "printed");
+  if (!(leafH > num(p, "kick_plate") + num(p, "printed") + border)) e.push(`leaf height ${+leafH.toFixed(6)} (budget height - sill - header) must leave glass over the kick_plate`);
+  if (!(Math.min(num(p, "door_opening") / 2 - num(p, "leaf_rubber"), fixedW) > 2 * border)) e.push("a door leaf (door_opening / 2) and the fixed glass must be wider than 2 x (leaf_stile + printed)");
+  if (!(num(p, "seal") < num(p, "printed"))) e.push("seal must be < printed (the black edge of the glass, rubber and all)");
+  if (!(2 * num(p, "edge") < Math.min(num(p, "leaf_depth"), num(p, "jamb_width")))) e.push(`edge ${num(p, "edge")} must leave flat faces on leaves and jambs`);
+  // The look of the glass is a share of that of its material, so it can only be darker and clearer.
+  const [look, frosted] = [(p.glass_look ?? {}) as Params, (p.frosted ?? []) as number[]];
+  if (!(/^#[0-9A-F]{6}$/.test(String(look.colour)) && num(look, "opacity") > 0 && num(look, "opacity") < 0.25)) e.push("glass_look needs a colour (#RRGGBB) and an opacity under that of mat.psd-glass (0.25)");
+  if (!(num(p, "sill_height") + num(p, "kick_plate") < frosted[0]! && frosted[0]! < frosted[1]! && frosted[1]! < num(p, "sill_height") + leafH - border)) e.push("frosted must be a stripe across the glass: [lower, upper edge]");
+  const sign = (p.sign ?? {}) as Params;
+  if (!(num(sign, "from") > 0 && 2 * num(p, "leaf_stile") + num(sign, "from") + num(sign, "width") < num(p, "door_opening") / 2 && num(p, "kick_plate") < num(sign, "middle") - num(sign, "height") && num(sign, "middle") + num(sign, "height") < leafH)) e.push("sign must lie on the glass of a door leaf");
+  e.push(...lampErrors((p.lamp ?? {}) as Params));
+  const display = (p.display ?? {}) as Params;
+  if (!(num(display, "width") > 0 && num(display, "width") < num(p, "door_opening") && num(display, "height") > 0 && num(display, "height") < num(p, "header_strip_height") && /^#[0-9A-F]{6}$/.test(String(display.colour)))) e.push("display needs a colour #RRGGBB and must lie in the strip over the doorway");
+  const joints = p.header_joints;
+  if (!(Array.isArray(joints) && joints.every((x) => typeof x === "number" && Math.abs(x) < sx / 2 - num(p, "post_width")))) e.push("header_joints must be places between the posts");
   if (!(num(p, "header_strip_height") < num(p, "header_height"))) e.push("header_strip_height must be < header_height");
   if (!(num(p, "header_strip_depth") < sz)) e.push(`header_strip_depth must be < depth ${sz}`);
   if (!(num(p, "leaf_offset") + num(p, "leaf_depth") / 2 <= sz / 2)) e.push(`leaf_offset + leaf_depth / 2 must stay inside half the depth ${sz / 2}`);
@@ -121,40 +141,49 @@ function psdPanel(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
 // One flap-gate cabinet; long side along the passage. It must fit the shell's gate-line footprint depth
 // (GATE-n width, measured along the passage).
 function ticketGate(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
-  const keys = ["top_thickness", "top_overhang", "flap_reach", "lane_pitch", "flap_height", "flap_thickness", "pad_size", "pad_inset", "pad_thickness", "bevel_width"];
-  const e = common(p, keys, ["bevel_segments"], ["material_body", "material_top", "material_flap", "material_pad"]);
+  const keys = ["flap_reach", "lane_pitch", "flap_height", "flap_top", "flap_thickness", "flap_edge", "seam"];
+  const e = basics(p, keys, [], ["material_body", "material_top", "material_flap", "material_pad"]);
   const gates = shell.facilities.filter((f) => f.kind === "gate");
   if (gates.length === 0) e.push("params/shell.yaml has no gate facility to fit");
   for (const g of gates) if (!(sx <= g.width)) e.push(`budget length ${sx} must fit ${g.id} width ${g.width} (gate line depth along the passage)`);
   if (keys.some((k) => !(num(p, k) > 0))) e.push(`${keys.join(", ")} must be > 0`);
-  const bodyTop = sy - num(p, "pad_thickness") - num(p, "top_thickness");
-  const bodyDepth = sz - num(p, "top_overhang");
-  const bevel = num(p, "bevel_width");
+  const [hood, body, plate, cassette, lamp] = ["hood", "body", "console", "cassette", "lamp"].map((k) => (p[k] ?? {}) as Params) as [Params, Params, Params, Params, Params];
+  const bodyDepth = +(sz - 2 * num(body, "side")).toFixed(6);
   if (!(num(p, "flap_reach") <= bodyDepth)) e.push(`flap_reach must retract into the body depth ${bodyDepth}`);
   if (!(2 * num(p, "flap_reach") < num(p, "lane_pitch") - sz)) e.push(`two closed flaps (2 x flap_reach) must leave a gap in the ${+(num(p, "lane_pitch") - sz).toFixed(4)} m lane (lane_pitch - depth)`);
-  if (!(num(p, "flap_thickness") < sx - 2 * bevel)) e.push(`flap_thickness must be < budget length ${sx} minus the bevels`);
-  if (!(num(p, "flap_height") < bodyTop)) e.push(`flap_height must be < body height ${bodyTop}`);
-  if (!(2 * bevel < Math.min(bodyDepth, bodyTop))) e.push(`bevel_width ${bevel} must leave flat body faces`);
-  if (!(num(p, "pad_inset") + num(p, "pad_size") < sx / 2)) e.push("reader pad (pad_inset + pad_size) must stay in the entry half of the top");
-  if (!(num(p, "pad_size") < sz)) e.push(`pad_size must be < depth ${sz}`);
+  const heights = { "body.plinth": num(body, "plinth"), "cassette.bottom": num(cassette, "bottom"), "foot of the flap": num(p, "flap_top") - num(p, "flap_height"), flap_top: num(p, "flap_top"), "hood.bottom": num(hood, "bottom"), "hood.front": num(hood, "front"), "budget height": sy };
+  e.push(...ordered(heights, Object.keys(heights)));
+  if (!(num(p, "flap_thickness") < num(cassette, "width") && num(cassette, "width") < sx - 2 * (num(body, "end") + num(body, "corner")))) e.push("flap_thickness < cassette.width < the flat part of the body");
+  if (!(num(cassette, "frame") + 0.01 < Math.min(heights["foot of the flap"] - num(cassette, "bottom"), num(hood, "bottom") - num(p, "flap_top"), (num(cassette, "width") - num(p, "flap_thickness")) / 2))) e.push("cassette.frame must leave room for the slot, 10 mm larger than the flap on every side");
+  // What the round corners of the crest and of the nose leave of the slope (scripts/blender/fittings.py gate_cabinet).
+  const tilt = Math.atan2(sy - num(hood, "front"), num(hood, "slope"));
+  const [, , , crest, nose] = (hood.corners ?? []) as number[];
+  const slope = Math.hypot(num(hood, "slope"), sy - num(hood, "front")) - crest! * Math.tan(tilt / 2) - nose! * Math.tan((Math.PI / 2 - tilt) / 2);
+  const [field, reader, screen] = [plate.field, plate.reader, plate.screen].map((v) => (v ?? []) as number[]) as [number[], number[], number[]];
+  const rows = [num(plate, "margin"), field[0], reader[0], reader[1], field[1], screen[0], screen[1], slope - num(plate, "margin")];
+  if (!rows.every((v, i) => i === 0 || v! > rows[i - 1]!)) e.push(`console: the reader on its field and the screen above it must lie on the ${slope.toFixed(3)} m of the slope`);
+  if (!(reader[2]! < field[2]! && field[2]! < sz - 2 * num(plate, "cheek"))) e.push("console: reader < field < the width between the cheeks");
+  e.push(...lampErrors(lamp));
   return e;
 }
+
+const lampErrors = (lamp: Params): string[] => (isHex(lamp.colour) && num(lamp, "strength") > 0 ? [] : ["lamp needs a colour #RRGGBB and a strength > 0"]);
 
 // Two ticket-gate cabinets across a wide lane, glass swing leaves; the cabinets share every ticket-gate value.
 function ticketGateWide(p: Params, size: Size, shell: ShellLinks, ctx: Context): string[] {
   const [sx, sy, sz] = size;
   const depth = num(p, "cabinet_depth");
   const e = ticketGate(p, [sx, sy, depth], shell);
-  const keys = ["cabinet_depth", "wide_lane", "leaf_gap", "leaf_thickness", "leaf_bottom", "leaf_open_angle_deg"];
+  const keys = ["cabinet_depth", "wide_lane", "leaf_gap", "leaf_thickness", "leaf_bottom", "leaf_top", "leaf_open_angle_deg"];
   for (const k of keys) if (!(num(p, k) > 0)) e.push(`${k} must be > 0`);
   if (typeof p.material_leaf !== "string" || !p.material_leaf.startsWith("mat.")) e.push("material_leaf must be a mat.* token");
   const cabinet = ctx.sizes["ticket-gate"]?.[2];
   if (cabinet !== undefined && !near(depth, cabinet)) e.push(`cabinet_depth ${depth} must equal the ticket-gate budget depth ${cabinet}`);
   if (!near(sz, 2 * depth + num(p, "wide_lane"))) e.push(`budget depth ${sz} must equal 2 x cabinet_depth + wide_lane (${2 * depth + num(p, "wide_lane")})`);
   if (!(num(p, "leaf_gap") < num(p, "wide_lane"))) e.push("leaf_gap must be < wide_lane");
-  const bodyTop = sy - num(p, "pad_thickness") - num(p, "top_thickness");
-  if (!(num(p, "leaf_bottom") < bodyTop)) e.push(`leaf_bottom must be below the body top ${bodyTop}`);
-  const reach = (sz - 2 * (depth - num(p, "top_overhang")) - num(p, "leaf_gap")) / 2;
+  const [side, hood] = [num((p.body ?? {}) as Params, "side"), num((p.hood ?? {}) as Params, "bottom")];
+  if (!(num(p, "leaf_bottom") < num(p, "leaf_top") && num(p, "leaf_top") < hood)) e.push(`leaf_bottom < leaf_top < hood.bottom ${hood}, or an open leaf reaches into the hood`);
+  const reach = (sz - 2 * (depth - side) - num(p, "leaf_gap")) / 2;
   if (!(reach < sx / 2)) e.push(`an open leaf (reach ${+reach.toFixed(4)}) must lie along the cabinet half length ${sx / 2}`);
   return e;
 }
@@ -225,8 +254,8 @@ function escalator(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
 // lift facility (LFT-2 / LFT-3, concourse floor to the street datum). Upper landing = size y - shaft_head.
 function lift(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
   if (p.level !== "platform" && p.level !== "concourse") return [`level must be platform or concourse, got ${JSON.stringify(p.level)}`];
-  const keys = ["shaft_head", "post_width", "roof_thickness", "glass_thickness", "door_width", "door_height", "door_depth", "car_clearance", "car_height", "car_door_depth"];
-  const e = common(p, keys, [], ["material_frame", "material_glass", "material_car"]);
+  const keys = ["shaft_head", "post_width", "roof_thickness", "door_width", "door_height", "door_depth", "car_clearance", "car_height", "car_door_depth", "edge", "car_window"];
+  const e = basics(p, keys, [], ["material_frame", "material_glass", "material_car"]);
   if (keys.some((k) => !(num(p, k) > 0))) e.push(`${keys.join(", ")} must be > 0`);
   const platform = p.level === "platform";
   const shafts = shell.facilities.filter((x) => x.kind === "lift" && x.level === p.level);
@@ -245,8 +274,22 @@ function lift(p: Params, [sx, sy, sz]: Size, shell: ShellLinks): string[] {
   if (!(num(p, "door_width") < carFront)) e.push(`door_width ${num(p, "door_width")} must fit the car front (${+carFront.toFixed(6)})`);
   if (!(num(p, "car_height") < num(p, "shaft_head"))) e.push(`car_height ${num(p, "car_height")} must be < shaft_head ${num(p, "shaft_head")}`);
   if (!(num(p, "door_height") < num(p, "car_height"))) e.push("door_height must be < car_height");
-  if (!(num(p, "door_depth") < num(p, "post_width") && num(p, "glass_thickness") < num(p, "door_depth"))) e.push("glass_thickness < door_depth < post_width (door leaves sit in the front post band)");
-  if (!(num(p, "roof_thickness") < num(p, "shaft_head") - num(p, "door_height"))) e.push("roof_thickness must leave glass above the upper landing door");
+  if (!(num(p, "door_depth") < num(p, "post_width"))) e.push("door_depth < post_width (door leaves sit in the front post band)");
+  const [bars, portal, rail, hoist] = [p.transom, p.portal, p.guide_rail, p.hoist].map((v) => (v ?? {}) as Params) as [Params, Params, Params, Params];
+  if (!(num(p, "roof_thickness") < num(p, "shaft_head") - num(p, "door_height") - num(portal, "head"))) e.push("roof_thickness must leave glass above the portal of the upper landing doors");
+  if (!near(sx, sz)) e.push(`the shaft must be square (${sx} x ${sz}): its sides are one drawing turned round`);
+  if (!(num(p, "door_width") / 2 + num(portal, "jamb") < sx / 2 - num(p, "post_width"))) e.push(`portal.jamb ${num(portal, "jamb")}: the portal must fit between the posts`);
+  if (!(num(portal, "back") >= 0 && num(p, "door_depth") + num(portal, "back") < num(p, "post_width"))) e.push("portal.back: the doors must stand behind the front of their portal");
+  const [display, panel, window] = [portal.display, portal.panel, p.door_window].map((v) => (v ?? []) as number[]) as [number[], number[], number[]];
+  if (!(display[0]! < num(p, "door_width") && display[1]! < num(portal, "head") && panel[0]! < num(portal, "jamb") && 0 < panel[1]! && panel[1]! < panel[2]! && panel[2]! < num(p, "door_height"))) e.push("portal: the display must fit its head and the panel its upright");
+  if (!(0 < window[0]! && window[0]! < window[1]! && window[1]! < num(p, "door_width") / 2 && 0 < window[2]! && window[2]! < window[3]! && window[3]! < num(p, "door_height"))) e.push("door_window must lie in a door leaf (door_width / 2 x door_height)");
+  const heights = { "transom.plinth": num(bars, "plinth"), "transom.low": num(bars, "low"), "portal head": num(p, "door_height") + num(portal, "head"), "transom.band": upper - num(bars, "band") };
+  e.push(...ordered(heights, Object.keys(heights)));
+  if (!(num(bars, "depth") < num(p, "post_width") && num(bars, "height") < num(bars, "pitch"))) e.push("transom: depth < post_width and height < pitch");
+  if (!(num(p, "car_window") < num(p, "door_height") && num(rail, "height") < num(p, "car_clearance"))) e.push("car_window must be < door_height and guide_rail.height < car_clearance");
+  if (!(num(hoist, "from") > num(rail, "flange") / 2 && num(hoist, "from") + num(hoist, "width") < sx / 2 - num(p, "post_width") && num(hoist, "thickness") < num(p, "car_clearance"))) e.push("hoist: the counterweight must hang between guide rail and post, beside the car");
+  if (!(num(p, "roof_thickness") + num(hoist, "below_cap") + num(hoist, "wheel") + num(hoist, "height") + num(hoist, "over_floor") < num(p, "shaft_head"))) e.push("hoist: the counterweight must hang under its wheel, over the upper floor");
+  e.push(...lampErrors((p.lamp ?? {}) as Params));
   return e;
 }
 
@@ -271,13 +314,54 @@ function platformBench(p: Params, [, sy, sz]: Size): string[] {
   return e;
 }
 
+// Ticket machine: between two cheeks from the floor up the kick plates, the door with its tray, the ledge, the console that leans back and the head.
+const MACHINE_LIGHTS = ["lamp", "letters", "ground", "bar", "wait", "stop", "change", "go", "ready", "off"];
+const MACHINE_MODULES = ["help", "notes", "card", "tickets"];
+
+function ticketMachine(p: Params, [sx, sy, sz]: Size): string[] {
+  const keys = ["edge", "gap", "cap"];
+  const e = basics(p, keys, [], ["material_frame", "material_side", "material_panel", "material_gap", "material_pad", "material_key"]);
+  if (keys.some((k) => !(num(p, k) > 0))) e.push(`${keys.join(", ")} must be > 0`);
+  const lights = (p.lights ?? {}) as Params;
+  if (!isFinish(p.glass_finish)) e.push("glass_finish must be [metallic, roughness] in 0..1");
+  if (!isHex(p.glass_colour) || MACHINE_LIGHTS.some((k) => !isHex(lights[k]))) e.push(`glass_colour and lights (${MACHINE_LIGHTS.join(", ")}) must be "#RRGGBB"`);
+  const [cheek, doors, tray, ledge, desk, screen, modules, head] = ["cheek", "doors", "tray", "ledge", "console", "screen", "modules", "head"].map((k) => (p[k] ?? {}) as Params) as [Params, Params, Params, Params, Params, Params, Params, Params];
+  const list = (q: Params, k: string, n: number): number[] => (Array.isArray(q[k]) && q[k].length === n ? (q[k] as number[]) : new Array<number>(n).fill(Number.NaN));
+  const [plates, nose, waist, foot, brow, front] = [list(doors, "heights", 4), list(ledge, "nose", 2), list(cheek, "waist", 2), list(desk, "foot", 2), list(desk, "head", 2), list(head, "front", 2)] as [number[], number[], number[], number[], number[], number[]];
+  const rows = [num(cheek, "foot"), ...plates, num(ledge, "bottom"), ...nose, num(ledge, "top"), num(cheek, "bend"), waist[1]!, brow[1]!, front[1]!, num(cheek, "brow"), sy - num(p, "cap"), sy];
+  if (!(rows[0]! > 0 && rows.every((y, i) => i === 0 || rows[i - 1]! < y))) e.push(`heights must rise from the foot of the cheeks over doors, ledge, bend and waist of the cheeks, console and head to the cap: ${rows.join(" < ")}`);
+  if (!(foot[1]! > nose[1]! && foot[1]! < num(ledge, "top"))) e.push("console.foot must lie behind the ledge, between its nose and its top");
+  const inwards = [sz / 2, num(cheek, "front"), num(doors, "front"), foot[0]!, waist[0]!, brow[0]!];
+  if (!(inwards.every((z, i) => i === 0 || inwards[i - 1]! > z) && front[0]! + num(head, "lean") < sz / 2)) e.push(`depths must fall from half the budget depth over cheeks, doors, foot of the console and waist to its head: ${inwards.join(" > ")}; the head stays inside`);
+  const half = sx / 2 - num(cheek, "thickness");
+  if (!(2 * num(p, "edge") < num(cheek, "thickness"))) e.push(`edge ${num(p, "edge")} must leave a flat edge on the cheeks`);
+  // Where the parts lie on the console, [left, right, lower, upper].
+  const areas: Record<string, number[]> = { screen: list(screen, "area", 4), ...Object.fromEntries(MACHINE_MODULES.map((k) => [k, list(modules, k, 4)])) };
+  if (Object.keys(modules).sort().join() !== [...MACHINE_MODULES].sort().join()) e.push(`modules must be ${MACHINE_MODULES.join(", ")}`);
+  const long = Math.hypot(brow[0]! - foot[0]!, brow[1]! - foot[1]!);
+  for (const [name, [u0, u1, v0, v1]] of Object.entries(areas) as [string, Size4][]) {
+    if (!(-half < u0 && u0 < u1 && u1 < half && 0 < v0 && v0 < v1 && v1 < long)) e.push(`${name} must lie on the console (${half.toFixed(3)} m to each side, ${long.toFixed(3)} m up)`);
+    for (const [other, [a0, a1, b0, b1]] of Object.entries(areas) as [string, Size4][]) if (name < other && u0 < a1 && a0 < u1 && v0 < b1 && b0 < v1) e.push(`${name} and ${other} overlap on the console`);
+  }
+  const [u0, u1, v0, v1] = areas.screen as Size4;
+  if (!(num(screen, "border") > 0.022 && 2 * num(screen, "border") < Math.min(u1 - u0, v1 - v0))) e.push("screen.border must cover the 22 mm bezel and leave a picture");
+  const [t0, t1, b0, b1] = list(tray, "area", 4) as Size4;
+  const frame = num(tray, "frame");
+  if (!(-half < t0 - frame && t1 + frame < half - num(p, "gap") && plates[2]! < b0 - frame && b1 + frame < plates[3]! - num(p, "gap"))) e.push("tray.area with its frame must lie in the door");
+  if (!(num(tray, "flap") > 0 && num(tray, "flap") + 0.01 < b1 - b0 && num(tray, "lean_deg") > 0 && num(tray, "flap") * Math.sin((num(tray, "lean_deg") * Math.PI) / 180) < num(tray, "depth"))) e.push("tray.flap must hang inside the tray and leave a gap under it");
+  const [l0, l1, m0, m1] = list(head, "lamp", 4) as Size4;
+  if (!(-half < l0 && l0 < l1 && l1 < half && 0 < m0 && m0 < m1 && m1 < Math.hypot(front[0]! - brow[0]!, front[1]! - brow[1]!))) e.push("head.lamp must lie on the underside of the head");
+  if (!(num(head, "letter") > 0 && num(head, "letter") + 2 * num(head, "frame") < sy - num(p, "cap") - front[1]!)) e.push("head.letter must fit into the sign");
+  return e;
+}
+
 // Shared Ratangga car (both cars): cross-section, doors aligned to the PSD bays, livery. A car of length L has
 // doors_per_side doors at pitch L / doors_per_side, centred at -L/2 + pitch (i + 0.5): the pitch must equal the
 // shell's PSD door pitch and the train (track.train_cars cars) must have exactly psd.door_count_per_side doors,
 // so with the cars coupled end to end every car door centre is a PSD bay centre (README "Ratangga cars").
 function car(p: Params, [sx, sy, sz]: Size, shell: ShellLinks, ctx: Context): string[] {
-  const keys = ["body_bottom", "floor_height", "eave_height", "skirt_inset", "door_width", "door_height", "door_seam", "door_leaf_inset", "door_leaf_depth", "vestibule_inset", "stripe_bottom", "stripe_top", "window_bottom", "window_top", "window_inset", "window_margin", "gangway_depth", "gangway_width", "gangway_height", "headlight_emission"];
-  const e = common(p, keys, ["roof_segments", "doors_per_side"], ["material_body", "material_gangway"]);
+  const keys = ["body_bottom", "floor_height", "eave_height", "roof_crown", "edge_radius", "seam_width", "set_in", "seal_width", "gutter", "sill_seam", "door_width", "door_height", "door_seam", "door_leaf_inset", "door_leaf_depth", "door_seal", "door_frame", "door_corner", "vestibule_inset", "stripe_bottom", "stripe_top", "window_bottom", "window_top", "window_inset", "window_margin", "window_post", "window_longest", "window_corner", "gangway_depth", "gangway_width", "gangway_height", "gangway_fold", "gangway_corner", "headlight_emission"];
+  const e = basics(p, keys, ["doors_per_side"], ["material_body"]);
   if (keys.some((k) => !(num(p, k) > 0))) e.push(`${keys.join(", ")} must be > 0`);
   const livery = (p.livery ?? {}) as Record<string, unknown>;
   const finish = (p.finish ?? {}) as Record<string, unknown>;
@@ -290,9 +374,16 @@ function car(p: Params, [sx, sy, sz]: Size, shell: ShellLinks, ctx: Context): st
   e.push(...ordered(p, ["body_bottom", "floor_height", "stripe_bottom", "stripe_top", "window_bottom", "window_top"]));
   if (!(num(p, "stripe_bottom") < num(p, "stripe_top") && num(p, "window_bottom") < num(p, "window_top"))) e.push("stripe and window band must have height");
   if (!(num(p, "window_top") <= doorTop && doorTop <= num(p, "eave_height"))) e.push(`door top ${doorTop} (floor_height + door_height) must be between window_top and eave_height`);
-  if (!(num(p, "eave_height") < sy)) e.push(`eave_height must be < budget height ${sy} (roof curve)`);
+  if (!(num(p, "eave_height") < num(p, "roof_crown") && num(p, "roof_crown") < sy)) e.push(`eave_height < roof_crown < budget height ${sy} (the roof units fill the rest)`);
   if (!(2 * num(p, "window_inset") < num(p, "window_top") - num(p, "window_bottom"))) e.push("2 x window_inset must be < the window band height");
-  if (!(num(p, "skirt_inset") < sz / 2)) e.push(`skirt_inset must be < half the width ${sz / 2}`);
+  // Nothing may stand out of the 3.0 m: the screen doors are 13 cm away. The wheels stand on the rail, the roof units reach the full height.
+  const [bogie, units] = [(p.bogie ?? {}) as Params, (p.roof_units ?? {}) as Params];
+  const across = [num(bogie, "frame_out") + 0.1, num(units, "width") / 2, ...((p.under_boxes ?? []) as number[][]).flatMap((b) => [Math.abs(b[3]!), Math.abs(b[4]!)]), ...[p.under_tanks, p.under_pipes].flatMap((round) => (round ?? []) as number[][]).map((t) => Math.abs(t[3]!) + t[4]!)];
+  if (!across.every((z) => z < sz / 2)) e.push(`bogies, boxes, tanks, pipes and roof units must stay inside half the width ${sz / 2}`);
+  if (!(num(p, "under_middle") > 0 && num(p, "under_middle") < num(p, "body_bottom"))) e.push("under_middle must lie between the rail and the floor");
+  if (!near(num(units, "top"), sy)) e.push(`roof_units.top must equal the budget height ${sy}`);
+  if (!(2 * num(bogie, "wheel_radius") < num(p, "body_bottom") + 0.1)) e.push("bogie.wheel_radius: the wheels must fit under the floor");
+  if (!near(num(bogie, "gauge"), shell.track.gauge)) e.push(`bogie.gauge ${num(bogie, "gauge")} must equal params/shell.yaml track.gauge ${shell.track.gauge}`);
   // Vertical datum (review I-3): the shell's platform floor is floor_height above the rail top, so a car stopped
   // with its floor at platform level stands on the rails.
   if (!near(num(p, "floor_height"), shell.track.bed_depth)) e.push(`floor_height ${num(p, "floor_height")} must equal params/shell.yaml track.bed_depth ${shell.track.bed_depth} (platform floor to rail top)`);
@@ -307,7 +398,11 @@ function car(p: Params, [sx, sy, sz]: Size, shell: ShellLinks, ctx: Context): st
   if (!(num(p, "door_leaf_inset") + num(p, "door_leaf_depth") < num(p, "vestibule_inset"))) e.push("door_leaf_inset + door_leaf_depth must be < vestibule_inset (leaves slide in front of the vestibule)");
   const endPier = pitch / 2 - width / 2;
   if (!(num(p, "gangway_depth") < endPier)) e.push(`gangway_depth must be < the end pier ${endPier} (car end to first door edge)`);
-  if (!(num(p, "gangway_width") < sz && num(p, "floor_height") + num(p, "gangway_height") <= num(p, "eave_height"))) e.push("gangway must fit the cross-section (width < car width, floor_height + gangway_height <= eave_height)");
+  const [side, wall] = (p.gangway_wall ?? []) as [number, number];
+  if (!(num(p, "gangway_width") + 2 * side < sz - 2 * num(p, "edge_radius") && num(p, "floor_height") - wall > num(p, "body_bottom") && num(p, "floor_height") + num(p, "gangway_height") + wall < num(p, "roof_crown"))) e.push("gangway: the bellows must fit the cross-section");
+  const sign = (p.side_sign ?? {}) as Params;
+  const [beside, above] = [num(sign, "width") / 2 + num(sign, "frame"), num(sign, "height") / 2 + num(sign, "frame")];
+  if (!(num(sign, "width") > 0 && num(sign, "height") > 0 && Math.abs(num(sign, "at")) + beside < endPier && num(sign, "middle") - above > num(p, "window_top") && num(sign, "middle") + above < num(p, "eave_height") - num(p, "gutter"))) e.push("side_sign must lie on the wall between the middle doors, over the windows and under the roof");
   // Interior (decision 135): the display housing fits between the door head and the cove, under the flat ceiling.
   const q = (p.interior ?? {}) as Params;
   const housingTop = doorTop + num(q, "display_gap") + num(q, "display_height") + 2 * num(q, "display_border");
@@ -325,8 +420,7 @@ function ratanggaMiddle(p: Params, size: Size, shell: ShellLinks, ctx: Context):
 }
 
 // Head car: the shared car checks plus the nose. The nose module (config/budget.yaml parts.<id>-nose) shares
-// the car's cross-section and must leave the last door on the body; the scripted nose's front surface must stay
-// in front of the joint.
+// the car's cross-section and must leave the last door on the body; what is drawn on the scripted nose must lie in its place.
 function ratanggaHead(p: Params, size: Size, shell: ShellLinks, ctx: Context): string[] {
   const [sx, sy, sz] = size;
   const e = car(p, size, shell, ctx);
@@ -336,22 +430,35 @@ function ratanggaHead(p: Params, size: Size, shell: ShellLinks, ctx: Context): s
   const [nx, ny, nz] = part.size;
   if (!(near(ny, sy) && near(nz, sz))) e.push(`nose module size y/z ${ny} x ${nz} must equal the car cross-section ${sy} x ${sz}`);
   if (!(nx > 0 && nx < sx)) e.push(`nose module length ${nx} must be in (0, ${sx})`);
-  const keys = ["windscreen_bottom", "windscreen_top", "windscreen_half_width", "headlight_bottom", "headlight_top", "headlight_z0", "headlight_z1", "plan_setback", "flank_width", "joint_slab_ratio"];
-  for (const k of keys) if (!(num(p, k) > 0)) e.push(`${k} must be > 0`);
-  if (!(Number.isInteger(p.front_columns) && (p.front_columns as number) >= 2)) e.push("front_columns must be an integer >= 2");
   const pitch = sx / num(p, "doors_per_side");
   const lastDoorEdge = sx / 2 - pitch / 2 + num(p, "door_width") / 2;
   if (!(lastDoorEdge <= sx / 2 - nx)) e.push(`the last door (outer edge ${lastDoorEdge}) must be on the body, before the joint at ${sx / 2 - nx} (nose length ${nx})`);
-  e.push(...ordered(p, ["stripe_top", "windscreen_bottom", "windscreen_top", "headlight_bottom", "headlight_top", "eave_height"]));
-  const flankEdge = sz / 2 - num(p, "flank_width");
-  if (!(num(p, "windscreen_half_width") <= flankEdge && num(p, "headlight_z0") < num(p, "headlight_z1") && num(p, "headlight_z1") <= flankEdge)) e.push(`windscreen and headlights must stay inside the flanks (|z| <= ${flankEdge}), headlight_z0 < headlight_z1`);
-  const rake = num(p, "rake_deg");
-  if (!(rake >= 0 && rake < 45)) e.push("rake_deg must be in [0, 45)");
-  const setback = (sy - num(p, "windscreen_bottom")) * Math.tan((rake * Math.PI) / 180) + num(p, "plan_setback");
-  if (!(setback < nx)) e.push(`front setback ${+setback.toFixed(4)} (rake over the windscreen + plan_setback) must be < nose length ${nx}`);
+  const [shape, screen, display, lamps, coupler] = ["nose_shape", "windscreen", "display", "lamps", "coupler"].map((k) => (p[k] ?? {}) as Params) as [Params, Params, Params, Params, Params];
+  const heights = { stripe_top: num(p, "stripe_top"), "windscreen.bottom": num(screen, "bottom"), "windscreen.top": num(screen, "top"), "windscreen.door_top": num(screen, "door_top"), "display.bottom": num(display, "bottom"), "display.top": num(display, "top"), eave_height: num(p, "eave_height") };
+  e.push(...ordered(heights, Object.keys(heights)));
+  if (!(num(shape, "foot") > 0 && num(shape, "foot") < num(p, "body_bottom") && num(p, "body_bottom") < num(shape, "tip") && num(shape, "tip") < num(p, "eave_height"))) e.push("nose_shape: 0 < foot < body_bottom < tip < eave_height");
+  const edge = (p.front_edge ?? []) as number[][];
+  if (!(edge.length > 2 && edge.every(([x, y], i) => x! >= 0 && x! <= nx && (i === 0 || y! > edge[i - 1]![1]!)) && near(edge[0]![1]!, num(shape, "foot")) && near(edge.at(-1)![1]!, num(p, "eave_height")))) e.push(`front_edge must run upwards from nose_shape.foot to eave_height, within the nose length ${nx}`);
+  // The window band ends on the cheek in a slanting edge, with a small window behind it whose upper front corner leans back towards the rear one.
+  const [cab, inset] = [(p.cab_window ?? {}) as Params, num(p, "window_inset")];
+  const slant = (y: number): number => num(cab, "front") - num(cab, "rake") * (y - num(p, "stripe_bottom"));
+  const [corner, rear] = [slant(num(p, "window_top") - inset) - inset, num(cab, "rear") + num(cab, "corner")].map((x) => +x.toFixed(4)) as [number, number];
+  if (!(corner >= rear)) e.push(`cab_window: its upper front corner ${corner} must be >= rear + corner ${rear}, or the window crosses itself`);
+  if (!edge.every(([x, y]) => y! < num(p, "stripe_bottom") || y! > num(p, "window_top") || slant(y!) < x!)) e.push("cab_window: the slanting edge must stay behind front_edge, on the cheek");
+  for (const [z, y, r, colour] of (lamps.lenses ?? []) as [number, number, number, string][]) {
+    if (!(z - r > num(lamps, "inner") && z + r < num(lamps, "outer") && y - r > num(lamps, "bottom") && y + r < num(lamps, "top") && LIVERY.includes(colour))) e.push(`lamps: the lens at ${z} must lie in its housing and have a livery colour`);
+  }
+  const field = (display.sign ?? []) as number[];
+  if (!(0 < field[0]! && field[0]! < num(display, "half_width") && num(display, "bottom") < field[1]! && field[1]! < field[2]! && field[2]! < num(display, "top"))) e.push("display.sign must lie in the display");
+  if (!(num(lamps, "core") > 0 && num(lamps, "core") < 1)) e.push("lamps.core must be a part of the radius, more than 0 and less than 1");
+  if (!(num(coupler, "face") + 0.08 < nx && num(coupler, "back") < num(coupler, "face") && num(coupler, "bottom") > num(shape, "foot") && num(coupler, "top") < num(p, "stripe_bottom"))) e.push(`coupler must lie in its pocket behind the tip (nose length ${nx}), between the foot and the stripe`);
+  const guard = (p.rail_guard ?? {}) as Params;
+  if (!(num(guard, "bottom") > 0 && num(guard, "bottom") < num(shape, "foot") && num(guard, "back") < num(guard, "front") && num(guard, "width") > 0)) e.push("rail_guard must hang under the apron, over the rails");
+  const slab = num(p, "joint_slab_ratio") * nx;
+  if (!(num(p, "joint_slab_ratio") > 0 && num((p.bogie ?? {}) as Params, "from_middle") + num((p.bogie ?? {}) as Params, "wheelbase") / 2 + num((p.bogie ?? {}) as Params, "wheel_radius") < sx / 2 - nx - slab)) e.push("joint_slab_ratio: the joint face must be clear of the wheels");
   if (!(num(p, "joint_slab_ratio") < 0.5)) e.push("joint_slab_ratio must be < 0.5");
   const probes = p.roof_probe_heights;
-  if (!(Array.isArray(probes) && probes.length > 0 && probes.every((y) => typeof y === "number" && y >= num(p, "eave_height") && y < sy))) e.push(`roof_probe_heights must be heights in [eave_height ${num(p, "eave_height")}, ${sy}) (the roof curve)`);
+  if (!(Array.isArray(probes) && probes.length > 0 && probes.every((y) => typeof y === "number" && y >= num(p, "eave_height") && y < num(p, "roof_crown")))) e.push(`roof_probe_heights must be heights in [eave_height ${num(p, "eave_height")}, ${num(p, "roof_crown")}) (the roof curve)`);
   const r = (p.repaint ?? {}) as Params;
   const unit = (k: string) => num(r, k) >= 0 && num(r, k) <= 1;
   if (!(["dark_max", "bright_min", "neutral_saturation_max", "navy_lightness_max"].every(unit) && num(r, "dark_max") < num(r, "navy_lightness_max") && num(r, "navy_lightness_max") < num(r, "bright_min"))) e.push("repaint: dark_max < navy_lightness_max < bright_min, all in 0..1; neutral_saturation_max in 0..1");
@@ -371,6 +478,7 @@ export const SCRIPTED_VALIDATORS: Record<string, (p: Params, size: Size, shell: 
   lift,
   "lift-street": lift,
   "platform-bench": platformBench,
+  tvm: ticketMachine,
   "ratangga-middle": ratanggaMiddle,
   "ratangga-head": ratanggaHead,
 };
@@ -392,7 +500,7 @@ function loadShellLinks(base: string, issues: string[]): ShellLinks {
   const path = join(base, SHELL_PARAMS);
   if (!existsSync(path)) {
     issues.push(`${SHELL_PARAMS} is missing (scripted props share its PSD and facility values)`);
-    return { psd: { height: Number.NaN, door_pitch: Number.NaN, door_count_per_side: Number.NaN }, levels: { platform_ffl: Number.NaN, concourse_ffl: Number.NaN, slab: Number.NaN, street_datum: Number.NaN }, track: { train_cars: Number.NaN, bed_depth: Number.NaN }, concourse: { ceiling: { hall_height: Number.NaN } }, lighting: { led: { depth: Number.NaN } }, facilities: [] };
+    return { psd: { height: Number.NaN, door_pitch: Number.NaN, door_count_per_side: Number.NaN }, levels: { platform_ffl: Number.NaN, concourse_ffl: Number.NaN, slab: Number.NaN, street_datum: Number.NaN }, track: { train_cars: Number.NaN, gauge: Number.NaN, bed_depth: Number.NaN }, concourse: { ceiling: { hall_height: Number.NaN } }, lighting: { led: { depth: Number.NaN } }, facilities: [] };
   }
   return loadSourced(path).plain as ShellLinks;
 }
