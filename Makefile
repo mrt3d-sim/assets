@@ -11,13 +11,13 @@ NODE = node
 
 # Rebuild from committed raw inputs (NFR-21). Scripted props (params/props.yaml) are built by Blender;
 # Tripo3D props stay placeholders unless raw/props/*.glb exist.
-all: params shell placeholders scripted-props signage splash logo optimize manifest budget
+all: params shell placeholders scripted-props signage splash logo characters optimize manifest budget
 
 clean:
 	rm -rf $(WORK) $(DIST)
 
 help:
-	@echo "targets: all clean manifest budget check params shell dry-run shell-keep-light placeholders scripted-props signage splash logo optimize props props-estimate test typecheck reproducible help"
+	@echo "targets: all clean manifest budget check params shell dry-run shell-keep-light placeholders scripted-props signage splash logo optimize characters props props-estimate test typecheck reproducible help"
 
 typecheck:
 	pnpm typecheck
@@ -99,6 +99,12 @@ splash:
 .PHONY: logo
 logo:
 	$(NODE) scripts/splash/brand.ts $(DIST)/brand
+
+# The character one can walk as comes finished (raw/characters/): his originals are the owner's and stay out of the repository.
+.PHONY: characters
+characters:
+	mkdir -p $(DIST)/characters
+	cp raw/characters/LICENSE raw/characters/*.glb $(DIST)/characters/
 
 # Blender builds the scripted props and the parts of composite props (parts/); scripts/compose.ts joins
 # ratangga-head = body + nose (Tripo3D raw/props/ratangga-head-nose.glb when present, else the scripted nose).

@@ -104,7 +104,7 @@
       ],
       "properties": {
         "id": { "type": "string", "minLength": 1 },
-        "kind": { "enum": ["shell", "signage", "prop"] },
+        "kind": { "enum": ["shell", "signage", "prop", "character"] },
         "lods": {
           "type": "array",
           "minItems": 1,
@@ -145,7 +145,7 @@
       "additionalProperties": false,
       "required": ["generator", "script", "references"],
       "properties": {
-        "generator": { "enum": ["blender-script", "tripo3d", "placeholder", "signage-script", "composite"] },
+        "generator": { "enum": ["blender-script", "tripo3d", "placeholder", "signage-script", "composite", "character-script"] },
         "script": { "type": "string", "minLength": 1 },
         "references": { "type": "array", "items": { "$ref": "#/$defs/url" } },
         "params": { "type": "string" },
@@ -155,9 +155,16 @@
           "required": ["body", "nose"],
           "additionalProperties": { "$ref": "#/$defs/part" }
         },
-        "tripo": { "$ref": "#/$defs/tripo" }
+        "tripo": { "$ref": "#/$defs/tripo" },
+        "license": { "type": "string", "minLength": 1 },
+        "credits": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
       },
       "allOf": [
+        {
+          "if": { "properties": { "generator": { "const": "character-script" } }, "required": ["generator"] },
+          "then": { "required": ["license", "credits"] },
+          "else": { "not": { "anyOf": [{ "required": ["license"] }, { "required": ["credits"] }] } }
+        },
         {
           "if": { "properties": { "generator": { "not": { "const": "placeholder" } } } },
           "then": { "properties": { "references": { "type": "array", "minItems": 1 } } }

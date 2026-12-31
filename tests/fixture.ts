@@ -4,12 +4,13 @@ import { join } from "node:path";
 import { PNG } from "pngjs";
 import { Document } from "@gltf-transform/core";
 import { EXTMeshGPUInstancing, EXTMeshoptCompression, KHRTextureBasisu } from "@gltf-transform/extensions";
+import { characterFile } from "../scripts/lib/character.ts";
 import { createIO } from "../scripts/lib/gltf.ts";
 import { COMPOSITES } from "../scripts/lib/scripted.ts";
 import { loadSourced } from "../scripts/lib/sourced.ts";
 
 const root = join(import.meta.dirname, "..");
-const BUDGET = loadSourced(join(root, "config/budget.yaml")).plain as { props: Record<string, { size: number[] }>; parts: Record<string, { size: number[] }> };
+const BUDGET = loadSourced(join(root, "config/budget.yaml")).plain as { props: Record<string, { size: number[] }>; parts: Record<string, { size: number[] }>; character_bytes: Record<string, number[]> };
 const SIZES = BUDGET.props;
 const PROPS = Object.keys(SIZES);
 
@@ -69,9 +70,35 @@ export async function propGlb(size: number[], rootExtras?: Record<string, unknow
   return glb(["p"], {}, 0, size, rootExtras);
 }
 
+/** One file of the character: every net is one triangle on a skeleton of two bones. */
+export async function characterGlb(nets: { name: string; size: number; tops?: string[] }[]): Promise<Uint8Array> {
+  const doc = new Document();
+  const buffer = doc.createBuffer();
+  const bones = ["root", "pelvis"].map((name) => doc.createNode(name));
+  const skin = doc.createSkin();
+  for (const bone of bones) skin.addJoint(bone);
+  const scene = doc.createScene().addChild(bones[0]!.addChild(bones[1]!));
+  const corners = doc.createAccessor().setType("VEC3").setArray(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0])).setBuffer(buffer);
+  for (const { name, ...notes } of nets) {
+    const mesh = doc.createMesh(name).addPrimitive(doc.createPrimitive().setAttribute("POSITION", corners));
+    scene.addChild(doc.createNode(name).setMesh(mesh).setSkin(skin).setExtras(notes));
+  }
+  return (await createIO()).writeBinary(doc);
+}
+
+/** The nets of a file of the character in the fixture: as in the real ones the first holds him and the T-shirt, each further one a top, the last none. */
+function characterNets(id: string, level: number): { name: string; size: number; tops?: string[] }[] {
+  const top = id.replace(/^oc-01-?/, "") || "tshirt";
+  if (top === "clips") return [];
+  return [0, 1, 2].slice(level).flatMap((size) => [...(top === "tshirt" ? [{ name: `head-${size}`, size }] : []), { name: `${top}-${size}`, size, tops: [top] }]);
+}
+
 export async function fixtureDist(signTexWidth = 600): Promise<string> {
   const dir = mkdtempSync(join(tmpdir(), "manifest-"));
   mkdirSync(join(dir, "props"));
+  mkdirSync(join(dir, "characters"));
+  for (const [id, limits] of Object.entries(BUDGET.character_bytes))
+    for (const level of limits.keys()) writeFileSync(join(dir, characterFile(id, level)), await characterGlb(characterNets(id, level)));
   writeFileSync(join(dir, "shell.glb"), await glb(["ENT-A", "ESC-C1", "GATE-1", "LFT-3", "SHELL-floor", "SHELL-baffle-0001"]));
   writeFileSync(join(dir, "signage.glb"), await glb(["SIGN-a"], { pxPerMetre: 300, widthM: SIGN_WIDTH_M }, signTexWidth));
   for (const id of PROPS) {

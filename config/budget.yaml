@@ -23,6 +23,16 @@ rider_triangles: [5000, 1000, 200]
 # assumption: bytes of the three files together; all that loads after the first picture may weigh 1.5 MB (platform batch A10, 2026-12-29).
 vehicle_bytes: 980000
 
+# The character one can walk as (src/characters/oc-01; platform batch OC-01, 2026-12-30). Most bytes of each file, for a computer and for a phone;
+character_bytes:
+  oc-01: [5000000, 1800000]
+  oc-01-hoodie: [1500000, 1500000]
+  oc-01-jacket: [1500000, 1500000]
+  oc-01-clips: [700000]
+# most triangles in any of his outfits at each of his three sizes; most bones.
+character_triangles: [70000, 18000, 5000]
+character_bones: 90
+
 # ASSET-09 (proposed, accepted): sign textures >= 256 px per metre of sign width.
 sign_px_per_m: 256
 

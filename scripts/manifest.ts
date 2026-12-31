@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { unzipSync } from "fflate";
 import { parse } from "yaml";
+import { CHARACTER_LICENSE, characterFile, finestTriangles } from "./lib/character.ts";
 import { countTriangles, readGlb } from "./lib/gltf.ts";
 import { CAR_PROPS, COMPOSE_SCRIPT, COMPOSITES, SCRIPTED_PARAMS, SCRIPTED_SCRIPT, SETS, noseSource, scriptedPropIds } from "./lib/scripted.ts";
 import { loadSourced } from "./lib/sourced.ts";
@@ -34,7 +35,7 @@ export interface Tripo {
 }
 
 export interface Provenance {
-  generator: "blender-script" | "tripo3d" | "placeholder" | "signage-script" | "composite";
+  generator: "blender-script" | "tripo3d" | "placeholder" | "signage-script" | "composite" | "character-script";
   script: string;
   references: string[];
   params?: string;
@@ -43,6 +44,9 @@ export interface Provenance {
   modifications?: string[];
   // Composite props only (scripts/compose.ts): one entry per part, keyed body / nose.
   parts?: Record<string, PartProvenance>;
+  // The character only: the licence file beside it (it is not under those of this repository) and what its sources ask to be said.
+  license?: string;
+  credits?: string[];
 }
 
 // A part of a composite prop: its own generator and provenance, the node it sits under in the prop glb and,
@@ -59,16 +63,18 @@ export interface PartProvenance {
 }
 
 export interface Lod {
+  /** 0 the finest. Of the character: 0 the file for a computer, 1 the one for a phone. */
   level: number;
   path: string;
   bytes: number;
+  /** Of a file of the character, which holds several sizes: those of the finest. */
   triangles: number;
   simplifier: SimplifierRecord;
 }
 
 export interface Asset {
   id: string;
-  kind: "shell" | "signage" | "prop";
+  kind: "shell" | "signage" | "prop" | "character";
   lods: Lod[];
   nodes?: string[];
   // Tripo3D props only: the uniform scale scripts/optimize.ts applied (longest side onto the budget's).
@@ -290,8 +296,34 @@ function readSplash(distDir: string): Manifest["splash"] {
   };
 }
 
+// The finished files are inputs (raw/characters/): their originals are not in the repository.
+const CHARACTER: Provenance = {
+  generator: "character-script",
+  script: "src/characters/oc-01/pack.ts",
+  references: ["https://github.com/Mesh2Motion/mesh2motion-app", STUDIO_URL],
+  license: CHARACTER_LICENSE,
+  credits: [
+    "Original character oc-01 by didapatria, parts generated with Tripo3D.",
+    "Names and axes of the bones: Mesh2Motion (CC0).",
+    "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.",
+  ],
+};
+
+async function characterAsset(distDir: string, id: string, files: number): Promise<{ asset: Asset; extensions: string[] }> {
+  const extensions = new Set<string>();
+  const lods: Lod[] = [];
+  for (let level = 0; level < files; level++) {
+    const path = characterFile(id, level);
+    if (!existsSync(join(distDir, path))) throw new Error(`${path} is missing; run make characters`);
+    const doc = await readGlb(join(distDir, path));
+    for (const e of doc.getRoot().listExtensionsRequired()) extensions.add(e.extensionName);
+    lods.push({ level, path, bytes: statSync(join(distDir, path)).size, triangles: finestTriangles(doc), simplifier: { mode: "none", error: null, target: null, reached: null } });
+  }
+  return { asset: { id, kind: "character", lods, provenance: CHARACTER }, extensions: [...extensions] };
+}
+
 export async function buildManifest(distDir: string, base: string = root): Promise<Manifest> {
-  const budget = loadSourced(join(base, "config/budget.yaml")).plain as { props: Record<string, unknown> };
+  const budget = loadSourced(join(base, "config/budget.yaml")).plain as { props: Record<string, unknown>; character_bytes: Record<string, number[]> };
   const extensions = new Set<string>();
   const collect = (p: Probed): Lod => {
     for (const e of p.extensions) extensions.add(e);
@@ -337,6 +369,12 @@ export async function buildManifest(distDir: string, base: string = root): Promi
     if (provenance.generator === "tripo3d" && scale === undefined) throw new Error(`scale.json has no uniform scale for Tripo3D prop ${id}; run make optimize`);
     if (provenance.generator !== "tripo3d" && scale !== undefined) throw new Error(`scale.json scales ${id}, which is not a Tripo3D prop; run make optimize`);
     assets.push({ id, kind: "prop", lods, ...(scale === undefined ? {} : { uniformScale: scale }), provenance });
+  }
+
+  for (const [id, limits] of Object.entries(budget.character_bytes)) {
+    const { asset, extensions: used } = await characterAsset(distDir, id, limits.length);
+    for (const e of used) extensions.add(e);
+    assets.push(asset);
   }
 
   const splash = readSplash(distDir);
