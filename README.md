@@ -111,6 +111,7 @@ make check    # no Blender: validate dist/manifest.json (schema, files, bytes) a
 make clean    # remove the build folder (WORK, default work) and dist/
 make test     # node --test, one file at a time. Never bakes the station: the shell tests read the shell that `make shell` left in
               # the build folder (or SHELL_GLB=<built shell.glb>) and are skipped without one. Types: make typecheck
+make test-characters         # the Python scripts that made oc-01 (PYTHON=<one with src/characters/oc-01/requirements.txt>); needs none of his originals
 make reproducible            # two clean builds must match (NFR-21); bakes twice, about two hours
 make props-estimate          # credit estimate for all props/<id>.yaml plus credits spent so far (no key, no network)
 make props PROP=<id>         # dry run: prints the plan and request body, no network

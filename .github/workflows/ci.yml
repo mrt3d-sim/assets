@@ -35,6 +35,16 @@ jobs:
       - name: check
         working-directory: assets
         run: make check
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: assets/src/characters/oc-01/requirements.txt
+      - name: test characters
+        working-directory: assets
+        run: |
+          pip install -r src/characters/oc-01/requirements.txt
+          make test-characters
       - uses: actions/checkout@v4
         with:
           repository: mrt3d-sim/platform
