@@ -26,7 +26,7 @@ SCALE = HEIGHT / (1.80584 * GROWN + LIFTED - FLOOR)
 
 OBJECT = {
     "tshirt": "Outfit_Tshirt", "hoodie": "Outfit_Hoodie", "jacket": "Outfit_Jacket", "trousers": "Outfit_Pants", "shoes": "Shoe_Right",
-    "necklace": "Acc_Necklace", "watch": "Acc_Watch", "head": "Body", "body": "Body",
+    "necklace": "Acc_Necklace", "watch": "Acc_Watch", "head": "Body", "body": "Body", "teeth": "Teeth_Upper", "gums": "Gums",
 }  # fmt: skip
 SKIN, HEAD = 0, 1  # the two materials of the object `Body`
 GARMENTS = ("tshirt", "hoodie", "jacket", "trousers")
