@@ -24,14 +24,23 @@ class Net:
     tri: np.ndarray
     source: np.ndarray | None = None
 
-    def keep(self, triangles: np.ndarray) -> Net:
-        """The net with only some of its triangles, without corners that belong to none."""
-        used, tri = np.unique(self.tri[triangles], return_inverse=True)
+    def with_triangles(self, tri: np.ndarray) -> Net:
+        """Other triangles on the same corners, without corners that belong to none."""
+        used, tri = np.unique(tri, return_inverse=True)
         return Net(self.p[used], self.n[used], self.uv[used], tri.reshape(-1, 3), used if self.source is None else self.source[used])
+
+    def keep(self, triangles: np.ndarray) -> Net:
+        """The net with only some of its triangles."""
+        return self.with_triangles(self.tri[triangles])
 
     def mirrored(self) -> Net:
         """The other side of him."""
         return replace(self, p=self.p * (-1, 1, 1), n=self.n * (-1, 1, 1), tri=self.tri[:, ::-1])
+
+
+def joined(a: Net, b: Net) -> Net:
+    """Two nets as one; the corners of the second come last."""
+    return Net(*(np.concatenate(x) for x in ((a.p, b.p), (a.n, b.n), (a.uv, b.uv), (a.tri, b.tri + len(a.p)))))
 
 
 class Welded(NamedTuple):

@@ -31,6 +31,11 @@ def load(path: Path) -> dict[str, np.ndarray]:
         return dict(file)
 
 
+def picture(name: str, kind: str) -> Path:
+    """A finished picture of a part. kind: colour, surface (shade, roughness, metal) or relief."""
+    return WORK / "looks" / f"{name}.{kind}.png"
+
+
 def older(result: Path, *sources: Path) -> bool:
     """True when a result is missing or was made before one of the files it is made from."""
     return not result.exists() or any(s.stat().st_mtime > result.stat().st_mtime for s in sources)
