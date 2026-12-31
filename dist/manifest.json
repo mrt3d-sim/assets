@@ -6,7 +6,7 @@
     "gltfTransform": "4.5.1"
   },
   "disclaimer": "Concept/demo — not an official MRT Jakarta product; data simulated.",
-  "payloadBytes": 14153233,
+  "payloadBytes": 24792297,
   "assets": [
     {
       "id": "shell",
@@ -1623,6 +1623,170 @@
           "channel": "studio",
           "license": "CC BY 4.0"
         }
+      }
+    },
+    {
+      "id": "oc-01",
+      "kind": "character",
+      "lods": [
+        {
+          "level": 0,
+          "path": "characters/oc-01.glb",
+          "bytes": 4938564,
+          "triangles": 74723,
+          "simplifier": {
+            "mode": "none",
+            "error": null,
+            "target": null,
+            "reached": null
+          }
+        },
+        {
+          "level": 1,
+          "path": "characters/oc-01.phone.glb",
+          "bytes": 1443172,
+          "triangles": 19331,
+          "simplifier": {
+            "mode": "none",
+            "error": null,
+            "target": null,
+            "reached": null
+          }
+        }
+      ],
+      "provenance": {
+        "generator": "character-script",
+        "script": "src/characters/oc-01/pack.ts",
+        "references": [
+          "https://github.com/Mesh2Motion/mesh2motion-app",
+          "https://studio.tripo3d.ai"
+        ],
+        "license": "characters/LICENSE",
+        "credits": [
+          "Original character oc-01 by didapatria, parts generated with Tripo3D.",
+          "Names and axes of the bones: Mesh2Motion (CC0).",
+          "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."
+        ]
+      }
+    },
+    {
+      "id": "oc-01-hoodie",
+      "kind": "character",
+      "lods": [
+        {
+          "level": 0,
+          "path": "characters/oc-01-hoodie.glb",
+          "bytes": 1364700,
+          "triangles": 17788,
+          "simplifier": {
+            "mode": "none",
+            "error": null,
+            "target": null,
+            "reached": null
+          }
+        },
+        {
+          "level": 1,
+          "path": "characters/oc-01-hoodie.phone.glb",
+          "bytes": 431176,
+          "triangles": 5053,
+          "simplifier": {
+            "mode": "none",
+            "error": null,
+            "target": null,
+            "reached": null
+          }
+        }
+      ],
+      "provenance": {
+        "generator": "character-script",
+        "script": "src/characters/oc-01/pack.ts",
+        "references": [
+          "https://github.com/Mesh2Motion/mesh2motion-app",
+          "https://studio.tripo3d.ai"
+        ],
+        "license": "characters/LICENSE",
+        "credits": [
+          "Original character oc-01 by didapatria, parts generated with Tripo3D.",
+          "Names and axes of the bones: Mesh2Motion (CC0).",
+          "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."
+        ]
+      }
+    },
+    {
+      "id": "oc-01-jacket",
+      "kind": "character",
+      "lods": [
+        {
+          "level": 0,
+          "path": "characters/oc-01-jacket.glb",
+          "bytes": 1484484,
+          "triangles": 18294,
+          "simplifier": {
+            "mode": "none",
+            "error": null,
+            "target": null,
+            "reached": null
+          }
+        },
+        {
+          "level": 1,
+          "path": "characters/oc-01-jacket.phone.glb",
+          "bytes": 427452,
+          "triangles": 5110,
+          "simplifier": {
+            "mode": "none",
+            "error": null,
+            "target": null,
+            "reached": null
+          }
+        }
+      ],
+      "provenance": {
+        "generator": "character-script",
+        "script": "src/characters/oc-01/pack.ts",
+        "references": [
+          "https://github.com/Mesh2Motion/mesh2motion-app",
+          "https://studio.tripo3d.ai"
+        ],
+        "license": "characters/LICENSE",
+        "credits": [
+          "Original character oc-01 by didapatria, parts generated with Tripo3D.",
+          "Names and axes of the bones: Mesh2Motion (CC0).",
+          "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."
+        ]
+      }
+    },
+    {
+      "id": "oc-01-clips",
+      "kind": "character",
+      "lods": [
+        {
+          "level": 0,
+          "path": "characters/oc-01-clips.glb",
+          "bytes": 549516,
+          "triangles": 0,
+          "simplifier": {
+            "mode": "none",
+            "error": null,
+            "target": null,
+            "reached": null
+          }
+        }
+      ],
+      "provenance": {
+        "generator": "character-script",
+        "script": "src/characters/oc-01/pack.ts",
+        "references": [
+          "https://github.com/Mesh2Motion/mesh2motion-app",
+          "https://studio.tripo3d.ai"
+        ],
+        "license": "characters/LICENSE",
+        "credits": [
+          "Original character oc-01 by didapatria, parts generated with Tripo3D.",
+          "Names and axes of the bones: Mesh2Motion (CC0).",
+          "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."
+        ]
       }
     }
   ],

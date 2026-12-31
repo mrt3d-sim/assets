@@ -7,6 +7,9 @@ Creative Commons Attribution 4.0 International License (CC BY 4.0).
 Summary: https://creativecommons.org/licenses/by/4.0/
 Legal code: https://creativecommons.org/licenses/by/4.0/legalcode
 
+Not covered: the character in `raw/characters/` and `dist/characters/`. (c) 2026 didapatria. Original character oc-01, parts
+generated with Tripo3D. Not covered by the licences of this repository; no permission to reuse is given.
+
 Third-party material keeps its own licence: cited public sources and Wikimedia Commons images are
 credited where they are referenced (no copy of them is in this repository), and the Archivo fonts in
 `vendor/fonts/` are under the SIL Open Font License 1.1 (`vendor/fonts/OFL.txt`). MRT Jakarta names and station names belong to their owners;

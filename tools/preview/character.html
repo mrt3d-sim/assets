@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>oc-01 preview</title>
+<style>
+  body { margin: 0; background: #1c252e; font: 13px system-ui, sans-serif; color: #f4f6f8; }
+  form { position: fixed; top: 8px; left: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+  form.off { display: none; }
+  canvas { display: block; }
+  p { position: fixed; bottom: 8px; left: 8px; margin: 0; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<form id="form"></form>
+<p id="note">Concept/demo — not an official MRT Jakarta product; data simulated.</p>
+<script type="module">
+  // The character in the light of the viewer (its src/scene/Lighting.tsx): pavement at 07:35 and 20:15, hall, platform.
+  // ?dist=<folder with characters/> &phone=1 &top=tshirt|hoodie|jacket &clip= &light=morning|night|hall|platform; `await show({...})` from outside draws one picture.
+  import * as THREE from "three";
+  import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+  import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+  import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
+  import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+  import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+  const query = new URLSearchParams(location.search);
+  const DIST = query.get("dist") ?? "../../dist/";
+  const PHONE = query.get("phone") === "1";
+  const FIRST = PHONE ? 1 : 0;
+  const LIGHT = {
+    morning: { sun: [0xfff0d6, 5.2, [0.43, 0.34, 0.83]], hemi: [0xb9cfeb, 0x756b5c, 1.15], env: 0.4, sky: 0xc6d0d4, floor: 0x8d8a84 },
+    night: { sun: [0x8ea4c8, 0.25, [0.27, 0.89, 0.36]], hemi: [0x33445f, 0x1c1e22, 0.3], env: 0.18, sky: 0x2b3a52, floor: 0x8d8a84 },
+    hall: { sun: [0xffffff, 0.8, [8, 30, 6]], hemi: [0xf2f4f3, 0x7a6a60, 0.3], env: 1, sky: 0xeef0f2, floor: 0x7a6a60 },
+    platform: { sun: [0xffffff, 0.8, [8, 30, 6]], hemi: [0xf2f4f3, 0x7a6a60, 0.3], env: 1, sky: 0xeef0f2, floor: 0xb9bcc4 },
+  };
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  document.body.append(renderer.domElement);
+  const scene = new THREE.Scene();
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+  const sun = new THREE.DirectionalLight();
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 1, far: 60 });
+  sun.shadow.bias = -0.0003;
+  sun.shadow.normalBias = 0.02;
+  const hemi = new THREE.HemisphereLight();
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(40, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ roughness: 0.55 }));
+  floor.receiveShadow = true;
+  // Joints every 60 cm: on a plain floor nobody sees a foot that slides.
+  const tile = new OffscreenCanvas(256, 256).getContext("2d");
+  tile.fillStyle = "#fff";
+  tile.fillRect(0, 0, 256, 256);
+  tile.strokeStyle = "#b8b8b8";
+  tile.lineWidth = 3;
+  tile.strokeRect(0, 0, 256, 256);
+  floor.material.map = new THREE.CanvasTexture(tile.canvas);
+  floor.material.map.wrapS = floor.material.map.wrapT = THREE.RepeatWrapping;
+  floor.material.map.repeat.setScalar(80 / 0.6);
+  floor.material.map.colorSpace = THREE.SRGBColorSpace;
+  floor.material.map.anisotropy = 16;
+  const steps = new THREE.Group();
+  for (let i = 0; i < 18; i++) steps.add(new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.5, 0.3), new THREE.MeshStandardMaterial({ color: 0x9a9da3, roughness: 0.6 })));
+  for (const step of steps.children) step.receiveShadow = step.castShadow = true;
+  scene.add(sun, sun.target, hemi, floor, steps);
+  const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 200);
+
+  const loader = new GLTFLoader()
+    .setMeshoptDecoder(MeshoptDecoder)
+    .setKTX2Loader(new KTX2Loader().setTranscoderPath("https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/libs/basis/").detectSupport(renderer));
+  const load = (name) => loader.loadAsync(`${DIST}characters/${name}.glb`);
+  const files = await Promise.all([load(PHONE ? "oc-01.phone" : "oc-01"), load("oc-01-clips"), ...["hoodie", "jacket"].map((t) => load(`oc-01-${t}${PHONE ? ".phone" : ""}`).catch(() => null))]);
+  const [base, moves] = files;
+  const man = base.scene;
+  scene.add(man);
+  /** Every net of him. `userData`: `size`, 0 the finest; `tops`, the tops it is worn with, or none for every top; `follows`, the net whose shapes it shares. */
+  const nets = [];
+  // For the back of a triangle three.js turns the direction of the surface round. In a fold that lies inside out it already looks at the eye, and turned round the cloth would shine like metal.
+  const BY_EYE = THREE.ShaderChunk.normal_fragment_begin.replace("gl_FrontFacing ?", "gl_FrontFacing || dot( vNormal, vViewPosition ) > 0.0 ?");
+  for (const gltf of files.filter((f) => f && f !== moves)) {
+    const mine = [];
+    gltf.scene.traverse((o) => o.isSkinnedMesh && mine.push(o));
+    for (const net of mine) {
+      // A top comes with a skeleton of its own: its nets go onto the bones that are already there.
+      if (gltf !== base) {
+        net.bind(new THREE.Skeleton(net.skeleton.bones.map((b) => man.getObjectByName(b.name)), net.skeleton.boneInverses), net.bindMatrix);
+        man.add(net);
+      }
+      if (net.material.side === THREE.DoubleSide) net.material.onBeforeCompile = (shader) => (shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_begin>", BY_EYE));
+      net.castShadow = net.receiveShadow = true;
+      net.frustumCulled = false;
+      net.userData.part = net.name.replace(/-\d$/, "");
+    }
+    for (const net of mine) {
+      const leader = mine.find((o) => o.name === net.userData.follows);
+      if (leader) net.morphTargetInfluences = leader.morphTargetInfluences;
+    }
+    nets.push(...mine);
+  }
+  const mixer = new THREE.AnimationMixer(man);
+  const actions = Object.fromEntries(
+    moves.animations.map((clip) => {
+      const cloth = files.filter((f) => f && f !== moves).flatMap((f) => f.animations.filter((a) => a.name === clip.name).flatMap((a) => a.tracks));
+      const action = mixer.clipAction(new THREE.AnimationClip(clip.name, -1, [...clip.tracks, ...cloth]));
+      return [clip.name, action];
+    }),
+  );
+  const state = { top: query.get("top") ?? "tshirt", clip: query.get("clip") ?? "idle", light: query.get("light") ?? "morning", size: FIRST, smile: 0, blink: 0, without: [] };
+
+  function dress() {
+    for (const net of nets) {
+      const { size, tops, part } = net.userData;
+      net.visible = size === state.size && (!tops || tops.includes(state.top)) && !state.without.includes(part);
+      const at = net.morphTargetDictionary;
+      if (at && "collar" in at) for (const [k, v] of [["collar", state.top === "jacket" ? 1 : 0], ["blink", state.blink], ["smile", state.smile]]) net.morphTargetInfluences[at[k]] = v;
+    }
+    const l = LIGHT[state.light];
+    sun.color.set(l.sun[0]);
+    sun.intensity = l.sun[1];
+    sun.position.set(...l.sun[2]).normalize().multiplyScalar(20);
+    hemi.color.set(l.hemi[0]);
+    hemi.groundColor.set(l.hemi[1]);
+    hemi.intensity = l.hemi[2];
+    scene.environmentIntensity = 1.2 * l.env;
+    scene.background = new THREE.Color(l.sky);
+    floor.material.color.set(l.floor);
+    const stair = state.clip.startsWith("stairs");
+    floor.visible = !stair;
+    steps.visible = stair;
+  }
+  function play(name, at) {
+    mixer.stopAllAction();
+    actions[name].reset().play();
+    if (at !== undefined) mixer.setTime(at);
+  }
+  /** He climbs on the spot, on the line through the edges of the steps, and they pass under him. */
+  function climb() {
+    if (!steps.visible) return;
+    const { velocity, tread, riser, past_nosing: past } = moves.animations.find((a) => a.name === state.clip).userData;
+    const way = Math.sign(velocity[1]);
+    const gone = (past + velocity[2] * actions[state.clip].time) % tread;
+    for (const [n, step] of steps.children.entries()) {
+      const i = n - 9;
+      step.position.set(0, way * (i - gone / tread) * riser - 0.25, (i + way / 2) * tread - gone);
+    }
+  }
+  /** Draws one picture. eye and at in metres, he stands at the origin and looks to +z. */
+  window.show = async ({ width = 900, height = 900, eye = [0, 1.5, -3.3], at = [0, 1.0, 0], fov = 50, t = 0, move = [0, 0, 0], turn = 0, without = [], ...more }) => {
+    Object.assign(state, more, { without });
+    renderer.setPixelRatio(1);
+    renderer.setSize(width, height);
+    camera.fov = fov;
+    camera.aspect = width / height;
+    camera.position.set(...eye);
+    camera.lookAt(...at);
+    camera.updateProjectionMatrix();
+    dress();
+    man.position.set(...move);
+    man.rotation.y = turn;
+    play(state.clip, t);
+    climb();
+    renderer.render(scene, camera);
+    return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
+  };
+  window.parts = [...new Set(nets.map((net) => net.userData.part))];
+  window.clips = Object.fromEntries(moves.animations.map((a) => [a.name, { seconds: a.duration, ...a.userData }]));
+  window.spot = (bone) => man.getObjectByName(bone).getWorldPosition(new THREE.Vector3()).toArray();
+
+  if (query.get("still") !== "1") {
+    const form = document.getElementById("form");
+    const choice = (key, values) => {
+      const s = document.createElement("select");
+      s.setAttribute("aria-label", key);
+      for (const v of values) s.append(new Option(v, v, false, String(state[key]) === String(v)));
+      s.onchange = () => {
+        state[key] = key === "size" ? Number(s.value) : s.value;
+        dress();
+        if (key === "clip") play(state.clip);
+      };
+      form.append(s);
+    };
+    choice("top", ["tshirt", "hoodie", "jacket"]);
+    choice("clip", Object.keys(actions));
+    choice("light", Object.keys(LIGHT));
+    choice("size", PHONE ? [1, 2] : [0, 1, 2]);
+    const orbit = new OrbitControls(camera, renderer.domElement);
+    camera.position.set(0, 1.9, -3.3);
+    orbit.target.set(0, 1, 0);
+    const fit = () => {
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      renderer.setSize(innerWidth, innerHeight);
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+    };
+    addEventListener("resize", fit);
+    fit();
+    dress();
+    play(state.clip);
+    const clock = new THREE.Clock();
+    renderer.setAnimationLoop(() => {
+      mixer.update(Math.min(clock.getDelta(), 0.1));
+      climb();
+      orbit.update();
+      renderer.render(scene, camera);
+    });
+  }
+  window.ready = true;
+</script>
+</body>
+</html>

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { getBounds } from "@gltf-transform/core";
 import { AXES, uniformFit } from "./lib/fit.ts";
 import { type Document, type Node } from "@gltf-transform/core";
+import { type Outfit, characterFile, outfits } from "./lib/character.ts";
 import { countTriangles, readGlb } from "./lib/gltf.ts";
 import { COMPOSITES, SETS, scriptedPropIds } from "./lib/scripted.ts";
 import { loadSourced } from "./lib/sourced.ts";
@@ -22,6 +23,9 @@ export interface Budget {
   lod1_warn_ratio: number;
   props: Record<string, { faces: number; size?: [number, number, number] }>;
   parts?: Record<string, { faces: number; size: [number, number, number] }>;
+  character_bytes: Record<string, number[]>;
+  character_triangles: number[];
+  character_bones: number;
 }
 
 type Box = { min: [number, number, number]; max: [number, number, number] };
@@ -38,6 +42,13 @@ export interface PropBounds {
   parts?: { body: Box; nose: Box & { triangles: number } };
 }
 
+/** What the files of the character hold together, for a computer (level 0) and for a phone (level 1). */
+export interface CharacterLoad {
+  level: number;
+  outfits: Outfit[];
+  bones: number;
+}
+
 export interface SignPx {
   id: string;
   pxPerMetre: number;
@@ -49,7 +60,7 @@ export function loadBudget(base: string = root): Budget {
   const { plain, issues } = loadSourced(join(base, "config/budget.yaml"));
   if (issues.length > 0) throw new Error(`config/budget.yaml: ${issues.join("; ")}`);
   const b = plain as Record<string, unknown>;
-  for (const key of ["payload_bytes", "splash_bytes", "sign_px_per_m", "size_tolerance", "scale_tolerance", "scripted_size_tolerance_m", "scripted_lod_tolerance_m", "floor_tolerance_m", "nose_fit_tolerance_m", "lod1_warn_ratio"]) {
+  for (const key of ["payload_bytes", "splash_bytes", "sign_px_per_m", "size_tolerance", "scale_tolerance", "scripted_size_tolerance_m", "scripted_lod_tolerance_m", "floor_tolerance_m", "nose_fit_tolerance_m", "lod1_warn_ratio", "character_bones"]) {
     if (typeof b[key] !== "number" || !Number.isFinite(b[key])) throw new Error(`config/budget.yaml: ${key} must be a number`);
   }
   if (typeof b.props !== "object" || b.props === null) throw new Error("config/budget.yaml: props must be a map");
@@ -169,6 +180,26 @@ export function checkBudget(manifest: Manifest, budget: Budget, signs: SignPx[] 
   return breaches;
 }
 
+export function checkCharacter(manifest: Manifest, loads: CharacterLoad[], budget: Budget): string[] {
+  const out: string[] = [];
+  for (const a of manifest.assets.filter((x) => x.kind === "character")) {
+    for (const l of a.lods) {
+      const most = budget.character_bytes[a.id]?.[l.level];
+      if (most === undefined) out.push(`character ${l.path}: no byte budget`);
+      else if (l.bytes > most) out.push(`character ${l.path}: ${l.bytes} bytes > ${most}`);
+    }
+  }
+  for (const { level, outfits: worn, bones } of loads) {
+    const device = level === 0 ? "computer" : "phone";
+    if (bones > budget.character_bones) out.push(`character on a ${device}: ${bones} bones > ${budget.character_bones}`);
+    for (const o of worn) {
+      const most = budget.character_triangles[o.size];
+      if (most === undefined || o.triangles > most) out.push(`character with ${o.top} on a ${device}, size ${o.size}: ${o.triangles} triangles > ${most ?? 0}`);
+    }
+  }
+  return out;
+}
+
 // LOD1 never uses Permissive and may stay close to LOD0 (owner ruling 2026-11-21); flag it without failing.
 export function lodWarnings(manifest: Manifest, budget: Budget): string[] {
   const out: string[] = [];
@@ -236,6 +267,17 @@ export async function readPropBounds(distDir: string, manifest: Manifest): Promi
     out.push(row);
   }
   return out;
+}
+
+export async function readCharacter(distDir: string, budget: Budget): Promise<CharacterLoad[]> {
+  const loads: CharacterLoad[] = [];
+  for (const level of [0, 1]) {
+    const ids = Object.entries(budget.character_bytes).filter(([, limits]) => limits.length > level);
+    const docs = await Promise.all(ids.map(([id]) => readGlb(join(distDir, characterFile(id, level)))));
+    const skins = docs.flatMap((d) => d.getRoot().listSkins());
+    loads.push({ level, outfits: outfits(docs), bones: Math.max(0, ...skins.map((s) => s.listJoints().length)) });
+  }
+  return loads;
 }
 
 // Every Tripo3D prop YAML must be valid, including its orientation (README "Prop placement convention").
@@ -312,6 +354,7 @@ if (import.meta.main) {
     const breaches = [
       ...checkPropConfigs(root, Object.keys(budget.props)),
       ...checkBudget(m, budget, await readSignPx(dist, m), await readPropBounds(dist, m)),
+      ...checkCharacter(m, await readCharacter(dist, budget), budget),
     ];
     if (breaches.length > 0) {
       for (const b of breaches) console.error(`BREACH: ${b}`);

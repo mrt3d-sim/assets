@@ -1,4 +1,4 @@
-import { type Document, NodeIO, Primitive } from "@gltf-transform/core";
+import { type Document, type Node, NodeIO, Primitive } from "@gltf-transform/core";
 import { ALL_EXTENSIONS, type InstancedMesh } from "@gltf-transform/extensions";
 import { MeshoptDecoder, MeshoptEncoder } from "meshoptimizer";
 
@@ -32,15 +32,13 @@ function instanceCount(inst: InstancedMesh | null): number {
   return attr ? attr.getCount() : 1;
 }
 
+export function nodeTriangles(node: Node): number {
+  const perMesh = (node.getMesh()?.listPrimitives() ?? []).reduce((sum, p) => sum + primitiveTriangles(p), 0);
+  return perMesh * instanceCount(node.getExtension<InstancedMesh>("EXT_mesh_gpu_instancing"));
+}
+
 export function countTriangles(doc: Document): number {
-  let total = 0;
-  for (const node of doc.getRoot().listNodes()) {
-    const mesh = node.getMesh();
-    if (!mesh) continue;
-    const perMesh = mesh.listPrimitives().reduce((sum, p) => sum + primitiveTriangles(p), 0);
-    total += perMesh * instanceCount(node.getExtension<InstancedMesh>("EXT_mesh_gpu_instancing"));
-  }
-  return total;
+  return doc.getRoot().listNodes().reduce((sum, node) => sum + nodeTriangles(node), 0);
 }
 
 export function nodeNames(doc: Document): string[] {
