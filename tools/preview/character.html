@@ -70,15 +70,15 @@
   const [base, moves] = files;
   const man = base.scene;
   scene.add(man);
-  const parts = { tshirt: [], hoodie: [], jacket: [], base: [] };
+  /** Every net of him. `userData`: `size`, 0 the finest; `tops`, the tops it is worn with, or none for every top; `follows`, the net whose shapes it shares. */
+  const nets = [];
   // For the back of a triangle three.js turns the direction of the surface round. In a fold that lies inside out it already looks at the eye, and turned round the cloth would shine like metal.
   const BY_EYE = THREE.ShaderChunk.normal_fragment_begin.replace("gl_FrontFacing ?", "gl_FrontFacing || dot( vNormal, vViewPosition ) > 0.0 ?");
-  /** A top comes with a skeleton of its own: its nets go onto the bones that are already there. */
-  function wear(gltf, top) {
-    const nets = [];
-    gltf.scene.traverse((o) => o.isSkinnedMesh && nets.push(o));
-    for (const net of nets) {
-      const name = net.name.replace(/-\d$/, "");
+  for (const gltf of files.filter((f) => f && f !== moves)) {
+    const mine = [];
+    gltf.scene.traverse((o) => o.isSkinnedMesh && mine.push(o));
+    for (const net of mine) {
+      // A top comes with a skeleton of its own: its nets go onto the bones that are already there.
       if (gltf !== base) {
         net.bind(new THREE.Skeleton(net.skeleton.bones.map((b) => man.getObjectByName(b.name)), net.skeleton.boneInverses), net.bindMatrix);
         man.add(net);
@@ -86,17 +86,14 @@
       if (net.material.side === THREE.DoubleSide) net.material.onBeforeCompile = (shader) => (shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_begin>", BY_EYE));
       net.castShadow = net.receiveShadow = true;
       net.frustumCulled = false;
-      net.userData.part = name;
-      const kind = gltf !== base ? top : name === "tshirt" || name === "arms" || name === "necklace" ? "tshirt" : name === "hands" ? "long" : "base";
-      (parts[kind] ??= []).push(net);
+      net.userData.part = net.name.replace(/-\d$/, "");
     }
-    for (const net of nets) {
-      const leader = nets.find((o) => o.name === net.userData.follows);
+    for (const net of mine) {
+      const leader = mine.find((o) => o.name === net.userData.follows);
       if (leader) net.morphTargetInfluences = leader.morphTargetInfluences;
     }
+    nets.push(...mine);
   }
-  wear(base, "tshirt");
-  ["hoodie", "jacket"].forEach((t, i) => files[i + 2] && wear(files[i + 2], t));
   const mixer = new THREE.AnimationMixer(man);
   const actions = Object.fromEntries(
     moves.animations.map((clip) => {
@@ -108,9 +105,9 @@
   const state = { top: query.get("top") ?? "tshirt", clip: query.get("clip") ?? "idle", light: query.get("light") ?? "morning", size: FIRST, smile: 0, blink: 0, without: [] };
 
   function dress() {
-    for (const [kind, nets] of Object.entries(parts))
-      for (const net of nets) net.visible = net.userData.size === state.size && !state.without.includes(net.userData.part) && (kind === "base" || kind === state.top || (kind === "long" && state.top !== "tshirt"));
-    for (const net of parts.base) {
+    for (const net of nets) {
+      const { size, tops, part } = net.userData;
+      net.visible = size === state.size && (!tops || tops.includes(state.top)) && !state.without.includes(part);
       const at = net.morphTargetDictionary;
       if (at && "collar" in at) for (const [k, v] of [["collar", state.top === "jacket" ? 1 : 0], ["blink", state.blink], ["smile", state.smile]]) net.morphTargetInfluences[at[k]] = v;
     }
@@ -162,7 +159,7 @@
     renderer.render(scene, camera);
     return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
   };
-  window.parts = [...new Set(Object.values(parts).flatMap((nets) => nets.map((net) => net.userData.part)))];
+  window.parts = [...new Set(nets.map((net) => net.userData.part))];
   window.clips = Object.fromEntries(moves.animations.map((a) => [a.name, { seconds: a.duration, ...a.userData }]));
   window.spot = (bone) => man.getObjectByName(bone).getWorldPosition(new THREE.Vector3()).toArray();
 
