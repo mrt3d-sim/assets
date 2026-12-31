@@ -29,10 +29,11 @@ waste bin, planter, service booth, extinguisher cabinet and the crowd figures. T
 - `make signage` — scripted textured sign planes from text/SVG (ASSET-09)
 - `make splash` — generate `splash-light.lottie` + `splash-dark.lottie` from the original project mark (ASSET-08)
 - `make logo` — render the header project mark `dist/brand/logo-{light,dark}.png` (ink + accent per DESIGN Identity) and the organisation avatar `dist/brand/avatar-500.png`
+- `make characters` — copy the finished files of the character from `raw/characters/` to `dist/characters/`; how they are used: `src/characters/oc-01/README.md`
 - `make optimize` — gltf-transform stage: decimate, meshopt/Draco, KTX2, LOD (ASSET-04). Starts the bake when a source of the shell is newer than `work/raw/shell.glb`, as after a pull: look with `make -n optimize`
 - `make budget` — fail if initial payload > 40 MB or a prop exceeds its face budget (ASSET-05)
 - `make manifest` — write and validate the output manifest (ASSET-07)
-- `make all` — params, shell, placeholders, scripted-props, signage, splash, logo, optimize, manifest, budget from committed inputs (`DIST=` overrides `dist`)
+- `make all` — params, shell, placeholders, scripted-props, signage, splash, logo, characters, optimize, manifest, budget from committed inputs (`DIST=` overrides `dist`)
 - `make check` — validate committed manifest and budget, no Blender
 - `make test` — unit tests. A test can never start a shell bake (half an hour or more): `make shell` refuses under a test, and the shell tests
   read `work/raw/shell.glb` or `SHELL_GLB=<path>`; run `make shell` first after a change of the shell. Heavy files, with short Blender runs:
@@ -55,6 +56,8 @@ waste bin, planter, service booth, extinguisher cabinet and the crowd figures. T
 - No MRT Jakarta logo: the splash and header marks are the original "MRT3D Sim" project mark.
 - The "Tentang Stasiun" description and its Metromini integration are not used for Bundaran HI.
 - Every parameter has a source URL or an `assumption` note (ASSET-02).
+- The character oc-01 (`raw/characters/`, `dist/characters/`) is the owner's own and under no licence of this repository. His originals, every `.blend`, his large pictures
+  and the movement recordings are never committed; only the finished files are. No two-finger sign and no fist, in no clip, picture or test.
 - No manual Blender or After Effects step, ever. If a step cannot be scripted, stop and ask.
 - Disclaimer "Concept/demo — not an official MRT Jakarta product; data simulated.": the apps show the
   disclaimer bar over the splash (DESIGN 'Splash'); never bake it into the .lottie (NFR-10).

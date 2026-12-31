@@ -64,7 +64,12 @@ repo `platform` (members only).
 ## Licence
 
 Code and scripts: MIT ([`LICENSE`](LICENSE)). Docs, Markdown and the generated assets in `dist/`: CC BY 4.0
-([`LICENSE-docs`](LICENSE-docs)). Third-party parts keep their own terms:
+([`LICENSE-docs`](LICENSE-docs)), **except the character in `raw/characters/` and `dist/characters/`**: (c) 2026 didapatria. Original character
+oc-01, parts generated with Tripo3D. Not covered by the licences of this repository; no permission to reuse is given
+([`raw/characters/LICENSE`](raw/characters/LICENSE)). Third-party parts keep their own terms:
+
+- The skeleton of the character has the bone names and axes of [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app) (CC0). For his movements:
+  The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. The recordings are not in this repository.
 
 - Archivo SemiBold and Archivo Condensed SemiBold fonts (`vendor/fonts/`): SIL Open Font License 1.1
   ([`vendor/fonts/OFL.txt`](vendor/fonts/OFL.txt)).
@@ -96,7 +101,8 @@ it is produced by script, with no manual Blender or After Effects step:
 ## Commands
 
 ```bash
-make all      # params, shell, placeholders, scripted-props, signage, splash, logo, optimize, manifest, budget (from committed inputs)
+make all      # params, shell, placeholders, scripted-props, signage, splash, logo, characters, optimize, manifest, budget (from committed inputs)
+make characters              # the finished files of the character from raw/characters/ into dist/characters/ (his originals are not in the repository)
 make dry-run  # Blender, about a minute: the station shell without its light; prints what moves against dist/ and how long a bake would take
 make shell-keep-light        # the dry run, and its shell gets the light of the last bake: for glass and rails, which have none; refuses when a lit part has changed
 make scripted-props          # Blender: scripted props and composite parts from params/props.yaml into the build folder, then scripts/compose.ts (ratangga-head = body + nose; one material for the ticket machine);
@@ -158,10 +164,13 @@ below the colour textures; it is set only where a comparison showed no differenc
   colours, generator, font URL, font licence and the PNG sha256.
 - `brand/avatar-500.png` (+ `.provenance.json`): the mark's train front on a solid accent ground, 500 x 500, for the GitHub
   organisation avatar; built by `make logo`, not listed in the manifest.
+- `characters/oc-01.glb`, `oc-01-hoodie.glb`, `oc-01-jacket.glb` (each also as `.phone.glb`) and `oc-01-clips.glb`: the character one can walk as,
+  his two further tops and his 28 movements; how to use them is in [`src/characters/oc-01/README.md`](src/characters/oc-01/README.md). `characters/LICENSE` belongs to them.
+  In the manifest level 0 is the file for a computer and level 1 the one for a phone. No app may load them before somebody starts to walk.
 - `simplify.json`, `scale.json`: per-output simplifier records and per-Tripo3D-prop uniform scale (whole Tripo3D props only;
   a composite's nose scale is in its manifest `parts.nose.uniformScale`), written by
   `make optimize` and read into the manifest (not listed in it).
-- `manifest.json`: the contract below. Current payload: 13.2 MB of the 40 MB budget, see `payloadBytes` in the manifest (shell with its two lightmaps 4.4 MB; the older Tripo3D `bench`, which no app loads and the tests use as their sample, 1.3 MB).
+- `manifest.json`: the contract below. Current payload: 24.7 MB of the 40 MB budget, see `payloadBytes` in the manifest (shell with its two lightmaps 4.4 MB; the character oc-01 with all outfits and both device classes 10.5 MB, of which a computer loads 5.4 MB when somebody starts to walk; the older Tripo3D `bench`, which no app loads and the tests use as their sample, 1.3 MB).
 
 ## Specification
 
