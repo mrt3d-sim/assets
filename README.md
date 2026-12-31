@@ -170,7 +170,7 @@ below the colour textures; it is set only where a comparison showed no differenc
 - `simplify.json`, `scale.json`: per-output simplifier records and per-Tripo3D-prop uniform scale (whole Tripo3D props only;
   a composite's nose scale is in its manifest `parts.nose.uniformScale`), written by
   `make optimize` and read into the manifest (not listed in it).
-- `manifest.json`: the contract below. Current payload: 24.7 MB of the 40 MB budget, see `payloadBytes` in the manifest (shell with its two lightmaps 4.4 MB; the character oc-01 with all outfits and both device classes 10.5 MB, of which a computer loads 5.4 MB when somebody starts to walk; the older Tripo3D `bench`, which no app loads and the tests use as their sample, 1.3 MB).
+- `manifest.json`: the contract below. Current payload: 24.8 MB of the 40 MB budget, see `payloadBytes` in the manifest (shell with its two lightmaps 4.4 MB; the character oc-01 with all outfits and both device classes 10.6 MB, of which a computer loads 5.5 MB when somebody starts to walk; the older Tripo3D `bench`, which no app loads and the tests use as their sample, 1.3 MB).
 
 ## Specification
 
