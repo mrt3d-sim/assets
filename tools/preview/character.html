@@ -56,6 +56,18 @@
   const hemi = new THREE.HemisphereLight();
   const floor = new THREE.Mesh(new THREE.CircleGeometry(40, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ roughness: 0.55 }));
   floor.receiveShadow = true;
+  // Joints every 60 cm: on a plain floor nobody sees a foot that slides.
+  const tile = new OffscreenCanvas(256, 256).getContext("2d");
+  tile.fillStyle = "#fff";
+  tile.fillRect(0, 0, 256, 256);
+  tile.strokeStyle = "#b8b8b8";
+  tile.lineWidth = 3;
+  tile.strokeRect(0, 0, 256, 256);
+  floor.material.map = new THREE.CanvasTexture(tile.canvas);
+  floor.material.map.wrapS = floor.material.map.wrapT = THREE.RepeatWrapping;
+  floor.material.map.repeat.setScalar(80 / 0.6);
+  floor.material.map.colorSpace = THREE.SRGBColorSpace;
+  floor.material.map.anisotropy = 16;
   const steps = new THREE.Group();
   for (let i = 0; i < 18; i++) steps.add(new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.5, 0.3), new THREE.MeshStandardMaterial({ color: 0x9a9da3, roughness: 0.6 })));
   for (const step of steps.children) step.receiveShadow = step.castShadow = true;
