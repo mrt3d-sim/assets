@@ -39,6 +39,7 @@ waste bin, planter, service booth, extinguisher cabinet and the crowd figures. T
   read `work/raw/shell.glb` or `SHELL_GLB=<path>`; run `make shell` first after a change of the shell. Heavy files, with short Blender runs:
   `tests/shell.test.ts`, `tests/bake.test.ts`, `tests/optimize.test.ts`, `tests/scripted.test.ts`, `tests/placeholders.test.ts` and `tests/vehicles.test.ts`
   (three minutes). When several sessions run on one machine, only one of them may run these, `make test`, `make all` or `make reproducible` at a time. The other test files are light.
+- `make test-characters` — the Python scripts that made oc-01 (`src/characters/oc-01/oc01/`); `PYTHON=` must have its `requirements.txt`
 - `make reproducible` — two clean `make all`, manifests must match (NFR-21); bakes twice, by hand only
 - `bash ../platform/scripts/check-secrets.sh .` — run before every commit
 

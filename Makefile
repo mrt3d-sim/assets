@@ -1,4 +1,5 @@
 BLENDER ?= blender
+PYTHON ?= python3
 DIST ?= dist
 WORK ?= work
 SHELL_OUT ?= $(WORK)/raw/shell.glb
@@ -17,13 +18,18 @@ clean:
 	rm -rf $(WORK) $(DIST)
 
 help:
-	@echo "targets: all clean manifest budget check params shell dry-run shell-keep-light placeholders scripted-props signage splash logo optimize characters props props-estimate test typecheck reproducible help"
+	@echo "targets: all clean manifest budget check params shell dry-run shell-keep-light placeholders scripted-props signage splash logo optimize characters props props-estimate test test-characters typecheck reproducible help"
 
 typecheck:
 	pnpm typecheck
 
 test:
 	pnpm test
+
+# The scripts that made oc-01; none of these tests needs his originals. PYTHON needs src/characters/oc-01/requirements.txt.
+.PHONY: test-characters
+test-characters:
+	cd src/characters/oc-01 && PYTHONPATH=. $(PYTHON) -m unittest discover -s tests -t tests
 
 .PHONY: params
 params: $(WORK)/shell.params.json $(WORK)/props.params.json $(WORK)/vehicles.params.json
